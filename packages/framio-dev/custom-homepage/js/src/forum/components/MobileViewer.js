@@ -98,8 +98,9 @@ export default function installMobileViewer() {
       '<span class="MobileViewer-count"></span>' +
       '<div class="MobileViewer-tools">' +
       '<button type="button" class="MobileViewer-tool MobileViewer-share" aria-label="Paylaş"><i class="fas fa-share-alt"></i></button>' +
+      '<button type="button" class="MobileViewer-tool MobileViewer-dl" aria-label="İndir"><i class="fas fa-download"></i></button>' +
+      '<button type="button" class="MobileViewer-tool MobileViewer-hq" aria-label="Yüksek kalite (tam boyut)">HQ</button>' +
       '<a class="MobileViewer-tool MobileViewer-orig" aria-label="Orijinal boyut" target="_blank" rel="noopener"><i class="fas fa-expand-arrows-alt"></i></a>' +
-      '<a class="MobileViewer-tool MobileViewer-dl" aria-label="İndir" target="_blank" rel="noopener"><i class="fas fa-download"></i></a>' +
       '</div><div class="MobileViewer-menu" hidden></div></div>' +
       '<div class="MobileViewer-track"></div>' +
       '<div class="MobileViewer-dots"></div>' +
@@ -125,6 +126,7 @@ export default function installMobileViewer() {
     const dots = root.querySelector('.MobileViewer-dots');
     const count = root.querySelector('.MobileViewer-count');
     const dl = root.querySelector('.MobileViewer-dl');
+    const hqBtn = root.querySelector('.MobileViewer-hq');
     const kunyeBox = root.querySelector('.MV-kunye');
     const orig = root.querySelector('.MobileViewer-orig');
     const menu = root.querySelector('.MobileViewer-menu');
@@ -201,7 +203,7 @@ export default function installMobileViewer() {
       const size = b - a + 1;
       count.textContent = size > 1 ? n - a + 1 + ' / ' + size : '';
       dots.innerHTML = size > 1 ? Array.from({ length: size }, (_, k) => '<i' + (k === n - a ? ' class="on"' : '') + '></i>').join('') : '';
-      dl.href = originalSrc(en.src);
+      hqBtn.classList.toggle('is-active', !!en.hq);
       orig.href = originalSrc(en.src);
       menu.hidden = true;
 
@@ -286,21 +288,74 @@ export default function installMobileViewer() {
       ta.value = text; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove();
       try { app.alerts.show({ type: 'success' }, msg); } catch (e) {}
     };
+    const pageTitle = () => (document.title || '').split(' - ')[0].split(' | ')[0];
+    const closeMenuOnOutside = (ev) => { if (!menu.hidden && !menu.contains(ev.target) && !ev.target.closest('.MobileViewer-tools')) menu.hidden = true; };
+    root.addEventListener('click', closeMenuOnOutside);
+
+    // Paylaş: masaüstü lightbox'taki gibi sosyal ağ ızgarası + bağlantı kutusu
     root.querySelector('.MobileViewer-share').onclick = () => {
-      if (navigator.share) { navigator.share({ url: shareUrl() }).catch(() => {}); return; }
-      const u = encodeURIComponent(shareUrl());
-      menu.innerHTML = '<a target="_blank" rel="noopener" href="https://api.whatsapp.com/send?text=' + u + '"><i class="fab fa-whatsapp"></i> WhatsApp</a>' +
-        '<a target="_blank" rel="noopener" href="https://twitter.com/intent/tweet?url=' + u + '"><i class="fab fa-twitter"></i> Twitter</a>' +
-        '<a target="_blank" rel="noopener" href="https://www.facebook.com/sharer/sharer.php?u=' + u + '"><i class="fab fa-facebook"></i> Facebook</a>' +
-        '<button type="button" data-k="link"><i class="fas fa-link"></i> Bağlantıyı kopyala</button>' +
-        '<button type="button" data-k="bb"><i class="fas fa-code"></i> BBCode kopyala</button>';
-      menu.hidden = !menu.hidden;
+      if (!menu.hidden && menu.dataset.kind === 'share') { menu.hidden = true; return; }
+      const link = shareUrl();
+      const u = encodeURIComponent(link);
+      const t = encodeURIComponent(pageTitle());
+      menu.dataset.kind = 'share';
+      menu.innerHTML = '<div class="MV-shareHead"><span>Paylaş</span></div>' +
+        '<div class="MV-shareGrid">' +
+        '<a target="_blank" rel="noopener" href="https://api.whatsapp.com/send?text=' + t + '%0A' + u + '"><i class="fab fa-whatsapp"></i><span>WhatsApp</span></a>' +
+        '<a target="_blank" rel="noopener" href="https://twitter.com/intent/tweet?text=' + t + '&url=' + u + '"><i class="fab fa-x-twitter"></i><span>X</span></a>' +
+        '<a target="_blank" rel="noopener" href="https://www.facebook.com/sharer/sharer.php?u=' + u + '"><i class="fab fa-facebook-f"></i><span>Facebook</span></a>' +
+        '<a target="_blank" rel="noopener" href="https://t.me/share/url?url=' + u + '&text=' + t + '"><i class="fab fa-telegram-plane"></i><span>Telegram</span></a>' +
+        '<button type="button" data-k="insta"><i class="fab fa-instagram"></i><span>Instagram</span></button>' +
+        '<button type="button" data-k="tiktok"><i class="fab fa-tiktok"></i><span>TikTok</span></button>' +
+        '</div><div class="MV-shareCopy"><input type="text" readonly value="' + esc(link) + '"><button type="button" data-k="link" aria-label="Bağlantıyı kopyala"><i class="fas fa-copy"></i></button></div>';
+      menu.hidden = false;
+      const inp = menu.querySelector('input');
+      if (inp) inp.onclick = () => inp.select();
     };
+
+    // İndir: "Her seferinde sor" ise JPG / WebP seçimi; değilse doğrudan (sunucu EXIF ve künyeyi dosyaya yazar)
+    const dlMode = () => { const m2 = app.forum.attribute('framio-upload-exif.download_format_mode'); return ['jpg', 'webp', 'ask'].includes(m2) ? m2 : 'ask'; };
+    const startDownload = (format) => {
+      const en = entries[current];
+      const a = document.createElement('a');
+      if (en && en.id) {
+        a.href = app.forum.attribute('apiUrl') + '/framio-media/download/' + en.id + (format ? '?format=' + format : '');
+        try { app.alerts.show({ type: 'success' }, 'Fotoğraf hazırlanıyor, indirme birazdan başlayacak…'); } catch (e) {}
+      } else {
+        a.href = originalSrc(en && en.src); a.target = '_blank'; a.rel = 'noopener'; a.setAttribute('download', '');
+      }
+      document.body.appendChild(a); a.click(); a.remove();
+    };
+    dl.onclick = () => {
+      const en = entries[current];
+      const mode = dlMode();
+      if (!en || !en.id || mode !== 'ask') { menu.hidden = true; startDownload(en && en.id && mode !== 'ask' ? mode : null); return; }
+      if (!menu.hidden && menu.dataset.kind === 'dl') { menu.hidden = true; return; }
+      menu.dataset.kind = 'dl';
+      menu.innerHTML = '<div class="MV-shareHead"><span>İndirme biçimi</span></div>' +
+        '<button type="button" data-k="jpg" class="MV-opt"><b>JPG</b><small>En uyumlu biçim · EXIF ve künye bilgileriyle</small></button>' +
+        '<button type="button" data-k="webp" class="MV-opt"><b>WebP</b><small>Daha küçük dosya · EXIF bilgileriyle</small></button>';
+      menu.hidden = false;
+    };
+
+    // Yüksek kalite: tam boyut dosyayı yükler / standart boyuta döner
+    hqBtn.onclick = () => {
+      const en = entries[current];
+      const im = curImg();
+      if (!en || !im) return;
+      en.hq = !en.hq;
+      im.src = en.hq ? originalSrc(en.src) : screenSrc(en.src);
+      hqBtn.classList.toggle('is-active', !!en.hq);
+    };
+
     menu.onclick = (ev) => {
       const b = ev.target.closest('button[data-k]');
       if (!b) return;
-      if (b.dataset.k === 'link') copy(shareUrl(), 'Bağlantı kopyalandı!');
-      else copy('[img]' + originalSrc(entries[current].src) + '[/img]', 'BBCode kopyalandı!');
+      const k = b.dataset.k;
+      if (k === 'jpg' || k === 'webp') startDownload(k);
+      else if (k === 'insta') copy(shareUrl(), 'Bağlantı kopyalandı! Instagram hikaye veya mesajınızda paylaşabilirsiniz.');
+      else if (k === 'tiktok') copy(shareUrl(), "Bağlantı kopyalandı! TikTok'ta paylaşabilirsiniz.");
+      else copy(shareUrl(), 'Bağlantı panoya kopyalandı!');
       menu.hidden = true;
     };
 

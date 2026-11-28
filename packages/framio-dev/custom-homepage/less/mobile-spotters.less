@@ -403,3 +403,19 @@
   .MobileViewer .MV-map, .MobileViewer .MV-map:visited { flex: none; padding: 8px 14px; border-radius: 999px; background: #26262b; color: #f2f2f4 !important; font-size: 12.5px; font-weight: 700; text-decoration: none !important; white-space: nowrap;
     i { margin-right: 6px; color: #e5322d; } }
 }
+
+// ── Görüntüleyici araçları: Arşiv'deki özgün işlevler (paylaşım ızgarası, indirme biçimi, HQ) – sade görünüm ──
+@media (max-width: 767px) {
+  .MobileViewer .MobileViewer-tools { gap: 6px; }
+  .MobileViewer .MobileViewer-hq { font-size: 11px !important; font-weight: 800; letter-spacing: .02em; }
+  .MobileViewer .MobileViewer-hq.is-active { background: #fff !important; color: #0c0c0e !important; }
+  .MobileViewer .MobileViewer-menu { width: min(300px, calc(100vw - 28px)); }
+  .MobileViewer .MV-shareHead { padding: 6px 12px 8px; font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: #8d8d96; font-weight: 700; }
+  .MobileViewer .MV-shareGrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; padding: 0 4px 8px; }
+  .MobileViewer .MV-shareGrid a, .MobileViewer .MV-shareGrid button { flex-direction: column; justify-content: center; gap: 6px; padding: 12px 4px; text-align: center; font-size: 11.5px; border-radius: 12px; background: #26262b; width: auto; }
+  .MobileViewer .MV-shareGrid i { width: auto; font-size: 20px; color: #f2f2f4; }
+  .MobileViewer .MV-shareCopy { display: flex; gap: 6px; padding: 4px; border-top: 1px solid rgba(255,255,255,.08);
+    input { flex: 1; min-width: 0; height: 36px; padding: 0 10px; border: 0; border-radius: 10px; background: #26262b; color: #d6d6dc; font-size: 12px; }
+    button { width: 40px !important; flex: none; justify-content: center; padding: 0 !important; background: #26262b !important; } }
+  .MobileViewer .MV-opt { flex-direction: column; align-items: flex-start !important; gap: 2px !important; b { font-size: 14px; } small { font-size: 11.5px; color: #8d8d96; } }
+}
