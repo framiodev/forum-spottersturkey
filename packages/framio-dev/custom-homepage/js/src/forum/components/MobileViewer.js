@@ -110,16 +110,48 @@ export default function installMobileViewer() {
       '<a class="MobileViewer-go" href="#">Konuya git</a></div>';
 
     const track = root.querySelector('.MobileViewer-track');
+    // Her gönderi tek sayfa: yatay kaydırma gönderiler arasında; çok fotoğraflı gönderide fotoğraflar
+    // kendi içinde alttaki küçük şeritten (ya da noktalardan) seçilir
+    const keyOf = (en) => en.url || '_';
+    const groups = [];
+    const groupIndexOf = [];
     entries.forEach((en, k) => {
+      const last = groups[groups.length - 1];
+      if (last && keyOf(entries[last.a]) === keyOf(en)) { last.b = k; } else { groups.push({ a: k, b: k, sel: 0 }); }
+      groupIndexOf[k] = groups.length - 1;
+    });
+    const startGroup = groupIndexOf[start] || 0;
+    groups[startGroup].sel = start - groups[startGroup].a;
+    const entryOf = (g) => groups[g].a + groups[g].sel;
+    const slideSrcOf = (en) => (en.hq ? originalSrc(en.src) : screenSrc(en.src));
+
+    groups.forEach((g, gi) => {
       const slide = document.createElement('div');
       slide.className = 'MobileViewer-slide';
       const big = document.createElement('img');
+      const en = entries[entryOf(gi)];
       big.alt = en.alt || '';
       big.decoding = 'async';
-      // Yakındaki fotoğraflar hemen, uzaktakiler kaydırıldıkça yüklenir
-      big.dataset.src = screenSrc(en.src);
-      if (Math.abs(k - start) <= 1) big.src = big.dataset.src;
+      // Yakındaki gönderiler hemen, uzaktakiler kaydırıldıkça yüklenir
+      big.dataset.src = slideSrcOf(en);
+      if (Math.abs(gi - startGroup) <= 1) big.src = big.dataset.src;
       slide.appendChild(big);
+      if (g.b > g.a) {
+        const strip = document.createElement('div');
+        strip.className = 'MobileViewer-thumbs';
+        for (let k = g.a; k <= g.b; k++) {
+          const t = document.createElement('button');
+          t.type = 'button';
+          t.dataset.n = String(k);
+          t.setAttribute('aria-label', 'Fotoğraf ' + (k - g.a + 1));
+          const ti = document.createElement('img');
+          ti.src = screenSrc(entries[k].src).replace(/w=1600/, 'w=160');
+          ti.alt = '';
+          t.appendChild(ti);
+          strip.appendChild(t);
+        }
+        slide.appendChild(strip);
+      }
       track.appendChild(slide);
     });
 
@@ -177,15 +209,7 @@ export default function installMobileViewer() {
         .catch(() => { exifCache[id] = null; });
     };
 
-    // Aynı gönderinin fotoğrafları bir grup: sayaç ve noktalar grup içinde
-    const groupOf = (n) => {
-      const url = entries[n].url;
-      let a = n;
-      let b = n;
-      while (url && a > 0 && entries[a - 1].url === url) a--;
-      while (url && b < entries.length - 1 && entries[b + 1].url === url) b++;
-      return [a, b];
-    };
+    const groupOf = (n) => [groups[groupIndexOf[n]].a, groups[groupIndexOf[n]].b];
 
     let current = -1;
     let currentUrl = null;
@@ -194,10 +218,14 @@ export default function installMobileViewer() {
       current = n;
       resetZoom();
       const en = entries[n];
-      [n - 1, n, n + 1].forEach((k) => {
+      const gi0 = groupIndexOf[n];
+      [gi0 - 1, gi0, gi0 + 1].forEach((k) => {
         const im = track.children[k] && track.children[k].firstChild;
         if (im && !im.getAttribute('src')) im.src = im.dataset.src;
       });
+      // Küçük şeritte açık fotoğraf vurgulanır
+      const strip = track.children[gi0] && track.children[gi0].querySelector('.MobileViewer-thumbs');
+      if (strip) [...strip.children].forEach((t) => t.classList.toggle('on', Number(t.dataset.n) === n));
 
       const [a, b] = groupOf(n);
       const size = b - a + 1;
@@ -220,12 +248,33 @@ export default function installMobileViewer() {
         go.href = en.url || '#';
       }
     };
-    track.addEventListener('scroll', () => setIndex(Math.round(track.scrollLeft / track.clientWidth)), { passive: true });
+    const selectEntry = (n) => {
+      const g = groupIndexOf[n];
+      groups[g].sel = n - groups[g].a;
+      const im = track.children[g] && track.children[g].firstChild;
+      if (im) { im.src = slideSrcOf(entries[n]); im.alt = entries[n].alt || ''; im.dataset.src = im.src; }
+      current = -1;
+      setIndex(n);
+    };
+    track.addEventListener('scroll', () => {
+      const g = Math.max(0, Math.min(groups.length - 1, Math.round(track.scrollLeft / track.clientWidth)));
+      setIndex(entryOf(g));
+    }, { passive: true });
+    track.addEventListener('click', (ev) => {
+      const t = ev.target.closest && ev.target.closest('.MobileViewer-thumbs button');
+      if (t) selectEntry(Number(t.dataset.n));
+    });
+    dots.addEventListener('click', (ev) => {
+      const i = ev.target.closest && ev.target.closest('i');
+      if (!i) return;
+      const [a0] = groupOf(current);
+      selectEntry(a0 + [...dots.children].indexOf(i));
+    });
 
 
     // Yakınlaştırma: iki parmakla / çift dokunma; yakınken tek parmakla kaydırma
     let zs = 1, zx = 0, zy = 0, pinch = null, pan = null, lastTap = 0;
-    const curImg = () => track.children[current] && track.children[current].firstChild;
+    const curImg = () => track.children[groupIndexOf[current]] && track.children[groupIndexOf[current]].firstChild;
     const applyZoom = () => {
       const im = curImg();
       if (!im) return;
@@ -424,7 +473,7 @@ export default function installMobileViewer() {
     history.pushState({ mobileViewer: true }, '');
     window.addEventListener('popstate', onPop);
 
-    track.scrollLeft = start * track.clientWidth;
+    track.scrollLeft = startGroup * track.clientWidth;
     setIndex(start);
   }
 }

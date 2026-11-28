@@ -426,3 +426,18 @@
   .MobileViewer .MobileViewer-track { overscroll-behavior-x: contain; }
   .MobileViewer .MobileViewer-slide { scroll-snap-stop: always; }
 }
+
+// Görüntüleyici: çok fotoğraflı gönderi tek sayfa; fotoğraflar alttaki küçük şeritten seçilir
+@media (max-width: 767px) {
+  .MobileViewer .MobileViewer-slide { flex-direction: column; }
+  .MobileViewer .MobileViewer-slide > img:first-child { flex: 1 1 auto; min-height: 0; width: 100%; object-fit: contain; }
+  .MobileViewer .MobileViewer-thumbs { flex: none; display: flex; gap: 6px; justify-content: center; padding: 8px 12px 4px; overflow-x: auto; scrollbar-width: none; max-width: 100%; box-sizing: border-box;
+    button { flex: none; width: 52px; height: 40px; padding: 0; border: 2px solid transparent; border-radius: 8px; overflow: hidden; background: #26262b; opacity: .55; transition: opacity .15s, border-color .15s;
+      img { width: 100%; height: 100%; object-fit: cover; display: block; } }
+    button.on { opacity: 1; border-color: #fff; } }
+  .MobileViewer.is-zoomed .MobileViewer-thumbs { opacity: 0; pointer-events: none; }
+  .MobileViewer .MobileViewer-dots i { cursor: pointer; }
+}
+@media (max-width: 767px) {
+  .MobileViewer .MobileViewer-slide:has(.MobileViewer-thumbs) > img:first-child { max-height: calc(100vh - 235px) !important; }
+}
