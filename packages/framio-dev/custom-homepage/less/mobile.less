@@ -1,972 +1,489 @@
-// Mobil iyileştirmeler — 1. aşama (yalnızca telefon kırılımında; masaüstüne dokunmaz)
+// ============================================================================
+// Ulaşım Arşiv — Kapsamlı Mobil Tasarım (Instagram / Flickr + Exo 2) [v1.0]
+// Yalnızca telefon kırılımında (@media (max-width: 767px)); masaüstüne dokunmaz.
+// ============================================================================
+
 @media (max-width: 767px) {
-  // Okunabilir yazı; iOS 16 px altındaki giriş alanlarında sayfayı yakınlaştırmasın
-  body { font-size: 15px; -webkit-text-size-adjust: 100%; }
-  input, select, textarea, .FormControl { font-size: 16px !important; }
-
-  // Sağ kenarda sabit sosyal medya düğmeleri liste sayılarının üstüne biniyordu: telefonda gizli
-  .sticky-icon, .sticky-icongh { display: none !important; }
-
-  // Mesaj başlığı: kullanıcı adı ve rozetler tek satıra sığmazsa alta iner, taşmaz
-  .Post-header > ul { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; }
-  .PostUser { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; max-width: 100%; }
-  .PostUser-name { margin: 0; min-width: 0; }
-  .PostUser-name .username { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 46vw; display: inline-block; vertical-align: middle; }
-  .PostUser-badges { display: flex; flex-wrap: wrap; gap: 4px; margin: 0; }
-  .PostUser-badges .RankBadge { font-size: 10px; padding: 2px 6px; line-height: 1.4; }
-  .PostUser-badges .RankBadge i { font-size: 9px; }
-
-  // Mesaj işlemleri sağa taşmasın
-  .Post-footer, .Post-actions { max-width: 100%; }
-  .Post-footer > ul, .Post-actions > ul { flex-wrap: wrap; }
-
-  // Boyutu bilinmeyen eski görseller (Flickr vb.) için yer önceden ayrılır: kaydırırken sayfa zıplamaz,
-  // doğrudan bir mesaja inişte (/d/x/N) konum kaymaz
-  .Post .Post-body img:not([height]):not(.emoji):not(.Avatar) { width: 100%; height: auto; aspect-ratio: 3 / 2; object-fit: cover; background: var(--control-bg); }
-
-  // Uzun kelimeler/adresler sayfayı yatayda kaydırmasın
-  .Post-body, .DiscussionListItem-title, .Hero-title { overflow-wrap: anywhere; }
-  html, body { overflow-x: hidden; }
-
-  // Alt sekme çubuğu (Instagram tarzı): içerik çubuğun altında kalmasın
-  body { padding-bottom: calc(56px + env(safe-area-inset-bottom, 0px)); }
-  .MobileTabBar {
-    position: fixed; left: 0; right: 0; bottom: 0; z-index: 260;
-    display: flex; justify-content: space-around; align-items: center;
-    height: calc(56px + env(safe-area-inset-bottom, 0px)); padding-bottom: env(safe-area-inset-bottom, 0px);
-    background: var(--body-bg); border-top: 1px solid var(--control-bg);
-  }
-  .MobileTabBar-tab {
-    position: relative; flex: 1; height: 56px; border: 0; background: none; padding: 0;
-    color: var(--muted-color); font-size: 21px; display: grid; place-items: center; cursor: pointer;
-    -webkit-tap-highlight-color: transparent;
-    &.active { color: var(--text-color); }
-    &:active .icon { transform: scale(.88); }
-  }
-  .MobileTabBar-upload .icon {
-    width: 42px; height: 32px; border-radius: 10px; display: grid; place-items: center;
-    background: var(--primary-color); color: #fff; font-size: 17px;
-  }
-  .MobileTabBar-badge {
-    position: absolute; top: 9px; left: 50%; margin-left: 5px; min-width: 17px; height: 17px; padding: 0 4px;
-    border-radius: 9px; background: var(--primary-color); color: #fff; font: 700 10px/17px sans-serif; text-align: center;
-  }
-  // Çubukta karşılığı olan yüzen "Yeni başlık" düğmesi ve sağ alttaki yukarı çık düğmeleri çubuğun üstüne çıkar
-  .App-backControl ~ .App-primaryControl, .IndexPage .App-primaryControl { display: none; }
-  // Üst başlık sade: solda logo, sağda tek "ara ve ayarlar" düğmesi (çekmeceyi açar).
-  // "Ana Sayfa ⇕" seçicisi kalkar; yerini kategori çipleri alır.
-  .App-titleControl, .IndexPage-nav .item-nav { display: none !important; }
-  .App-navigation .Navigation-drawer { position: fixed; left: auto; right: 6px; top: calc(env(safe-area-inset-top, 0px) + 4px); z-index: 2; }
-  .Navigation-drawer .icon::before { content: "\f002"; }
-
-  .MobileChips {
-    display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; padding: 10px 14px;
-    border-bottom: 1px solid var(--control-bg); background: var(--body-bg);
-    &::-webkit-scrollbar { display: none; }
-  }
-  .MobileChips-chip {
-    flex: none; padding: 7px 14px; border-radius: 999px; background: var(--control-bg); color: var(--text-color);
-    font-size: 13.5px; font-weight: 600; white-space: nowrap; text-decoration: none !important;
-    &.active { background: var(--text-color); color: var(--body-bg); }
+  // 1. TEMEL YAPI, TİPOGRAFİ VE YATAY TAŞMA (100% — ASLA 100vw DEĞİL, SAĞ BOŞLUK SIFIR)
+  html,
+  body {
+    overflow-x: clip !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    margin: 0 !important;
+    padding-left: 0 !important;
+    padding-right: 0 !important;
+    font-size: 15px;
+    -webkit-text-size-adjust: 100%;
+    padding-bottom: calc(50px + env(safe-area-inset-bottom, 0px));
   }
 
-  // Akış kapsayıcısı: telefonda kartlar MobileFeedCard ile çizilir (Flarum mesaj bileşeni kullanılmaz)
-  .CategoryFeed-Container { margin: 0; }
-
-  // Akış kartı (MobileFeedCard) — Instagram düzeni
-  .FeedCard { padding: 0 0 14px; border-bottom: 1px solid var(--control-bg); font-size: 14px; line-height: 1.4; }
-  .FeedCard-head { display: flex; align-items: center; gap: 6px; padding: 10px 14px; }
-  .FeedCard-user { display: flex; align-items: center; gap: 8px; color: var(--text-color) !important; text-decoration: none !important; min-width: 0;
-    .Avatar { width: 32px; height: 32px; font-size: 14px; line-height: 32px; flex: none; }
-    b { font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } }
-  .FeedCard-time { color: var(--muted-color); font-size: 13px; white-space: nowrap; }
-  .FeedCard-media { position: relative; background: var(--control-bg); }
-  .FeedCard-track { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; padding: 0 !important; margin: 0 !important;
-    &::-webkit-scrollbar { display: none; } }
-  .FeedCard-slide { flex: 0 0 100%; scroll-snap-align: center;
-    // Instagram gibi: fotoğraf kendi oranında, kırpılmaz; dikeyde en fazla 4:5
-    img { display: block; width: 100% !important; height: auto !important; max-height: 125vw; object-fit: cover; border-radius: 0 !important; margin: 0 !important; } }
-  .FeedCard-head { min-height: 56px; }
-  .FeedCard-act { font-size: 24px; }
-  .FeedCard-count { position: absolute; top: 10px; right: 10px; padding: 3px 9px; border-radius: 999px; background: rgba(0,0,0,.6); color: #fff; font-size: 12px; font-weight: 600; }
-  .FeedCard-actions { position: relative; display: flex; align-items: center; gap: 4px; padding: 6px 8px 0; }
-  .FeedCard-act { width: 40px; height: 40px; display: grid; place-items: center; border: 0; background: none; padding: 0;
-    color: var(--text-color) !important; font-size: 22px; text-decoration: none !important;
-    &.liked { color: #ed4956 !important; }
-    &:active i { transform: scale(.85); } }
-  .FeedCard-dots { position: absolute; left: 50%; transform: translateX(-50%); display: flex; gap: 4px;
-    i { width: 6px; height: 6px; border-radius: 50%; background: var(--control-bg); &.on { background: var(--primary-color); } } }
-  .FeedCard-likes { padding: 2px 14px 0; font-weight: 700; }
-  .FeedCard-text { padding: 2px 14px 0; display: grid; gap: 2px; p { margin: 0; } }
-  .FeedCard-title { font-weight: 700; color: var(--text-color) !important; }
-  .FeedCard-facts { color: var(--text-color); }
-  .FeedCard-more { color: var(--muted-color) !important; font-size: 13.5px; }
-
-  // Akış sayfasındaki "≡ Akış" sıralama kutusu çiplerle aynı işi görüyor
-  .IndexPage-toolbar:has(+ .CategoryFeed-Container), .IndexPage-results:has(.CategoryFeed-Container) .IndexPage-toolbar { display: none; }
-  .IndexPage:has(.CategoryFeed-Container) .Framio-PageHero { display: none; }
-
-  // Üye rozetleri telefonda yalnızca profilde görünür
-  .PostUser-badges, .DiscussionListItem .item-badges .Badge--rank, .RankBadge { display: none !important; }
-  .UserPage .RankBadge, .UserCard .RankBadge { display: inline-flex !important; }
-  .UserCard .PostUser-badges, .UserPage .PostUser-badges { display: flex !important; }
-
-  // Üst başlıktaki bildirim zili (arama düğmesinin solunda)
-  .MobileHeaderBell {
-    position: fixed; top: calc(env(safe-area-inset-top, 0px) + 4px); right: 50px; z-index: 1001;
-    // Arama düğmesiyle aynı kutu (40×46) ve simge boyu (20px): simgeler aynı hizada
-    width: 40px; height: 46px; padding: 0; display: grid; place-items: center; border: 0; background: none;
-    color: var(--header-control-color, var(--text-color)) !important; font-size: 20px; line-height: 1;
-    .icon { color: inherit; }
-    &.active { color: var(--primary-color); }
-    .MobileTabBar-badge { top: 2px; left: 22px; margin: 0; }
+  // Alt boşluk yalnızca body'de (alt çubuk kadar); html'de de olunca iki kat oluyordu
+  html {
+    padding-bottom: 0 !important;
   }
 
-  // Tam ekran fotoğraf görüntüleyici
-  html.MobileViewer-open, html.MobileViewer-open body { overflow: hidden; }
-  .MobileViewer {
-    position: fixed; inset: 0; z-index: 2000; background: #000; color: #fff; display: flex; flex-direction: column;
-    padding: env(safe-area-inset-top, 0px) 0 env(safe-area-inset-bottom, 0px);
-  }
-  .MobileViewer-top { display: flex; justify-content: space-between; align-items: center; padding: 8px 10px; font-size: 14px; }
-  .MobileViewer-close { width: 40px; height: 40px; border: 0; border-radius: 50%; background: rgba(255,255,255,.12); color: #fff; font-size: 18px; }
-  .MobileViewer-track {
-    flex: 1; display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none;
-    &::-webkit-scrollbar { display: none; }
-  }
-  .MobileViewer-slide {
-    flex: 0 0 100%; min-width: 0; height: 100%; scroll-snap-align: center; display: flex; align-items: center; justify-content: center; overflow: hidden;
-    img { width: auto !important; height: auto !important; max-width: 100vw !important; max-height: calc(100vh - 170px) !important; object-fit: contain; aspect-ratio: auto !important; background: none !important; }
-  }
-  .MobileViewer-dots { display: flex; gap: 6px; justify-content: center; padding: 8px; i { width: 6px; height: 6px; border-radius: 50%; background: #555; &.on { background: #fff; } } }
-  .MobileViewer-facts {
-    display: flex; flex-wrap: wrap; gap: 6px; list-style: none; margin: 0; padding: 10px 14px 14px;
-    li { padding: 4px 10px; border-radius: 8px; background: rgba(255,255,255,.12); font-size: 12.5px; font-weight: 600; }
+  #app,
+  .App,
+  .App-content,
+  #content,
+  #page-main,
+  .Page-container,
+  .Page-container.container,
+  .Page-content,
+  #main-content,
+  .container {
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+    box-sizing: border-box !important;
   }
 
-  // Kategoriler sayfası
-  .MobileCategories { padding: 8px 0 20px; }
-  .MobileCategories-title { font-size: 22px; margin: 6px 16px 12px; }
-  .MobileCategories-group { border-bottom: 1px solid var(--control-bg); padding: 4px 0; }
-  .MobileCategories-row {
-    display: flex; align-items: center; gap: 12px; padding: 10px 16px; color: var(--text-color); text-decoration: none !important;
-    &.is-child { padding-left: 60px; .MobileCategories-dot { width: 10px; height: 10px; } b { font-weight: 500; } }
+  // Ana sayfa ve galeride kenardan kenara (0px padding) Instagram/Flickr düzeni
+  body.Framio-HomePage-Active #main-content,
+  body.Framio-HomePage-Active .Page-container,
+  body.Framio-HomePage-Active .Page-content,
+  .IndexPage .Page-container.container,
+  .IndexPage .Page-content,
+  .IndexPage #main-content {
+    padding-left: 0 !important;
+    padding-right: 0 !important;
+    padding-top: 0 !important;
+    margin: 0 !important;
   }
-  .MobileCategories-dot { flex: none; width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; color: #fff; font-size: 14px; }
-  .MobileCategories-text { flex: 1; min-width: 0; b { display: block; font-size: 15px; } small { display: block; color: var(--muted-color); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } }
-  .MobileCategories-count { color: var(--muted-color); font-size: 12px; }
 
-  // İçerik oluşturma / yanıt ekranı: telefonda her zaman tam ekran, sade
-  .Composer.normal, .Composer.fullScreen {
-    position: fixed !important; inset: 0 !important; height: 100% !important; max-height: none !important;
-    width: 100% !important; margin: 0 !important; border-radius: 0 !important; z-index: var(--zindex-composer) !important;
+  // Hamburger çekmece açıkken çift logo çakışmasını önle
+  .App.drawerOpen .Framio-MobileLogo {
+    display: none !important;
   }
-  .Composer.normal .Composer-content, .Composer.fullScreen .Composer-content { height: 100%; display: flex; flex-direction: column; }
-  .composer-backdrop { display: none !important; }
-  // Etiket / anket seçicileri: kesik çizgili kutular yerine yuvarlak çipler, tek satır
-  .ComposerBody-header .item-tags, .ComposerBody-header .item-polls { display: inline-block; padding: 8px 0 4px 8px !important; border: 0 !important; }
-  .ComposerBody-header .item-tags .Button, .ComposerBody-header .item-polls .Button,
-  .DiscussionComposer-changeTags {
-    border: 0 !important; border-radius: 999px !important; background: var(--control-bg) !important;
-    padding: 7px 14px !important; font-size: 13px !important; font-weight: 600; color: var(--text-color) !important;
-  }
-  .ComposerBody-header .item-discussionTitle input, .ComposerBody-header h3 input { font-size: 18px !important; font-weight: 700; }
-  // Biçim araç çubuğu: kaydırma çubuğu gizli, dokunma alanları büyük, alt kenara sabit
-  .Composer .TextEditor-controls {
-    overflow-x: auto; scrollbar-width: none; flex-wrap: nowrap; gap: 2px;
-    border-top: 1px solid var(--control-bg); padding: 4px 6px calc(4px + env(safe-area-inset-bottom, 0px));
-    &::-webkit-scrollbar { display: none; }
-    .Button { min-width: 40px; min-height: 40px; font-size: 17px; }
-  }
-  // Gönder (kâğıt uçak) düğmesi vurgulu
-  .Composer .item-submit .Button, .Composer .Button--primary { border-radius: 999px; }
 
-  // Yapay zekâ asistanı düğmesi alt çubuğun üstünde dursun
-  .FramioAssistant-fab { bottom: calc(70px + env(safe-area-inset-bottom, 0px)) !important; }
+  // Galeri sayfasındaki 112px gri masaüstü Hero, üst bardaki çift + butonu, FAB ve alt masaüstü widget'lar mobilde gizli
+  .Framio-PageHero--gallery,
+  .App-primaryControl,
+  .FramioAssistant-fab,
+  .AfruxWidgets-Widget,
+  .AfruxWidgets-bottomSection {
+    display: none !important;
+  }
 
-  .scroll-to-top, .back-to-top, #back-to-top { bottom: calc(68px + env(safe-area-inset-bottom, 0px)) !important; }
+  // Konu içi (.DiscussionPage-nav): uzun ses kanalı butonu taşmasın (411px fix), kompakt olsun
+  .DiscussionPage-nav {
+    padding: 8px 12px !important;
+
+    > ul > li {
+      max-width: 100% !important;
+      width: 100% !important;
+      box-sizing: border-box !important;
+    }
+
+    .Button {
+      max-width: 100% !important;
+      width: 100% !important;
+      box-sizing: border-box !important;
+      overflow: hidden !important;
+      text-overflow: ellipsis !important;
+      white-space: nowrap !important;
+    }
+  }
+
+  // iOS 16px altı input zoom engeli
+  input,
+  select,
+  textarea,
+  .FormControl {
+    font-size: 16px !important;
+  }
+
+  // Uzun metin/URL taşmalarını engelle
+  .Post-body,
+  .DiscussionListItem-title,
+  .Hero-title {
+    overflow-wrap: anywhere;
+  }
+
+  // 2. MİNİMALİST ÜST ÇUBUK (var(--primary-color)) & ÇİFT LOGO ÇAKIŞMASI ÇÖZÜMÜ
+  .App-navigation,
+  .App-header {
+    width: 100% !important;
+    max-width: 100vw !important;
+  }
+
+  // Üst bar: Logo TAM ORTADA; geri okunun üstüne asla binmez
+  .Framio-MobileLogo {
+    position: fixed !important;
+    top: 0 !important;
+    left: 50% !important;
+    transform: translateX(-50%) !important;
+    z-index: 1001 !important;
+    height: var(--header-height-phone, 46px) !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    pointer-events: auto !important;
+
+    img {
+      max-height: 28px !important;
+      max-width: 120px !important;
+      width: auto !important;
+      display: block !important;
+    }
+  }
+
+  // Ana sayfada sağdaki gereksiz "Ana Sayfa ↕" seçicisini gizle (alt bar + kategori hapları var)
+  body.Framio-HomePage-Active .App-titleControl {
+    display: none !important;
+  }
+
+  // Konu ve alt sayfalarda geri oku + başlık varken logo çakışmasın
+  .App.drawerOpen .Framio-MobileLogo {
+    display: none !important;
+  }
+
+  // Kategori (/t/...) ve Galeri sayfalarındaki sola -15px taşmayı ve soluk kartları düzelt
+  .IndexPage-results,
+  .CategoryGallery,
+  .IndexPage .LayoutA-Grid,
+  .TagPage .LayoutA-Grid,
+  .CategoryGallery .LayoutA-Grid {
+    margin-left: 0 !important;
+    margin-right: 0 !important;
+    padding-left: 0 !important;
+    padding-right: 0 !important;
+    width: 100% !important;
+    max-width: 100% !important;
+
+    > * {
+      opacity: 1 !important;
+    }
+  }
+
+  // Soluk açılan menüler / modallar / Çekmece / Composer için z-index & opacity garantisi
+  // (Çekmece ve alt gezinme: Aşama 1 — less/mobile-v2.less)
+
+  // Konu sayfasında birincil Yanıtla butonu mobilde görünür olsun
+  .DiscussionPage-nav .item-controls .Button--primary {
+    display: inline-flex !important;
+    visibility: visible !important;
+  }
+
+  .Modal-backdrop {
+    z-index: 1040 !important;
+  }
+
+  .Modal {
+    z-index: 1050 !important;
+    opacity: 1 !important;
+  }
+
+  .Dropdown.open > .Dropdown-menu {
+    opacity: 1 !important;
+    background: var(--body-bg, #ffffff) !important;
+    color: var(--text-color, #0f172a) !important;
+    z-index: 1400 !important;
+  }
+
+  .App-composer,
+  .Composer {
+    z-index: 1600 !important;
+    opacity: 1 !important;
+    background: var(--body-bg, #ffffff) !important;
+  }
+
+  .App-composer::before,
+  .App-composer::after {
+    display: none !important;
+  }
+
+  // Sağ kenar sabit sosyal medya butonları mobilde gizli
+  .sticky-icon,
+  .sticky-icongh {
+    display: none !important;
+  }
+
+  // 3. ANA SAYFA — MASAÜSTÜ BLOKLARI MOBİLDE GİZLİ, BİREBİR INSTAGRAM / FLICKR AKIŞI AKTİF
+  .Framio-HeroSlider-Container,
+  .Framio-LatestTable-Wrapper,
+  .Framio-Carousel-Wrapper,
+  .UA-DesktopHomepageGallery {
+    display: none !important;
+  }
+
+  .CustomHomepage-BottomArea {
+    width: 100% !important;
+    max-width: 100vw !important;
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+
+  .UA-MobileFeed {
+    display: block !important;
+    width: 100%;
+  }
+
+  // (Ana sayfa kartları, hero ve kategori kartları: less/mobile-home.less — Aşama 2)
+
+  .LayoutA-Grid {
+    display: grid !important;
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    gap: 2px !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    padding: 0 !important;
+    margin: 0 !important;
+
+    > * {
+      width: 100% !important;
+      min-width: 0 !important;
+      aspect-ratio: 1 / 1 !important;
+      border-radius: 0 !important;
+      margin: 0 !important;
+    }
+
+    img {
+      width: 100% !important;
+      height: 100% !important;
+      object-fit: cover !important;
+    }
+  }
+
+  // 4. KONU LİSTESİ (/all) — SIKIŞAN SIDEBAR VE TAŞAN ETİKETLER
+  .IndexPage-nav.sideNav {
+    width: 100% !important;
+    max-width: 100% !important;
+    overflow: visible !important;
+  }
+
+  .DiscussionListItem-info {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 6px;
+  }
+
+  .DiscussionListItem-info .item-tags {
+    position: static !important;
+    max-width: 100% !important;
+    overflow: hidden;
+  }
+
+  // 5. KONU İÇİ (/d/...) & SPOTTERCARD — EDGE-TO-EDGE INSTAGRAM/FLICKR AKIŞI
+  .DiscussionPage-stream {
+    width: 100% !important;
+    max-width: 100% !important;
+    padding: 0 !important;
+  }
+
+  .Post {
+    padding-left: 12px !important;
+    padding-right: 12px !important;
+  }
+
+  // Mesaj başlığı: kullanıcı adı ve rozetler taşmaz
+  .Post-header > ul {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 2px 8px;
+  }
+
+  .PostUser {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 6px;
+    max-width: 100%;
+  }
+
+  .PostUser-name {
+    margin: 0;
+    min-width: 0;
+  }
+
+  .PostUser-name .username {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    max-width: 48vw;
+    display: inline-block;
+    vertical-align: middle;
+  }
+
+  .PostUser-badges {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin: 0;
+  }
+
+  .PostUser-badges .RankBadge {
+    font-size: 10px;
+    padding: 2px 6px;
+    line-height: 1.4;
+  }
+
+  // SpotterCard — Kenardan kenara (Edge-to-Edge) 4:3 fotoğraf odaklı sunum
+  .SpotterCard,
+  .framio-image-container,
+  .ulasimarsiv-image-container {
+    width: calc(100% + 24px) !important;
+    max-width: 100vw !important;
+    margin-left: -12px !important;
+    margin-right: -12px !important;
+    border-radius: 0 !important;
+    border-left: none !important;
+    border-right: none !important;
+  }
+
+  .Post-body img:not([height]):not(.emoji):not(.Avatar) {
+    width: 100%;
+    height: auto;
+    aspect-ratio: 4 / 3;
+    object-fit: cover;
+    background: var(--control-bg);
+  }
+
+  .Post-footer,
+  .Post-actions {
+    max-width: 100%;
+    overflow: visible !important;
+  }
+
+  .Post-footer > ul,
+  .Post-actions > ul {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 6px;
+  }
+
+  // 6. 3 NOKTA MENÜSÜ (13 ÖĞE) & KONU YÖNETİMİ (12 ÖĞE) — INSTAGRAM BOTTOM SHEET
+  .Post-controls.open > .Dropdown-menu,
+  .DiscussionPage-nav .Dropdown.open > .Dropdown-menu,
+  .SessionDropdown.open > .Dropdown-menu {
+    position: fixed !important;
+    left: 0 !important;
+    right: 0 !important;
+    bottom: 0 !important;
+    top: auto !important;
+    width: 100% !important;
+    max-width: 100vw !important;
+    max-height: 82dvh !important;
+    overflow-y: auto !important;
+    border-radius: 16px 16px 0 0 !important;
+    padding: 8px 0 calc(12px + env(safe-area-inset-bottom, 0px)) !important;
+    margin: 0 !important;
+    z-index: 1400 !important;
+    box-shadow: 0 -8px 30px rgba(0, 0, 0, 0.28) !important;
+    transform: none !important;
+
+    > li > button,
+    > li > a {
+      padding: 12px 20px !important;
+      font-size: 14px !important;
+      font-weight: 600 !important;
+      min-height: 44px;
+      display: flex !important;
+      align-items: center;
+      gap: 10px;
+    }
+
+    > li > button .icon,
+    > li > a .icon {
+      position: static !important;
+      margin: 0 !important;
+      width: 18px !important;
+      text-align: center;
+      flex-shrink: 0;
+    }
+  }
+
+  // 7. MODALLAR & COMPOSER — 100dvh, KAPATMA BUTONU GÖRÜNÜR, TOOLBAR TAŞMAZ
+  .Modal-dialog {
+    margin: 0 !important;
+    max-width: 100vw !important;
+    width: 100% !important;
+  }
+
+  .Modal-content {
+    border-radius: 16px 16px 0 0 !important;
+    max-height: 92dvh !important;
+    overflow-y: auto !important;
+    overflow-x: hidden !important;
+  }
+
+  .App-composer,
+  .Composer {
+    max-height: 100dvh !important;
+    z-index: 1500 !important;
+    opacity: 1 !important;
+  }
+
+  .Composer-controls .item-close,
+  .Composer-controls .item-fullScreen {
+    display: inline-flex !important;
+    visibility: visible !important;
+  }
+
+  .TextEditor-toolbar {
+    width: 100% !important;
+    max-width: 100% !important;
+    flex-wrap: wrap !important;
+    overflow-x: hidden !important;
+  }
+
+  // Flamoji sabit 330px taşma düzeltmesi
+  .Flamoji-popup,
+  .EmojiPicker {
+    width: 100vw !important;
+    max-width: 100vw !important;
+    left: 0 !important;
+    right: 0 !important;
+  }
+
+  // 8. DİĞER AKTİF EKLENTİLERİN MOBİL TAŞMA & ÇAKIŞMA DÜZELTMELERİ
+  // Direct Messenger: Mobilde yüzen dock gizli (alt bardan açılır), sabit genişlikler %100
+  .MessengerDock,
+  .VoiceRoomsWidget {
+    display: none !important;
+  }
+
+  .DirectMessenger-page,
+  .DirectMessenger-sidebar {
+    width: 100% !important;
+    max-width: 100vw !important;
+  }
+
+  // Framio Assistant FAB: Alt gezinme çubuğunun üstünde temiz konum
+  .FramioAssistant-fab {
+    bottom: calc(68px + env(safe-area-inset-bottom, 0px)) !important;
+    right: 12px !important;
+    width: 44px !important;
+    height: 44px !important;
+    z-index: 250 !important;
+  }
+
+  // Moderation Warnings: hardcoded min-width: 400px taşma düzeltmesi
+  .WarningListItem,
+  .WarningModal,
+  .WarningsModal {
+    min-width: 0 !important;
+    width: 100% !important;
+  }
+
+  // Blog & Hub tek sütun
+  .BlogOverview,
+  .BlogItem-sidebar,
+  .BlogItem-content {
+    width: 100% !important;
+    max-width: 100% !important;
+  }
+
+  // 9. MOBİL ALT GEZİNME ÇUBUĞU — Aşama 1: less/mobile-v2.less
 }
 
-// Masaüstünde alt çubuk yok
+// Masaüstünde alt gezinme çubuğu ve mobil akış tamamen gizli
 @media (min-width: 768px) {
-  .MobileTabBar-mount, .MobileChips-mount { display: none; }
-  .MobileCategories { max-width: 720px; margin: 0 auto; }
-}
-
-// Akış kartındaki EXIF kartı: fotoğrafın hemen altında, kenarlara oturur
-@media (max-width: 767px) {
-  // EXIF ve künye kartları masaüstü tasarımıyla aynı kalır (kimlik); yalnızca kenar boşluğu verilir
-  .FeedCard-exif, .FeedCard-kunye { padding: 10px 12px 0; }
-}
-
-// Paylaşım menüsü (alttan açılan sayfa)
-.FeedSheet-backdrop { position: fixed; inset: 0; z-index: 1035; background: rgba(0,0,0,.45); display: flex; align-items: flex-end; }
-.FeedSheet-panel {
-  width: 100%; background: var(--body-bg); border-radius: 16px 16px 0 0; padding: 8px 8px calc(12px + env(safe-area-inset-bottom, 0px));
-  display: flex; flex-direction: column;
-  .Button, > a { display: flex; align-items: center; gap: 12px; width: 100%; padding: 14px 12px !important; border: 0; border-radius: 10px;
-    background: none !important; color: var(--text-color) !important; font-size: 15px; text-align: left; justify-content: flex-start; }
-  .Button:active { background: var(--control-bg) !important; }
-  .icon { width: 22px; text-align: center; font-size: 18px; }
-}
-.FeedSheet-grip { width: 38px; height: 4px; border-radius: 2px; background: var(--control-bg); margin: 2px auto 8px; }
-
-// ═══ Maket uygulaması: Akış (onaylı mobil maket, 2026-10-27) ═══
-@media (max-width: 767px) {
-  .CategoryFeed-Container { --fc-line: rgba(127,127,127,.18); --fc-muted: var(--muted-color); --fc-like: #ff3b5c; }
-
-  // Çizgi simgeler: 24 px, 1.8 kalınlık; dolu = etkin
-  .FeedIcon { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; display: block; }
-
-  // Kategori halkaları
-  .MobileRings { display: flex; gap: 14px; padding: 6px 14px 14px; overflow-x: auto; scrollbar-width: none; border-bottom: 1px solid var(--fc-line); &::-webkit-scrollbar { display: none; } }
-  .MobileRings-item { flex: none; width: 64px; text-align: center; text-decoration: none !important; color: var(--text-color) !important; }
-  .MobileRings-ring { display: block; width: 64px; height: 64px; border-radius: 50%; padding: 2.5px; background: var(--fc-line);
-    &.fresh { background: conic-gradient(from 200deg, var(--primary-color), #f0a24a, var(--primary-color)); } }
-  .MobileRings-img { display: grid; place-items: center; width: 100%; height: 100%; border-radius: 50%; border: 2.5px solid var(--body-bg);
-    background-size: cover; background-position: center; color: #fff; font-size: 20px; }
-  .MobileRings-name { display: block; margin-top: 5px; font-size: 11.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-
-  // Kart başlığı: avatar · ad + konum · ⋯
-  .FeedCard { border-bottom: 0; padding-bottom: 18px; }
-  .FeedCard-head { display: flex; align-items: center; gap: 10px; padding: 12px 14px; min-height: 58px; }
-  .FeedCard-av .Avatar { --size: 34px; width: 34px; height: 34px; font-size: 14px; line-height: 34px; box-shadow: 0 0 0 1px var(--fc-line); }
-  .FeedCard-who { flex: 1; min-width: 0; line-height: 1.2;
-    a { color: var(--text-color) !important; text-decoration: none !important; }
-    b { font-size: 14px; font-weight: 700; }
-    span { display: block; font-size: 12px; color: var(--fc-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } }
-  .FeedCard-menu { border: 0; background: none; color: var(--text-color); padding: 6px; .FeedIcon { width: 22px; height: 22px; } }
-
-  // Etkileşim satırı
-  .FeedCard-actions { gap: 10px; padding: 10px 10px 2px; }
-  .FeedCard-act { width: 36px; height: 36px; font-size: 0;
-    &.liked { color: var(--fc-like) !important; .FeedIcon { fill: var(--fc-like); stroke: var(--fc-like); } } }
-  @media (prefers-reduced-motion: no-preference) { .FeedCard-act.liked .FeedIcon { animation: fcpop .45s ease-out; } }
-  @keyframes fcpop { 40% { transform: scale(1.25); } }
-  .FeedCard-likes { padding: 2px 14px 0; font-size: 13.5px; font-weight: 400; b { font-weight: 800; } }
-
-  // Metin: başlık 15/800, künye masaüstü listesi, zaman küçük büyük harf
-  .FeedCard-text { padding: 4px 14px 0; gap: 3px; }
-  .FeedCard-title { font-size: 15px; font-weight: 800; letter-spacing: -.01em; text-decoration: none !important; }
-  .FeedCard-kunye { padding: 2px 14px 0 !important; }
-  .FeedCard-more { font-size: 13.5px; text-decoration: none !important; }
-  .FeedCard-when { font-size: 10.5px; letter-spacing: .06em; text-transform: uppercase; color: var(--fc-muted); }
-
-  // Yükleme iskeleti
-  .FeedSkeleton { padding-bottom: 18px; }
-  .FeedSkeleton-head { display: flex; align-items: center; gap: 10px; padding: 12px 14px;
-    i { width: 34px; height: 34px; border-radius: 50%; background: var(--control-bg); }
-    span { width: 120px; height: 12px; border-radius: 6px; background: var(--control-bg); } }
-  .FeedSkeleton-photo { aspect-ratio: 3 / 2; background: var(--control-bg); }
-  .FeedSkeleton-line { display: block; height: 11px; width: 70%; margin: 12px 14px 0; border-radius: 6px; background: var(--control-bg); &.short { width: 40%; margin-top: 8px; } }
-  @media (prefers-reduced-motion: no-preference) { .FeedSkeleton > * { animation: fcshim 1.3s ease-in-out infinite; } }
-  @keyframes fcshim { 50% { opacity: .55; } }
-}
-
-@media (max-width: 767px) {
-  // Ana sekmelerde logo (sol üst), geri oku gizli
-  .MobileHeaderLogo { position: fixed; top: calc(env(safe-area-inset-top, 0px) + 8px); left: 14px; z-index: 1001; display: block; height: 30px;
-    img { height: 30px; width: auto; display: block; } }
-  html.MobileRoot .Navigation-back { visibility: hidden; }
-  // EXIF kartı fotoğrafa yapışık (masaüstündeki gibi), kenardan kenara
-  .FeedCard-exif { padding: 0 !important; margin: 0 !important; }
-  .FeedCard-exif .framio-image-container, .FeedCard-exif .SpotterCard, .FeedCard-exif .spotter-exif-placeholder { margin: 0 !important; padding: 0 !important; max-width: none !important; }
-}
-
-// ═══ Maket uygulaması: Mesaj ve yorumlar (Threads düzeni) ═══
-@media (max-width: 767px) {
-  .DiscussionPage { --th-line: rgba(127,127,127,.22); --th-av: 34px; --th-gap: 12px; --th-pad: 14px; }
-
-  // Başlık: renkli büyük kutu yerine sade, sola yaslı başlık + küçük kategori satırı
-  .DiscussionPage .DiscussionHero { background: none !important; color: var(--text-color) !important; padding: 10px var(--th-pad) 12px !important; text-align: left;
-    border-bottom: 1px solid var(--th-line);
-    .container { padding: 0 !important; }
-    ul { display: flex; flex-direction: column-reverse; align-items: flex-start; gap: 4px; margin: 0; padding: 0; }
-    .DiscussionHero-title { font-size: 19px !important; font-weight: 800 !important; letter-spacing: -.01em; color: var(--text-color) !important; margin: 0; text-align: left; }
-    .TagsLabel, .item-tags { font-size: 12px; }
-    .TagLabel { background: none !important; color: var(--muted-color) !important; padding: 0 !important; border: 0 !important; font-weight: 600; }
-    .TagLabel + .TagLabel::before { content: "·"; margin: 0 5px; }
-    .TagLabel-text .icon { display: none; }
-  }
-  // Kenar gezinmesi (Paylaş, kaydırıcı) telefonda yok: paylaşım kartlardaki simgelerde
-  .DiscussionPage-nav, .PostStreamScrubber { display: none !important; }
-
-  // Mesaj: avatar sütunu + dikey bağ çizgisi + içerik sütunu
-  .DiscussionPage .PostStream-item { border: 0 !important; margin: 0 !important; padding: 0 !important; }
-  .DiscussionPage .CommentPost { padding: 14px var(--th-pad) 4px !important; margin: 0 !important; background: none !important; border: 0 !important; box-shadow: none !important; }
-  .DiscussionPage .CommentPost .Post-container { display: grid; grid-template-columns: var(--th-av) minmax(0, 1fr); gap: 0 var(--th-gap); }
-  .DiscussionPage .CommentPost .Post-side { position: relative; display: flex; flex-direction: column; align-items: center; margin: 0 !important; float: none !important; width: auto !important;
-    &::after { content: ""; flex: 1; width: 2px; margin-top: 8px; border-radius: 2px; background: var(--th-line); } }
-  .DiscussionPage .PostStream-item:last-of-type .CommentPost .Post-side::after { display: none; }
-  .DiscussionPage .CommentPost .Post-avatar, .DiscussionPage .CommentPost .Post-side .Avatar { --size: var(--th-av); width: var(--th-av) !important; height: var(--th-av) !important; font-size: 14px; line-height: var(--th-av); position: static !important; }
-  .DiscussionPage .CommentPost .Post-main { margin: 0 !important; padding: 0 !important; min-width: 0; }
-  // Telefonda Flarum avatarı başlığa taşır: yan sütundaki avatar gösterilir, başlıktaki gizlenir
-  .DiscussionPage .CommentPost .Post-side .Post-avatar { display: block !important; border-radius: 50%; }
-  .DiscussionPage .CommentPost .Post-header .PostUser-name .Avatar { display: none !important; }
-  // Sayfa kabının 15 px yan boşluğu kaldırılır: fotoğraflar tam kenara ulaşır
-  .DiscussionPage .Page-container { padding-left: 0 !important; padding-right: 0 !important; }
-  .DiscussionPage .PostComments-Button .Button-label { display: none; }
-  .DiscussionPage .CommentPost .Post-header { margin: 0 0 2px !important; padding: 0 !important;
-    ul { display: flex; align-items: baseline; gap: 6px; flex-wrap: nowrap; }
-    .PostUser-name, .username { font-size: 14px; font-weight: 700; }
-    .item-meta, .item-meta a, time { font-size: 12.5px; color: var(--muted-color) !important; }
-    .UserOnline, .PostUser .Avatar { display: none; } }
-  .DiscussionPage .CommentPost .Post-body { font-size: 14.5px; line-height: 1.5; padding: 0 !important; }
-
-  // Fotoğraflar ve EXIF kartı kenardan kenara (içerik sütununun dışına taşar), masaüstü kimliği korunur
-  .DiscussionPage .CommentPost .Post-body .framio-image-container,
-  .DiscussionPage .CommentPost .Post-body .SpotterCarousel-Dots-Container,
-  .DiscussionPage .CommentPost .Post-body .spotter-old-image {
-    margin-left: calc(-1 * (var(--th-av) + var(--th-gap) + var(--th-pad))) !important;
-    margin-right: calc(-1 * var(--th-pad)) !important; width: auto !important; max-width: none !important; border-radius: 0 !important;
-  }
-  .DiscussionPage .CommentPost .Post-body .framio-image-container { margin-top: 8px !important; margin-bottom: 10px !important; }
-  // Künye: masaüstü listesi aynen
-  .DiscussionPage .CommentPost .Post-body > ul, .DiscussionPage .CommentPost .Post-body .framio-kunye-card { margin: 4px 0 6px; }
-
-  // İşlemler: yalnızca simge, sessiz renk; Yanıtla metin olarak kalır
-  .DiscussionPage .CommentPost .Post-actions { position: static !important; opacity: 1 !important; margin: 2px 0 10px -8px !important; padding: 0 !important; float: none !important;
-    ul { display: flex; gap: 2px; justify-content: flex-start; }
-    .Button { color: var(--muted-color) !important; font-size: 17px; padding: 6px 8px !important; min-height: 0; background: none !important; }
-    .Button.hasIcon .Button-label { display: none; }
-    .item-reply .Button { font-size: 13px; font-weight: 700; } }
-  .DiscussionPage .CommentPost .Post-footer { margin: 0 !important; padding: 0 !important; font-size: 12.5px; }
-
-  // Zaman ayırıcıları ("10 GÜN SONRA") sade
-  .DiscussionPage .PostStream-timeGap { margin: 6px 0 !important; padding: 0 var(--th-pad) !important; font-size: 10.5px; letter-spacing: .08em; border: 0 !important; }
-
-  // Sabit yanıt kutusu (alt çubuğun yerine)
-  .MobileReplyBar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 260; display: flex; align-items: center; gap: 8px;
-    padding: 8px 10px calc(8px + env(safe-area-inset-bottom, 0px)); background: var(--body-bg); border-top: 1px solid rgba(127,127,127,.2); }
-  .MobileReplyBar-back { flex: none; width: 36px; height: 40px; border: 0; background: none; color: var(--text-color); font-size: 18px; }
-  .MobileReplyBar-input { flex: 1; min-width: 0; height: 40px; border: 0; border-radius: 999px; background: var(--control-bg); color: var(--muted-color);
-    text-align: left; padding: 0 16px; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .MobileReplyBar-send { flex: none; border: 0; background: none; color: var(--primary-color); font-weight: 800; font-size: 14px; padding: 0 6px; }
-}
-
-// ═══ Maket uygulaması: Mesaj sayfası A (Akış kartı + Instagram yorumları) ═══
-@media (max-width: 767px) {
-  .FeedCard, .FeedComment { --fc-line: rgba(127,127,127,.18); --fc-muted: var(--muted-color); --fc-like: #ff3b5c; }
-  .DiscussionPage .MobilePost--photo { border-top: 1px solid rgba(127,127,127,.18); }
-  .DiscussionPage .PostStream-item:first-child .MobilePost--photo { border-top: 0; }
-  .DiscussionPage .MobilePost--photo .FeedCard { padding-bottom: 8px; }
-
-  .FeedComment { display: grid; grid-template-columns: 30px minmax(0, 1fr) 22px; gap: 10px; padding: 8px 14px; font-size: 14px; line-height: 1.4; }
-  .FeedComment-av .Avatar { --size: 30px; width: 30px; height: 30px; font-size: 13px; line-height: 30px; }
-  .FeedComment-name { font-weight: 700; color: var(--text-color) !important; margin-right: 5px; text-decoration: none !important; float: left; }
-  .FeedComment-text { > p:first-child { display: inline; } p { margin: 0 0 4px; } img { max-width: 100%; } blockquote { margin: 4px 0; padding: 4px 10px; border-left: 2px solid var(--fc-line); color: var(--fc-muted); } }
-  .FeedComment-meta { clear: both; margin-top: 3px; font-size: 12px; color: var(--fc-muted);
-    button { border: 0; background: none; padding: 0 0 0 10px; color: var(--fc-muted); font-weight: 700; font-size: 12px; } }
-  .FeedComment-like { border: 0; background: none; padding: 4px 0 0; color: var(--fc-muted);
-    svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2; }
-    &.liked { color: var(--fc-like); svg { fill: var(--fc-like); } } }
-}
-
-@media (max-width: 767px) {
-  // Yorum metnindeki başlık biçimleri yorum boyutunda (açılış mesajları büyük başlıkla yazılmış olabiliyor)
-  .FeedComment-text { h1, h2, h3, h4, h5, h6 { font-size: 14px !important; font-weight: 400 !important; line-height: 1.4; margin: 0 0 4px !important; display: inline; } }
-  // Çoklu fotoğraf noktaları simgelerin üstüne binmesin: fotoğrafın alt ortasında
-  .FeedCard-media .FeedCard-dots, .FeedCard-dots { position: static; transform: none; margin-left: auto; padding-right: 6px; }
-}
-
-// ═══ Maket uygulaması: Kategori sayfası (2b) ═══
-@media (max-width: 767px) {
-  .MobileTagHeader { padding: 8px 0 0; border-bottom: 1px solid rgba(127,127,127,.18); }
-  .MobileTagHeader-parent { display: inline-flex; align-items: center; gap: 6px; margin: 0 16px 6px; font-size: 12.5px; font-weight: 700; color: var(--muted-color) !important; text-decoration: none !important; }
-  .MobileTagHeader-top { display: flex; gap: 14px; align-items: center; padding: 4px 16px 14px; }
-  .MobileTagHeader-cover { flex: none; width: 76px; height: 76px; border-radius: 20px; display: grid; place-items: center; color: #fff; font-size: 26px;
-    background-size: cover; background-position: center; box-shadow: 0 0 0 1px rgba(127,127,127,.2); }
-  .MobileTagHeader-text { min-width: 0;
-    h1 { margin: 0; font-size: 19px; font-weight: 900; letter-spacing: -.01em; line-height: 1.2; text-wrap: balance; }
-    p { margin: 3px 0 4px; font-size: 12.5px; line-height: 1.35; color: var(--muted-color);
-      display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; } }
-  .MobileTagHeader-nums { font-size: 12px; color: var(--muted-color); b { color: var(--text-color); } }
-  .MobileTagHeader-rings { border-bottom: 0; padding-top: 0; }
-  .MobileTagHeader-seg { display: flex; margin: 0 14px 12px; padding: 3px; border-radius: 12px; background: var(--control-bg);
-    button { flex: 1; display: flex; gap: 7px; align-items: center; justify-content: center; padding: 9px 0; border: 0; border-radius: 9px;
-      background: none; color: var(--muted-color); font-size: 13.5px; font-weight: 700; }
-    button.on { background: var(--text-color); color: var(--body-bg); } }
-
-  // Masaüstü parçaları telefonda yok: sıralama çubuğu, yan sütun ve araçlar
-  html.MobileTagPage {
-    .IndexPage-toolbar, .IndexPage .sideNav, .IndexPage .Page-sidebar, .IndexPage-nav { display: none !important; }
-    .IndexPage .Page-container, .IndexPage .container { padding-left: 0 !important; padding-right: 0 !important; }
-    .IndexPage .Page-main, .IndexPage-results { margin: 0 !important; padding: 0 !important; width: 100% !important; }
-  }
-
-  // Fotoğraflar: 3 sütunlu boşluksuz ızgara, başlık küçük ve fotoğrafın altında gölgeli
-  html.MobileTagPage .LayoutA-Grid { display: grid !important; grid-template-columns: repeat(3, 1fr) !important; gap: 2px !important; padding: 0 !important; margin: 0 !important; }
-  html.MobileTagPage .LayoutA-Card { position: relative; aspect-ratio: 1 !important; height: auto !important; margin: 0 !important; border-radius: 0 !important; overflow: hidden; box-shadow: none !important;
-    img { width: 100% !important; height: 100% !important; object-fit: cover; border-radius: 0 !important; }
-    .LayoutA-Overlay { position: absolute; left: 0; right: 0; bottom: 0; padding: 14px 5px 4px !important; background: linear-gradient(transparent, rgba(0,0,0,.65)) !important; }
-    .Title { font-size: 10.5px !important; font-weight: 700; line-height: 1.2; color: #fff; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; } }
-
-  // Tartışmalar: sade satırlar, kategori etiketleri ve sayaç kutuları gizli
-  html.MobileTagPage .DiscussionListItem { padding: 0 !important; border-bottom: 1px solid rgba(127,127,127,.18); border-radius: 0 !important; margin: 0 !important; }
-  html.MobileTagPage .DiscussionListItem-content { padding: 12px 14px !important; }
-  html.MobileTagPage .DiscussionListItem-title { font-size: 15px !important; font-weight: 800 !important; margin-bottom: 3px; }
-  html.MobileTagPage .DiscussionListItem .item-tags, html.MobileTagPage .DiscussionListItem-count .icon { display: none; }
-  html.MobileTagPage .DiscussionListItem-info { font-size: 12px; color: var(--muted-color); }
-}
-
-@media (max-width: 767px) {
-  // Galeri kapsayıcılarının negatif kenar boşluğu ızgarayı 15 px sola kaydırıyordu: tam 0–100% genişlik
-  html.MobileTagPage .DiscussionList, html.MobileTagPage .DiscussionList-GalleryView, html.MobileTagPage .CustomHomepage-BottomArea {
-    margin-left: 0 !important; margin-right: 0 !important; padding-left: 0 !important; padding-right: 0 !important; width: 100% !important; max-width: none !important; }
-
-  // Tartışma satırı: solda 56 px yuvarlatılmış küçük fotoğraf
-  html.MobileTagPage .DiscussionListItem[style*="--fc-thumb"] .DiscussionListItem-content { position: relative; padding-left: calc(14px + 56px + 12px) !important; min-height: 80px; }
-  html.MobileTagPage .DiscussionListItem[style*="--fc-thumb"] .DiscussionListItem-content::before {
-    content: ""; position: absolute; left: 14px; top: 12px; width: 56px; height: 56px; border-radius: 10px;
-    background: var(--control-bg) var(--fc-thumb) center / cover no-repeat; }
-  html.MobileTagPage .DiscussionListItem[style*="--fc-thumb"] .DiscussionListItem-author { display: none; }
-}
-
-@media (max-width: 767px) {
-  // Sekme içerikleri: Fotoğraflar = yalnızca ızgara, Tartışmalar = yalnızca liste
-  html.MobileTagPage--list .DiscussionList-GalleryView { display: none !important; }
-  html.MobileTagPage--photos .Framio-DiscussionList-WithGallery > .DiscussionList:not(.DiscussionList-GalleryView),
-  html.MobileTagPage--photos .DiscussionList-discussions { display: none !important; }
-  // Halka görseli tekrar etmesin
-  .MobileRings-img { background-repeat: no-repeat !important; }
-}
-
-// ═══ Maket uygulaması: Keşfet (Flickr düzeni) ═══
-@media (max-width: 767px) {
-  // Ana sekmelerde kendi logomuz var: Flarum'un başlık logosu ikinci kez görünmesin
-  // Menü eklentisi kendi telefon logosunu (Framio-MobileLogo) koyduğu sayfalarda bizim logomuz çift olmasın
-  body:has(.Framio-MobileLogo) .MobileHeaderLogo { display: none !important; }
-
-  .ExplorePage {
-    .Explore-Hero, .IndexPage-nav { display: none !important; }
-    > .container, .container, .sideNavContainer, .IndexPage-results { padding-left: 0 !important; padding-right: 0 !important; margin: 0 !important; width: 100% !important; max-width: none !important; }
-
-    // Günün fotoğrafı: kenardan kenara, köşesiz
-    .Explore-Potd { margin: 0 0 6px !important; border-radius: 0 !important; }
-    .Explore-Potd-Media { display: block; width: 100% !important; border-radius: 0 !important; height: 62vw !important; min-height: 220px; }
-    .Explore-Potd-Media img { border-radius: 0 !important; width: 100%; height: 100%; object-fit: cover; }
-    .Explore-Potd-Info { padding: 14px !important; }
-    .Explore-Potd-Info h2 { font-size: 17px !important; font-weight: 800; line-height: 1.25; }
-
-    // Bölüm başlıkları ve çipler
-    .Explore-Section { margin: 0 0 6px !important; }
-    .Explore-Head { padding: 14px 14px 10px !important; margin: 0 !important;
-      h3 { font-size: 15px !important; font-weight: 800 !important; margin: 0 0 8px !important; .icon { display: none; } } }
-    .Explore-Tabs, .Explore-Filters { display: flex !important; flex-wrap: nowrap !important; gap: 8px !important; overflow-x: auto; scrollbar-width: none; &::-webkit-scrollbar { display: none; } }
-    .Explore-Tab { flex: none; padding: 6px 13px !important; border-radius: 999px !important; border: 1px solid rgba(127,127,127,.25) !important; background: none !important;
-      font-size: 12.5px !important; font-weight: 600; color: var(--muted-color) !important;
-      &.is-active { background: var(--text-color) !important; color: var(--body-bg) !important; border-color: var(--text-color) !important; } }
-    .Explore-Filter { flex: none; width: auto !important; min-width: 0; height: 32px !important; padding: 0 28px 0 12px !important; border-radius: 999px !important; font-size: 12.5px !important; }
-
-    // Izgara: 2 px aralık, köşesiz, başlıklar gizli (Flickr gibi yalnızca fotoğraf)
-    .Explore-Grid { gap: 2px !important; padding: 0 !important; margin: 0 !important; }
-    .Explore-Masonry { gap: 2px !important; padding: 0 !important; margin: 0 !important; }
-    .Explore-MasonryCol { gap: 2px !important; display: flex; flex-direction: column; }
-    .Explore-Card { border-radius: 0 !important; margin: 0 !important; box-shadow: none !important;
-      img { border-radius: 0 !important; }
-      .Explore-Card-Title { display: none !important; } }
-    .Explore-Card.is-lead .Explore-Card-Title { display: block !important; font-size: 13px; padding: 24px 12px 10px !important; }
-    .Explore-More { padding: 12px 14px !important; .Button { width: 100%; border-radius: 12px; } }
-
-    // Koleksiyon şeritleri
-    .Explore-Strip { padding: 0 0 10px !important; h4 { padding: 0 14px !important; font-size: 13px; font-weight: 700; } }
-    .Explore-Strip-Track { padding: 0 14px !important; gap: 8px !important; scrollbar-width: none; &::-webkit-scrollbar { display: none; } }
-    .Explore-Coll { border-radius: 12px !important; overflow: hidden; }
-  }
-}
-
-// ═══ Maket uygulaması: Profil (4) ═══
-@media (max-width: 767px) {
-  // Başlık: kapak üstte, avatar sola yaslı ve kapağın altına taşar; ad, rozetler, sayılar
-  .UserPage .UserHero { padding: 0 !important; text-align: left !important; background-size: cover; min-height: 0 !important; }
-  .UserPage .UserHero .darkenBackground { padding: 96px 0 0 !important; background: linear-gradient(180deg, transparent 0, transparent 96px, var(--body-bg) 96px) !important; }
-  .UserPage .UserHero .container { padding: 0 16px 12px !important; }
-  .UserPage .UserCard-profile { text-align: left !important; padding: 0 !important; }
-  .UserPage .UserCard-avatar { margin: -42px 0 8px !important; text-align: left !important;
-    .Avatar { --size: 84px; width: 84px !important; height: 84px !important; font-size: 34px; line-height: 84px; box-shadow: 0 0 0 4px var(--body-bg) !important; } }
-  .UserPage .UserCard-identity { font-size: 21px !important; font-weight: 900 !important; letter-spacing: -.01em; margin: 0 0 6px !important; color: var(--text-color) !important;
-    display: flex; flex-wrap: wrap; align-items: center; gap: 6px; text-align: left; }
-  .UserPage .UserCard-identity .username { color: var(--text-color) !important; }
-  // Rozetler yalnızca profilde: küçük, yazılı
-  .UserPage .UserCard .RankBadge, .UserPage .UserCard .Badge { display: inline-flex !important; font-size: 11px !important; padding: 2px 8px !important; }
-  .UserPage .UserCard-info { display: flex !important; flex-wrap: wrap; gap: 4px 14px; justify-content: flex-start !important; padding: 10px 0 0 !important; margin: 10px 0 0 !important;
-    border-top: 1px solid rgba(127,127,127,.18); color: var(--muted-color) !important; font-size: 12.5px;
-    li { margin: 0 !important; color: inherit !important; } }
-  .UserPage .UserCard-controls { position: absolute; top: 104px; right: 14px; }
-
-  // İçerik tam genişlik, yan menü gizli
-  .UserPage .Page-container { padding-left: 0 !important; padding-right: 0 !important; }
-  .UserPage .Page-sidebar, .UserPage .UserPage-nav { display: none !important; }
-  .MobileProfile-seg { margin: 4px 14px 2px !important; }
-  .MobileProfile .PostListItem, .MobileProfile .PostList { padding-left: 14px; padding-right: 14px; }
-
-  // 3 sütunlu boşluksuz fotoğraf ızgarası
-  .MobileProfileGrid-tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px; margin-top: 10px; }
-  .MobileProfileGrid-tile { position: relative; display: block; aspect-ratio: 1; overflow: hidden; background: var(--control-bg);
-    img { width: 100% !important; height: 100% !important; object-fit: cover; display: block; border-radius: 0 !important; margin: 0 !important; aspect-ratio: auto !important; }
-    .icon { position: absolute; top: 6px; right: 6px; color: #fff; font-size: 13px; text-shadow: 0 1px 3px rgba(0,0,0,.6); } }
-  .MobileProfileGrid-empty, .MobileProfileGrid-loading { text-align: center; color: var(--muted-color); padding: 30px 0; margin: 0; }
-  .MobileProfileGrid-more { display: block; width: calc(100% - 28px); margin: 12px 14px; padding: 11px; border: 0; border-radius: 12px; background: var(--control-bg); color: var(--text-color); font-weight: 700; }
-}
-
-// ═══ Maket uygulaması: Görüntüleyici (5) — alttan açılan bilgi sayfası ═══
-@media (max-width: 767px) {
-  .MobileViewer-top { padding: 8px 12px; }
-  .MobileViewer-close, .MobileViewer-dl { width: 38px; height: 38px; border: 0; border-radius: 50%; background: rgba(255,255,255,.14); color: #fff !important;
-    display: grid; place-items: center; font-size: 17px; text-decoration: none !important; }
-  .MobileViewer-count { font-size: 13px; font-weight: 700; color: #cfcfd4; }
-  .MobileViewer-dots i.on { width: 16px; border-radius: 3px; }
-
-  // Bilgi sayfası: varsayılan yarım (EXIF başlığı + künye görünür), tutamağa dokununca tam açılır
-  .MobileViewer-sheet { flex: none; max-height: 42vh; overflow-y: auto; overscroll-behavior: contain; background: #121214; border-radius: 18px 18px 0 0;
-    padding: 6px 0 calc(12px + env(safe-area-inset-bottom, 0px)); transition: max-height .25s ease;
-    &.is-open { max-height: 78vh; } }
-  .MobileViewer-grip { display: block; width: 40px; height: 5px; border-radius: 3px; background: #3a3a3e; margin: 4px auto 8px; cursor: pointer; }
-  // EXIF kartı masaüstü tasarımıyla; yalnızca kenar boşluğu ve görselsiz (fotoğraf zaten üstte)
-  .MobileViewer-exif { padding: 0 12px !important; margin: 0 !important;
-    .SpotterCard-image-wrapper, .SpotterCard-topControls { display: none !important; } }
-  .MobileViewer-row { display: flex; align-items: flex-end; gap: 12px; padding: 10px 16px 0; }
-  .MobileViewer-kunye { flex: 1; min-width: 0; color: #e9e9ec; padding: 0 !important; margin: 0 !important; font-size: 13px;
-    ul { margin: 0 !important; } }
-  .MobileViewer-go { flex: none; padding: 8px 15px; border-radius: 999px; background: #f3f3f5; color: #0c0c0e !important; font-weight: 800; font-size: 13px; text-decoration: none !important; }
-}
-
-@media (max-width: 767px) {
-  // Bilgi sayfası açıkken fotoğraf kalan alana sığar
-  .MobileViewer-track { min-height: 0; }
-  .MobileViewer-slide img { max-height: 100% !important; }
-  .MobileViewer-exif[hidden] { display: none !important; }
-}
-
-// ═══ Görüntüleyici: maketle birebir (bilgi sayfası kompakt, EXIF kutusuz sıkı ızgara) ═══
-@media (max-width: 767px) {
-  .MobileViewer { background: #000 !important; }
-  .MobileViewer-top { padding: 6px 16px 0 !important; }
-  .MobileViewer-close, .MobileViewer-dl { width: 36px !important; height: 36px !important; font-size: 15px !important; background: rgba(255,255,255,.12) !important; }
-  .MobileViewer-dots { padding: 10px 0 !important;
-    i { width: 6px; height: 6px; border-radius: 50%; background: #444; }
-    i.on { width: 16px !important; border-radius: 3px; background: #fff; } }
-  .MobileViewer-sheet, .MobileViewer-sheet.is-open { max-height: none !important; overflow: visible !important; background: #121214 !important;
-    border-radius: 18px 18px 0 0 !important; padding: 8px 0 calc(14px + env(safe-area-inset-bottom, 0px)) !important; }
-  .MobileViewer-grip { width: 36px !important; height: 4px !important; background: #333 !important; margin: 0 auto 8px !important; }
-
-  .MobileViewer-exif { padding: 0 !important;
-    .SpotterCard-container, .SpotterCard-exif-wrapper, .SpotterCard-exif, .framio-image-container, .spotter-exif-placeholder {
-      background: transparent !important; border: 0 !important; box-shadow: none !important; border-radius: 0 !important; margin: 0 !important; padding: 0 !important; }
-    .SpotterCard-toggle { background: transparent !important; border: 0 !important; padding: 4px 16px !important; display: flex; justify-content: space-between; align-items: center;
-      font-size: 11.5px !important; font-weight: 800 !important; letter-spacing: .5px; color: #ddd !important;
-      i { font-size: 12px; } }
-    .SpotterCard-grid { display: grid !important; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) !important; gap: 10px 16px !important;
-      padding: 6px 18px 0 !important; margin: 0 !important; width: auto !important; max-width: 100% !important; box-sizing: border-box; }
-    .sc-left-col { display: grid !important; gap: 10px !important; padding: 0 !important; border: 0 !important; min-width: 0 !important; width: auto !important; }
-    .sc-right-col { display: grid !important; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) !important; gap: 10px !important; padding: 0 !important; border: 0 !important; min-width: 0 !important; width: auto !important; }
-    .sc-footer { display: none !important; }
-    .gear-label, .stat-box span { display: block; margin: 0 0 1px !important; font-size: 8.5px !important; font-weight: 800 !important; letter-spacing: .6px !important; color: #bdbdbd !important; text-transform: uppercase; }
-    .gear-name, .stat-box b { font-size: 12.5px !important; font-weight: 700 !important; color: #fff !important; overflow-wrap: anywhere; }
-    .lens-name { font-size: 12.5px !important; font-weight: 500 !important; color: #fff !important; overflow-wrap: anywhere; }
-    .stat-box { background: transparent !important; border: 0 !important; padding: 0 !important; margin: 0 !important; text-align: left !important; }
-  }
-  .MobileViewer-row { justify-content: space-between; align-items: center !important; padding: 12px 16px 0 !important; }
-  .MobileViewer-kunye { font-size: 13px !important; font-weight: 700; color: #e9e9ec !important;
-    ul { padding-left: 18px !important; margin: 0 !important; } li { margin: 1px 0 !important; } li::marker { color: #9a9aa3; } }
-  .MobileViewer-go, .MobileViewer-go:visited { flex: none; background-color: #f3f3f5 !important; color: #0c0c0e !important; opacity: 1 !important;
-    font-size: 12.5px !important; font-weight: 800 !important; padding: 7px 14px !important; border-radius: 999px !important; }
-}
-
-// ═══ Logo, ⋯ menüsü ve paylaşım pencereleri (maket düzeni) ═══
-@media (max-width: 767px) {
-  // Admin ayarındaki logo ana sekmelerde başlığın tam ortasında
-  .MobileHeaderLogo { display: none !important; }
-  html.MobileRoot .Framio-MobileLogo { display: flex !important; left: 50% !important; transform: translateX(-50%); justify-content: center; }
-  html.MobileRoot .Framio-MobileLogo img { max-height: 30px; }
-
-  // ⋯ menüsü: gruplar, ince ayırıcı, Vazgeç
-  .FeedSheet-panel { background: #121214 !important; color: #f3f3f5; padding-top: 8px !important; max-height: 85vh; overflow-y: auto; }
-  .FeedSheet-grip { background: #3a3a3e !important; }
-  .FeedSheet-group { display: flex; flex-direction: column; padding: 4px 0;
-    & + & { border-top: 1px solid rgba(255,255,255,.08); }
-    li { list-style: none; } li.Dropdown-separator, .Dropdown-separator { display: none; }
-    .Button, a { color: #f3f3f5 !important; }
-    .Button .icon, a .icon { color: #c9c9cf; } }
-  .FeedSheet-group--controls .Button[class*="delete"], .FeedSheet-group--controls .Button[class*="Delete"] { color: #ff5a5f !important; }
-  .FeedSheet-cancel { margin: 6px 8px 0; padding: 13px; border: 0; border-radius: 12px; background: rgba(255,255,255,.08); color: #f3f3f5; font-weight: 700; font-size: 15px; }
-
-  // Paylaşım pencereleri (Sosyal Medyada Paylaş, ağa aktar, hikâye, Gönder): alttan açılan sayfa
-  .SocialActionChooserModal, .FramioShareModal, .FramioForumFeedPickerModal, .FramioStoryModal, .ModalManager .Modal--share, .ModalManager [class*="ShareAsMessage"], .ModalManager [class*="shareAsMessage"] {
-    &.Modal, .Modal-dialog, &.modal-dialog { margin: 0 !important; }
-    position: fixed !important; left: 0 !important; right: 0 !important; bottom: 0 !important; top: auto !important; width: 100% !important; max-width: none !important;
-    .Modal-content { border-radius: 18px 18px 0 0 !important; background: #121214 !important; color: #f3f3f5; max-height: 88vh; overflow-y: auto;
-      padding-bottom: env(safe-area-inset-bottom, 0px); box-shadow: 0 -10px 30px rgba(0,0,0,.4) !important; }
-    .Modal-header { background: transparent !important; padding: 18px 18px 8px !important; text-align: left !important;
-      &::before { content: ""; display: block; width: 36px; height: 4px; border-radius: 2px; background: #3a3a3e; margin: -8px auto 12px; }
-      h3, .App-titleControl { font-size: 17px !important; font-weight: 800 !important; color: #f3f3f5 !important; } }
-    .Modal-body, .Modal-footer { background: transparent !important; padding-left: 18px !important; padding-right: 18px !important; }
-    .Modal-close { top: 10px !important; right: 8px !important; .Button { color: #c9c9cf !important; } }
-    .Button--primary { border-radius: 12px !important; font-weight: 800; }
-  }
-}
-
-// ═══ Topluluk görünümü, sonsuz kaydırma, uzun basış ═══
-@media (max-width: 767px) {
-  // Forum istatistikleri / yeni üyeler (FoF Widgets) yalnızca Topluluk görünümünde
-  html:not(.MobileCommunity) .FofWidgets-WidgetSection { display: none !important; }
-  html.MobileCommunity {
-    .IndexPage-results, .IndexPage-toolbar, .DiscussionList, .Framio-PageHero, .IndexPage .Hero { display: none !important; }
-    .FofWidgets-WidgetSection { display: block !important; padding: 8px 14px 20px !important; margin: 0 !important; }
-    .FofWidgets-Widget { border-radius: 14px !important; margin-bottom: 12px !important; }
-  }
-  .MobileCategories-seg { margin: 6px 14px 12px !important; }
-
-  // Akış: kartlar kaydırdıkça yüklenir, düğme gerekmez
-  .CategoryFeed-Container .Button--primary:only-child { display: none; }
-  .CategoryFeed-sentinel { height: 1px; }
-
-  // Izgaralarda uzun basış: tarayıcı menüsü ve metin seçimi yok (görüntüleyici açılır)
-  .MobileProfileGrid-tile, .LayoutA-Card, .Explore-Card, .FeedCard-slide, .MobileViewer-slide {
-    -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
-  .MobileProfileGrid-tile img, .LayoutA-Card img, .Explore-Card img { -webkit-user-drag: none; pointer-events: none; }
-}
-
-// ═══ Künye bağlantıları, EXIF dokunuşu, başlık menüsü ═══
-@media (max-width: 767px) {
-  // Künye kutuları SEO Pack bağlantıları için galeri sınıfını taşır; galerinin kendi stilleri uygulanmaz
-  .FeedCard-kunye.SpottersGallery-DescContent, .MobileViewer-kunye.SpottersGallery-DescContent {
-    padding: 2px 14px 0 !important; font-size: inherit !important; background: none !important; max-height: none !important; overflow: visible !important;
-    ul, ol { margin: 0 !important; padding: 0 0 0 18px !important; } li { margin: 1px 0 !important; padding: 0 !important; border: 0 !important; background: none !important; } }
-  .MobileViewer-kunye.SpottersGallery-DescContent { padding: 0 !important; }
-  .FramioKunyeLink { color: inherit !important; text-decoration: underline; text-decoration-color: rgba(127,127,127,.5); text-underline-offset: 2px; }
-
-  // Akış / mesaj kartındaki EXIF: dokununca doğrudan açılsın (indir / yüksek kalite düğmeleri kartta gizli;
-  // indirme görüntüleyicideki ⤓ düğmesinde)
-  .FeedCard-exif .SpotterCard-topControls, .FeedCard-exif .SpotterCard-image-wrapper { display: none !important; }
-
-  // Sağ üst: arama yerine ⋯ menü (giriş yap, kayıt ol, arama, tema seçenekleri çekmecede)
-  .Navigation-drawer .icon::before { content: "\f142" !important; }
-}
-
-// ═══ Maket uygulaması: Fotoğraf paylaş (6), 1. adım ═══
-@media (max-width: 767px) {
-  html.MobileShare-open, html.MobileShare-open body { overflow: hidden; }
-  html.MobileShare-open .MobileTabBar-mount { display: none; }
-  .MobileShare { position: fixed; inset: 0; z-index: 1015; display: flex; flex-direction: column; background: #0c0c0e; color: #f3f3f5;
-    padding-top: env(safe-area-inset-top, 0px); font-family: inherit; }
-  .MobileShare-top { display: flex; align-items: center; justify-content: space-between; padding: 10px 14px;
-    b { font-size: 16px; font-weight: 800; } }
-  .MobileShare-x { width: 36px; height: 36px; border: 0; background: none; color: #f3f3f5; font-size: 18px; }
-  .MobileShare-next { border: 0; background: none; color: #d63a3a; font-weight: 800; font-size: 15px; padding: 6px 2px;
-    &:disabled { color: #55555c; } }
-  .MobileShare-steps { display: flex; gap: 6px; padding: 0 14px 12px; i { flex: 1; height: 3px; border-radius: 2px; background: #26262b; &.on { background: #d63a3a; } } }
-  .MobileShare-target { display: flex; margin: 0 14px 12px; padding: 3px; border-radius: 12px; background: #1b1b1f;
-    button { flex: 1; padding: 8px 0; border: 0; border-radius: 9px; background: none; color: #8d8d96; font-weight: 700; font-size: 13px; }
-    button.on { background: #f3f3f5; color: #0c0c0e; } }
-  .MobileShare-scroll { flex: 1; overflow-y: auto; padding-bottom: calc(20px + env(safe-area-inset-bottom, 0px)); }
-  .MobileShare-preview { position: relative; margin: 0 14px; aspect-ratio: 3 / 2; border-radius: 14px; background: #1b1b1f center / cover no-repeat;
-    span { position: absolute; left: 10px; bottom: 10px; padding: 3px 9px; border-radius: 999px; background: rgba(0,0,0,.6); font-size: 11.5px; font-weight: 700; } }
-  .MobileShare-empty { display: flex; flex-direction: column; align-items: center; gap: 6px; width: calc(100% - 28px); margin: 0 14px; padding: 48px 16px;
-    border: 1.5px dashed #26262b; border-radius: 14px; background: none; color: #f3f3f5;
-    .icon { font-size: 30px; color: #8d8d96; } b { font-size: 15px; } small { color: #8d8d96; font-size: 12.5px; } }
-  .MobileShare-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 2px; margin-top: 12px; }
-  .MobileShare-tile, .MobileShare-add { position: relative; aspect-ratio: 1; border: 0; padding: 0; background: #111 center / cover no-repeat; }
-  .MobileShare-add { display: grid; place-items: center; background: #1b1b1f; color: #8d8d96; font-size: 20px; }
-  .MobileShare-tile.sel::before { content: ""; position: absolute; inset: 0; background: rgba(255,255,255,.18); }
-  .MobileShare-tile.cur { outline: 2px solid #f3f3f5; outline-offset: -2px; }
-  .MobileShare-tile span { position: absolute; top: 6px; right: 6px; width: 21px; height: 21px; border-radius: 50%; background: #d63a3a; color: #fff;
-    font-size: 11px; font-weight: 800; display: grid; place-items: center; box-shadow: 0 0 0 2px #fff; }
-  .MobileShare-hint { margin: 14px 16px 0; color: #8d8d96; font-size: 12.5px; }
-}
-
-// ═══ Maket uygulaması: Fotoğraf paylaş (6), 3. adım: paylaşım ekranı ═══
-@media (max-width: 767px) {
-  // Yazma penceresinin (1020) üstünde, açılan pencerelerin (1040+, örn. kategori seçimi) altında
-  .MobileCompose { position: fixed; inset: 0; z-index: 1025; display: flex; flex-direction: column; background: #0c0c0e; color: #f3f3f5; padding-top: env(safe-area-inset-top, 0px); }
-  .MobileCompose-media { position: relative; margin: 0 14px 4px; border-radius: 14px; overflow: hidden; background: #1b1b1f; }
-  .MobileCompose-track { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; &::-webkit-scrollbar { display: none; } }
-  .MobileCompose-slide { flex: 0 0 100%; aspect-ratio: 3 / 2; scroll-snap-align: center; background: center / cover no-repeat; }
-  .MobileCompose-count { position: absolute; left: 10px; bottom: 10px; padding: 3px 9px; border-radius: 999px; background: rgba(0,0,0,.6); font-size: 11.5px; font-weight: 700; }
-  .MobileCompose-box { margin: 12px 14px 0; padding: 12px; border: 1px solid #26262b; border-radius: 14px; }
-  .MobileCompose-label { display: block; margin-bottom: 6px; font-size: 10px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: #8d8d96; }
-  .MobileCompose-kunye { margin: 0; padding-left: 18px; font-size: 13.5px; font-weight: 700; li { margin: 1px 0; } li::marker { color: #9a9aa3; } }
-  .MobileCompose-input { width: 100%; border: 0; background: none; color: #f3f3f5; font-size: 16px; font-weight: 700; padding: 2px 0; outline: none;
-    &::placeholder { color: #55555c; font-weight: 500; } }
-  .MobileCompose-tags { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; width: 100%; border: 0; background: none; padding: 0; color: #f3f3f5; text-align: left;
-    .icon { margin-left: auto; color: #8d8d96; } }
-  .MobileCompose-tag { padding: 4px 10px; border-radius: 999px; color: #fff; font-size: 12.5px; font-weight: 700; }
-  .MobileCompose-placeholder { color: #8d8d96; font-size: 14px; }
-  .MobileCompose-raw { display: flex; align-items: center; gap: 8px; margin: 16px 14px 0; padding: 0; border: 0; background: none; color: #8d8d96; font-size: 13px; font-weight: 600; }
-}
-
-@media (max-width: 767px) {
-  .MobileCompose-wait { margin: 0 14px; p { margin: 12px 2px 0; color: #8d8d96; font-size: 13px; } }
-  .MobileCompose-wait .MobileCompose-slide { border-radius: 14px; background: #1b1b1f; }
-  @media (prefers-reduced-motion: no-preference) { .MobileCompose-shimmer { animation: fcshim 1.3s ease-in-out infinite; } }
-}
-
-// ═══ Tema uyumu: yeni ekranlar sitenin açık/koyu temasını izler (yalnızca fotoğraf görüntüleyici hep siyah) ═══
-@media (max-width: 767px) {
-  .MobileShare, .MobileCompose { background: var(--body-bg) !important; color: var(--text-color) !important; }
-  .MobileShare-top b { color: var(--heading-color, var(--text-color)); }
-  .MobileShare-x { color: var(--text-color) !important; }
-  .MobileShare-next { color: var(--primary-color) !important; &:disabled { color: var(--muted-more-color, var(--muted-color)) !important; opacity: .6; } }
-  .MobileShare-steps i { background: var(--control-bg) !important; &.on { background: var(--primary-color) !important; } }
-  .MobileShare-target { background: var(--control-bg) !important;
-    button { color: var(--muted-color) !important; } button.on { background: var(--body-bg) !important; color: var(--text-color) !important; box-shadow: 0 1px 3px rgba(0,0,0,.12); } }
-  .MobileShare-preview, .MobileShare-tile, .MobileCompose-media, .MobileCompose-wait .MobileCompose-slide { background-color: var(--control-bg) !important; }
-  .MobileShare-empty { border-color: var(--control-bg) !important; color: var(--text-color) !important; .icon, small { color: var(--muted-color) !important; } }
-  .MobileShare-add { background: var(--control-bg) !important; color: var(--muted-color) !important; }
-  .MobileShare-tile.cur { outline-color: var(--primary-color) !important; }
-  .MobileShare-tile span { background: var(--primary-color) !important; box-shadow: 0 0 0 2px var(--body-bg) !important; }
-  .MobileShare-hint, .MobileCompose-wait p, .MobileCompose-raw, .MobileCompose-placeholder { color: var(--muted-color) !important; }
-  .MobileCompose-box { border-color: var(--control-bg) !important; background: var(--body-bg); }
-  .MobileCompose-label { color: var(--muted-color) !important; }
-  .MobileCompose-kunye { color: var(--text-color); li::marker { color: var(--muted-color); } }
-  .MobileCompose-input { color: var(--text-color) !important; &::placeholder { color: var(--muted-more-color, var(--muted-color)) !important; } }
-  .MobileCompose-tags { color: var(--text-color) !important; .icon { color: var(--muted-color) !important; } }
-
-  // ⋯ menüsü
-  .FeedSheet-panel { background: var(--body-bg) !important; color: var(--text-color) !important; box-shadow: 0 -8px 30px rgba(0,0,0,.18); }
-  .FeedSheet-grip { background: var(--control-bg) !important; }
-  .FeedSheet-group { & + & { border-top-color: var(--control-bg) !important; }
-    .Button, a { color: var(--text-color) !important; } .Button .icon, a .icon { color: var(--muted-color) !important; } }
-  .FeedSheet-cancel { background: var(--control-bg) !important; color: var(--text-color) !important; }
-
-  // Alttan açılan paylaşım pencereleri
-  .SocialActionChooserModal, .FramioShareModal, .FramioForumFeedPickerModal, .FramioStoryModal, .ModalManager [class*="ShareAsMessage"], .ModalManager [class*="shareAsMessage"] {
-    .Modal-content { background: var(--body-bg) !important; color: var(--text-color) !important; }
-    .Modal-header::before { background: var(--control-bg) !important; }
-    .Modal-header h3, .Modal-header .App-titleControl { color: var(--heading-color, var(--text-color)) !important; }
-    .Modal-close .Button { color: var(--muted-color) !important; }
-  }
-}
-
-// ═══ Cilalama: açık tema turu ═══
-@media (max-width: 767px) {
-  // Sabit sosyal medya düğmeleri (YouTube / Twitter) telefonda içeriğin üstüne biniyor: gizli
-  .sticky-icon, .sticky-iconyt, .sticky-icontw, .sticky-icongh { display: none !important; }
-
-  // Kategoriler: satır görseli fotoğraf (yuvarlatılmış kare); alt kategoriler daha küçük
-  .MobileCategories-dot { background-size: cover !important; background-position: center !important; background-repeat: no-repeat !important;
-    border-radius: 10px !important; overflow: hidden; }
-  .MobileCategories-row.is-child { padding-left: 30px !important;
-    .MobileCategories-dot { width: 34px !important; height: 34px !important; border-radius: 9px !important; font-size: 13px; } }
-  .MobileCategories-row { gap: 12px; padding-top: 9px !important; padding-bottom: 9px !important; }
-  .MobileCategories-count { min-width: 26px; text-align: right; font-variant-numeric: tabular-nums; }
-
-  // Izgaralardaki "çoklu fotoğraf" işareti: koyu kutu yerine gölgeli sade simge
-  .LayoutA-Card .LayoutA-Multi, .LayoutA-Card [class*="Multi"], .Explore-Card-Multi, .LayoutA-Card .icon-clone {
-    background: none !important; box-shadow: none !important; padding: 0 !important; width: auto !important; height: auto !important;
-    top: 6px !important; right: 6px !important; color: #fff !important; font-size: 14px !important; filter: drop-shadow(0 1px 2px rgba(0,0,0,.6)); }
-
-  // Profil: rozetler adın altında, girintisiz
-  .UserPage .UserCard-identity { flex-direction: column; align-items: flex-start !important; gap: 6px !important; }
-  .UserPage .UserCard-badges, .UserPage .UserCard-identity .badges { margin: 0 !important; padding: 0 !important; display: flex; gap: 6px; flex-wrap: wrap; }
-}
-
-// Künye kutuları galeri sınıfını yalnızca /arac bağlantıları için taşır: galerinin ortalama ve
-// madde işaretini kaldırma kuralları geri alınır (künye masaüstündeki gibi noktalı ve sola yaslı)
-@media (max-width: 767px) {
-  .FeedCard .FeedCard-kunye.SpottersGallery-DescContent, .MobileViewer .MobileViewer-kunye.SpottersGallery-DescContent {
-    display: block !important; text-align: left !important; align-items: stretch !important; width: auto !important;
-    ul, ol { display: block !important; align-items: stretch !important; padding: 0 0 0 18px !important; margin: 0 !important; list-style: disc !important; }
-    li { display: list-item !important; text-align: left !important; list-style: disc !important; }
-  }
-  .MobileViewer .MobileViewer-kunye.SpottersGallery-DescContent { flex: 1; }
-}
-
-@media (max-width: 767px) {
-  // Ana kategori görseli alt kategorilerden belirgin büyük
-  .MobileCategories-row:not(.is-child) .MobileCategories-dot { width: 46px !important; height: 46px !important; border-radius: 12px !important; flex: none; }
-}
-
-// ═══ ⋮ Menü (alttan açılan, tema uyumlu) ve görüntüleyici künye okunurluğu ═══
-@media (max-width: 767px) {
-  .MobileMenu-backdrop { position: fixed; inset: 0; z-index: 1035; background: rgba(0,0,0,.42); display: flex; align-items: flex-end; }
-  @media (prefers-reduced-motion: no-preference) {
-    .MobileMenu { animation: mmUp .22s cubic-bezier(.2,.8,.2,1); }
-    @keyframes mmUp { from { transform: translateY(24px); } }
-  }
-  .MobileMenu { width: 100%; max-height: 88vh; overflow-y: auto; background: var(--body-bg); color: var(--text-color);
-    border-radius: 20px 20px 0 0; padding: 8px 12px calc(14px + env(safe-area-inset-bottom, 0px)); box-shadow: 0 -10px 34px rgba(0,0,0,.2); }
-  .MobileMenu-grip { display: block; width: 38px; height: 4px; border-radius: 2px; background: var(--control-bg); margin: 2px auto 12px; }
-  .MobileMenu-account { display: flex; align-items: center; gap: 12px; width: 100%; padding: 10px; border: 0; border-radius: 14px; background: var(--control-bg); color: var(--text-color); text-align: left;
-    .Avatar { --size: 44px; width: 44px; height: 44px; font-size: 18px; line-height: 44px; flex: none; }
-    span { flex: 1; min-width: 0; } b { display: block; font-size: 15px; } small { color: var(--muted-color); font-size: 12.5px; } }
-  .MobileMenu-guest { padding: 6px 4px 4px;
-    p { margin: 0 0 12px; color: var(--muted-color); font-size: 13.5px; line-height: 1.4; }
-    div { display: flex; gap: 8px; } }
-  .MobileMenu-primary, .MobileMenu-secondary { flex: 1; padding: 12px; border-radius: 12px; font-weight: 800; font-size: 14.5px; border: 0; }
-  .MobileMenu-primary { background: var(--primary-color); color: #fff; }
-  .MobileMenu-secondary { background: var(--control-bg); color: var(--text-color); }
-  .MobileMenu-group { margin-top: 10px; border-radius: 14px; background: var(--control-bg); overflow: hidden; }
-  .MobileMenu-row, .MobileMenu-themeRow { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 52px; padding: 0 14px; border: 0; background: none;
-    color: var(--text-color); text-align: left; font-size: 15px;
-    & + & { border-top: 1px solid rgba(127,127,127,.14); } }
-  .MobileMenu-row:active { background: rgba(127,127,127,.12); }
-  .MobileMenu-ic { width: 22px; text-align: center; color: var(--muted-color); font-size: 17px; }
-  .MobileMenu-label { flex: 1; font-weight: 600; }
-  .MobileMenu-chev { color: var(--muted-color); font-size: 12px; opacity: .7; }
-  .MobileMenu-badge { min-width: 22px; height: 22px; padding: 0 6px; border-radius: 11px; background: var(--primary-color); color: #fff; font-size: 12px; font-weight: 800; display: grid; place-items: center; }
-  .MobileMenu-seg { display: flex; padding: 3px; border-radius: 10px; background: var(--body-bg);
-    button { padding: 6px 10px; border: 0; border-radius: 8px; background: none; color: var(--muted-color); font-size: 12.5px; font-weight: 700; }
-    button.on { background: var(--text-color); color: var(--body-bg); } }
-  .MobileMenu-cancel { display: block; width: 100%; margin-top: 10px; padding: 13px; border: 0; border-radius: 14px; background: var(--control-bg); color: var(--text-color); font-weight: 700; font-size: 15px; }
-
-  // Görüntüleyici zemini siyah: künye her temada açık renk (künye kartının kendi koyu yazısı ezilir)
-  .MobileViewer .MobileViewer-kunye, .MobileViewer .MobileViewer-kunye * { color: #ececef !important; }
-  .MobileViewer .MobileViewer-kunye .framio-kunye-card { background: none !important; border: 0 !important; padding: 0 !important; box-shadow: none !important; }
-  .MobileViewer .MobileViewer-kunye li::marker { color: #9a9aa3 !important; }
-  .MobileViewer .FramioKunyeLink { text-decoration-color: rgba(255,255,255,.35) !important; }
-}
-
-// ═══ Mesajlar ve Topluluk Odaları (maket düzeni) ═══
-@media (max-width: 767px) {
-  // Mesajlar: alt çubuk, asistan ve yüzen mesaj kutusu gizli (ekranın kendi gezinmesi var)
-  html.MobileMessages {
-    .MobileTabBar-mount, .FramioAssistant-fab, #framio-messenger-dock { display: none !important; }
-    body { padding-bottom: 0 !important; }
-  }
-  .DirectMessenger-tabs .active, .DirectMessenger-tabs [aria-selected="true"] { color: var(--text-color) !important; border-color: var(--text-color) !important; }
-  // Yüzen mesaj kutusu telefonda gereksiz (Mesajlar ⋮ menüde ve /messages'ta)
-  #framio-messenger-dock { display: none !important; }
-
-  // Topluluk Odaları: yüzen pencere yerine tam ekran, tema renkleriyle
-  .VoiceRooms-panel { top: 0 !important; left: 0 !important; right: 0 !important; bottom: 0 !important; width: auto !important; height: auto !important;
-    border-radius: 0 !important; padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px); box-shadow: none !important; }
-  .VoiceRooms-panelHeader { padding: 12px 14px !important; }
-  .VoiceRooms-tabs { display: flex !important; gap: 0 !important; margin: 0 14px 10px !important; padding: 3px !important; border-radius: 12px !important; background: var(--control-bg) !important; border: 0 !important; }
-  .VoiceRooms-tabBtn { flex: 1 !important; display: flex !important; align-items: center; justify-content: center; gap: 6px; padding: 9px 6px !important; border: 0 !important;
-    border-radius: 9px !important; background: none !important; box-shadow: none !important; color: var(--muted-color) !important; font-size: 13px !important; font-weight: 700 !important; white-space: nowrap;
-    &.active { background: var(--body-bg) !important; color: var(--text-color) !important; box-shadow: 0 1px 3px rgba(0,0,0,.12) !important; } }
-  .VoiceRooms-tabCounter { font-size: 11px !important; padding: 1px 7px !important; }
-  // Küçük oynatıcı çubuğu (sesli odadayken) alt sekme çubuğunun üstünde
-  .VoiceRooms-root { bottom: calc(64px + env(safe-area-inset-bottom, 0px)) !important; }
-}
-
-// ═══ ⋮ Menü v2: uygulama kalitesinde (logo başlığı, katılım/profil kartı, renkli simge karoları, tema kartları) ═══
-@media (max-width: 767px) {
-  .MobileMenu-backdrop { background: rgba(10,10,12,.5) !important; backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px); }
-  .MobileMenu { max-height: 92vh !important; padding: 0 16px calc(18px + env(safe-area-inset-bottom, 0px)) !important; border-radius: 24px 24px 0 0 !important;
-    background: var(--body-bg) !important; box-shadow: 0 -12px 40px rgba(0,0,0,.25) !important; }
-  .MobileMenu-head { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between;
-    margin: 0 -16px; padding: 14px 16px 10px; background: var(--body-bg); }
-  // Logo koyu üst başlık zemini için hazırlanmış: her temada görünsün diye başlıkla aynı koyu rozet içinde
-  .MobileMenu-logo { height: 40px; width: auto; display: block; padding: 7px 12px; border-radius: 12px; background: #1b1b1f; box-sizing: border-box; }
-  .MobileMenu-x { width: 34px; height: 34px; border: 0; border-radius: 50%; background: var(--control-bg); color: var(--text-color); font-size: 15px; display: grid; place-items: center; }
-
-  // Profil kartı (kapak varsa arka planda)
-  .MobileMenu-profile { position: relative; overflow: hidden; display: flex; align-items: center; gap: 12px; width: 100%; margin-top: 4px; padding: 16px; border: 0;
-    border-radius: 18px; background: var(--control-bg) center / cover no-repeat; color: var(--text-color); text-align: left;
-    .Avatar { position: relative; --size: 52px; width: 52px; height: 52px; font-size: 20px; line-height: 52px; flex: none; box-shadow: 0 0 0 3px var(--body-bg); }
-    > .icon { position: relative; color: var(--muted-color); } }
-  .MobileMenu-profile[style*="background-image"] { color: #fff;
-    .MobileMenu-profileShade { position: absolute; inset: 0; background: linear-gradient(90deg, rgba(0,0,0,.65), rgba(0,0,0,.25)); }
-    small, > .icon { color: rgba(255,255,255,.8) !important; } }
-  .MobileMenu-profileText { position: relative; flex: 1; min-width: 0; b { display: block; font-size: 17px; font-weight: 800; } small { color: var(--muted-color); font-size: 13px; } }
-
-  // Katılım kartı (giriş yapılmamışsa): marka renginde
-  .MobileMenu-join { margin-top: 4px; padding: 18px 16px 16px; border-radius: 18px; color: #fff;
-    background: linear-gradient(135deg, var(--primary-color), color-mix(in srgb, var(--primary-color) 55%, #000));
-    b { display: block; font-size: 17px; font-weight: 800; letter-spacing: -.01em; }
-    p { margin: 4px 0 14px; font-size: 13.5px; line-height: 1.4; opacity: .85; } }
-  .MobileMenu-joinBtns { display: flex; gap: 8px; }
-  .MobileMenu-join .MobileMenu-primary { background: #fff !important; color: #111 !important; }
-  .MobileMenu-join .MobileMenu-secondary { background: rgba(255,255,255,.16) !important; color: #fff !important; }
-
-  // Bölüm başlıkları ve gruplar
-  .MobileMenu-section { margin: 18px 4px 6px; font-size: 12px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--muted-color); }
-  .MobileMenu-group { margin-top: 0 !important; border-radius: 16px !important; background: var(--control-bg) !important; }
-  .MobileMenu-row { min-height: 56px !important; gap: 14px !important; padding: 0 14px !important;
-    & + & { border-top: 0 !important; box-shadow: inset 60px 1px 0 -59px rgba(127,127,127,.25); } }
-  .MobileMenu-ic { flex: none; width: 32px !important; height: 32px; border-radius: 9px; display: grid; place-items: center;
-    background: var(--tint, #8e8e93); color: #fff !important; font-size: 15px !important; }
-  .MobileMenu-label { display: flex; flex-direction: column; font-size: 15.5px; font-weight: 600 !important;
-    small { margin-top: 1px; font-size: 12.5px; font-weight: 400; color: var(--muted-color); } }
-  .MobileMenu-badge { background: #ff375f !important; }
-
-  // Tema kartları
-  .MobileMenu-themes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
-  .MobileMenu-theme { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 10px 6px 12px; border: 2px solid transparent; border-radius: 16px;
-    background: var(--control-bg); color: var(--text-color); font-size: 13px; font-weight: 700;
-    &.on { border-color: var(--primary-color); } }
-  .MobileMenu-themePrev { width: 100%; height: 48px; border-radius: 10px; display: grid; place-items: center; font-size: 18px; }
-  .MobileMenu-theme--light .MobileMenu-themePrev { background: #fff; color: #f5a623; box-shadow: inset 0 0 0 1px rgba(0,0,0,.08); }
-  .MobileMenu-theme--dark .MobileMenu-themePrev { background: #1c1c1e; color: #c7c7cc; }
-  .MobileMenu-theme--auto .MobileMenu-themePrev { background: linear-gradient(135deg, #fff 50%, #1c1c1e 50%); color: #8e8e93; box-shadow: inset 0 0 0 1px rgba(0,0,0,.08); }
-
-  // Alt bilgi
-  .MobileMenu-foot { display: flex; flex-direction: column; align-items: center; gap: 4px; margin-top: 22px; font-size: 12px; color: var(--muted-color);
-    a { color: var(--muted-color) !important; text-decoration: underline; } }
-  .MobileMenu-cancel, .MobileMenu-grip, .MobileMenu-account, .MobileMenu-guest, .MobileMenu-themeRow { display: none !important; }
-}
-
-// ═══ ⋯ Gönderi menüsü v2: ⋮ menüsüyle aynı dil (başlık + ✕, bölümler, renkli simge karolu satırlar) ═══
-@media (max-width: 767px) {
-  .FeedSheet-backdrop { background: rgba(10,10,12,.5) !important; backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px); z-index: 1035 !important; }
-  .FeedSheet-panel { max-height: 90vh !important; overflow-y: auto; padding: 0 16px calc(18px + env(safe-area-inset-bottom, 0px)) !important;
-    border-radius: 24px 24px 0 0 !important; background: var(--body-bg) !important; box-shadow: 0 -12px 40px rgba(0,0,0,.25) !important; }
-  .FeedSheet-grip, .FeedSheet-cancel { display: none !important; }
-  .FeedSheet-head { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; margin: 0 -16px; padding: 16px 16px 6px; background: var(--body-bg);
-    b { font-size: 17px; font-weight: 800; color: var(--text-color); } }
-  .FeedSheet-x { width: 34px; height: 34px; border: 0; border-radius: 50%; background: var(--control-bg); color: var(--text-color); font-size: 15px; display: grid; place-items: center; }
-  .FeedSheet-section { margin: 14px 4px 6px; font-size: 12px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--muted-color); }
-  .FeedSheet-group { display: block !important; padding: 0 !important; border: 0 !important; border-radius: 16px !important; overflow: hidden; background: var(--control-bg) !important;
-    & + & { border-top: 0 !important; } }
-  .FeedSheet-group li { list-style: none; margin: 0; padding: 0; display: block; }
-  .FeedSheet-group li.Dropdown-separator, .FeedSheet-group .Dropdown-separator { display: none !important; }
-
-  // Eklentilerin ve Flarum'un düğmeleri: masaüstü kutu stili yerine tek satır
-  .FeedSheet-group .Button, .FeedSheet-group > a, .FeedSheet-group li > a {
-    display: flex !important; flex-direction: row !important; align-items: center !important; justify-content: flex-start !important; gap: 14px !important;
-    width: 100% !important; min-height: 54px !important; margin: 0 !important; padding: 0 14px !important; border: 0 !important; border-radius: 0 !important;
-    background: none !important; box-shadow: none !important; color: var(--text-color) !important; text-align: left !important;
-    font-size: 15.5px !important; font-weight: 600 !important; line-height: 1.2 !important; white-space: normal !important; }
-  .FeedSheet-group .Button:active { background: rgba(127,127,127,.12) !important; }
-  .FeedSheet-group > * + *, .FeedSheet-group li + li { box-shadow: inset 60px 1px 0 -59px rgba(127,127,127,.25); }
-  .FeedSheet-group .Button-label { display: inline !important; margin: 0 !important; font-size: inherit !important; }
-  .FeedSheet-group .Button-icon, .FeedSheet-group .Button > .icon:first-child {
-    flex: none; width: 32px !important; height: 32px !important; margin: 0 !important; border-radius: 9px; display: grid !important; place-items: center;
-    background: #8e8e93; color: #fff !important; font-size: 14px !important; line-height: 1 !important; }
-  // Simge karolarının rengi işleve göre
-  .FeedSheet-group { .Button:nth-child(6n+1) .Button-icon, li:nth-child(6n+1) .Button-icon { background: #0a84ff; }
-    .Button:nth-child(6n+2) .Button-icon, li:nth-child(6n+2) .Button-icon { background: #ff375f; }
-    .Button:nth-child(6n+3) .Button-icon, li:nth-child(6n+3) .Button-icon { background: #5e5ce6; }
-    .Button:nth-child(6n+4) .Button-icon, li:nth-child(6n+4) .Button-icon { background: #30b158; }
-    .Button:nth-child(6n+5) .Button-icon, li:nth-child(6n+5) .Button-icon { background: #ff9f0a; }
-    .Button:nth-child(6n) .Button-icon, li:nth-child(6n) .Button-icon { background: #64d2ff; } }
-  .FeedSheet-group--controls { .item-flag .Button-icon, .item-warn .Button-icon, [class*="warn"] .Button-icon { background: #ff9f0a !important; }
-    .item-delete .Button-icon, .item-hide .Button-icon, [class*="delete"] .Button-icon { background: #ff453a !important; }
-    .item-delete .Button, .item-delete .Button-label, [class*="delete"] .Button-label { color: #ff453a !important; } }
-}
-
-// ═══ ⋯ Gönderi menüsü v3: canlıda denenmiş kesin kurallar ═══
-// Masaüstü seçenekleri "Button" sınıfı olmadan (<button class="hasIcon">) gelir: kurallar sınıftan bağımsız.
-@media (max-width: 767px) {
-  .FeedSheet-panel > * { flex-shrink: 0 !important; } // panel esnek kutu: gruplar ezilip kırpılmasın
-  html:has(.FeedSheet-backdrop) .FramioAssistant-fab { display: none !important; }
-
-  .FeedSheet-group > * {
-    display: flex !important; flex-direction: row !important; align-items: center !important; justify-content: flex-start !important; gap: 14px !important;
-    width: 100% !important; min-height: 54px !important; margin: 0 !important; padding: 0 14px !important; border: 0 !important; border-radius: 0 !important;
-    background: none !important; box-shadow: none !important; color: var(--text-color) !important; text-align: left !important;
-    font-size: 15.5px !important; font-weight: 600 !important; line-height: 1.2 !important; float: none !important; box-sizing: border-box; }
-  .FeedSheet-group > * + * { box-shadow: inset 60px 1px 0 -59px rgba(127,127,127,.28) !important; }
-  .FeedSheet-group > *:active { background: rgba(127,127,127,.12) !important; }
-  .FeedSheet-group > li.Dropdown-separator { display: none !important; }
-  .FeedSheet-group .Button-label, .FeedSheet-group .Button-labelText { display: inline !important; margin: 0 !important; font: inherit !important; color: inherit !important; }
-  .FeedSheet-group > * > .icon:first-child, .FeedSheet-group > * > .Button-icon {
-    flex: none; width: 32px !important; height: 32px !important; margin: 0 !important; border-radius: 9px; display: grid !important; place-items: center;
-    background: #8e8e93 !important; color: #fff !important; font-size: 14px !important; line-height: 1 !important; }
-  .FeedSheet-group > :has(.fa-trash-alt), .FeedSheet-group > :has(.fa-trash) { color: #ff453a !important; }
-
-  // Simge karosu rengi işleve göre
-  .FeedSheet-group > * > .icon {
-    &.fa-link, &.fa-share-square, &.fa-pencil-alt, &.fa-pen { background: #0a84ff !important; }
-    &.fa-paper-plane, &.fa-heart { background: #ff375f !important; }
-    &.fa-share-alt, &.fa-share-nodes { background: #34aadc !important; }
-    &.fa-network-wired, &.fa-sitemap, &.fa-user-edit, &.fa-arrow-right { background: #5e5ce6 !important; }
-    &.fa-flag, &.fa-bookmark, &.fa-exclamation-circle { background: #ff9f0a !important; }
-    &.fa-folder-open, &.fa-folder, &.fa-poll { background: #30b158 !important; }
-    &.fa-chart-bar { background: #64d2ff !important; }
-    &.fa-sliders-h { background: #8e8e93 !important; }
-    &.fa-trash-alt, &.fa-trash, &.fa-eye-slash { background: #ff453a !important; }
+  .UA-MobileBottomNav,
+  .UA-MobileFeed {
+    display: none !important;
   }
 }

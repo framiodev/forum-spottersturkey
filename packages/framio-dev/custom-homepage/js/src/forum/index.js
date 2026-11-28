@@ -16,17 +16,16 @@ import CategoryFeed from './components/CategoryFeed';
 import registerNavMenu from './navMenu';
 import ExplorePage from './components/ExplorePage';
 import Component from 'flarum/common/Component';
-import MobileTabBar from './components/MobileTabBar';
-import MobileComposeSheet from './components/MobileComposeSheet';
-import MobileChips from './components/MobileChips';
-import MobileCategoriesPage from './components/MobileCategoriesPage';
-import MobileFeedCard from './components/MobileFeedCard';
-import MobileCommentRow from './components/MobileCommentRow';
+import MobileBottomNav from './components/MobileBottomNav';
+import MobileTabs from './components/MobileTabs';
+import MobileCategoryTiles from './components/MobileCategoryTiles';
+import MobileTopActions from './components/MobileTopActions';
+import MobileDrawerExtras from './components/MobileDrawerExtras';
+import composerPhotoButton from './composerPhotoButton';
 import MobileTagHeader from './components/MobileTagHeader';
 import MobileProfileGrid from './components/MobileProfileGrid';
 import { applyDiscussionThumbs } from './utils/mobileThumbs';
 import installMobileViewer from './components/MobileViewer';
-import { installMobileMenu } from './components/MobileMenu';
 
 /** /gallery → galeri görünümü (yönlendirme) */
 class GalleryRedirect extends Component {
@@ -49,7 +48,6 @@ app.initializers.add('framio-custom-homepage', () => {
 
     // Telefon alt sekme çubuğu: uygulama kökünün dışında kendi bağlama noktasında yaşar.
     // Uygulama ve oturum hazır olduktan sonra (ilk sayfa çizildiğinde) bir kez bağlanır.
-    app.routes['framio.categories'] = { path: '/kategoriler', component: MobileCategoriesPage };
 
     // Telefonda galeri kartları (kategori, Keşfet, ana sayfa) eski lightbox yerine yeni görüntüleyiciyi açar
     const phoneViewer = function (original, e, postIndex) {
@@ -68,6 +66,10 @@ app.initializers.add('framio-custom-homepage', () => {
     };
     override(CategoryGallery.prototype, 'handlePostClick', phoneViewer);
     override(CustomHomepage.prototype, 'handlePostClick', phoneViewer);
+    // Ana sayfa kartları da aynı görüntüleyiciyi açsın (iki farklı lightbox olmasın)
+    override(CustomHomepage.prototype, 'openMobileLightbox', function (original, post, index, openInfo) {
+        return phoneViewer.call(this, (e, i) => original.call(this, post, i, openInfo), null, index);
+    });
 
     // Telefon profil sayfası (onaylı maket 4): Fotoğraflar / Mesajlar sekmesi; Fotoğraflar = 3 sütunlu ızgara
     override('flarum/forum/components/PostsUserPage', 'content', function (original, ...args) {
@@ -89,59 +91,8 @@ app.initializers.add('framio-custom-homepage', () => {
         );
     });
 
-    // Telefon mesaj sayfası (onaylı maket, A yönü): fotoğraflı mesaj = Akış kartı,
-    // fotoğrafsız cevap = Instagram yorumu. Düzenleme sırasında ve masaüstünde Flarum görünümü kalır.
-    override('flarum/forum/components/CommentPost', 'view', function (original, ...args) {
-        try {
-            const post = this.attrs.post;
-            const phone = window.matchMedia('(max-width: 767px)').matches;
-            const onDiscussion = /^discussion/.test(app.current.get('routeName') || '');
-            const editing = this.isEditing && this.isEditing();
-            if (phone && onDiscussion && !editing && !post.isHidden() && post.contentType() === 'comment') {
-                const hasPhoto = /<img\b(?![^>]*\bemoji\b)/i.test(post.contentHtml() || '');
-                return (
-                    <div className={'MobilePost' + (hasPhoto ? ' MobilePost--photo' : ' MobilePost--comment')} data-id={post.id()}>
-                        {hasPhoto ? <MobileFeedCard post={post} inDiscussion /> : <MobileCommentRow post={post} />}
-                    </div>
-                );
-            }
-        } catch (e) {}
-        return original(...args);
-    });
     installMobileViewer();
-    installMobileMenu();
 
-    // Başlatıcılar uygulama bağlanmadan önce çalışır; setTimeout ile bağlandıktan hemen sonra
-    // (her sayfa türünde, PageStructure kullanmayan sayfalarda da) bir kez kurulur.
-    setTimeout(() => {
-        if (document.querySelector('.MobileTabBar-mount') || !document.getElementById('content')) return;
-
-        // Telefonda site ilk açıldığında ana sayfa yerine Akış (admin'den kapatılabilir)
-        if (window.matchMedia('(max-width: 767px)').matches && app.forum.attribute('framioMobileHomeFeed') !== '0'
-            && window.location.pathname.replace(/\/+$/, '') === (app.forum.attribute('basePath') || '')) {
-            setTimeout(() => m.route.set('/all?sort=feed', null, { replace: true }), 0);
-        }
-
-        const tabBarEl = document.createElement('div');
-        tabBarEl.className = 'MobileTabBar-mount';
-        document.body.appendChild(tabBarEl);
-        m.mount(tabBarEl, { view: () => { try { return m(MobileTabBar); } catch (e) { return null; } } });
-
-        // Fotoğraf paylaş 3. adımı: yazma penceresinin üstünde paylaşım ekranı
-        const composeEl = document.createElement('div');
-        composeEl.className = 'MobileCompose-mount';
-        document.body.appendChild(composeEl);
-        m.mount(composeEl, { view: () => { try { return m(MobileComposeSheet); } catch (e) { return null; } } });
-
-        // Kategori çipleri: sayfa içeriğinin hemen üstünde
-        const content = document.getElementById('content');
-        if (content && content.parentNode) {
-            const chipsEl = document.createElement('div');
-            chipsEl.className = 'MobileChips-mount';
-            content.parentNode.insertBefore(chipsEl, content);
-            m.mount(chipsEl, { view: () => { try { return m(MobileChips); } catch (e) { return null; } } });
-        }
-    }, 0);
 
     // Lightbox açıkken konan yenileme çerezi, yeni sekmede açılan bağlantılarla
     // (Konuya Git vb.) sunucuya gidip o sekmeyi ana sayfaya yönlendiriyordu.
@@ -176,6 +127,38 @@ app.initializers.add('framio-custom-homepage', () => {
     }
     };
     addMobileLogo();
+
+    // Instagram/Flickr tarzı minimalist mobil alt gezinme çubuğu (yalnızca <=767px)
+    const mountMobileBottomNav = () => {
+        if (!app.forum) { setTimeout(mountMobileBottomNav, 120); return; }
+        if (!document.getElementById('ua-mobile-bottom-nav-root')) {
+            const root = document.createElement('div');
+            root.id = 'ua-mobile-bottom-nav-root';
+            document.body.appendChild(root);
+            m.mount(root, MobileBottomNav);
+        }
+    };
+    mountMobileBottomNav();
+
+    // Aşama 1 mobil iskelet: sekmeler (Akış/Galeri/Keşfet), üst çubuk arama düğmesi, çekmece içeriği.
+    // Hepsi yalnızca telefon kırılımında CSS ile görünür; masaüstünde gizli kalır.
+    const mountMobileChrome = () => {
+        if (!app.forum) { setTimeout(mountMobileChrome, 120); return; }
+        const mountOnce = (id, Comp, parent) => {
+            if (document.getElementById(id)) return;
+            const root = document.createElement('div');
+            root.id = id;
+            (parent || document.body).appendChild(root);
+            m.mount(root, Comp);
+        };
+        mountOnce('ua-mobile-tabs-root', MobileTabs);
+        mountOnce('ua-mobile-top-root', MobileTopActions);
+        const drawer = document.getElementById('drawer');
+        if (drawer) mountOnce('ua-drawer-extras-root', MobileDrawerExtras, drawer);
+    };
+    mountMobileChrome();
+    // Telefonda yazma ekranının sağ üstüne "Fotoğraf yükle" düğmesi
+    composerPhotoButton();
     
     // /gallery adresi (eski bağlantılar, menü) galeri görünümüne yönlenir; eskiden ana sayfaya düşüyordu
     app.routes['spotters.gallery'] = {
@@ -185,6 +168,10 @@ app.initializers.add('framio-custom-homepage', () => {
 
     const originalTrans = app.translator.trans.bind(app.translator);
     app.translator.trans = function(id, parameters) {
+        // Yazma ekranında kategori seçimi: "Etiketleri Seçin" yerine daha anlaşılır bir ifade
+        if (id === 'flarum-tags.forum.composer_discussion.choose_tags_link') {
+            return 'Kategori seçin';
+        }
         if (id === 'core.forum.index_sort.gallery_button') {
             return 'Fotoğraflar';
         }
@@ -610,5 +597,12 @@ app.initializers.add('framio-custom-homepage', () => {
         }
 
         return original();
+    });
+
+    // Aşama 4: kategori sayfasının üstüne alt kategori kartları (telefonda görünür)
+    extend(IndexPage.prototype, 'contentItems', function (items) {
+        if (m.route.param('tags')) {
+            items.add('uaMobileCatTiles', <MobileCategoryTiles />, 150);
+        }
     });
 });

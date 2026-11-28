@@ -1,0 +1,220 @@
+// ============================================================================
+// Ulaşım Arşiv — Mobil yazma ekranı (Threads tarzı): tam ekran, sade
+// Üstte beyaz çubuk (× · başlık · taslak/planla), ortada avatar + yazı alanı (ortak yapı composer.less'te),
+// altta SABİT sade araç çubuğu + tek "Yayınla" hapı.
+// Yalnızca telefon; composer.less'ten ÖNCE yüklenir (ortak yapı onun üstüne biner).
+// ============================================================================
+
+@media (max-width: 767px) {
+  // Katman: tam ekran, dikey esnek yerleşim
+  // Çekirdek kapatırken satır içi "display:none" verir; onu ezmemek için gizliyken flex uygulanmaz
+  body .Composer.Composer:not(.minimized):not([style*='display: none']) {
+    display: flex !important;
+    flex-direction: column;
+    top: 0;
+    height: 100dvh !important;
+    max-height: 100dvh !important;
+    padding-top: var(--header-height-phone, 52px) !important;
+    overflow: hidden;
+    background: var(--body-bg, #ffffff) !important;
+  }
+
+  body .Composer.Composer:not(.minimized) .Composer-content,
+  body .Composer.Composer:not(.minimized) .ComposerBody,
+  body .Composer.Composer:not(.minimized) .ComposerBody-content {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+  }
+
+  // ---------------------------------------------------------- ÜST ÇUBUK (beyaz, sade)
+  // Çekirdeğin üst şeridi (bordo) beyaz olur
+  body .Composer.Composer:not(.minimized)::before {
+    background: var(--body-bg, #ffffff) !important;
+    background-image: none !important;
+    border-bottom: 1px solid var(--control-bg, #e5e7eb);
+    box-shadow: none !important;
+  }
+
+  // Çekirdek yalnızca "geri" denetimlerini gösterir; tam ekran gereksiz, sağdaki × yok (soldaki × kapatır / küçültür)
+  body .Composer .Composer-controls .item-fullScreen,
+  body .Composer:not(.minimized) .Composer-controls li.item-close {
+    display: none !important;
+  }
+
+  // Kontrol düğmeleri: koyu simge, 44px dokunma alanı
+  body .Composer .Composer-controls li .Button {
+    width: var(--ua-tap, 44px) !important;
+    height: var(--ua-tap, 44px) !important;
+    padding: 0 !important;
+    color: var(--text-color, #1f2937) !important;
+    opacity: 1 !important;
+  }
+
+  // Taslak kaydet / planla: sağ üstte sönük simgeler
+  body .Composer:not(.minimized) .Composer-controls li.item-save-draft {
+    left: auto !important;
+    right: 4px !important;
+
+    .Button {
+      color: var(--muted-color, #64748b) !important;
+    }
+  }
+
+  body .Composer:not(.minimized) .Composer-controls li.item-schedule-draft {
+    left: auto !important;
+    right: 48px !important;
+
+    .Button {
+      color: var(--muted-color, #64748b) !important;
+    }
+  }
+
+  // Başlık: çubuğun ortasında
+  body .Composer:not(.minimized) > .UA-ComposerTitle {
+    position: absolute;
+    top: 0;
+    left: 96px;
+    right: 96px;
+    height: var(--header-height-phone, 52px);
+    z-index: 1700;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--heading-color, var(--text-color, #1f2937));
+    font-size: 15px;
+    font-weight: 700;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    pointer-events: none;
+  }
+
+  body .Composer.minimized > .UA-ComposerTitle {
+    display: none;
+  }
+
+  // ---------------------------------------------------------- ÜST ALAN + YAZI ALANI (avatar yapısı composer.less'te)
+  body .Composer:not(.minimized) .Composer-content {
+    padding: 0 14px;
+  }
+
+  body .Composer:not(.minimized) .ComposerBody {
+    padding-top: 12px;
+  }
+
+  // Başlık satırı bordo çubuğun altında yer yiyordu; yanıt türünde sönük üst satır olarak kalır, tartışmada gizli
+  body .Composer .ComposerBody--discussion .ComposerBody-header > li.item-title {
+    display: none !important;
+  }
+
+  body .Composer .ComposerBody-editor {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    padding: 0 !important;
+  }
+
+  body .Composer .TextEditor {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+  }
+
+  body .Composer .TextEditor-editorContainer {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    padding: 8px 0 0;
+  }
+
+  body .Composer .TextEditor-editorContainer textarea {
+    min-height: 96px;
+    max-height: none;
+    overflow: hidden;
+    font-size: 16px;
+    line-height: 1.6;
+  }
+
+  // ---------------------------------------------------------- ALT ÇUBUK (sabit): sönük araçlar + "Yayınla"
+  // Avatar sütunu kadar sola taşıp tam genişlik kullanır
+  body .Composer .TextEditor-controls.Composer-footer {
+    flex: none;
+    display: flex !important;
+    flex-direction: row;
+    align-items: center;
+    gap: 8px;
+    margin: 0 -14px 0 calc(-1 * var(--ua-cmp-left, 56px)) !important;
+    padding: 6px 12px calc(8px + env(safe-area-inset-bottom, 0px)) 14px !important;
+    border-top: 1px solid var(--control-bg, #e5e7eb);
+    background: var(--body-bg, #ffffff);
+    overflow: visible;
+    white-space: normal;
+  }
+
+  // Araç çubuğu solda, yatay kayar
+  body .Composer .TextEditor-controls .TextEditor-toolbar {
+    order: 1;
+    flex: 1 1 auto;
+    min-width: 0;
+    display: flex !important;
+    align-items: center;
+    flex-wrap: nowrap !important;
+    overflow-x: auto !important;
+    margin: 0 !important;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+
+    &::-webkit-scrollbar {
+      display: none;
+    }
+
+    > *,
+    .MarkdownToolbar {
+      flex: none;
+    }
+
+    .MarkdownToolbar {
+      display: flex;
+    }
+  }
+
+  // YAYINLA: sağda kompakt bordo hap. Çekirdek mutlak konumlayıp gizliyordu; burada normal akışa alınır
+  body .Composer .TextEditor-controls li.item-submit.App-primaryControl {
+    order: 2;
+    flex: none;
+    display: block !important;
+    position: static !important;
+    visibility: visible !important;
+    width: auto;
+    margin: 0 !important;
+    right: auto !important;
+    top: auto !important;
+
+    .Button {
+      width: auto !important;
+      height: 36px !important;
+      display: inline-flex !important;
+      align-items: center;
+      justify-content: center;
+      background: var(--ua-accent, #c00000) !important;
+      color: var(--ua-fixed-white, #ffffff) !important;
+      opacity: 1 !important;
+    }
+
+    // mobile.less etiketi gizliyordu; yazı ::after ile gelir, etiketin görünür olması gerekir
+    .Button-label,
+    .Button-labelText {
+      display: inline !important;
+    }
+  }
+
+  // Dikey çizgi alt çubuğun üstünde biter
+  body .Composer.Composer:not(.minimized):not(.fullScreen) .ComposerBody::before {
+    bottom: calc(62px + env(safe-area-inset-bottom, 0px));
+  }
+}

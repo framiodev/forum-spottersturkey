@@ -1,0 +1,725 @@
+// ============================================================================
+// Ulaşım Arşiv — Mobil tasarım, AŞAMA 1: iskelet
+// Token'lar + üst çubuk + sekmeler (Akış/Galeri/Keşfet) + alt gezinme + çekmece.
+// Yalnızca telefon kırılımı; masaüstüne dokunmaz. mobile.less'ten SONRA yüklenir.
+// Renkler Flarum değişkenlerinden gelir (koyu tema otomatik uyar).
+// ============================================================================
+
+// Bu öğeler masaüstünde hiç görünmez
+.UA-MobileTabs,
+.UA-MobileTopActions,
+.UA-DrawerExtras,
+#ua-mobile-tabs-root,
+#ua-mobile-top-root,
+#ua-drawer-extras-root {
+  display: none;
+}
+
+@media (max-width: 767px) {
+  // ---------------------------------------------------------------- TOKEN'LAR
+  :root {
+    --header-height-phone: 52px;
+    --ua-tabs-h: 44px;
+    --ua-nav-h: 50px;
+    --ua-gutter: 12px;
+    --ua-radius-card: 18px;
+    --ua-radius-pill: 22px;
+    --ua-tap: 44px;
+    --ua-shadow: 0 2px 8px rgba(0, 0, 0, 0.14);
+    --ua-accent: var(--primary-color, #c00000);
+    --ua-on-accent: #ffffff;
+    --ua-fixed-white: #ffffff; // her temada beyaz kalması gereken yüzeyler
+    --ua-fixed-brand: var(--primary-color); // her temada bordo kalması gereken yazı
+    --drawer-width: 316px;
+    --app-bottom-padding: 0px; // alt boşluğu yalnızca body (alt çubuk kadar) verir; üst üste binip büyük boşluk yapıyordu
+  }
+
+  // Koyu temada bordo, koyu zeminde okunmaz: vurguyu açık tona çek
+  html[data-theme^='dark'] {
+    --ua-accent: #ff8a8a;
+  }
+
+  // ---------------------------------------------------------------- ÜST ÇUBUK
+  body .App-navigation {
+    position: fixed !important;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: var(--header-height-phone) !important;
+    z-index: 1000;
+  }
+
+  // Çekirdek, geri/hamburger düğmelerini 46px'e göre ayarlıyor
+  body .App-backControl > .Button,
+  body .App-primaryControl > .Button,
+  body .App-titleControl > .Button {
+    height: var(--header-height-phone) !important;
+    min-width: var(--ua-tap);
+  }
+
+  body .Framio-MobileLogo {
+    height: var(--header-height-phone) !important;
+  }
+
+  body #ua-mobile-top-root {
+    display: block;
+  }
+
+  body .UA-MobileTopActions {
+    display: flex;
+    position: fixed;
+    top: 0;
+    right: 4px;
+    height: var(--header-height-phone);
+    align-items: center;
+    z-index: 1001;
+  }
+
+  body .UA-MobileTopBtn {
+    width: var(--ua-tap);
+    height: var(--ua-tap);
+    border: 0;
+    background: transparent;
+    color: #ffffff;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+
+    &:active {
+      opacity: 0.55;
+    }
+  }
+
+  // Sağdaki birincil kontroller (ör. "+") arama düğmesinin üstüne binmesin
+  body .App-primaryControl {
+    right: 48px !important;
+  }
+
+  // ---------------------------------------------------------------- SEKMELER
+  #ua-mobile-tabs-root {
+    display: none;
+  }
+
+  html.UA-HasTabs {
+    #ua-mobile-tabs-root {
+      display: block;
+      position: fixed;
+      top: var(--header-height-phone);
+      left: 0;
+      right: 0;
+      z-index: 999;
+      background: var(--header-bg, #c00000);
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.18);
+    }
+
+    .App {
+      padding-top: calc(var(--header-height-phone) + var(--ua-tabs-h));
+    }
+  }
+
+  .UA-MobileTabs {
+    display: flex;
+    padding: 0 6px;
+  }
+
+  .UA-MobileTab {
+    flex: 1;
+    min-width: 0;
+    height: var(--ua-tabs-h);
+    border: 0;
+    background: transparent;
+    color: rgba(255, 255, 255, 0.74);
+    font-size: 14px;
+    font-weight: 600;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    border-bottom: 3px solid transparent;
+    cursor: pointer;
+
+    &.is-active {
+      color: #ffffff;
+      border-bottom-color: #ffffff;
+    }
+
+    &:active {
+      opacity: 0.7;
+    }
+  }
+
+  // ---------------------------------------------------------------- ALT GEZİNME
+  // Instagram mantığı: boydan boya, ince, etiketsiz simge çubuğu (üstte tek çizgi, gölge yok)
+  body .UA-MobileBottomNav {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: calc(var(--ua-nav-h) + env(safe-area-inset-bottom, 0px));
+    padding: 0 0 env(safe-area-inset-bottom, 0px);
+    background: var(--body-bg, #ffffff);
+    border: 0;
+    border-top: 1px solid var(--control-bg, #e5e7eb);
+    border-radius: 0;
+    box-shadow: none;
+    display: flex;
+    align-items: stretch;
+    justify-content: space-between;
+    z-index: 400;
+  }
+
+  body .UA-MobileBottomNav-item {
+    flex: 1;
+    min-width: 0;
+    width: auto;
+    height: var(--ua-nav-h);
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--text-color, #0f172a);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+
+    svg {
+      width: 26px;
+      height: 26px;
+    }
+
+    // Etkin sekme: marka rengi ve daha kalın çizgi (etiket yok)
+    &.is-active {
+      color: var(--ua-accent);
+
+      svg {
+        stroke-width: 2.6;
+      }
+    }
+
+    &:active {
+      opacity: 0.55;
+    }
+  }
+
+  // Etiketler görsel olarak gizli, ekran okuyucu için kalır
+  body .UA-MobileBottomNav-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+  }
+
+  body .UA-MobileBottomNav-item--create {
+    background: transparent;
+    height: var(--ua-nav-h);
+    border-radius: 0;
+    color: var(--text-color, #0f172a);
+  }
+
+  // Ortadaki "+": Instagram'daki gibi yalnızca çerçeveli yuvarlak köşeli kare
+  .UA-MobileBottomNav-plus {
+    width: 28px;
+    height: 28px;
+    border-radius: 8px;
+    background: transparent;
+    color: inherit;
+    border: 2px solid currentColor;
+    box-shadow: none;
+    margin: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    svg {
+      width: 18px;
+      height: 18px;
+    }
+  }
+
+  .UA-MobileBottomNav-badge {
+    position: absolute;
+    top: 7px;
+    left: calc(50% + 5px);
+    min-width: 16px;
+    height: 16px;
+    padding: 0 4px;
+    border-radius: 8px;
+    background: #ff3b30;
+    color: #ffffff;
+    font-size: 10px;
+    font-weight: 800;
+    line-height: 16px;
+    text-align: center;
+  }
+
+  // ---------------------------------------------------------------- ÇEKMECE
+  body .App-drawer {
+    width: var(--drawer-width);
+    z-index: 1500;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    background: var(--body-bg, #ffffff);
+    color: var(--text-color, #1a1a1a);
+    opacity: 1;
+  }
+
+  // Üst blok: logo + slogan + Giriş / Kayıt
+  body .App-drawer .App-header {
+    position: static;
+    flex: none;
+    height: auto;
+    padding: 14px 16px 16px;
+    background: var(--header-bg, #c00000);
+    color: #ffffff;
+    box-shadow: none;
+    transform: none;
+
+    .container {
+      display: block;
+      width: auto;
+      padding: 0;
+      margin: 0;
+    }
+
+    .Header-title {
+      display: block;
+      float: none;
+      margin: 0;
+      padding: 0;
+      line-height: 1;
+      text-align: left;
+
+      a {
+        display: inline-block;
+      }
+    }
+
+    .Header-logo {
+      height: 34px;
+      width: auto;
+      max-width: 180px;
+    }
+
+    .Header-title::after {
+      content: none;
+      display: block;
+      margin-top: 6px;
+      font-size: 13px;
+      color: #ffffff;
+      opacity: 0.92;
+    }
+
+    .Header-primary {
+      display: none;
+    }
+
+    .Header-secondary {
+      float: none;
+      margin: 0;
+      width: 100%;
+
+      .Header-controls {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin: 12px 0 0;
+        padding: 0;
+        list-style: none;
+
+        > li {
+          margin: 0;
+        }
+
+        // Arama ve tema seçici üst çubuğa/çekmece altına taşındı
+        .item-search,
+        .item-themeSwitcher,
+        .item-framio-hnav {
+          display: none;
+        }
+
+        .item-logIn,
+        .item-signUp {
+          flex: 1;
+        }
+
+        .item-logIn .Button,
+        .item-signUp .Button {
+          width: 100%;
+          height: var(--ua-tap);
+          border-radius: 12px;
+          font-size: 15px;
+          font-weight: 700;
+          justify-content: center;
+          box-shadow: none;
+        }
+
+        // Giriş / Kayıt artık beyaz listenin üstünde: dolu bordo + çerçeveli bordo
+        // (sabit hex yerine değişken: koyu tema yamalayıcısı hex'leri tersine çeviriyor)
+        .item-logIn .Button {
+          background: var(--ua-fixed-brand) !important;
+          border: 2px solid var(--ua-fixed-brand);
+
+          &,
+          .Button-label,
+          .Button-labelText,
+          .Button-icon {
+            color: var(--ua-fixed-white) !important;
+          }
+        }
+
+        .item-signUp .Button {
+          background: transparent !important;
+          border: 2px solid var(--ua-fixed-brand);
+
+          &,
+          .Button-label,
+          .Button-labelText,
+          .Button-icon {
+            color: var(--ua-fixed-brand) !important;
+          }
+        }
+      }
+    }
+  }
+
+  // Masaüstü menü yöneticisi çekmecede çift çıkmasın
+  body .App-drawer .Framio-HNav,
+  body .App-drawer .Framio-Burger {
+    display: none !important;
+  }
+
+  // Çekmece gövdesi
+  body #ua-drawer-extras-root {
+    display: block;
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  body .UA-DrawerExtras {
+    display: flex;
+    flex-direction: column;
+    min-height: 100%;
+  }
+
+  .UA-DrawerNav,
+  .UA-DrawerCats {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+
+  .UA-DrawerNav,
+  .UA-DrawerCats {
+    padding: 6px 8px;
+  }
+
+  // Tek kalıp: tüm satırlar aynı yükseklik, aynı simge sütunu, aynı yazı, sağda hizalı sayı
+  .UA-DrawerLink,
+  .UA-DrawerCat {
+    width: 100%;
+    min-height: 52px;
+    padding: 8px 12px;
+    border: 0;
+    border-radius: 12px;
+    background: transparent;
+    color: var(--text-color, #1a1a1a);
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    text-align: left;
+    font-size: 15px;
+    font-weight: 600;
+    line-height: 1.25;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+
+    &:active {
+      background: var(--control-bg, #f1f1f1);
+    }
+
+    // Bulunduğun sayfa
+    &.is-active {
+      background: var(--control-bg, #f1f5f9);
+      color: var(--ua-accent);
+
+      .UA-DrawerCat-count {
+        color: var(--ua-accent);
+      }
+    }
+  }
+
+  // Simge sütunu: simgeler ve kategori renk kutucukları aynı 24 px alanda
+  .UA-DrawerIcon {
+    flex: none;
+    width: 24px;
+    height: 24px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: inherit;
+
+    svg {
+      width: 24px;
+      height: 24px;
+    }
+  }
+
+  // Font Awesome simgeleri (çekirdek öğelerle aynı aile ve boyut)
+  .UA-DrawerFa {
+    font-size: 18px;
+    line-height: 1;
+    text-align: center;
+  }
+
+  .UA-DrawerDot {
+    width: 20px;
+    height: 20px;
+    border-radius: 6px;
+    background: var(--muted-color, #94a3b8);
+  }
+
+  .UA-DrawerLink-label,
+  .UA-DrawerCat-name {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .UA-DrawerCat-count {
+    flex: none;
+    min-width: 28px;
+    padding: 2px 8px;
+    border-radius: 10px;
+    background: var(--control-bg, #f1f5f9);
+    font-size: 12px;
+    font-weight: 600;
+    text-align: center;
+    color: var(--muted-color, #64748b);
+  }
+
+  .UA-DrawerCat.is-active .UA-DrawerCat-count {
+    background: var(--body-bg, #ffffff);
+  }
+
+  .UA-DrawerLabel {
+    padding: 14px 20px 4px;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    color: var(--muted-color, #64748b);
+  }
+
+  // Koyu görünüm: diğer satırlarla aynı kalıp (simge + yazı + anahtar)
+  .UA-DrawerTheme {
+    margin-top: auto;
+    min-height: 60px;
+    padding: 0 20px;
+    border-top: 1px solid var(--control-bg, #e5e7eb);
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--text-color, #1a1a1a);
+
+    .UA-DrawerTheme-label {
+      flex: 1;
+      color: var(--text-color, #1a1a1a) !important;
+    }
+  }
+
+  .UA-Switch {
+    width: 48px;
+    height: 28px;
+    border: 0;
+    border-radius: 14px;
+    background: var(--muted-color, #94a3b8);
+    position: relative;
+    flex: none;
+    cursor: pointer;
+
+    i {
+      position: absolute;
+      left: 3px;
+      top: 3px;
+      width: 22px;
+      height: 22px;
+      border-radius: 11px;
+      background: #ffffff;
+      transition: left 0.15s;
+    }
+
+    &.is-on {
+      background: var(--primary-color, #c00000);
+
+      i {
+        left: 23px;
+      }
+    }
+  }
+
+  // ---------------------------------------------------------------- ÇEKMECE: TEK LİSTE
+  // Kırmızı alanda yalnızca logo + slogan kalır. Çekirdeğin öğeleri (Taslaklar, Mesajlar, Bildirimler, profil…)
+  // ile benim satırlarım (Ana sayfa, Galeri, Keşfet, kategoriler) aynı sütunda, aynı kalıpta akar.
+  body .App-drawer {
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  body .App-drawer .App-header,
+  body .App-drawer .App-header .container,
+  body .App-drawer .App-header .Header-secondary,
+  body .App-drawer .App-header .Header-controls,
+  body #ua-drawer-extras-root,
+  body .UA-DrawerExtras {
+    display: contents !important;
+  }
+
+  body .App-drawer .Header-title {
+    order: 0;
+    flex: none;
+    padding: 14px 16px 16px !important;
+    background: var(--header-bg, #c00000);
+    color: #ffffff;
+  }
+
+  // Sıra: logo · giriş/kayıt (yalnızca misafir) · Ana sayfa/Galeri/Keşfet · çekirdek öğeler · kategoriler · koyu görünüm
+  body .App-drawer .Header-controls > li.item-logIn {
+    order: 1;
+  }
+
+  body .App-drawer .Header-controls > li.item-signUp {
+    order: 2;
+  }
+
+  body .App-drawer .Header-controls > li.item-logIn,
+  body .App-drawer .Header-controls > li.item-signUp {
+    flex: none;
+    margin: 12px 16px 0 !important;
+    padding: 0 !important;
+  }
+
+  body .UA-DrawerNav {
+    order: 3;
+    flex: none;
+    margin-top: 6px;
+  }
+
+  body .UA-DrawerLabel {
+    order: 5;
+    flex: none;
+  }
+
+  body .UA-DrawerCats {
+    order: 6;
+    flex: none;
+  }
+
+  body .UA-DrawerTheme {
+    order: 7;
+    flex: none;
+    margin-top: auto;
+  }
+
+  // Çekirdek öğeler: kırmızı alandaki satırlar, beyaz listedeki satırlarla birebir aynı kalıpta
+  body .App-drawer .Header-controls > li:not(.item-search):not(.item-themeSwitcher):not(.item-framio-hnav):not(.item-logIn):not(.item-signUp) {
+    order: 4;
+    flex: none;
+    display: block;
+    margin: 0 !important;
+    padding: 0 8px !important;
+    list-style: none;
+
+    .ButtonGroup,
+    .Dropdown {
+      display: block !important;
+      width: 100% !important;
+    }
+
+    .Button,
+    .Dropdown-toggle {
+      display: flex !important;
+      align-items: center;
+      justify-content: flex-start !important;
+      gap: 14px;
+      width: 100% !important;
+      min-height: 52px;
+      padding: 8px 12px !important;
+      border: 0 !important;
+      border-radius: 12px !important;
+      background: transparent !important;
+      box-shadow: none !important;
+      color: var(--text-color, #1a1a1a) !important;
+      font-size: 15px;
+      font-weight: 600;
+      line-height: 1.25;
+      text-align: left;
+      opacity: 1 !important;
+
+      &:active {
+        background: var(--control-bg, #f1f1f1) !important;
+      }
+    }
+
+    .Button-icon,
+    .icon {
+      flex: none;
+      width: 24px !important;
+      margin: 0 !important;
+      font-size: 18px;
+      text-align: center;
+      color: inherit !important;
+      opacity: 1 !important;
+    }
+
+    .Button-label,
+    .Button-labelText {
+      flex: 1;
+      margin: 0 !important;
+      color: inherit !important;
+      font-size: inherit;
+      font-weight: inherit;
+      text-align: left;
+      opacity: 1 !important;
+    }
+
+    .Avatar {
+      flex: none;
+      width: 24px;
+      height: 24px;
+      margin: 0 !important;
+    }
+
+    .Badge,
+    .Button-badge {
+      flex: none;
+    }
+  }
+
+  // Çekmece açıkken üst çubuktaki logo/arama çakışmasın
+  .App.drawerOpen ~ #ua-mobile-top-root,
+  body:has(.App.drawerOpen) .UA-MobileTopActions,
+  body:has(.App.drawerOpen) #ua-mobile-tabs-root {
+    display: none;
+  }
+}
+
+// Masaüstünde hepsi gizli (tüm yukarıdaki kurallar yalnızca telefonda)
+@media (min-width: 768px) {
+  #ua-mobile-tabs-root,
+  #ua-mobile-top-root,
+  #ua-drawer-extras-root,
+  .UA-MobileBottomNav {
+    display: none !important;
+  }
+}

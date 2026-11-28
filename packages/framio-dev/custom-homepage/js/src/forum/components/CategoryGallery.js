@@ -661,7 +661,7 @@ export default class CategoryGallery extends Component {
             try {
                 const parts = dateTaken.split(' ');
                 const dParts = parts[0].split(':');
-                dateTaken = `${dParts[2]}.${dParts[1]}.${dParts[0]}` + (parts[1] ? ' ' + parts[1].substring(0,5) : '');
+                dateTaken = `${dParts[2]}.${dParts[1]}.${dParts[0]}` + (parts[1] ? ' ' + parts[1].substring(0,8) : '');
             } catch(e) {}
         }
 

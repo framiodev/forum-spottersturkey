@@ -1,0 +1,433 @@
+// ============================================================================
+// Ulaşım Arşiv — Mobil açılır pencereler (modal): Giriş, Paylaş, Mesaj, vb.
+// Hepsi için ortak üst çubuk: solda kapat, ortada başlık, bordo zemin.
+// Yalnızca telefon; mobile-pages.less'ten sonra yüklenir.
+// ============================================================================
+
+@media (max-width: 767px) {
+  // Tam ekran yazma ekranı (z-index 1500) üzerinde açılan pencereler (imza, künye, Info) ve uyarılar görünür olsun
+  body .ModalManager.ModalManager {
+    z-index: 2000 !important;
+  }
+
+  body .AlertsManager,
+  body .Alerts {
+    z-index: 2100 !important;
+  }
+  // Çekirdek telefonda pencerenin üstüne sayfa başlığı kadar boşluk bırakıyordu; tam ekran olsun
+  body .Modal.Modal,
+  body .Modal.Modal .Modal-dialog {
+    padding-top: 0 !important;
+    margin: 0 !important;
+  }
+
+  body .Modal.Modal .Modal-content {
+    position: relative;
+    display: flex !important;
+    flex-direction: column !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    padding-top: 0 !important;
+    min-height: 100dvh !important;
+    height: 100dvh !important;
+    max-height: 100dvh !important;
+    margin: 0 !important;
+    border-radius: 0 !important;
+    border: 0 !important;
+    box-shadow: none !important;
+    overflow: hidden !important;
+  }
+
+  // Üst çubuk (çekirdeğin telefon üst çubuğu ile aynı yükseklik/renk)
+  body .Modal.Modal .Modal-header {
+    position: relative !important;
+    flex: none !important;
+    display: flex !important;
+    align-items: center;
+    justify-content: center;
+    min-height: var(--header-height-phone, 52px) !important;
+    padding: 0 56px !important;
+    margin: 0 !important;
+    background: var(--header-bg, #c00000) !important;
+    border: 0 !important;
+    text-align: center !important;
+    color: #ffffff !important;
+  }
+
+  // Başlık: çekirdek telefon kuralı mutlak konumla ortalıyordu, başlık sekmelerin üstüne biniyordu
+  body .Modal.Modal .Modal-header h3,
+  body .Modal.Modal .Modal-header .Modal-title,
+  body .Modal.Modal .Modal-header .App-titleControl {
+    position: static !important;
+    width: auto !important;
+    max-width: 100% !important;
+    margin: 0 !important;
+    left: auto !important;
+    transform: none !important;
+    color: #ffffff !important;
+    font-size: 16px !important;
+    font-weight: 700 !important;
+    line-height: 1.2 !important;
+    text-align: center !important;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  // Başlığı olmayan giriş/kayıt pencerelerine başlık
+  body .LogInModal .Modal-header:empty::after {
+    content: 'Giriş yap';
+    color: #ffffff;
+    font-size: 16px;
+    font-weight: 700;
+  }
+
+  body .SignUpModal .Modal-header:empty::after {
+    content: 'Kayıt ol';
+    color: #ffffff;
+    font-size: 16px;
+    font-weight: 700;
+  }
+
+  // Kapat düğmesi: üst çubuğun solunda, 44px
+  body .Modal.Modal .Modal-close {
+    position: absolute !important;
+    top: 0 !important;
+    left: 0 !important;
+    right: auto !important;
+    z-index: 5;
+    width: auto !important;
+    height: var(--header-height-phone, 52px) !important;
+    display: flex !important;
+    align-items: center;
+    margin: 0 !important;
+  }
+
+  body .Modal.Modal .Modal-close .Button,
+  body .Modal.Modal .Modal-close button {
+    width: var(--ua-tap, 44px) !important;
+    height: var(--ua-tap, 44px) !important;
+    padding: 0 !important;
+    margin: 0 4px !important;
+    color: #ffffff !important;
+    background: transparent !important;
+    display: flex !important;
+    align-items: center;
+    justify-content: center;
+    opacity: 1 !important;
+
+    .icon,
+    i {
+      color: #ffffff !important;
+    }
+  }
+
+  // Gövde: kalan yüksekliği doldurur, taşarsa kendi içinde kayar
+  body .Modal.Modal .Modal-body {
+    flex: 1 1 auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    overflow-y: auto !important;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  // Mesaj paylaşım penceresi: gövde tüm alanı kullanır, sekmeler/arama tam genişlik
+  body .Modal--instagramDirect .NewConversationModal-body {
+    min-height: 0 !important;
+    max-height: none !important;
+    height: auto;
+  }
+
+  body .NewConversationModal-modeTabs {
+    flex: none;
+  }
+
+  body .NewConversationModal-usersScroll {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+  }
+
+  body .NewConversationModal-bottomAction {
+    flex: none;
+    padding: 12px 16px calc(12px + env(safe-area-inset-bottom, 0px));
+  }
+
+  // Sohbet düğmesi gibi birincil düğmeler tam genişlik, 48px
+  body .NewConversationModal-chatBtn {
+    width: 100%;
+    height: 48px;
+    border-radius: 24px;
+  }
+
+  // Giriş/Kayıt: form alanları ferah, düğmeler tam genişlik
+  body .LogInModal .Modal-body,
+  body .SignUpModal .Modal-body {
+    padding: 20px 20px calc(24px + env(safe-area-inset-bottom, 0px)) !important;
+  }
+
+  body .LogInModal .Form--centered,
+  body .SignUpModal .Form--centered {
+    width: 100% !important;
+    max-width: 420px;
+    margin: 0 auto;
+  }
+
+  body .LogInModal .FormControl,
+  body .SignUpModal .FormControl {
+    height: 48px;
+    text-align: left;
+  }
+
+  body .LogInModal .Form-group > .Button--primary,
+  body .SignUpModal .Form-group > .Button--primary {
+    width: 100%;
+    height: 48px;
+    border-radius: 24px;
+  }
+
+  body .LogInModal .LogInButtons,
+  body .SignUpModal .LogInButtons {
+    width: 100% !important;
+    margin: 0 0 12px !important;
+  }
+
+  body .LogInModal .LogInButtons .Button,
+  body .SignUpModal .LogInButtons .Button {
+    width: 100% !important;
+    max-width: none !important;
+    height: 48px;
+    border-radius: 24px;
+  }
+
+  // Künye giriş penceresi: önizleme kompakt, form ana alan, eylem düğmeleri altta SABİT
+  body .AttributeModal .Modal-body {
+    padding: 0 !important;
+    overflow-y: auto !important;
+  }
+
+  body .AttributeModal .Attribute-Layout {
+    padding: 10px 14px 0 !important;
+    gap: 12px !important;
+    background: transparent !important;
+  }
+
+  body .AttributeModal .Attribute-Left .helpText {
+    font-size: 12px !important;
+    line-height: 1.35;
+  }
+
+  body .AttributeModal .Attribute-Left .helpText span,
+  body .AttributeModal .Attribute-Left .helpText br {
+    display: none;
+  }
+
+  body .AttributeModal .Attribute-preview-area canvas {
+    max-height: 30vh;
+    width: auto !important;
+    max-width: 100%;
+    object-fit: contain;
+    border-radius: 10px;
+  }
+
+  // Ek açıklama metni ve alttaki büyük "iptal" düğmesi form önünde yer yemesin
+  body .AttributeModal .Attribute-Left > div:last-child > p {
+    display: none;
+  }
+
+  body .AttributeModal .Attribute-Left > div:last-child {
+    padding-top: 0 !important;
+  }
+
+  body .AttributeModal .Attribute-Right > div:last-child {
+    position: sticky;
+    bottom: 0;
+    z-index: 3;
+    margin: 0 -14px !important;
+    padding: 10px 14px calc(10px + env(safe-area-inset-bottom, 0px));
+    background: var(--body-bg, #ffffff);
+    border-top: 1px solid var(--control-bg, #e5e7eb);
+  }
+
+  // Açılan menüler (Tepki, Gönder vb.): ekrandan taşmasın
+  body .Dropdown.open > .Dropdown-menu {
+    max-width: calc(100vw - 24px);
+  }
+}
+
+@media (max-width: 767px) {
+  // İmza seçimi: ana "Fotoğrafı Yükle" düğmesi her zaman ekranın altında görünür
+  body .WatermarkModal .WmA-uploadBtn {
+    position: sticky !important;
+    bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+    z-index: 5;
+    width: 100% !important;
+    height: 52px !important;
+    border-radius: 26px !important;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+  }
+}
+
+// ============================================================================
+// Üst çubuktaki başlık menüsü (kategori / sayfa geçişi): alt sayfa (bottom sheet)
+// Gezinme bağlantıları kompakt çipler, ana kategoriler tam satır, alt kategoriler çip.
+// ============================================================================
+@media (max-width: 767px) {
+  body .App-titleControl.Dropdown--select.open > .Dropdown-menu.Dropdown-menu {
+    position: fixed !important;
+    top: auto !important;
+    left: 0 !important;
+    right: 0 !important;
+    bottom: 0 !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+    max-height: 76dvh !important;
+    margin: 0 !important;
+    padding: 12px 12px calc(14px + env(safe-area-inset-bottom, 0px)) !important;
+    display: flex !important;
+    flex-wrap: wrap;
+    align-content: flex-start;
+    gap: 8px;
+    overflow-y: auto !important;
+    border: 0 !important;
+    border-radius: 22px 22px 0 0 !important;
+    background: var(--body-bg, #ffffff) !important;
+    // İkinci gölge sayfayı karartır; menünün kendi katmanında olduğu için menüyü grileştirmez
+    box-shadow: 0 -12px 40px rgba(0, 0, 0, 0.35), 0 0 0 100vmax rgba(0, 0, 0, 0.45) !important;
+    transform: none !important;
+    z-index: 1900 !important;
+    -webkit-overflow-scrolling: touch;
+
+    // Tutma çubuğu
+    &::before {
+      content: '';
+      flex: 0 0 100%;
+      height: 4px;
+      margin-bottom: 6px;
+      background: linear-gradient(var(--muted-color, #94a3b8), var(--muted-color, #94a3b8)) center / 40px 4px no-repeat;
+      opacity: 0.6;
+    }
+
+    > li {
+      margin: 0 !important;
+      padding: 0 !important;
+      list-style: none;
+    }
+
+    > li.Dropdown-separator {
+      flex: 0 0 100%;
+      height: 1px !important;
+      margin: 4px 0 !important;
+      background: var(--control-bg, #e5e7eb) !important;
+      border: 0 !important;
+    }
+
+    // Ortak: bağlantı düğmesi
+    > li > a,
+    > li > .Button {
+      display: inline-flex !important;
+      align-items: center;
+      gap: 8px;
+      width: auto;
+      height: 40px;
+      padding: 0 14px !important;
+      border-radius: 20px !important;
+      background: var(--control-bg, #f1f5f9) !important;
+      color: var(--text-color, #0f172a) !important;
+      font-size: 14px !important;
+      font-weight: 600;
+      line-height: 1.2;
+      white-space: nowrap !important;
+      text-overflow: clip !important;
+      overflow: visible !important;
+    }
+
+    > li > a .Button-icon,
+    > li > a .icon,
+    > li > .Button .Button-icon {
+      position: static !important;
+      width: auto !important;
+      margin: 0 !important;
+      flex: none;
+    }
+
+    > li > a .Button-label {
+      overflow: visible !important;
+      text-overflow: clip !important;
+      white-space: nowrap !important;
+    }
+
+    // Ana kategoriler: tam satır
+    > li[class*='item-tag']:not(.item-tags):not(:has(> .child)) {
+      flex: 0 0 100%;
+
+      > a {
+        display: flex !important;
+        width: 100%;
+        height: auto;
+        min-height: 46px;
+        max-width: none !important;
+        padding: 8px 12px !important;
+        border-radius: 12px !important;
+        background: transparent !important;
+        font-weight: 700;
+        white-space: normal !important;
+      }
+
+      // Uzun kategori adları kesilmesin, alt satıra insin
+      > a .Button-label {
+        flex: 1 1 auto;
+        width: auto !important;
+        max-width: none !important;
+        min-width: 0;
+        white-space: normal !important;
+        text-align: left;
+      }
+
+      // Kategori renk kutucuğu (simge statik olunca genişliği kaybolmuştu)
+      > a .TagIcon {
+        flex: none;
+        display: block !important;
+        width: 22px !important;
+        height: 22px !important;
+        border-radius: 7px !important;
+      }
+    }
+
+    // Alt kategoriler: çip
+    > li:has(> .child) > a {
+      height: 36px;
+      font-size: 13px !important;
+      background: var(--control-bg, #f1f5f9) !important;
+      border: 0;
+    }
+
+    // Etkin satır / çip (ana kategori satırı kuralından daha özgül olsun diye sınıf tekrarlanır)
+    > li.active.active.active.active > a {
+      background: var(--ua-accent, #c00000) !important;
+      border-color: var(--ua-accent, #c00000) !important;
+      color: var(--ua-fixed-white, #ffffff) !important;
+
+      .Button-icon,
+      .icon,
+      .Button-label {
+        color: var(--ua-fixed-white, #ffffff) !important;
+      }
+    }
+  }
+
+}
+
+// Koyu temada vurgu açık pembe olduğu için etkin satırın yazısı koyu olsun (okunurluk)
+@media (max-width: 767px) {
+  html[data-theme^='dark'] body .App-titleControl.Dropdown--select.open > .Dropdown-menu.Dropdown-menu > li.active.active.active.active > a {
+    color: #1a1a1a !important;
+
+    .Button-icon,
+    .icon,
+    .Button-label {
+      color: #1a1a1a !important;
+    }
+  }
+}

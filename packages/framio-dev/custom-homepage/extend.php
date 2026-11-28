@@ -19,11 +19,18 @@ return [
         ->css(__DIR__.'/less/forum.less')
         // Telefon kırılımı iyileştirmeleri
         ->css(__DIR__.'/less/mobile.less')
+        ->css(__DIR__.'/less/mobile-v2.less')
+        ->css(__DIR__.'/less/mobile-home.less')
+        ->css(__DIR__.'/less/mobile-discussion.less')
+        ->css(__DIR__.'/less/mobile-pages.less')
+        ->css(__DIR__.'/less/mobile-spotters.less')
+        ->css(__DIR__.'/less/mobile-modals.less')
+        ->css(__DIR__.'/less/mobile-composer.less')
+        ->css(__DIR__.'/less/composer.less')
         ->route('/gallery', 'spotters.gallery')
         // Keşfet (Jetphotos tarzı fotoğraf vitrini). Ana sayfa yapmak için:
         // Yönetim → Temel → Varsayılan Rota = /kesfet
-        ->route('/kesfet', 'framio.explore')
-        ->route('/kategoriler', 'framio.categories'),
+        ->route('/kesfet', 'framio.explore'),
 
     // Sitenin tasarımına uygun 404 sayfası (çekirdeğin sade sayfası yerine)
     (new Extend\View())->extendNamespace('flarum.forum', __DIR__.'/views'),

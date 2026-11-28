@@ -4,8 +4,6 @@ import Button from 'flarum/common/components/Button';
 import LoadingIndicator from 'flarum/common/components/LoadingIndicator';
 import CommentPost from 'flarum/forum/components/CommentPost';
 import Link from 'flarum/common/components/Link';
-import MobileFeedCard from './MobileFeedCard';
-import MobileRings from './MobileRings';
 
 export default class CategoryFeed extends Component {
     oninit(vnode) {
@@ -34,12 +32,10 @@ export default class CategoryFeed extends Component {
         super.oncreate(vnode);
         this.initObserver();
         document.body.classList.add('Framio-Feed-Active');
-        this.watchSentinel();
     }
 
     onremove(vnode) {
         if (this.observer) this.observer.disconnect();
-        if (this.moreObserver) this.moreObserver.disconnect();
         
         if (this.refreshBehavior === 'A') {
             sessionStorage.removeItem('framioFeedContext');
@@ -80,7 +76,6 @@ export default class CategoryFeed extends Component {
 
     onupdate(vnode) {
         super.onupdate(vnode);
-        this.watchSentinel();
         let needsReload = false;
         
         if (vnode.attrs.tagSlug !== this.currentTag) {
@@ -137,25 +132,6 @@ export default class CategoryFeed extends Component {
         });
     }
 
-    // Telefonda "Daha Fazla Göster" yerine sonsuz kaydırma: listenin sonuna yaklaşınca sıradaki 10 kart
-    setupMore() {
-        if (this.moreObserver || !window.matchMedia('(max-width: 767px)').matches || !('IntersectionObserver' in window)) return;
-        this.moreObserver = new IntersectionObserver((list) => {
-            if (list.some((en) => en.isIntersecting) && !this.loading && this.visibleLimit < this.posts.length) this.loadMore();
-        }, { rootMargin: '900px 0px' });
-    }
-
-    watchSentinel() {
-        this.setupMore();
-        if (!this.moreObserver || !this.element) return;
-        const s = this.element.querySelector('.CategoryFeed-sentinel');
-        if (s && s !== this.sentinel) {
-            if (this.sentinel) this.moreObserver.unobserve(this.sentinel);
-            this.sentinel = s;
-            this.moreObserver.observe(s);
-        }
-    }
-
     loadMore() {
         this.visibleLimit += 10;
         m.redraw();
@@ -164,11 +140,6 @@ export default class CategoryFeed extends Component {
 
     renderPost(post) {
         if (!post) return null;
-
-        // Telefonda Flarum mesaj bileşeni yerine Instagram düzeninde kendi kartımız
-        if (window.matchMedia('(max-width: 767px)').matches) {
-            return <div className="PostStream-item" key={post.id()}><MobileFeedCard post={post} /></div>;
-        }
         
         const discussion = post.discussion();
         let postUrl = '';
@@ -201,23 +172,6 @@ export default class CategoryFeed extends Component {
     }
 
     view() {
-        const phone = window.matchMedia('(max-width: 767px)').matches;
-        // Telefon: genel akışta üstte kategori halkaları; yüklenirken dönen simge yerine iskelet kartlar
-        const rings = phone && !this.currentTag ? <MobileRings /> : null;
-        if (this.loading && phone) {
-            return (
-                <div className="CategoryFeed-Container">
-                    {rings}
-                    {[0, 1].map(() => (
-                        <div className="FeedSkeleton">
-                            <div className="FeedSkeleton-head"><i /><span /></div>
-                            <div className="FeedSkeleton-photo" />
-                            <span className="FeedSkeleton-line" /><span className="FeedSkeleton-line short" />
-                        </div>
-                    ))}
-                </div>
-            );
-        }
         if (this.loading) {
             return (
                 <div className="CategoryFeed-Container">
@@ -230,12 +184,10 @@ export default class CategoryFeed extends Component {
 
         return (
             <div className="CategoryFeed-Container">
-                {rings}
                 {this.posts.length > 0 ? (
                     <div className="PostStream">
                         {this.posts.slice(0, this.visibleLimit).map(post => this.renderPost(post))}
                         
-                        <div className="CategoryFeed-sentinel" />
                         {this.visibleLimit < this.posts.length && (
                             <div style={{ textAlign: 'center', padding: '20px 0' }}>
                                 <Button className="Button Button--primary" onclick={() => this.loadMore()}>

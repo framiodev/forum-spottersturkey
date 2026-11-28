@@ -48,7 +48,9 @@ export default class TagCarousel extends Component {
                     <div id="Framio-TagSlider" className="Framio-Carousel-Track">
                         {this.tags.map(tag => {
                             const customCover = tagCovers[tag.id()];
-                            const finalBgUrl = customCover || tag.backgroundUrl();
+                            // Flarum 2.x Tag modelinde backgroundUrl() olmayabilir; çökmesin.
+                            const modelBg = typeof tag.backgroundUrl === 'function' ? tag.backgroundUrl() : (tag.attribute ? tag.attribute('backgroundUrl') : null);
+                            const finalBgUrl = customCover || modelBg;
                             const hasBgImage = !!finalBgUrl;
                             const bgColor = tag.color() || '#333';
                             

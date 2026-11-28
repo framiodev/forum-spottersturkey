@@ -95,12 +95,18 @@ export default function installMobileViewer() {
     root.setAttribute('aria-label', 'Fotoğraf görüntüleyici');
     root.innerHTML =
       '<div class="MobileViewer-top"><button type="button" class="MobileViewer-close" aria-label="Kapat">✕</button>' +
-      '<span class="MobileViewer-count"></span><a class="MobileViewer-dl" aria-label="İndir" target="_blank" rel="noopener">⤓</a></div>' +
+      '<span class="MobileViewer-count"></span>' +
+      '<div class="MobileViewer-tools">' +
+      '<button type="button" class="MobileViewer-tool MobileViewer-share" aria-label="Paylaş"><i class="fas fa-share-alt"></i></button>' +
+      '<a class="MobileViewer-tool MobileViewer-orig" aria-label="Orijinal boyut" target="_blank" rel="noopener"><i class="fas fa-expand-arrows-alt"></i></a>' +
+      '<a class="MobileViewer-tool MobileViewer-dl" aria-label="İndir" target="_blank" rel="noopener"><i class="fas fa-download"></i></a>' +
+      '</div><div class="MobileViewer-menu" hidden></div></div>' +
       '<div class="MobileViewer-track"></div>' +
       '<div class="MobileViewer-dots"></div>' +
-      '<div class="MobileViewer-sheet"><span class="MobileViewer-grip"></span>' +
-      '<div class="MobileViewer-exif Post-body"><div class="framio-image-container SpotterCard"><div class="spotter-exif-placeholder"></div></div></div>' +
-      '<div class="MobileViewer-row"><div class="MobileViewer-kunye Post-body SpottersGallery-DescContent"></div><a class="MobileViewer-go" href="#">Konuya git</a></div></div>';
+      '<div class="MobileViewer-sheet"><span class="MobileViewer-grip"></span><i class="fas fa-chevron-up MobileViewer-arrow"></i>' +
+      '<div class="MV-kunye SpottersGallery-DescContent"></div>' +
+      '<div class="MobileViewer-exif" hidden><div class="MV-exif"></div></div>' +
+      '<a class="MobileViewer-go" href="#">Konuya git</a></div>';
 
     const track = root.querySelector('.MobileViewer-track');
     entries.forEach((en, k) => {
@@ -119,11 +125,46 @@ export default function installMobileViewer() {
     const dots = root.querySelector('.MobileViewer-dots');
     const count = root.querySelector('.MobileViewer-count');
     const dl = root.querySelector('.MobileViewer-dl');
-    const kunyeBox = root.querySelector('.MobileViewer-kunye');
+    const kunyeBox = root.querySelector('.MV-kunye');
+    const orig = root.querySelector('.MobileViewer-orig');
+    const menu = root.querySelector('.MobileViewer-menu');
     const go = root.querySelector('.MobileViewer-go');
     const exifWrap = root.querySelector('.MobileViewer-exif');
-    const exifHost = root.querySelector('.spotter-exif-placeholder');
-    const Card = window.FramioImageManager && window.FramioImageManager.SpotterImageCard;
+    const exifHost = root.querySelector('.MV-exif');
+    const esc = (t) => String(t == null ? '' : t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+    const exifCache = {};
+    const renderExif = (d) => {
+      let exif = {};
+      try { exif = d && d.exif_data ? (typeof d.exif_data === 'string' ? JSON.parse(d.exif_data) : d.exif_data) : {}; } catch (e) { exif = {}; }
+      const camera = ((exif.make || '') + ' ' + (exif.model || '')).trim();
+      let lens = exif.lens || '';
+      if (lens && camera.includes(lens)) lens = '';
+      if (!camera && !exif.aperture && !exif.exposure && !exif.iso && !exif.focal) return '';
+      const stat = (l, v) => '<div class="stat-box"><span>' + l + '</span><b>' + esc(v || '-') + '</b></div>';
+      const one = (l, v) => '<div class="MV-one"><small>' + l + '</small><b>' + esc(v) + '</b></div>';
+      const two = (l, v) => '<div><small>' + l + '</small><b>' + esc(v || '-') + '</b></div>';
+      return '<p class="MV-sec">FOTOĞRAF BİLGİLERİ</p>' + '<div class="MV-two MV-gear">' + two('MAKİNE', camera || 'Belirtilmemiş') + (lens ? two('LENS', lens) : '') + '</div>' +
+        '<div class="MV-two">' + two('DİYAFRAM', exif.aperture) + two('ENSTANTANE', exif.exposure) + two('ISO', exif.iso) + two('ODAK', exif.focal) + '</div>';
+    };
+    // Künyenin özgün <ul> yapısı korunur: SEO Pack bu yapıyı görünce adları /arac bağlantılarına çevirir
+    const renderKunye = (html) => (html ? '<p class="MV-sec">ARAÇ</p>' + html : '');
+    let exifToken = 0;
+    const loadExif = (id) => {
+      const token = ++exifToken;
+      exifHost.innerHTML = '';
+      exifWrap.hidden = true;
+      if (!id) return;
+      const show = (d) => {
+        if (token !== exifToken) return;
+        const html = renderExif(d);
+        exifHost.innerHTML = html;
+        exifWrap.hidden = !html;
+      };
+      if (id in exifCache) return show(exifCache[id]);
+      app.request({ method: 'GET', url: app.forum.attribute('apiUrl') + '/framio-media/image/' + id, errorHandler: () => {} })
+        .then((r) => { exifCache[id] = r; show(r); })
+        .catch(() => { exifCache[id] = null; });
+    };
 
     // Aynı gönderinin fotoğrafları bir grup: sayaç ve noktalar grup içinde
     const groupOf = (n) => {
@@ -151,15 +192,16 @@ export default function installMobileViewer() {
       count.textContent = size > 1 ? n - a + 1 + ' / ' + size : '';
       dots.innerHTML = size > 1 ? Array.from({ length: size }, (_, k) => '<i' + (k === n - a ? ' class="on"' : '') + '></i>').join('') : '';
       dl.href = originalSrc(en.src);
+      orig.href = originalSrc(en.src);
+      menu.hidden = true;
 
-      // EXIF: açık fotoğrafın kartı
-      exifWrap.hidden = !(en.id && Card);
-      if (en.id && Card) m.mount(exifHost, { view: () => m(Card, { key: 'v-' + en.id, photoId: en.id, initialExifOpen: true }) });
+      // EXIF: kendi ızgaramız (sitenin kart teması "klasik" olmasa da çalışır)
+      loadExif(en.id);
 
       // Künye ve "Konuya git": gönderi değişince güncellenir
       if (en.url !== currentUrl) {
         currentUrl = en.url;
-        kunyeBox.innerHTML = en.kunyeHtml || '';
+        kunyeBox.innerHTML = renderKunye(en.kunyeHtml);
         // SEO Pack bu kutuyu görünce künye adlarını /arac sayfalarına bağlar
         if (en.pid) kunyeBox.setAttribute('data-post-id', en.pid); else kunyeBox.removeAttribute('data-post-id');
         go.hidden = !en.url;
@@ -168,6 +210,30 @@ export default function installMobileViewer() {
     };
     track.addEventListener('scroll', () => setIndex(Math.round(track.scrollLeft / track.clientWidth)), { passive: true });
 
+    const shareUrl = () => { const u = entries[current] && entries[current].url; return u ? new URL(u, location.origin).href : location.href; };
+    const copy = (text, msg) => {
+      const ta = document.createElement('textarea');
+      ta.value = text; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove();
+      try { app.alerts.show({ type: 'success' }, msg); } catch (e) {}
+    };
+    root.querySelector('.MobileViewer-share').onclick = () => {
+      if (navigator.share) { navigator.share({ url: shareUrl() }).catch(() => {}); return; }
+      const u = encodeURIComponent(shareUrl());
+      menu.innerHTML = '<a target="_blank" rel="noopener" href="https://api.whatsapp.com/send?text=' + u + '"><i class="fab fa-whatsapp"></i> WhatsApp</a>' +
+        '<a target="_blank" rel="noopener" href="https://twitter.com/intent/tweet?url=' + u + '"><i class="fab fa-twitter"></i> Twitter</a>' +
+        '<a target="_blank" rel="noopener" href="https://www.facebook.com/sharer/sharer.php?u=' + u + '"><i class="fab fa-facebook"></i> Facebook</a>' +
+        '<button type="button" data-k="link"><i class="fas fa-link"></i> Bağlantıyı kopyala</button>' +
+        '<button type="button" data-k="bb"><i class="fas fa-code"></i> BBCode kopyala</button>';
+      menu.hidden = !menu.hidden;
+    };
+    menu.onclick = (ev) => {
+      const b = ev.target.closest('button[data-k]');
+      if (!b) return;
+      if (b.dataset.k === 'link') copy(shareUrl(), 'Bağlantı kopyalandı!');
+      else copy('[img]' + originalSrc(entries[current].src) + '[/img]', 'BBCode kopyalandı!');
+      menu.hidden = true;
+    };
+
     go.onclick = (ev) => {
       ev.preventDefault();
       const url = entries[current] && entries[current].url;
@@ -175,11 +241,25 @@ export default function installMobileViewer() {
       if (url) m.route.set(url);
     };
 
+    // Üç kademe: 0 kapalı (yalnızca tutamak), 1 künye, 2 künye + EXIF
     const sheet = root.querySelector('.MobileViewer-sheet');
-    root.querySelector('.MobileViewer-grip').onclick = () => sheet.classList.toggle('is-open');
+    let stage = 1;
+    const setStage = (n) => { stage = Math.max(0, Math.min(2, n)); sheet.setAttribute('data-stage', String(stage)); };
+    setStage(1);
+    root.querySelector('.MobileViewer-grip').onclick = () => setStage(stage === 2 ? 0 : stage + 1);
+    root.querySelector('.MobileViewer-arrow').onclick = () => setStage(1);
+    let sy = null;
+    sheet.addEventListener('touchstart', (ev) => { sy = ev.touches[0].clientY; }, { passive: true });
+    sheet.addEventListener('touchend', (ev) => {
+      if (sy === null) return;
+      const dy = ev.changedTouches[0].clientY - sy;
+      sy = null;
+      if (Math.abs(dy) < 24) return;
+      if (dy < 0 && (stage === 0 || !(sheet.scrollTop > 0))) setStage(stage + 1);
+      else if (dy > 0 && sheet.scrollTop <= 0) setStage(stage - 1);
+    }, { passive: true });
 
     const close = () => {
-      if (exifHost) m.mount(exifHost, null);
       root.remove();
       document.documentElement.classList.remove('MobileViewer-open');
       window.removeEventListener('popstate', onPop);

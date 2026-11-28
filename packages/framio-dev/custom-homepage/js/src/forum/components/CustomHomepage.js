@@ -3,6 +3,7 @@ import app from 'flarum/forum/app';
 import Component from 'flarum/common/Component';
 import Button from 'flarum/common/components/Button';
 import LoadingIndicator from 'flarum/common/components/LoadingIndicator';
+import renderMobileHome from './MobileHomeFeed';
 
 const icon = (iconName, attrs = {}) => {
   attrs.className = (attrs.className || '') + ' icon ' + iconName;
@@ -35,6 +36,9 @@ export default class CustomHomepage extends Component {
         
         this.originalUrl = window.location.href;
         
+        if (!app.store.all('tags').length) {
+            app.store.find('tags').then(() => m.redraw()).catch(() => {});
+        }
         this.initGalleryLoad();
     }
 
@@ -84,8 +88,8 @@ export default class CustomHomepage extends Component {
                 postPromises.push(app.request({
                     method: 'GET',
                     url: app.forum.attribute('apiUrl') + '/posts',
-                    params: { filter: { type: 'comment' }, sort: '-createdAt', include: 'discussion', page: { limit: 50, offset: i * 50 } } 
-                }).catch(() => ({ data: [] })));
+                    params: { filter: { type: 'comment' }, sort: '-createdAt', include: 'discussion,user', page: { limit: 50, offset: i * 50 } } 
+                }).catch(() => ({ data: [], included: [] })));
             }
 
             // Eski /api/spotter-images uç noktası kaldırıldı (ve hiçbir zaman
@@ -96,8 +100,8 @@ export default class CustomHomepage extends Component {
             const customResPromise = app.request({
                 method: 'GET',
                 url: app.forum.attribute('apiUrl') + '/framio/homepage-posts',
-                params: { include: 'discussion', page: { limit: 100 } }
-            }).catch(() => ({ data: [], meta: {} }));
+                params: { include: 'discussion,user', page: { limit: 100 } }
+            }).catch(() => ({ data: [], included: [], meta: {} }));
 
             const [postResults, imgResults, customRes] = await Promise.all([
                 Promise.all(postPromises),
@@ -107,9 +111,18 @@ export default class CustomHomepage extends Component {
 
             let rawPosts = customRes.data || [];
             const metaExif = (customRes.meta && customRes.meta.spotterExifMap) ? customRes.meta.spotterExifMap : {};
+            const includedMap = { users: new Map(), discussions: new Map() };
+            const collectIncluded = (incList) => {
+                for (const item of (incList || [])) {
+                    if (item.type === 'users') includedMap.users.set(String(item.id), item.attributes || {});
+                    if (item.type === 'discussions') includedMap.discussions.set(String(item.id), item.attributes || {});
+                }
+            };
+            collectIncluded(customRes.included);
 
             for (const res of postResults) {
                 if (res && res.data) rawPosts = rawPosts.concat(res.data);
+                if (res && res.included) collectIncluded(res.included);
             }
 
             let rawImages = [];
@@ -117,7 +130,7 @@ export default class CustomHomepage extends Component {
                 if (res && res.data) rawImages = rawImages.concat(res.data);
             }
 
-            let allGroups = this.buildGroups(rawPosts, metaExif, rawImages);
+            let allGroups = this.buildGroups(rawPosts, metaExif, rawImages, includedMap);
 
             if (this.galleryMode === 'curated' && this.curatedIds.length > 0) {
                 allGroups = allGroups.filter(post => 
@@ -139,7 +152,7 @@ export default class CustomHomepage extends Component {
      * Galeri belgesindeki mesajları kart/lightbox gruplarına çevirir (mesaj başına bir grup,
      * görseller ve EXIF eşleşmesiyle). Keşfet sayfası da aynı yapıyı kullanır.
      */
-    buildGroups(rawPosts, metaExif = {}, rawImages = []) {
+    buildGroups(rawPosts, metaExif = {}, rawImages = [], includedMap = null) {
         const uniquePosts = [];
         const seenPostIds = new Set();
         for (const p of rawPosts) {
@@ -293,12 +306,21 @@ export default class CustomHomepage extends Component {
                         if (!isDuplicate) existingGroup.images.push(newImg);
                     });
                 } else {
+                    const userId = post.relationships?.user?.data?.id ? String(post.relationships.user.data.id) : null;
+                    const discId = post.relationships?.discussion?.data?.id ? String(post.relationships.discussion.data.id) : null;
+                    const userAttr = (includedMap && userId && includedMap.users.get(userId)) || null;
+                    const discAttr = (includedMap && discId && includedMap.discussions.get(discId)) || null;
                     groupedPosts.push({
                         group_id: `post_${post.id}`,
                         real_post_id: post.id,
-                        discussion_id: post.relationships?.discussion?.data?.id,
+                        discussion_id: discId,
+                        discussionTitle: (discAttr && discAttr.title) || '',
+                        username: (userAttr && (userAttr.displayName || userAttr.username)) || '',
+                        avatarUrl: (userAttr && userAttr.avatarUrl) || '',
                         post_number: postNumber,
                         images: postImages,
+                        createdAt: post.attributes?.createdAt || null,
+                        replies: discAttr && typeof discAttr.commentCount === 'number' ? Math.max(0, discAttr.commentCount - 1) : null,
                         postContentHtml: post.attributes?.contentHtml || '',
                         postContentLoaded: true,
                         postContentLoading: false
@@ -729,7 +751,7 @@ export default class CustomHomepage extends Component {
             try {
                 const parts = dateTaken.split(' ');
                 const dParts = parts[0].split(':');
-                dateTaken = `${dParts[2]}.${dParts[1]}.${dParts[0]}` + (parts[1] ? ' ' + parts[1].substring(0,5) : '');
+                dateTaken = `${dParts[2]}.${dParts[1]}.${dParts[0]}` + (parts[1] ? ' ' + parts[1].substring(0,8) : '');
             } catch(e) {}
         }
 
@@ -914,9 +936,154 @@ export default class CustomHomepage extends Component {
         );
     }
 
+    openMobileLightbox(post, index, openInfo = false) {
+        this.activePostIndex = index;
+        this.activeImageIndex = 0;
+        this.lightboxOpen = true;
+        this.infoPanelOpen = openInfo;
+        this.shareOpen = false;
+        $('body').addClass('SpottersGallery-NoScroll');
+        document.cookie = 'framio_lightbox_open=1; path=/';
+        document.cookie = 'framio_original_url=' + encodeURIComponent(this.originalUrl) + '; path=/';
+        if (this.fetchPostContent) this.fetchPostContent(post);
+        if (this.updateBrowserUrl) this.updateBrowserUrl(post);
+        m.redraw();
+    }
+
+    // Eski (Aşama 1 öncesi) mobil akış; yerini components/MobileHomeFeed.js aldı. Kullanılmıyor.
+    renderMobileFeedLegacy() {
+        const tags = (app.store.all('tags') || []).filter(t => !t.isChild()).sort((a, b) => (a.position() ?? 999) - (b.position() ?? 999));
+        const posts = this.galleryPosts.slice(0, Math.max(this.visibleLimit, 10));
+
+        const svgHeart = m('svg', { width: 21, height: 21, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': 2, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, [
+            m('path', { d: 'M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z' }),
+        ]);
+        const svgComment = m('svg', { width: 21, height: 21, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': 2, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, [
+            m('path', { d: 'M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z' }),
+        ]);
+        const svgSend = m('svg', { width: 20, height: 20, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': 2, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, [
+            m('line', { x1: 22, y1: 2, x2: 11, y2: 13 }),
+            m('polygon', { points: '22 2 15 22 11 13 2 9 22 2' }),
+        ]);
+        const svgBookmark = m('svg', { width: 20, height: 20, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': 2, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, [
+            m('path', { d: 'M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z' }),
+        ]);
+        const svgDots = m('svg', { width: 18, height: 18, viewBox: '0 0 24 24', fill: 'currentColor' }, [
+            m('circle', { cx: 5, cy: 12, r: 1.8 }),
+            m('circle', { cx: 12, cy: 12, r: 1.8 }),
+            m('circle', { cx: 19, cy: 12, r: 1.8 }),
+        ]);
+
+        return m('div.UA-MobileFeed', [
+            // 1. Sticky Kategori Hapları
+            m('div.UA-MobileCats', [
+                m('button.UA-MobileCatPill.is-active', { type: 'button', onclick: () => m.route.set('/') }, 'Tümü'),
+                tags.map(tag => m('button.UA-MobileCatPill', {
+                    type: 'button',
+                    onclick: () => m.route.set(app.route.tag(tag)),
+                }, tag.name())),
+            ]),
+
+            // 2. Kompakt Flickr Başlık Şeridi
+            m('div.UA-MobileStrip', [
+                m('div.UA-MobileStrip-text', [
+                    m('div.UA-MobileStrip-title', 'Ulaşım Arşiv — Son Gönderiler'),
+                    m('div.UA-MobileStrip-sub', 'Yüksek kaliteli ulaşım araçları fotoğraf arşivi'),
+                ]),
+                m('button.UA-MobileStrip-btn', {
+                    type: 'button',
+                    onclick: () => m.route.set(app.route('index', { sort: 'gallery' })),
+                }, 'Galeri'),
+            ]),
+
+            // 3. Kenardan Kenara Instagram + Flickr Fotoğraf Akışı
+            this.loadingGallery
+                ? m('div.UA-MobileLoading', loadingText())
+                : m('div.UA-MobileStream', posts.map((post, index) => {
+                    const img = post.images && post.images[0];
+                    if (!img) return null;
+                    const title = this.decodeHtml(post.discussionTitle || img.title || photoFallbackTitle());
+                    const author = post.username || (post.user && post.user.username) || (app.forum.attribute('title') || '');
+                    const initial = author.charAt(0).toUpperCase();
+                    const discussionId = post.discussionId || post.discussion_id;
+                    const discussionUrl = discussionId ? `/d/${discussionId}${post.number ? '/' + post.number : ''}` : '/';
+
+                    return m('article.UA-MobilePost', [
+                        m('div.UA-MobilePost-header', [
+                            m('div.UA-MobilePost-author', { onclick: () => m.route.set(discussionUrl) }, [
+                                post.avatarUrl
+                                    ? m('img.UA-MobilePost-avatarImg', { src: post.avatarUrl, alt: author })
+                                    : m('div.UA-MobilePost-avatar', initial),
+                                m('div.UA-MobilePost-meta', [
+                                    m('div.UA-MobilePost-user', author),
+                                    m('div.UA-MobilePost-sub', title),
+                                ]),
+                            ]),
+                            m('button.UA-MobilePost-dots', {
+                                type: 'button',
+                                'aria-label': 'Konuya Git',
+                                onclick: () => m.route.set(discussionUrl),
+                            }, svgDots),
+                        ]),
+
+                        m('div.UA-MobilePost-media', { onclick: () => this.openMobileLightbox(post, index, false) }, [
+                            m('img', { src: this.getSizedUrl(img, 800), alt: title }),
+                            m('span.UA-MobilePost-hq', 'Yüksek Kalite'),
+                            m('button.UA-MobilePost-exif', {
+                                type: 'button',
+                                'aria-label': 'EXIF & Künye',
+                                onclick: (e) => {
+                                    e.stopPropagation();
+                                    this.openMobileLightbox(post, index, true);
+                                },
+                            }, 'i'),
+                        ]),
+
+                        m('div.UA-MobilePost-actions', [
+                            m('div.UA-MobilePost-actionsLeft', [
+                                m('button.UA-MobilePost-actBtn', { type: 'button', onclick: () => m.route.set(discussionUrl) }, svgHeart),
+                                m('button.UA-MobilePost-actBtn', { type: 'button', onclick: () => m.route.set(discussionUrl) }, svgComment),
+                                m('button.UA-MobilePost-actBtn', {
+                                    type: 'button',
+                                    onclick: () => {
+                                        if (navigator.share) {
+                                            navigator.share({ title, url: window.location.origin + discussionUrl }).catch(() => {});
+                                        } else {
+                                            m.route.set(discussionUrl);
+                                        }
+                                    },
+                                }, svgSend),
+                            ]),
+                            m('button.UA-MobilePost-actBtn', { type: 'button', onclick: () => m.route.set(discussionUrl) }, svgBookmark),
+                        ]),
+
+                        m('div.UA-MobilePost-caption', [
+                            m('div.UA-MobilePost-captionTitle', { onclick: () => m.route.set(discussionUrl) }, [
+                                m('strong', author + ' '),
+                                m('span', title),
+                            ]),
+                            m('button.UA-MobilePost-moreLink', {
+                                type: 'button',
+                                onclick: () => m.route.set(discussionUrl),
+                            }, 'Konuya git ve yanıtları gör'),
+                        ]),
+                    ]);
+                })),
+
+            !this.loadingGallery && this.galleryPosts.length > 0 && m('div.UA-MobileFeed-footer', [
+                m('button.Button.Button--primary', {
+                    type: 'button',
+                    onclick: () => m.route.set('/all', { sort: 'gallery' }),
+                }, 'Daha Fazla Göster'),
+            ]),
+        ]);
+    }
+
     view() {
         return (
             <div className="CustomHomepage-BottomArea">
+                {renderMobileHome(this)}
+                <div className="UA-DesktopHomepageGallery">
                 <h3 className="LayoutA-SectionTitle">Son Eklenenler</h3>
                     
                     {this.loadingGallery ? (
@@ -946,6 +1113,7 @@ export default class CustomHomepage extends Component {
                     ) : (
                         <p>Henüz fotoğraf bulunmuyor.</p>
                     )}
+                </div>
 
                     {this.lightboxOpen && this.renderLightbox()}
                 </div>
