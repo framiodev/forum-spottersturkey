@@ -358,3 +358,15 @@
   .MobileViewer .MobileViewer-sheet[data-stage="0"] > .MobileViewer-arrow { display: block !important; }
   .MobileViewer .MobileViewer-grip { touch-action: none; }
 }
+
+// ── Düz görünüm: fotoğraf alanları ve ana sayfa kartları köşeli (oval değil) ──
+@media (max-width: 767px) {
+  .UA-HomeCard, .UA-HomeCard-media, .UA-HomeCard-photo, .UA-HomeCard-photo img, .UA-HomeCard-media img,
+  .SpotterCard, .SpotterCard-container, .SpotterImageCard, .SpotterCard-image-wrapper, .SpotterCard-image-wrapper img,
+  .SpotterCarousel-Container, .SpotterCarousel-Wrapper, .SpotterCarousel-Slide, .SpotterCarousel-Slide img,
+  .SpotterCard-exif-wrapper, .SpotterCard-toggle,
+  .FeedCard-slide img, .FeedCard-media, .FeedCard-slides,
+  .Post-body img:not(.emoji), .Post-body .framio-image-container {
+    border-radius: 0 !important;
+  }
+}
