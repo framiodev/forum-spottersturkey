@@ -315,16 +315,35 @@ export default function installMobileViewer() {
 
     // İndir: "Her seferinde sor" ise JPG / WebP seçimi; değilse doğrudan (sunucu EXIF ve künyeyi dosyaya yazar)
     const dlMode = () => { const m2 = app.forum.attribute('framio-upload-exif.download_format_mode'); return ['jpg', 'webp', 'ask'].includes(m2) ? m2 : 'ask'; };
+    const saveBlob = (blob, name) => {
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url; a.download = name || 'fotograf.jpg';
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 30000);
+    };
+    const nameFrom = (cd, fallback) => {
+      const m1 = /filename\*=UTF-8''([^;]+)/i.exec(cd || '');
+      if (m1) { try { return decodeURIComponent(m1[1]); } catch (e) {} }
+      const m2 = /filename="?([^";]+)"?/i.exec(cd || '');
+      return m2 ? m2[1] : fallback;
+    };
+    // Dosya sayfadan ayrılmadan indirilir (yeni sekme açılmaz); olmazsa tarayıcının kendi indirmesi denenir
     const startDownload = (format) => {
       const en = entries[current];
-      const a = document.createElement('a');
-      if (en && en.id) {
-        a.href = app.forum.attribute('apiUrl') + '/framio-media/download/' + en.id + (format ? '?format=' + format : '');
-        try { app.alerts.show({ type: 'success' }, 'Fotoğraf hazırlanıyor, indirme birazdan başlayacak…'); } catch (e) {}
-      } else {
-        a.href = originalSrc(en && en.src); a.target = '_blank'; a.rel = 'noopener'; a.setAttribute('download', '');
-      }
-      document.body.appendChild(a); a.click(); a.remove();
+      if (!en) return;
+      const notify = (type, msg) => { try { app.alerts.show({ type }, msg); } catch (e) {} };
+      const fileUrl = en.id ? app.forum.attribute('apiUrl') + '/framio-media/download/' + en.id + (format ? '?format=' + format : '') : originalSrc(en.src);
+      const fallbackName = (en.alt || 'fotograf').replace(/[\/:*?"<>|]+/g, ' ').trim() + '.' + (format === 'webp' ? 'webp' : 'jpg');
+      notify('success', 'Fotoğraf hazırlanıyor, indirme birazdan başlayacak…');
+      fetch(fileUrl, { credentials: en.id ? 'same-origin' : 'omit' })
+        .then((r) => { if (!r.ok) throw new Error('http'); return r.blob().then((blob) => ({ blob, name: nameFrom(r.headers.get('Content-Disposition'), fallbackName) })); })
+        .then(({ blob, name }) => saveBlob(blob, name))
+        .catch(() => {
+          const a = document.createElement('a');
+          a.href = fileUrl; a.setAttribute('download', fallbackName);
+          document.body.appendChild(a); a.click(); a.remove();
+        });
     };
     dl.onclick = () => {
       const en = entries[current];

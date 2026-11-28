@@ -49,32 +49,95 @@ export default class SpotterCarousel extends Component {
     this.resizeHandler = () => this.updateContainerHeight();
     window.addEventListener('resize', this.resizeHandler);
 
-    // Dokunmatik (Touch) Kaydırma Desteği
-    if (this.containerEl) {
-      let touchStartX = 0;
-      let touchEndX = 0;
+    // Dokunmatik kaydırma: kaydırıcının kendi elemanına, kaydırıcı oluşurken bağlanır
+    // (bileşen oluşurken eleman henüz yoksa dinleyiciler hiç bağlanmıyordu).
+    this.bindTouch(this.containerEl);
+  }
 
-      this.touchStartHandler = (e) => {
-        touchStartX = e.changedTouches[0].screenX;
-      };
+  /**
+   * Yatay parmak kaydırması: şerit parmağı izler, bırakınca en yakın fotoğrafa oturur (tek seferde bir fotoğraf).
+   * Dikey hareket sayfayı kaydırır (touch-action: pan-y), kayma hızı ne olursa olsun en fazla bir fotoğraf geçilir.
+   */
+  bindTouch(el) {
+    if (!el || el._uaTouchBound) return;
+    el._uaTouchBound = true;
 
-      this.touchEndHandler = (e) => {
-        touchEndX = e.changedTouches[0].screenX;
-        const diff = touchStartX - touchEndX;
-        if (Math.abs(diff) > 40) {
-          if (diff > 0 && this.currentIndex < this.images.length - 1) {
-            this.currentIndex++;
-            m.redraw();
-          } else if (diff < 0 && this.currentIndex > 0) {
-            this.currentIndex--;
-            m.redraw();
-          }
-        }
-      };
+    let sx = 0;
+    let sy = 0;
+    let t0 = 0;
+    let dragging = false;
+    let locked = false; // yön belirlendi mi
+    let track = null;
 
-      this.containerEl.addEventListener('touchstart', this.touchStartHandler, { passive: true });
-      this.containerEl.addEventListener('touchend', this.touchEndHandler, { passive: true });
-    }
+    const reset = (animate) => {
+      if (!track) return;
+      track.style.transition = animate ? 'transform 0.3s ease-out' : 'none';
+      track.style.transform = `translateX(-${this.currentIndex * 100}%)`;
+    };
+
+    el._uaTouchStart = (e) => {
+      if (e.touches && e.touches.length > 1) { dragging = false; return; }
+      const t = e.changedTouches && e.changedTouches[0];
+      if (!t) return;
+      sx = t.clientX;
+      sy = t.clientY;
+      t0 = Date.now();
+      dragging = true;
+      locked = false;
+      track = el.querySelector('.SpotterCarousel-Track');
+    };
+
+    el._uaTouchMove = (e) => {
+      if (!dragging || !track) return;
+      const t = e.changedTouches && e.changedTouches[0];
+      if (!t) return;
+      const dx = t.clientX - sx;
+      const dy = t.clientY - sy;
+      if (!locked) {
+        if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
+        if (Math.abs(dy) > Math.abs(dx)) { dragging = false; return; } // dikey: sayfa kayar
+        locked = true;
+      }
+      const last = this.images.length - 1;
+      const w = el.clientWidth || 1;
+      let off = dx;
+      if ((this.currentIndex === 0 && dx > 0) || (this.currentIndex === last && dx < 0)) off = dx * 0.3; // uçlarda direnç
+      track.style.transition = 'none';
+      track.style.transform = `translateX(${-this.currentIndex * w + off}px)`;
+      if (e.cancelable) e.preventDefault();
+    };
+
+    const finish = (e, cancelled) => {
+      if (!dragging) return;
+      dragging = false;
+      if (!locked) return;
+      const t = e.changedTouches && e.changedTouches[0];
+      const dx = t ? t.clientX - sx : 0;
+      const w = el.clientWidth || 1;
+      const fast = Date.now() - t0 < 300 && Math.abs(dx) > 30;
+      let next = this.currentIndex;
+      if (!cancelled && (Math.abs(dx) > w * 0.2 || fast)) next = dx < 0 ? next + 1 : next - 1;
+      next = Math.max(0, Math.min(this.images.length - 1, next));
+      this.currentIndex = next;
+      reset(true);
+      m.redraw();
+    };
+    el._uaTouchEnd = (e) => finish(e, false);
+    el._uaTouchCancel = (e) => finish(e, true);
+
+    el.addEventListener('touchstart', el._uaTouchStart, { passive: true });
+    el.addEventListener('touchmove', el._uaTouchMove, { passive: false });
+    el.addEventListener('touchend', el._uaTouchEnd, { passive: true });
+    el.addEventListener('touchcancel', el._uaTouchCancel, { passive: true });
+  }
+
+  unbindTouch(el) {
+    if (!el || !el._uaTouchBound) return;
+    el.removeEventListener('touchstart', el._uaTouchStart);
+    el.removeEventListener('touchmove', el._uaTouchMove);
+    el.removeEventListener('touchend', el._uaTouchEnd);
+    el.removeEventListener('touchcancel', el._uaTouchCancel);
+    el._uaTouchBound = false;
   }
 
   onupdate(vnode) {
@@ -109,10 +172,7 @@ export default class SpotterCarousel extends Component {
     if (this.resizeHandler) {
       window.removeEventListener('resize', this.resizeHandler);
     }
-    if (this.containerEl && this.touchStartHandler) {
-      this.containerEl.removeEventListener('touchstart', this.touchStartHandler);
-      this.containerEl.removeEventListener('touchend', this.touchEndHandler);
-    }
+    this.unbindTouch(this.containerEl);
   }
 
   updateContainerHeight() {
@@ -176,9 +236,10 @@ export default class SpotterCarousel extends Component {
         {/* CAROUSEL CONTAINER */}
         <div 
           className="SpotterCarousel-Container" 
-          oncreate={v => { this.containerEl = v.dom; this.updateContainerHeight(); }}
+          oncreate={v => { this.containerEl = v.dom; this.bindTouch(v.dom); this.updateContainerHeight(); }}
+          onremove={v => { this.unbindTouch(v.dom); }}
           onupdate={v => { this.updateContainerHeight(); }}
-          style={{ position: 'relative', overflow: 'hidden', background: 'transparent', transition: 'height 0.4s ease-in-out' }}
+          style={{ position: 'relative', overflow: 'hidden', background: 'transparent', transition: 'height 0.4s ease-in-out', touchAction: 'pan-y' }}
         >
           
           {/* The Track */}
