@@ -370,3 +370,36 @@
     border-radius: 0 !important;
   }
 }
+
+// ── Mobil geliştirmeler: bildirim noktası, iskelet yükleme, yakınlaştırma, künye harita/tarih ──
+@keyframes UA-shimmer { 0% { background-position: 120% 0; } 100% { background-position: -120% 0; } }
+@media (max-width: 767px) {
+  // Okunmamış bildirim varsa üç çizgi menü düğmesinde nokta
+  html.UA-HasUnread .App-backControl .item-drawer .Button { position: relative; }
+  html.UA-HasUnread .App-backControl .item-drawer .Button::after {
+    content: ""; position: absolute; top: 9px; right: 7px; width: 10px; height: 10px; border-radius: 50%;
+    background: #e5322d; border: 2px solid var(--header-bg, #800000); box-sizing: content-box;
+  }
+
+  // Izgara iskeleti: görsel gelene kadar parlayan yer tutucu
+  .MobileProfileGrid-tile, .LayoutA-Card, .Explore-Card {
+    background: linear-gradient(100deg, var(--control-bg) 30%, rgba(127,127,127,.22) 50%, var(--control-bg) 70%) 120% 0 / 220% 100%;
+    animation: UA-shimmer 1.4s linear infinite;
+  }
+  .MobileProfileGrid-skel { opacity: .9; }
+  .MobileProfileGrid-skel .MobileProfileGrid-tile { pointer-events: none; }
+
+  // Görüntüleyici: yakınlaştırma
+  .MobileViewer .MobileViewer-track { touch-action: pan-x; }
+  .MobileViewer .MobileViewer-slide img { transform-origin: center center; will-change: transform; }
+  .MobileViewer.is-zoomed .MobileViewer-track { overflow-x: hidden !important; touch-action: none; }
+  .MobileViewer.is-zoomed .MobileViewer-slide { overflow: visible; }
+  .MobileViewer.is-zoomed .MobileViewer-dots, .MobileViewer.is-zoomed .MobileViewer-sheet { opacity: .0; pointer-events: none; transition: opacity .15s; }
+
+  // Künye: çekim tarihi + Haritada Gör
+  .MobileViewer .MV-when { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; margin-top: 14px; padding-top: 12px; border-top: 1px solid rgba(255,255,255,.08);
+    small { display: block; font-size: 10.5px; letter-spacing: .06em; color: #8d8d96; font-weight: 700; margin-bottom: 3px; }
+    b { font-size: 14px; color: #f2f2f4; font-weight: 700; } }
+  .MobileViewer .MV-map, .MobileViewer .MV-map:visited { flex: none; padding: 8px 14px; border-radius: 999px; background: #26262b; color: #f2f2f4 !important; font-size: 12.5px; font-weight: 700; text-decoration: none !important; white-space: nowrap;
+    i { margin-right: 6px; color: #e5322d; } }
+}

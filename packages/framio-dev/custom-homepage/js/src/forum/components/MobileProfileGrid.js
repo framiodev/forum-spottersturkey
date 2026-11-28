@@ -57,7 +57,11 @@ export default class MobileProfileGrid extends Component {
             ))}
           </div>
         ) : !loading ? <p className="MobileProfileGrid-empty">Henüz fotoğraf paylaşılmamış.</p> : null}
-        {loading ? <div className="MobileProfileGrid-loading">Yükleniyor…</div> : null}
+        {loading ? (
+          <div className="MobileProfileGrid-tiles MobileProfileGrid-skel" aria-hidden="true">
+            {Array.from({ length: tiles.length ? 3 : 9 }, () => <span className="MobileProfileGrid-tile" />)}
+          </div>
+        ) : null}
         {!loading && more ? (
           <button type="button" className="MobileProfileGrid-more" onclick={() => state.loadNext()}>Daha fazla göster</button>
         ) : null}

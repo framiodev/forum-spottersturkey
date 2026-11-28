@@ -139,12 +139,21 @@ export default function installMobileViewer() {
       const camera = ((exif.make || '') + ' ' + (exif.model || '')).trim();
       let lens = exif.lens || '';
       if (lens && camera.includes(lens)) lens = '';
-      if (!camera && !exif.aperture && !exif.exposure && !exif.iso && !exif.focal) return '';
+      const rawDate = exif.datetime_original || exif.DateTimeOriginal || exif.datetime || exif.DateTime || exif.date || '';
+      let when = '';
+      const dm = String(rawDate).match(/(\d{4})[:\-](\d{2})[:\-](\d{2})(?:[ T](\d{2}:\d{2}(?::\d{2})?))?/);
+      if (dm) when = dm[3] + '.' + dm[2] + '.' + dm[1] + (dm[4] ? ' ' + dm[4] : '');
+      const lat = parseFloat(exif.lat || exif.GPSLatitude);
+      const lon = parseFloat(exif.lon || exif.GPSLongitude);
+      const hasGps = isFinite(lat) && isFinite(lon) && (lat || lon);
+      if (!camera && !exif.aperture && !exif.exposure && !exif.iso && !exif.focal && !when && !hasGps) return '';
       const stat = (l, v) => '<div class="stat-box"><span>' + l + '</span><b>' + esc(v || '-') + '</b></div>';
       const one = (l, v) => '<div class="MV-one"><small>' + l + '</small><b>' + esc(v) + '</b></div>';
       const two = (l, v) => '<div><small>' + l + '</small><b>' + esc(v || '-') + '</b></div>';
       return '<p class="MV-sec">FOTOĞRAF BİLGİLERİ</p>' + '<div class="MV-two MV-gear">' + two('MAKİNE', camera || 'Belirtilmemiş') + (lens ? two('LENS', lens) : '') + '</div>' +
-        '<div class="MV-two">' + two('DİYAFRAM', exif.aperture) + two('ENSTANTANE', exif.exposure) + two('ISO', exif.iso) + two('ODAK', exif.focal) + '</div>';
+        '<div class="MV-two">' + two('DİYAFRAM', exif.aperture) + two('ENSTANTANE', exif.exposure) + two('ISO', exif.iso) + two('ODAK', exif.focal) + '</div>' +
+        (when || hasGps ? '<div class="MV-when">' + (when ? '<div><small>ÇEKİM TARİHİ</small><b>' + esc(when) + '</b></div>' : '<div></div>') +
+          (hasGps ? '<a class="MV-map" target="_blank" rel="noopener" href="https://www.google.com/maps?q=' + lat + ',' + lon + '"><i class="fas fa-map-marker-alt"></i> Haritada Gör</a>' : '') + '</div>' : '');
     };
     // Künyenin özgün <ul> yapısı korunur: SEO Pack bu yapıyı görünce adları /arac bağlantılarına çevirir
     const renderKunye = (html) => (html ? '<p class="MV-sec">ARAÇ</p>' + html : '');
@@ -181,6 +190,7 @@ export default function installMobileViewer() {
     const setIndex = (n) => {
       if (n === current || !entries[n]) return;
       current = n;
+      resetZoom();
       const en = entries[n];
       [n - 1, n, n + 1].forEach((k) => {
         const im = track.children[k] && track.children[k].firstChild;
@@ -209,6 +219,66 @@ export default function installMobileViewer() {
       }
     };
     track.addEventListener('scroll', () => setIndex(Math.round(track.scrollLeft / track.clientWidth)), { passive: true });
+
+
+    // Yakınlaştırma: iki parmakla / çift dokunma; yakınken tek parmakla kaydırma
+    let zs = 1, zx = 0, zy = 0, pinch = null, pan = null, lastTap = 0;
+    const curImg = () => track.children[current] && track.children[current].firstChild;
+    const applyZoom = () => {
+      const im = curImg();
+      if (!im) return;
+      im.style.transform = zs > 1 ? 'translate(' + zx + 'px,' + zy + 'px) scale(' + zs + ')' : '';
+      im.style.transition = 'none';
+      root.classList.toggle('is-zoomed', zs > 1);
+    };
+    function resetZoom() {
+      const im = curImg();
+      zs = 1; zx = 0; zy = 0; pinch = null; pan = null;
+      if (im) { im.style.transform = ''; im.style.transition = ''; }
+      root.classList.remove('is-zoomed');
+    }
+    const clampPan = () => {
+      const im = curImg();
+      if (!im) return;
+      const mx = (im.clientWidth * (zs - 1)) / 2;
+      const my = (im.clientHeight * (zs - 1)) / 2;
+      zx = Math.max(-mx, Math.min(mx, zx));
+      zy = Math.max(-my, Math.min(my, zy));
+    };
+    const dist = (t) => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
+    track.addEventListener('touchstart', (ev) => {
+      if (ev.touches.length === 2) {
+        pinch = { d: dist(ev.touches), s: zs };
+        pan = null;
+      } else if (ev.touches.length === 1) {
+        const now = Date.now();
+        if (now - lastTap < 280) {
+          zs = zs > 1 ? 1 : 2.5; zx = 0; zy = 0;
+          if (zs === 1) resetZoom(); else applyZoom();
+          lastTap = 0;
+          ev.preventDefault();
+          return;
+        }
+        lastTap = now;
+        if (zs > 1) pan = { x: ev.touches[0].clientX - zx, y: ev.touches[0].clientY - zy };
+      }
+    }, { passive: false });
+    track.addEventListener('touchmove', (ev) => {
+      if (pinch && ev.touches.length === 2) {
+        zs = Math.max(1, Math.min(4, pinch.s * (dist(ev.touches) / pinch.d)));
+        clampPan(); applyZoom();
+        ev.preventDefault();
+      } else if (pan && zs > 1 && ev.touches.length === 1) {
+        zx = ev.touches[0].clientX - pan.x; zy = ev.touches[0].clientY - pan.y;
+        clampPan(); applyZoom();
+        ev.preventDefault();
+      }
+    }, { passive: false });
+    track.addEventListener('touchend', (ev) => {
+      if (ev.touches.length < 2) pinch = null;
+      if (zs < 1.05) resetZoom();
+      if (!ev.touches.length) pan = null;
+    }, { passive: true });
 
     const shareUrl = () => { const u = entries[current] && entries[current].url; return u ? new URL(u, location.origin).href : location.href; };
     const copy = (text, msg) => {
@@ -270,7 +340,7 @@ export default function installMobileViewer() {
     let y0 = null;
     track.addEventListener('touchstart', (ev) => { y0 = ev.touches[0].clientY; }, { passive: true });
     track.addEventListener('touchend', (ev) => {
-      if (y0 !== null && ev.changedTouches[0].clientY - y0 > 120) history.back();
+      if (y0 !== null && zs <= 1 && ev.changedTouches[0].clientY - y0 > 120) history.back();
       y0 = null;
     }, { passive: true });
 

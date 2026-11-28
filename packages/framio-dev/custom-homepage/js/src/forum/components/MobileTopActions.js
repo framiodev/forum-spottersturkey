@@ -1,9 +1,16 @@
 import Component from 'flarum/common/Component';
+import app from 'flarum/forum/app';
 import { openGlobalSearch } from './MobileBottomNav';
 
 /** Üst çubuğun sağındaki arama düğmesi (çekirdekte arama çekmecenin içinde kalıyordu). */
 export default class MobileTopActions extends Component {
     view() {
+        // Okunmamış bildirim: üç çizgi menü düğmesinde nokta (html sınıfı CSS ile gösterilir)
+        try {
+            const u = app.session && app.session.user;
+            const n = u && typeof u.unreadNotificationCount === 'function' ? u.unreadNotificationCount() : 0;
+            document.documentElement.classList.toggle('UA-HasUnread', n > 0);
+        } catch (e) {}
         return m('div.UA-MobileTopActions', [
             m(
                 'button.UA-MobileTopBtn',
