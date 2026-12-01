@@ -1,5 +1,5 @@
 import app from 'flarum/forum/app';
-import { extend } from 'flarum/common/extend';
+import { extend, override } from 'flarum/common/extend';
 import TextEditor from 'flarum/common/components/TextEditor';
 import UserPage from 'flarum/forum/components/UserPage';
 import LinkButton from 'flarum/common/components/LinkButton';
@@ -25,6 +25,7 @@ import drive from './assistant/drive';
 import HeaderSecondary from 'flarum/forum/components/HeaderSecondary';
 import { startTracker } from './insights/tracker';
 import PostInsightsModal from './insights/PostInsightsModal';
+import { hasKunyeTag, openKunyeEditModal } from './utils/kunyeEdit';
 
 // Mesaj görselleri inince yumuşakça belirsin (yer önceden ayrılır: bkz. AddImageDimensions)
 if (typeof document !== 'undefined') {
@@ -55,6 +56,16 @@ app.initializers.add('framio/upload-exif', () => {
   extend(PostControls, 'moderationControls', function (items, post) {
     if (!app.session.user || !app.session.user.isAdmin() || !post || post.contentType() !== 'comment') return;
     items.add('framio-insights', <Button icon="fas fa-chart-bar" onclick={() => app.modal.show(PostInsightsModal, { post })}>Gönderi İstatistikleri</Button>, 90);
+  });
+
+  // [framio-kunye] içeren gönderilerde "Düzenle" tıklandığında metin editörü yerine doğrudan künye modalını aç
+  override(PostControls, 'editAction', function (original, ...args) {
+    const post = this && typeof this.content === 'function' ? this : args[0];
+    if (post && typeof post.content === 'function' && hasKunyeTag(post.content())) {
+      openKunyeEditModal(post, () => original.apply(this, args));
+      return Promise.resolve();
+    }
+    return original.apply(this, args);
   });
   crosspostOnPublish();
   // Canlı güncelleme: yeni sürümde sekme yenilenir, yeni mesajlar akışa eklenir / bildirilir

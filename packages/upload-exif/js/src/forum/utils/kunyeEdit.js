@@ -1,0 +1,350 @@
+import app from 'flarum/forum/app';
+import AttributeModal from '../components/AttributeModal';
+import InfoModal from '../components/InfoModal';
+
+const KUNYE_BLOCK_RE = /(\[framio-kunye(?:\s+[^\]]*)?\])([\s\S]*?)(\[\/framio-kunye\])/gi;
+const PLATE_RE = /\b([0-9]{2}\s*[A-Za-z]{1,3}\s*[0-9]{2,4})\b/;
+
+/**
+ * Gönderi ham içeriğinde [framio-kunye] bloğu var mı?
+ */
+export function hasKunyeTag(content) {
+  if (!content || typeof content !== 'string') return false;
+  return /\[framio-kunye(?:\s+[^\]]*)?\][\s\S]*?\[\/framio-kunye\]/i.test(content);
+}
+
+/**
+ * Gönderideki tüm [framio-kunye]...[/framio-kunye] bloklarını çıkarır.
+ */
+export function extractKunyeBlocks(content) {
+  const blocks = [];
+  if (!content) return blocks;
+  const re = new RegExp(KUNYE_BLOCK_RE.source, 'gi');
+  let match;
+  while ((match = re.exec(content)) !== null) {
+    blocks.push({
+      fullMatch: match[0],
+      openTag: match[1],
+      inner: match[2].trim(),
+      closeTag: match[3],
+    });
+  }
+  return blocks;
+}
+
+/**
+ * Gönderi HTML içeriğinden (emoji hariç) görsel URL'lerini çıkarır.
+ */
+export function extractPostImages(post) {
+  const html = post && typeof post.contentHtml === 'function' ? post.contentHtml() || '' : '';
+  if (!html || typeof document === 'undefined') return [];
+  const div = document.createElement('div');
+  div.innerHTML = html;
+  const imgs = Array.from(div.querySelectorAll('img')).filter((img) => !img.classList.contains('emoji'));
+  return imgs
+    .map((img) => img.getAttribute('src') || img.getAttribute('data-src') || '')
+    .filter(Boolean);
+}
+
+/**
+ * '26 veya 2026 biçimindeki yılı 4 haneli yıla çevirir.
+ */
+function normalizeYear(raw) {
+  if (!raw) return '';
+  const digits = String(raw).replace(/[^0-9]/g, '');
+  if (digits.length === 4) return digits;
+  if (digits.length === 2) {
+    const n = parseInt(digits, 10);
+    return String(n <= 50 ? 2000 + n : 1900 + n);
+  }
+  return digits;
+}
+
+/**
+ * Tek bir [framio-kunye] bloğunun iç metnini AttributeModal alanlarına ayrıştırır.
+ */
+export function parseKunyeBlock(inner, isCityMode = false) {
+  const data = {
+    company: '',
+    plate: '',
+    brand: '',
+    model: '',
+    location: '',
+    year: '',
+    city: '',
+    route: '',
+    fleetCode: '',
+    _rawBrandModel: '',
+  };
+
+  if (!inner) return data;
+
+  const lines = inner
+    .split('\n')
+    .map((line) =>
+      line
+        .replace(/^\s*[-*•]\s*/, '')
+        .replace(/^\*\*(.*)\*\*$/, '$1')
+        .replace(/^__(.*)__$/, '$1')
+        .trim()
+    )
+    .filter(Boolean);
+
+  if (!lines.length) return data;
+
+  const remaining = [];
+
+  // 1. Önce çekim yeri / yıl satırını yakala (örn: "İstanbul / '26", "'26", "İstanbul / 2026")
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    const locYearMatch = line.match(/^(.*?)\s*\/\s*'?(\d{2}|\d{4})$/);
+    if (locYearMatch) {
+      data.location = locYearMatch[1].trim();
+      data.year = normalizeYear(locYearMatch[2]);
+      continue;
+    }
+    const onlyYearMatch = line.match(/^'(\d{2})$/);
+    if (onlyYearMatch) {
+      data.year = normalizeYear(onlyYearMatch[1]);
+      continue;
+    }
+    remaining.push(line);
+  }
+
+  if (isCityMode) {
+    // Şehiriçi sıra:
+    // 1) Marka Model
+    // 2) Filo Kodu | Plaka
+    // 3) Hat (Kod | İsim veya Kod - İsim)
+    // 4) Çekim Yeri / 'Yıl (yukarıda yakalandı)
+    const afterFleet = [];
+    for (const line of remaining) {
+      if (!data.plate && !data.fleetCode && line.includes(' | ')) {
+        const parts = line.split(' | ').map((p) => p.trim());
+        if (parts.length === 2 && PLATE_RE.test(parts[1])) {
+          data.fleetCode = parts[0];
+          data.plate = parts[1];
+          continue;
+        }
+      }
+      if (!data.plate && PLATE_RE.test(line) && !line.includes(' | ') && !line.includes(' - ')) {
+        data.plate = line;
+        continue;
+      }
+      afterFleet.push(line);
+    }
+
+    const afterRoute = [];
+    for (const line of afterFleet) {
+      if (!data.route && (line.includes(' | ') || line.includes(' - '))) {
+        data.route = line;
+        continue;
+      }
+      afterRoute.push(line);
+    }
+
+    if (afterRoute.length > 0) {
+      data._rawBrandModel = afterRoute[0];
+      const parts = afterRoute[0].split(/\s+/);
+      data.brand = parts[0] || '';
+      data.model = parts.slice(1).join(' ');
+    }
+    if (afterRoute.length > 1 && !data.location) {
+      data.location = afterRoute[afterRoute.length - 1];
+    }
+    return data;
+  }
+
+  // Normal mod sıra:
+  // 1) Firma | Plaka
+  // 2) Marka Model
+  // 3) Çekim Yeri / 'Yıl (yukarıda yakalandı)
+  const afterFirm = [];
+  for (const line of remaining) {
+    if (!data.company && !data.plate && line.includes(' | ')) {
+      const idx = line.indexOf(' | ');
+      data.company = line.slice(0, idx).trim();
+      data.plate = line.slice(idx + 3).trim();
+      continue;
+    }
+    if (!data.plate && PLATE_RE.test(line) && afterFirm.length === 0 && !data.company) {
+      data.plate = line;
+      continue;
+    }
+    afterFirm.push(line);
+  }
+
+  if (afterFirm.length >= 2 && !data.company && !data.plate) {
+    data.company = afterFirm[0];
+    data._rawBrandModel = afterFirm[1];
+    const parts = afterFirm[1].split(/\s+/);
+    data.brand = parts[0] || '';
+    data.model = parts.slice(1).join(' ');
+    if (afterFirm.length >= 3 && !data.location) {
+      data.location = afterFirm[2];
+    }
+  } else if (afterFirm.length >= 1) {
+    data._rawBrandModel = afterFirm[0];
+    const parts = afterFirm[0].split(/\s+/);
+    data.brand = parts[0] || '';
+    data.model = parts.slice(1).join(' ');
+    if (afterFirm.length >= 2 && !data.location) {
+      data.location = afterFirm[1];
+    }
+  }
+
+  return data;
+}
+
+/**
+ * Gönderi içeriğindeki [framio-kunye]...[/framio-kunye] bloklarını yeni değerlerle değiştirir.
+ */
+export function replaceKunyeBlocks(content, resultText) {
+  if (!content) return content;
+  const re = new RegExp(KUNYE_BLOCK_RE.source, 'gi');
+
+  if (Array.isArray(resultText)) {
+    let idx = 0;
+    return content.replace(re, (fullMatch) => {
+      const replacement = resultText[idx];
+      idx += 1;
+      if (replacement === undefined) return fullMatch;
+      return replacement || '';
+    });
+  }
+
+  return content.replace(re, () => resultText || '');
+}
+
+/**
+ * Mevcut gönderinin şehiriçi modunda olup olmadığını tespit eder.
+ */
+function detectCityMode(post) {
+  const cityTagSlug = app.forum.attribute('framio-upload-exif.city_tag_slug') || 'sehirici-ulasim-araclari-fotograflari';
+  const discussion = (post && typeof post.discussion === 'function' && post.discussion())
+    || (app.current && typeof app.current.get === 'function' && app.current.get('discussion'));
+
+  if (discussion && typeof discussion.tags === 'function') {
+    const tags = discussion.tags();
+    if (Array.isArray(tags)) {
+      const matched = tags.some((t) => {
+        const s = t && typeof t.slug === 'function' ? t.slug() : '';
+        return s === cityTagSlug || s.includes('sehirici') || s.includes('sehir-ici');
+      });
+      if (matched) return true;
+    }
+  }
+
+  const path = window.location.pathname || '';
+  return path.includes(cityTagSlug) || path.includes('sehirici') || path.includes('sehir-ici');
+}
+
+/**
+ * Gönderi HTML içeriğinden görsel ID'lerini çıkarır (müzik/konum kaydı için).
+ */
+function extractPostImageIds(post) {
+  const html = post && typeof post.contentHtml === 'function' ? post.contentHtml() || '' : '';
+  const ids = [];
+  const re = /(?:framio-image-container|ulasimarsiv-image-container|spotter-image-container)[^>]*data-id="(\d+)"/g;
+  let match;
+  while ((match = re.exec(html)) !== null) {
+    if (!ids.includes(match[1])) ids.push(match[1]);
+  }
+  return ids;
+}
+
+/**
+ * Gönderideki görsellere müzik/konum (customData) bilgisini kaydeder.
+ */
+function saveCustomDataForPost(post, customData) {
+  if (!customData) return Promise.resolve();
+  const imageIds = extractPostImageIds(post);
+  if (!imageIds.length) return Promise.resolve();
+
+  if (Array.isArray(customData.perPhoto) && customData.perPhoto.length) {
+    const reqs = customData.perPhoto.map((item, idx) => {
+      const id = imageIds[idx];
+      if (!id || (!item.music && !item.gps)) return Promise.resolve();
+      return app.request({
+        method: 'PATCH',
+        url: app.forum.attribute('apiUrl') + '/framio-media/image/' + id + '/custom-data',
+        body: { custom_music: item.music || null, custom_gps: item.gps || null },
+      }).catch(() => {});
+    });
+    return Promise.all(reqs);
+  }
+
+  if (!customData.music && !customData.gps) return Promise.resolve();
+  return app.request({
+    method: 'PATCH',
+    url: app.forum.attribute('apiUrl') + '/framio-media/image/' + imageIds.join(',') + '/custom-data',
+    body: { custom_music: customData.music || null, custom_gps: customData.gps || null },
+  }).catch(() => {});
+}
+
+/**
+ * [framio-kunye] içeren bir gönderiyi düzenlemek için AttributeModal'ı açar.
+ */
+export function openKunyeEditModal(post, openTextEditor) {
+  const rawContent = (post && typeof post.content === 'function' ? post.content() : '') || '';
+  const blocks = extractKunyeBlocks(rawContent);
+  if (!blocks.length) {
+    if (openTextEditor) openTextEditor();
+    return;
+  }
+
+  const isCityMode = detectCityMode(post);
+  const parsedBlocks = blocks.map((b) => parseKunyeBlock(b.inner, isCityMode));
+  const editImages = extractPostImages(post);
+
+  const initialValues = { ...parsedBlocks[0] };
+  if (parsedBlocks.length > 1) {
+    initialValues.captionMode = 'multi';
+    initialValues.photoIndex = 0;
+    initialValues.photoData = parsedBlocks.map((p) => ({
+      ...p,
+      dynamicFields: {},
+      customMusic: null,
+      customGps: null,
+    }));
+  }
+
+  const saveEdit = (resultText, customData, extraInfoText) => {
+    let updatedContent = replaceKunyeBlocks(rawContent, resultText);
+    if (extraInfoText) {
+      updatedContent = updatedContent.trimEnd() + '\n\n' + extraInfoText;
+    }
+    return Promise.all([
+      post.save({ content: updatedContent }),
+      saveCustomDataForPost(post, customData),
+    ]).then(() => {
+      m.redraw();
+    });
+  };
+
+  const showModal = (values) => {
+    app.modal.show(AttributeModal, {
+      editMode: true,
+      post,
+      editImages,
+      editBlockCount: blocks.length,
+      initialValues: values,
+      onOpenTextEditor: openTextEditor,
+      onsubmit: (resultText, customData) => saveEdit(resultText, customData, null),
+      onskip: (customData) => saveEdit('', customData, null),
+      onInfo: (attributeText, rawData) => {
+        app.modal.show(InfoModal, {
+          files: [],
+          onsubmit: (infoText) => {
+            saveEdit(attributeText, { music: rawData?.customMusic, gps: rawData?.customGps, perPhoto: rawData?.customPerPhoto }, infoText);
+          },
+          onback: () => {
+            showModal(rawData);
+          },
+        });
+      },
+    });
+  };
+
+  showModal(initialValues);
+}

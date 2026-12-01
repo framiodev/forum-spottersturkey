@@ -191,9 +191,14 @@ export default class AttributeModal extends Modal {
     this.injectStyles();
 
     const initial = this.attrs.initialValues || {};
+    this.editMode = Boolean(this.attrs.editMode);
+    this.editImages = Array.isArray(this.attrs.editImages) ? this.attrs.editImages : [];
     this.files = this.attrs.files || [];
+    this.editCount = this.editMode ? Math.max(this.editImages.length, this.attrs.editBlockCount || 1) : this.files.length;
     this.session = this.attrs.session || {};
     this.isConfirmed = false;
+    this.saving = false;
+    this._rawBrandModel = initial._rawBrandModel || '';
     
     this.previewUrl = Stream(null);
     this.isZoomed = Stream(false);
@@ -202,12 +207,13 @@ export default class AttributeModal extends Modal {
     // single: tek künye tüm fotoğraflar için (varsayılan, eski davranış)
     // multi : her fotoğrafın kendi künyesi; önizlemede kaydırınca bir
     //         künye formu boş gelir (çekim yeri/yılı korunur, plaka dosya adından).
-    this.captionMode = Stream(initial.captionMode === 'multi' && this.files.length > 1 ? 'multi' : 'single');
-    this.photoIndex = Math.min(initial.photoIndex || 0, Math.max(0, this.files.length - 1));
+    const totalCount = this.itemCount();
+    this.captionMode = Stream(initial.captionMode === 'multi' && totalCount > 1 ? 'multi' : 'single');
+    this.photoIndex = Math.min(initial.photoIndex || 0, Math.max(0, totalCount - 1));
     this.photoData = Array.isArray(initial.photoData) ? initial.photoData.map(d => (d ? JSON.parse(JSON.stringify(d)) : null)) : [];
     this.previewUrls = [];
 
-    if (this.files.length > 0) {
+    if (totalCount > 0) {
         this.showPhoto(this.photoIndex);
     }
 
@@ -286,7 +292,7 @@ export default class AttributeModal extends Modal {
     this.loadCategorySchema();
 
     // İlk görselden EXIF Yılı çekme
-    if (!initial.year && this.files.length > 0) {
+    if (!this.editMode && !initial.year && this.files.length > 0) {
         this.readExifYear(this.files[0]);
     }
 
@@ -325,7 +331,7 @@ export default class AttributeModal extends Modal {
         return v;
     };
     this.aiMessage = Stream('');
-    if (app.forum.attribute('framio-upload-exif.ai_enabled') !== '0' && this.files.length > 0) {
+    if (!this.editMode && app.forum.attribute('framio-upload-exif.ai_enabled') !== '0' && this.files.length > 0) {
         this.autoAnalyzeWithAi();
     }
 
@@ -661,11 +667,19 @@ export default class AttributeModal extends Modal {
   }
 
   // === ÇOKLU AÇIKLAMA YARDIMCILARI ===
+  itemCount() {
+      return this.editMode ? this.editCount : this.files.length;
+  }
+
   isMulti() {
-      return this.files.length > 1 && this.captionMode() === 'multi';
+      return this.itemCount() > 1 && this.captionMode() === 'multi';
   }
 
   showPhoto(i) {
+      if (this.editMode) {
+          this.previewUrl(this.editImages[i] || this.editImages[0] || null);
+          return;
+      }
       if (!this.files[i]) return;
       // Arka planda küçültülmüş önizleme (imza modalında hazırlandıysa anında gelir)
       // Dosyanın paylaşılan adresi (imza modalında açılan görsel tarayıcı önbelleğinden anında gelir)
@@ -723,7 +737,7 @@ export default class AttributeModal extends Modal {
 
   /** Önizlemede gezinme: Birden Çok'ta künyesiyle birlikte, Tek'te yalnızca görsel */
   navPhoto(i) {
-      if (i < 0 || i >= this.files.length || i === this.photoIndex) return;
+      if (i < 0 || i >= this.itemCount() || i === this.photoIndex) return;
       if (this.isMulti()) return this.goToPhoto(i);
       this.photoIndex = i;
       this.showPhoto(i);
@@ -766,6 +780,25 @@ export default class AttributeModal extends Modal {
 
   /** Önizleme altında kaydırılabilir, sürükle-bırak ile sıralanabilir küçük resim şeridi */
   renderPhotoStrip() {
+      if (this.editMode) {
+          return (
+              <div className="Attribute-strip" oncreate={(v) => { this._stripEl = v.dom; }}>
+                  {Array.from({ length: this.editCount }).map((_, i) => {
+                      const imgUrl = this.editImages[i] || this.editImages[0] || '';
+                      return (
+                          <div key={'edit-thumb-' + i}
+                              className={'Attribute-thumb' + (i === this.photoIndex ? ' is-active' : '')}
+                              data-index={i}
+                              title={(i + 1) + '. künye / fotoğraf'}
+                              onclick={() => this.navPhoto(i)}>
+                              {imgUrl ? <img src={imgUrl} style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} /> : null}
+                              <b>{i + 1}</b>
+                          </div>
+                      );
+                  })}
+              </div>
+          );
+      }
       const drag = this._drag;
       return (
           <div className="Attribute-strip" oncreate={(v) => { this._stripEl = v.dom; }}>
@@ -833,7 +866,7 @@ export default class AttributeModal extends Modal {
   }
 
   goToPhoto(i) {
-      if (!this.isMulti() || i < 0 || i >= this.files.length || i === this.photoIndex) return;
+      if (!this.isMulti() || i < 0 || i >= this.itemCount() || i === this.photoIndex) return;
       this.photoData[this.photoIndex] = this.snapshot();
       if (!this.photoData[i]) {
           // Yeni fotoğraf: künye formu boş gelir (araç bilgileri yeniden girilir).
@@ -874,7 +907,8 @@ export default class AttributeModal extends Modal {
       this.photoData[this.photoIndex] = this.snapshot();
       const current = this.snapshot();
       let last = this.photoData[0] || current;
-      const texts = this.files.map((f, i) => {
+      const count = this.itemCount();
+      const texts = Array.from({ length: count }).map((_, i) => {
           const s = this.photoData[i] || last;
           last = s;
           this.restoreSnapshot(s, true);
@@ -1056,7 +1090,42 @@ export default class AttributeModal extends Modal {
       const brands = this.getSortedBrands();
       
       if (brands.length > 0) {
-          if (!this.brand() || !brands.includes(this.brand())) {
+          // Düzenleme modunda ham "Marka Model" metnini en uzun eşleşen markaya göre ayır
+          const splitByBrands = (raw) => {
+              if (!raw) return null;
+              const lower = raw.toLowerCase();
+              const sortedByLen = brands.slice().sort((a, b) => b.length - a.length);
+              for (const b of sortedByLen) {
+                  const bl = b.toLowerCase();
+                  if (lower === bl) return { brand: b, model: '' };
+                  if (lower.startsWith(bl + ' ')) return { brand: b, model: raw.slice(b.length).trim() };
+              }
+              return null;
+          };
+
+          if (this._rawBrandModel) {
+              const matched = splitByBrands(this._rawBrandModel);
+              if (matched) {
+                  this.brand(matched.brand);
+                  this.model(matched.model);
+              }
+              this._rawBrandModel = '';
+          }
+
+          if (Array.isArray(this.photoData)) {
+              this.photoData.forEach((s) => {
+                  if (s && s._rawBrandModel) {
+                      const matched = splitByBrands(s._rawBrandModel);
+                      if (matched) {
+                          s.brand = matched.brand;
+                          s.model = matched.model;
+                      }
+                      delete s._rawBrandModel;
+                  }
+              });
+          }
+
+          if (!this.brand() || (!this.editMode && !brands.includes(this.brand()))) {
               this.brand(brands[0]);
               // Kendiliğinden seçildi: yapay zeka markayı değiştirebilir
               this.isDefaultBrand = true;
@@ -1118,7 +1187,7 @@ export default class AttributeModal extends Modal {
   }
 
   className() { return 'AttributeModal Modal--large'; }
-  title() { return 'Araç Künye Bilgileri'; }
+  title() { return this.editMode ? 'Araç Künye Bilgilerini Düzenle' : 'Araç Künye Bilgileri'; }
 
   content() {
     const brands = this.getSortedBrands();
@@ -1139,33 +1208,44 @@ export default class AttributeModal extends Modal {
             {/* SOL TARAF: ÖNİZLEME */}
             <div className="Attribute-Left" style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between', height: '100%' }}>
                 <div style={{ textAlign: 'center', marginBottom: '15px' }}>
-                    <p className="helpText" style={{ margin: 0, fontSize: '13px', color: '#5c6b77', fontWeight: '500' }}>
-                        <i className="fas fa-cloud-upload-alt" style={{marginRight: '6px', color: '#3498db'}}></i> Fotoğraflar arka planda yükleniyor. Lütfen araç bilgilerini giriniz.<br/>
-                        <span style={{fontSize: '11px', color: '#999'}}>(Boş bırakılan alanlar şablonda gösterilmez)</span>
-                    </p>
+                    {this.editMode ? (
+                        <p className="helpText" style={{ margin: 0, fontSize: '13px', color: '#5c6b77', fontWeight: '500' }}>
+                            <i className="fas fa-edit" style={{marginRight: '6px', color: '#3498db'}}></i> Gönderinin araç künye bilgilerini düzenleyebilirsiniz.<br/>
+                            <span style={{fontSize: '11px', color: '#999'}}>(Boş bırakılan alanlar şablonda gösterilmez)</span>
+                        </p>
+                    ) : (
+                        <p className="helpText" style={{ margin: 0, fontSize: '13px', color: '#5c6b77', fontWeight: '500' }}>
+                            <i className="fas fa-cloud-upload-alt" style={{marginRight: '6px', color: '#3498db'}}></i> Fotoğraflar arka planda yükleniyor. Lütfen araç bilgilerini giriniz.<br/>
+                            <span style={{fontSize: '11px', color: '#999'}}>(Boş bırakılan alanlar şablonda gösterilmez)</span>
+                        </p>
+                    )}
                 </div>
 
-                {this.files.length > 1 && this.renderCaptionModeSwitch()}
+                {this.itemCount() > 1 && this.renderCaptionModeSwitch()}
 
                 <div className="Attribute-preview-area" style={{ flex: 1, display: 'flex', alignItems: 'center' }}>
                     {this.previewUrl() ? (
                         <div style={{width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center'}}>
-                            <div style={{position: 'relative', display: 'inline-block', maxWidth: '100%', touchAction: this.files.length > 1 ? 'pan-y' : 'auto'}}
+                            <div style={{position: 'relative', display: 'inline-block', maxWidth: '100%', touchAction: this.itemCount() > 1 ? 'pan-y' : 'auto'}}
                                 // Birden Çok: önizleme parmakla sağa/sola kaydırılarak fotoğraflar arasında gezilir
                                 ontouchstart={(e) => { this.swipeX = e.changedTouches[0].clientX; }}
                                 ontouchend={(e) => {
-                                    if (this.files.length < 2 || this.swipeX == null) return;
+                                    if (this.itemCount() < 2 || this.swipeX == null) return;
                                     const dx = e.changedTouches[0].clientX - this.swipeX;
                                     this.swipeX = null;
                                     if (Math.abs(dx) < 40) return;
                                     const target = this.photoIndex + (dx < 0 ? 1 : -1);
                                     this.navPhoto(target);
                                 }}>
-                                <canvas className="Attribute-previewImg" oncreate={(v) => drawPreview(v.dom, this.files[this.photoIndex])} onupdate={(v) => drawPreview(v.dom, this.files[this.photoIndex])} onclick={() => this.isZoomed(true)} title="Büyütmek için tıklayın"></canvas>
-                                {currentSelectionId !== 'none' && (
+                                {this.editMode ? (
+                                    <img className="Attribute-previewImg" src={this.previewUrl()} onclick={() => this.isZoomed(true)} title="Büyütmek için tıklayın" />
+                                ) : (
+                                    <canvas className="Attribute-previewImg" oncreate={(v) => drawPreview(v.dom, this.files[this.photoIndex])} onupdate={(v) => drawPreview(v.dom, this.files[this.photoIndex])} onclick={() => this.isZoomed(true)} title="Büyütmek için tıklayın"></canvas>
+                                )}
+                                {!this.editMode && currentSelectionId !== 'none' && (
                                     <img src={watermarkUrl} style={{position: 'absolute', top: 0, left: 0, width: '100%', height: '100%', pointerEvents: 'none'}} onerror={(e) => { e.target.style.display = 'none'; }} />
                                 )}
-                                {this.files.length > 1 && this.renderPhotoNav()}
+                                {this.itemCount() > 1 && this.renderPhotoNav()}
                             </div>
                         </div>
                     ) : (
@@ -1173,7 +1253,7 @@ export default class AttributeModal extends Modal {
                     )}
                 </div>
 
-                {this.files.length > 1 && this.renderPhotoStrip()}
+                {this.itemCount() > 1 && this.renderPhotoStrip()}
 
                 {/* LIGHTBOX */}
                 {this.isZoomed() && this.previewUrl() && (
@@ -1200,16 +1280,35 @@ export default class AttributeModal extends Modal {
                 )}
                 
                 <div style={{ marginTop: 'auto', paddingTop: '15px', display: 'flex', flexDirection: 'column', gap: '10px' }}>
-                    {this.files.length > 1 && (
+                    {!this.editMode && this.files.length > 1 && (
                         <p style={{ margin: 0, color: '#88929d', fontSize: '13px', textAlign: 'center'}}>
                             <i className="fas fa-info-circle"></i> {this.isMulti()
                                 ? `Her fotoğrafa ayrı künye girilir. Alttaki şeritten fotoğraflar arasında geçebilir, sürükleyerek sıralayabilirsiniz.`
                                 : `Tek künye ${this.files.length} fotoğrafın tamamına uygulanır. Alttaki şeritte fotoğrafları sürükleyerek gönderideki sıralarını değiştirebilirsiniz.`}
                         </p>
                     )}
-                    <Button className="Button" style={{ ...BTN, width: '100%', boxSizing: 'border-box', padding: '0 12px', background: '#fff', color: '#e74c3c', border: '1px solid #e74c3c' }} onclick={this.cancel.bind(this)}>
-                        <i className="fas fa-arrow-left" style={{marginRight: '6px'}}></i> Yüklemeyi İptal Et ve Geri Dön
-                    </Button>
+                    {this.editMode ? (
+                        <div style={{ display: 'flex', gap: '10px' }}>
+                            <Button className="Button" style={{ ...BTN, flex: 1, boxSizing: 'border-box', padding: '0 12px', background: '#fff', color: '#64748b', border: '1px solid #cbd5e1' }} onclick={this.cancel.bind(this)}>
+                                <i className="fas fa-times" style={{marginRight: '6px'}}></i> İptal
+                            </Button>
+                            {typeof this.attrs.onOpenTextEditor === 'function' && (
+                                <Button className="Button" style={{ ...BTN, flex: 1, boxSizing: 'border-box', padding: '0 12px', background: '#fff', color: '#2c3e50', border: '1px solid #cbd5e1' }} onclick={(e) => {
+                                    if (e) e.preventDefault();
+                                    this.isConfirmed = true;
+                                    const openEditor = this.attrs.onOpenTextEditor;
+                                    app.modal.close();
+                                    openEditor();
+                                }}>
+                                    <i className="fas fa-code" style={{marginRight: '6px'}}></i> Metin Editörü
+                                </Button>
+                            )}
+                        </div>
+                    ) : (
+                        <Button className="Button" style={{ ...BTN, width: '100%', boxSizing: 'border-box', padding: '0 12px', background: '#fff', color: '#e74c3c', border: '1px solid #e74c3c' }} onclick={this.cancel.bind(this)}>
+                            <i className="fas fa-arrow-left" style={{marginRight: '6px'}}></i> Yüklemeyi İptal Et ve Geri Dön
+                        </Button>
+                    )}
                 </div>
             </div>
 
@@ -1548,7 +1647,7 @@ export default class AttributeModal extends Modal {
                      <Button className="Button" style={ { ...BTN, width: '100%', minWidth: 0, boxSizing: 'border-box', padding: '0 12px', background: '#fff', color: '#2c3e50', border: '1px solid #dcdfe6' } } onclick={this.skip.bind(this)}>
                         <i className="fas fa-forward" style={{marginRight: '6px'}}></i> Künye Ekleme
                      </Button>
-                     <Button className="Button Button--primary" style={{ ...BTN, width: '100%', minWidth: 0, boxSizing: 'border-box', padding: '0 12px', border: '1px solid transparent' }} onclick={this.submit.bind(this)}>
+                     <Button className="Button Button--primary" loading={this.saving} disabled={this.saving} style={{ ...BTN, width: '100%', minWidth: 0, boxSizing: 'border-box', padding: '0 12px', border: '1px solid transparent' }} onclick={this.submit.bind(this)}>
                         <i className="fas fa-check" style={{marginRight: '6px'}}></i> Bilgileri Onayla
                      </Button>
                 </div>
@@ -1622,7 +1721,7 @@ export default class AttributeModal extends Modal {
   }
 
   renderPhotoNav() {
-      const n = this.files.length;
+      const n = this.itemCount();
       const i = this.photoIndex;
       const arrow = (dir) => {
           const target = i + dir;
@@ -1676,6 +1775,11 @@ export default class AttributeModal extends Modal {
               initialValues: rawData,
               files: files,
               session: session,
+              editMode: this.editMode,
+              post: this.attrs.post,
+              editImages: this.editImages,
+              editBlockCount: this.attrs.editBlockCount,
+              onOpenTextEditor: this.attrs.onOpenTextEditor,
               oncancel: oncancel,
               ongoback: ongoback,
               onsubmit: onsubmit,
@@ -1991,13 +2095,29 @@ export default class AttributeModal extends Modal {
 
   submit(e) {
     e.preventDefault();
+    if (this.saving) return;
     this.isConfirmed = true;
-    this.learnAlias();
+    if (!this.editMode) this.learnAlias();
     this.applyCanon();
     // Birden Çok Açıklama: fotoğraf sırasıyla künye dizisi; Tek: tek künye metni
     const resultText = this.isMulti() ? this.buildPerPhotoTexts(true) : this.wrapKunye(this.prepareData(), true);
     const customData = this.customPayload();
-    if (this.onsubmitCallback) this.onsubmitCallback(resultText, customData);
+    if (this.onsubmitCallback) {
+      const ret = this.onsubmitCallback(resultText, customData);
+      if (this.editMode && ret && typeof ret.then === 'function') {
+        this.saving = true;
+        m.redraw();
+        ret.then(() => {
+          this.saving = false;
+          app.modal.close();
+        }).catch(() => {
+          this.saving = false;
+          this.isConfirmed = false;
+          m.redraw();
+        });
+        return;
+      }
+    }
     app.modal.close();
   }
 
@@ -2032,6 +2152,11 @@ export default class AttributeModal extends Modal {
 
   cancel(e) {
       if(e) e.preventDefault();
+      if (this.editMode) {
+          this.isConfirmed = true;
+          app.modal.close();
+          return;
+      }
       if (!this.isConfirmed) {
           if (confirm("Yükleme İptal Edilip İmza Seçimine Geri Dönülecektir. Onaylıyor Musunuz?")) {
               this.isConfirmed = true;
