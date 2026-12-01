@@ -101,8 +101,6 @@ return [
         ->post('/framio-media/analyze-ai', 'framio.media.analyze_ai', AnalyzeMediaAiController::class)
         // AI Görsel Düzenleme (Generative Fill / Kaldır / Topaz Enhance-Denoise-Sharpen)
         ->post('/framio-media/ai-edit', 'framio.media.ai_edit', \Framio\UploadExif\Api\Controller\AiImageEditController::class)
-        // AI Görsel Düzenleme (Generative Fill / Kaldır / Topaz Enhance-Denoise-Sharpen)
-        ->post('/framio-media/ai-edit', 'framio.media.ai_edit', \Framio\UploadExif\Api\Controller\AiImageEditController::class)
         // Framio AI marka/model yazım eşlemesi: künye onayında düzeltme öğrenilir
         ->post('/framio-media/ai-alias', 'framio.media.ai_alias', \Framio\UploadExif\Api\Controller\AiAliasController::class)
         // Yazım standardını eski gönderilere uygulama (admin)
