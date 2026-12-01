@@ -8,6 +8,8 @@ import Button from 'flarum/common/components/Button';
 import UploadButton from './components/UploadButton';
 import GalleryButton from './components/GalleryButton';
 import UserUploadsPage from './components/UserUploadsPage';
+import UserPhotoMapPage from './components/UserPhotoMapPage';
+import PhotoMapView from './components/PhotoMapView';
 import SpotterImageManager from './components/SpotterImageManager';
 import CustomizePostModal from './components/CustomizePostModal';
 import Switch from 'flarum/common/components/Switch';
@@ -98,6 +100,8 @@ app.initializers.add('framio/upload-exif', () => {
 
   // 1. ROTA TANIMLA (/u/kullaniciadi/uploads)
   app.routes['user.uploads'] = { path: '/u/:username/uploads', component: UserUploadsPage };
+  app.routes['user.photoMap'] = { path: '/u/:username/harita', component: UserPhotoMapPage };
+  window.FramioPhotoMapView = PhotoMapView;
 
   // 2. EDİTÖR BUTONLARI
   extend(TextEditor.prototype, 'toolbarItems', function(items) {
@@ -172,6 +176,16 @@ app.initializers.add('framio/upload-exif', () => {
         Kullanıcı Medyası
       </LinkButton>,
       10
+    );
+    items.add(
+      'photo-map',
+      <LinkButton
+        href={app.route('user.photoMap', { username: user.slug() })}
+        icon="fas fa-map-marked-alt"
+      >
+        Fotoğraf Haritası
+      </LinkButton>,
+      9
     );
   });
 

@@ -445,7 +445,9 @@ export default class ExifLightboxModal extends Modal {
     const iso = exif.iso || '-';
     const focal = exif.focal || '-';
     const formattedDate = this.formatDate(exif.date);
-    const gps = (exif.lat && exif.lon) ? { lat: exif.lat, lon: exif.lon } : null;
+    const latVal = exif.lat ?? (data && data.latitude);
+    const lonVal = exif.lon ?? (data && data.longitude);
+    const gps = (latVal && lonVal) ? { lat: Number(latVal), lon: Number(lonVal) } : null;
 
     let displayTitle = cur.displayTitle || '';
     if (!displayTitle) {

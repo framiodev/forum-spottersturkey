@@ -62,6 +62,7 @@ class UploadImageController implements RequestHandlerInterface
             $customFilename    = $body['custom_filename'] ?? null;
             $customMusic       = $body['custom_music'] ?? null;
             $customGps         = $body['custom_gps'] ?? null;
+            $locationName      = trim((string) ($body['location_name'] ?? ($body['shooting_location'] ?? '')));
 
             // Üye adına yükleme yalnızca yöneticiler için; bulunamayan üyede sessizce yöneticiye yazılmaz
             if (!$actor->isAdmin()) {
@@ -114,11 +115,27 @@ class UploadImageController implements RequestHandlerInterface
             $cleanExif['all'] = $exifRaw ? $this->sanitizeExif($exifRaw) : null;
             $cleanExif['meta'] = array_map(fn ($v) => $v !== null ? base64_encode($v) : null, $rawMeta);
 
+            $resolvedLat = isset($cleanExif['lat']) ? (float) $cleanExif['lat'] : null;
+            $resolvedLon = isset($cleanExif['lon']) ? (float) $cleanExif['lon'] : null;
+            $locationSource = ($resolvedLat !== null && $resolvedLon !== null) ? 'exif' : null;
+
             if (!empty($customGps)) {
                 $gpsData = is_string($customGps) ? json_decode($customGps, true) : $customGps;
                 if (!empty($gpsData) && isset($gpsData['lat']) && isset($gpsData['lon'])) {
-                    $cleanExif['lat'] = (float) $gpsData['lat'];
-                    $cleanExif['lon'] = (float) $gpsData['lon'];
+                    $resolvedLat = (float) $gpsData['lat'];
+                    $resolvedLon = (float) $gpsData['lon'];
+                    $cleanExif['lat'] = $resolvedLat;
+                    $cleanExif['lon'] = $resolvedLon;
+                    $locationSource = !empty($gpsData['source']) ? (string) $gpsData['source'] : 'manual';
+                }
+            } elseif ($resolvedLat === null && $locationName !== '') {
+                $geo = \Framio\UploadExif\Helpers\LocationGeocoder::geocode($locationName, true);
+                if ($geo) {
+                    $resolvedLat = (float) $geo['lat'];
+                    $resolvedLon = (float) $geo['lon'];
+                    $cleanExif['lat'] = $resolvedLat;
+                    $cleanExif['lon'] = $resolvedLon;
+                    $locationSource = 'kunye';
                 }
             }
 
@@ -230,6 +247,12 @@ class UploadImageController implements RequestHandlerInterface
                 $imageModel->watermark_owner = ($actor->isAdmin() && !empty($targetUsername)) ? trim($targetUsername) : $actor->username;
             }
             $imageModel->exif_data = json_encode($cleanExif);
+            if ($imageModel->getConnection()->getSchemaBuilder()->hasColumn('framio_media_images', 'latitude')) {
+                $imageModel->latitude = $resolvedLat;
+                $imageModel->longitude = $resolvedLon;
+                $imageModel->location_name = $locationName !== '' ? mb_substr($locationName, 0, 255) : null;
+                $imageModel->location_source = $locationSource;
+            }
             $imageModel->width = $mainWidth ?? null;
             $imageModel->height = $mainHeight ?? null;
             $imageModel->thumb_width = $thumbW ?? null;

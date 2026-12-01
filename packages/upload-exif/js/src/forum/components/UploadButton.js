@@ -309,15 +309,19 @@ export default class UploadButton extends Component {
                   };
               }
 
-              // Eğer müzik veya GPS özelleştirmesi varsa, yüklenen görsellerin custom-data verisini güncelle
+              // Eğer müzik, GPS veya Künye çekim yeri varsa, yüklenen görsellerin custom-data verisini güncelle
               // Fotoğrafa özel müzik/konum (Birden Çok) varsa her görsel kendi değerini alır
+              const kunyeSourceText = String(attributeText || textToInsert || '');
+              const locMatch = kunyeSourceText.match(/(?:Çekim\s*Yeri|Şehir|Konum)\s*[:\-]\s*([^\r\n|*]+)/i)
+                  || kunyeSourceText.match(/(?:^|\n)\s*[•\-\*]?\s*([^\r\n\/|•]{2,60}?)\s*\/\s*(?:'?\d{2}|(?:19|20)\d{2})\b/i);
+              const fallbackLocationName = (locMatch && locMatch[1] ? locMatch[1].trim() : '') || (this.session && this.session.locationName) || '';
               const perPhoto = this.session && this.session.customPerPhoto;
               const customTargets = perPhoto
-                  ? (this.session.codesByIndex || validCodes).map((code, i) => ({ code, ...(perPhoto[i] || {}) })).filter(t => t.code && (t.music || t.gps))
-                  : (this.session && (this.session.customMusic || this.session.customGps) ? validCodes.map(code => ({ code, music: this.session.customMusic, gps: this.session.customGps })) : []);
+                  ? (this.session.codesByIndex || validCodes).map((code, i) => ({ code, ...(perPhoto[i] || {}), locationName: (perPhoto[i] && perPhoto[i].locationName) || fallbackLocationName })).filter(t => t.code && (t.music || t.gps || t.locationName))
+                  : (this.session && (this.session.customMusic || this.session.customGps || fallbackLocationName) ? validCodes.map(code => ({ code, music: this.session.customMusic, gps: this.session.customGps, locationName: fallbackLocationName })) : []);
               if (customTargets.length) {
                   
-                  customTargets.forEach(({ code, music: customMusic, gps: customGps }) => {
+                  customTargets.forEach(({ code, music: customMusic, gps: customGps, locationName }) => {
                       const idMatch = code.match(/id=(\d+)/);
                       if (idMatch && idMatch[1]) {
                           const imageId = idMatch[1];
@@ -328,8 +332,9 @@ export default class UploadButton extends Component {
                               method: 'PATCH',
                               url: apiUrl + '/framio-media/image/' + imageId + '/custom-data',
                               body: {
-                                  custom_music: customMusic,
-                                  custom_gps: customGps
+                                  custom_music: customMusic || null,
+                                  custom_gps: customGps || null,
+                                  location_name: locationName || null
                               }
                           }).catch(err => {
                               console.warn('Görsel #' + imageId + ' özelleştirme verisi kaydedilemedi:', err);

@@ -62,6 +62,8 @@ return [
         ->delete('/framio-media/image/{id}', 'framio.media.delete', DeleteImageController::class)
         ->patch('/framio-media/image/{id}', 'framio.media.update', EditImageController::class)
         ->patch('/framio-media/image/{id}/custom-data', 'framio.media.update.custom_data', EditCustomDataController::class)
+        ->get('/framio-media/map', 'framio.media.map', \Framio\UploadExif\Api\Controller\PhotoMapController::class)
+        ->get('/framio-media/geocode', 'framio.media.geocode', \Framio\UploadExif\Api\Controller\PhotoMapController::class)
 
         // Filigran / Watermark Yönetimi (List, Upload, Delete)
         ->get('/framio-media/watermarks', 'framio.media.watermarks.list', WatermarkManagementController::class)
@@ -307,6 +309,7 @@ return [
         ->command(\Framio\UploadExif\Console\AutoCollectCommand::class)
         ->schedule(\Framio\UploadExif\Console\AutoCollectCommand::class, fn ($e) => $e->everyTenMinutes()->withoutOverlapping())
         ->command(\Framio\UploadExif\Console\FillDimensionsCommand::class)
+        ->command(\Framio\UploadExif\Console\BackfillPhotoLocationsCommand::class)
         ->command(\Framio\UploadExif\Console\VisionIndexCommand::class)
         ->command(\Framio\UploadExif\Console\AssistantRunCommand::class)
         // Planlı paylaşımlar dakikada bir (Flarum zamanlayıcısı: cron'da "php flarum schedule:run")

@@ -1684,9 +1684,17 @@ export default class AttributeModal extends Modal {
           });
       };
 
+      const kunyeLocation = (
+          (this.location && this.location()) ||
+          (this.city && this.city()) ||
+          (this.dynamicFields && (this.dynamicFields.location || this.dynamicFields.city)) ||
+          ''
+      ).trim();
+
       app.modal.show(CustomizePostModal, {
           music: this.customMusic(),
           gps: this.customGps(),
+          initialLocationText: kunyeLocation,
           onconfirm: (customData) => {
               reopenAttributeModal(customData);
           },

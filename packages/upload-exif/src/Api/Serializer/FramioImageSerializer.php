@@ -34,9 +34,13 @@ class FramioImageSerializer extends AbstractSerializer
             'mime_type'     => $model->mime_type,
             'music_data'    => $music,
             'exif_data'     => $exif,
-            'title'         => $model->title,
-            'description'   => $model->description,
-            'createdAt'     => $this->formatDate($model->created_at),
+            'title'           => $model->title,
+            'description'     => $model->description,
+            'latitude'        => isset($model->latitude) ? (float) $model->latitude : null,
+            'longitude'       => isset($model->longitude) ? (float) $model->longitude : null,
+            'location_name'   => $model->location_name ?? null,
+            'location_source' => $model->location_source ?? null,
+            'createdAt'       => $this->formatDate($model->created_at),
         ];
     }
 

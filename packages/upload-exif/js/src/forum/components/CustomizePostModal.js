@@ -1,6 +1,7 @@
 import Modal from "flarum/common/components/Modal";
 import Button from "flarum/common/components/Button";
 import app from "flarum/forum/app";
+import { loadMapLibre, OPENFREEMAP_STYLE, setMapPitchMode, setSatelliteLayer } from "../utils/loadMapLibre";
 
 export default class CustomizePostModal extends Modal {
   oninit(vnode) {
@@ -29,10 +30,13 @@ export default class CustomizePostModal extends Modal {
     this.previewCurrentTime = 0;
     this.previewTimer = null;
 
-    // Harita Durumu
+    // Harita Durumu (MapLibre GL JS 2D/3D)
     this.mapInstance = null;
     this.mapMarker = null;
-    this.mapSearchQuery = "";
+    this.is3D = false;
+    this.isSatellite = false;
+    this.initialLocationText = (this.attrs.initialLocationText || "").trim();
+    this.mapSearchQuery = this.initialLocationText;
     this.isGeocoding = false;
     this.mapElement = null;
 
@@ -243,145 +247,137 @@ export default class CustomizePostModal extends Modal {
     m.redraw();
   }
 
-  // --- HARİTA YÖNETİMİ ---
-  initLeafletMap(element) {
+  // --- HARİTA YÖNETİMİ (MapLibre GL JS 2D/3D) ---
+  initMapLibre(element) {
     if (!element) return;
     this.mapElement = element;
+    loadMapLibre()
+      .then(() => {
+        if (!element.isConnected) return;
+        this.mountMap(element);
+      })
+      .catch(() => {
+        app.alerts.show({ type: "error" }, "Harita kütüphanesi yüklenemedi.");
+      });
+  }
 
-    if (!window.L) {
-      if (!document.getElementById("leaflet-css")) {
-        const link = document.createElement("link");
-        link.id = "leaflet-css";
-        link.rel = "stylesheet";
-        link.href = "https://unpkg.com/leaflet@1.9.4/dist/leaflet.css";
-        document.head.appendChild(link);
-      }
+  toggle3D() {
+    this.is3D = !this.is3D;
+    setMapPitchMode(this.mapInstance, this.is3D);
+    m.redraw();
+  }
 
-      if (!document.getElementById("leaflet-js")) {
-        const script = document.createElement("script");
-        script.id = "leaflet-js";
-        script.src = "https://unpkg.com/leaflet@1.9.4/dist/leaflet.js";
-        script.onload = () => {
-          this.setupLeafletIcons();
-          this.mountMap(element);
-        };
-        document.head.appendChild(script);
-      } else {
-        const checkL = setInterval(() => {
-          if (window.L) {
-            clearInterval(checkL);
-            this.setupLeafletIcons();
-            this.mountMap(element);
-          }
-        }, 100);
-      }
+  toggleSatellite() {
+    this.isSatellite = !this.isSatellite;
+    setSatelliteLayer(this.mapInstance, this.isSatellite);
+    m.redraw();
+  }
+
+  placeOrMoveMarker(lat, lon) {
+    if (!this.mapInstance || !window.maplibregl) return;
+    if (this.mapMarker) {
+      this.mapMarker.setLngLat([lon, lat]);
     } else {
-      this.setupLeafletIcons();
-      this.mountMap(element);
+      this.mapMarker = new window.maplibregl.Marker({ draggable: true, color: "#E11D48" })
+        .setLngLat([lon, lat])
+        .addTo(this.mapInstance);
+      this.mapMarker.on("dragend", () => {
+        const pos = this.mapMarker.getLngLat();
+        this.setCoordinates(pos.lat, pos.lng, "manual");
+      });
     }
   }
 
-  setupLeafletIcons() {
-    if (!window.L || window.L.__iconsSetupDone) return;
-    delete window.L.Icon.Default.prototype._getIconUrl;
-    window.L.Icon.Default.mergeOptions({
-      iconRetinaUrl: "https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon-2x.png",
-      iconUrl: "https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon.png",
-      shadowUrl: "https://unpkg.com/leaflet@1.9.4/dist/images/marker-shadow.png",
-    });
-    window.L.__iconsSetupDone = true;
-  }
-
   mountMap(element) {
-    if (!element || !window.L) return;
+    if (!element || !window.maplibregl) return;
 
     if (this.mapInstance) {
       try {
         this.mapInstance.remove();
       } catch (err) {}
       this.mapInstance = null;
+      this.mapMarker = null;
     }
 
-    const zoomLevel = this.hasPinnedLocation ? 14 : 6;
-    this.mapInstance = window.L.map(element).setView([this.currentLat, this.currentLon], zoomLevel);
+    const zoomLevel = this.hasPinnedLocation ? 14 : 5.5;
+    this.mapInstance = new window.maplibregl.Map({
+      container: element,
+      style: OPENFREEMAP_STYLE,
+      center: [this.currentLon, this.currentLat],
+      zoom: zoomLevel,
+      pitch: this.is3D ? 55 : 0,
+      bearing: this.is3D ? -17 : 0,
+      maxPitch: 80,
+      attributionControl: false,
+    });
 
-    window.L.tileLayer("https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png", {
-      maxZoom: 19,
-      subdomains: 'abcd',
-      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>',
-    }).addTo(this.mapInstance);
+    this.mapInstance.addControl(new window.maplibregl.NavigationControl({ visualizePitch: true }), "bottom-right");
+    this.mapInstance.addControl(
+      new window.maplibregl.AttributionControl({
+        compact: true,
+        customAttribution:
+          '<a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a> &copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>',
+      })
+    );
 
     if (this.hasPinnedLocation) {
-      this.mapMarker = window.L.marker([this.currentLat, this.currentLon], { draggable: true }).addTo(this.mapInstance);
-      this.mapMarker.on("dragend", (e) => {
-        const pos = e.target.getLatLng();
-        this.setCoordinates(pos.lat, pos.lng);
-      });
+      this.placeOrMoveMarker(this.currentLat, this.currentLon);
+    } else if (this.initialLocationText) {
+      // Künye'de yazılan çekim yerinden temel pini otomatik yerleştir
+      this.geocodeAndPin(this.initialLocationText, "kunye", true);
     }
 
     this.mapInstance.on("click", (e) => {
-      const lat = e.latlng.lat;
-      const lon = e.latlng.lng;
-      this.setCoordinates(lat, lon);
-
-      if (this.mapMarker) {
-        this.mapMarker.setLatLng([lat, lon]);
-      } else {
-        this.mapMarker = window.L.marker([lat, lon], { draggable: true }).addTo(this.mapInstance);
-        this.mapMarker.on("dragend", (dragEvent) => {
-          const pos = dragEvent.target.getLatLng();
-          this.setCoordinates(pos.lat, pos.lng);
-        });
-      }
+      const lat = e.lngLat.lat;
+      const lon = e.lngLat.lng;
+      this.setCoordinates(lat, lon, "manual");
+      this.placeOrMoveMarker(lat, lon);
     });
 
     setTimeout(() => {
-      if (this.mapInstance) this.mapInstance.invalidateSize();
+      if (this.mapInstance) this.mapInstance.resize();
     }, 250);
   }
 
-  setCoordinates(lat, lon) {
+  setCoordinates(lat, lon, source = "manual") {
     this.currentLat = Number(lat.toFixed(6));
     this.currentLon = Number(lon.toFixed(6));
-    this.selectedGps = { lat: this.currentLat, lon: this.currentLon };
+    this.selectedGps = { lat: this.currentLat, lon: this.currentLon, source };
     this.hasPinnedLocation = true;
     m.redraw();
   }
 
-  searchLocationOnMap(e) {
-    if (e) e.preventDefault();
-    if (!this.mapSearchQuery || this.mapSearchQuery.trim().length < 2) return;
+  geocodeAndPin(queryText, source = "manual", silent = false) {
+    const q = (queryText || "").trim();
+    if (q.length < 2) return;
 
     this.isGeocoding = true;
     m.redraw();
 
-    const q = encodeURIComponent(this.mapSearchQuery.trim());
-    fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${q}&countrycodes=tr&limit=1`)
-      .then((res) => res.json())
-      .then((data) => {
-        if (data && data.length > 0) {
-          const lat = parseFloat(data[0].lat);
-          const lon = parseFloat(data[0].lon);
-          this.setCoordinates(lat, lon);
+    app
+      .request({
+        method: "GET",
+        url: app.forum.attribute("apiUrl") + "/framio-media/geocode",
+        params: { q },
+      })
+      .then((res) => {
+        if (res && res.found && res.lat && res.lon) {
+          const lat = parseFloat(res.lat);
+          const lon = parseFloat(res.lon);
+          this.setCoordinates(lat, lon, source);
 
           if (this.mapInstance) {
-            this.mapInstance.setView([lat, lon], 14);
-            if (this.mapMarker) {
-              this.mapMarker.setLatLng([lat, lon]);
-            } else if (window.L) {
-              this.mapMarker = window.L.marker([lat, lon], { draggable: true }).addTo(this.mapInstance);
-              this.mapMarker.on("dragend", (dragEvent) => {
-                const pos = dragEvent.target.getLatLng();
-                this.setCoordinates(pos.lat, pos.lng);
-              });
-            }
+            this.mapInstance.flyTo({ center: [lon, lat], zoom: 13, duration: 600 });
+            this.placeOrMoveMarker(lat, lon);
           }
-        } else {
+        } else if (!silent) {
           app.alerts.show({ type: "error" }, "Konum bulunamadı. Lütfen haritadan elle tıklayarak pinleyin.");
         }
       })
       .catch(() => {
-        app.alerts.show({ type: "error" }, "Konum arama servisine erişilemedi.");
+        if (!silent) {
+          app.alerts.show({ type: "error" }, "Konum arama servisine erişilemedi.");
+        }
       })
       .finally(() => {
         this.isGeocoding = false;
@@ -389,11 +385,16 @@ export default class CustomizePostModal extends Modal {
       });
   }
 
+  searchLocationOnMap(e) {
+    if (e) e.preventDefault();
+    this.geocodeAndPin(this.mapSearchQuery, "manual", false);
+  }
+
   removeGps() {
     this.selectedGps = null;
     this.hasPinnedLocation = false;
-    if (this.mapMarker && this.mapInstance) {
-      this.mapInstance.removeLayer(this.mapMarker);
+    if (this.mapMarker) {
+      this.mapMarker.remove();
       this.mapMarker = null;
     }
     m.redraw();
@@ -452,7 +453,7 @@ export default class CustomizePostModal extends Modal {
               this.activeTab = "location";
               setTimeout(() => {
                 if (this.mapInstance) {
-                  this.mapInstance.invalidateSize();
+                  this.mapInstance.resize();
                 } else if (this.mapElement) {
                   this.initLeafletMap(this.mapElement);
                 }
@@ -672,11 +673,51 @@ export default class CustomizePostModal extends Modal {
             </Button>
           </form>
 
-          {/* Harita Konteyneri */}
-          <div
-            className="Customize-map-container"
-            oncreate={(vnode) => this.initLeafletMap(vnode.dom)}
-          ></div>
+          {/* Harita Konteyneri (2D/3D + Uydu) */}
+          <div style={{ position: "relative" }}>
+            <div style={{ position: "absolute", top: "10px", right: "10px", zIndex: 5, display: "flex", gap: "6px" }}>
+              <button
+                type="button"
+                onclick={() => this.toggleSatellite()}
+                style={{
+                  background: this.isSatellite ? "#059669" : "rgba(255,255,255,0.95)",
+                  color: this.isSatellite ? "#fff" : "#0F1623",
+                  border: "1px solid rgba(15,22,35,0.15)",
+                  borderRadius: "8px",
+                  padding: "5px 10px",
+                  fontSize: "12px",
+                  fontWeight: 700,
+                  cursor: "pointer",
+                  boxShadow: "0 3px 10px rgba(15,22,35,0.15)",
+                }}
+              >
+                <i className="fas fa-satellite" style={{ marginRight: "4px" }} />
+                {this.isSatellite ? "Uydu Açık" : "Uydu"}
+              </button>
+              <button
+                type="button"
+                onclick={() => this.toggle3D()}
+                style={{
+                  background: this.is3D ? "#1456D6" : "rgba(255,255,255,0.95)",
+                  color: this.is3D ? "#fff" : "#0F1623",
+                  border: "1px solid rgba(15,22,35,0.15)",
+                  borderRadius: "8px",
+                  padding: "5px 10px",
+                  fontSize: "12px",
+                  fontWeight: 700,
+                  cursor: "pointer",
+                  boxShadow: "0 3px 10px rgba(15,22,35,0.15)",
+                }}
+              >
+                <i className="fas fa-cube" style={{ marginRight: "4px" }} />
+                {this.is3D ? "3D Açık" : "2D"}
+              </button>
+            </div>
+            <div
+              className="Customize-map-container"
+              oncreate={(vnode) => this.initMapLibre(vnode.dom)}
+            ></div>
+          </div>
         </div>
 
         {/* ALT AKSİYON BUTONLARI */}

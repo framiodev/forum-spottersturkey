@@ -414,6 +414,20 @@ export default class ExplorePage extends Page {
     );
   }
 
+  sectionMap() {
+    const PhotoMapView = typeof window !== 'undefined' ? window.FramioPhotoMapView : null;
+    if (!PhotoMapView) return null;
+
+    return (
+      <section className="Explore-Section" key="photo-map">
+        <header className="Explore-Head">
+          <h3>{icon('fas fa-map-marked-alt')} Haritada Keşfet</h3>
+        </header>
+        <PhotoMapView height="520px" />
+      </section>
+    );
+  }
+
   hero() {
     const sub = app.forum.attribute('framioExploreSubtitle');
     return (
@@ -450,7 +464,12 @@ export default class ExplorePage extends Page {
                   <div className="Explore-Grid">{[0, 1, 2, 3, 4, 5].map((i) => <div className="Explore-Skel" key={i}></div>)}</div>
                 </div>
               ) : (
-                order.map((k) => (render[k.trim()] ? render[k.trim()]() : null))
+                <div>
+                  {[
+                    this.sectionMap(),
+                    ...order.map((k) => (render[k.trim()] ? render[k.trim()]() : null)),
+                  ].filter(Boolean)}
+                </div>
               )}
             </div>
           </div>
