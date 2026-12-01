@@ -1,0 +1,596 @@
+// ============================================================================
+// Ulaşım Arşiv — Yazma ekranı (tartışma başlat / yanıt yaz / düzenle), Threads tarzı
+// Yazının kendisi öne çıkar: solda avatar + ince dikey çizgi, yanında kullanıcı adı ve "› Kategori seç",
+// altında başlık ve metin. Araçlar sessiz gri simgeler; fotoğraf yükleme tek vurgulu araç; tek "Yayınla" düğmesi.
+// upload-exif modallarına (imza, künye) DOKUNULMAZ; yalnızca yazma ekranının yerleşimi ve görünümü değişir.
+// Ortak yapı burada; telefona özgü üst/alt çubuk mobile-composer.less'te.
+// ============================================================================
+
+// ---------------------------------------------------------------- ORTAK YAPI (telefon + masaüstü)
+.Composer:not(.minimized):not(.fullScreen) {
+  --ua-cmp-left: 56px; // avatar sütunu genişliği
+
+  .ComposerBody {
+    position: relative;
+  }
+
+  // Avatar: sol üstte, 36px, altından ince dikey çizgi
+  .ComposerBody-avatar {
+    position: absolute !important;
+    left: 0;
+    top: 2px;
+    float: none !important;
+    display: block !important;
+    width: 36px !important;
+    height: 36px !important;
+    line-height: 36px !important;
+    font-size: 15px !important;
+    text-align: center;
+    text-indent: 0;
+  }
+
+  .ComposerBody::before {
+    content: '';
+    position: absolute;
+    left: 17px;
+    top: 46px;
+    bottom: 14px;
+    width: 2px;
+    border-radius: 1px;
+    background: var(--control-bg, #e5e7eb);
+  }
+
+  .ComposerBody-content {
+    margin-left: 0 !important;
+    padding-left: var(--ua-cmp-left);
+  }
+
+  // Üst alan: [kullanıcı adı › kategori] / başlık / anket
+  .ComposerBody-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 6px;
+    margin: 0;
+    padding: 4px 0 0;
+    border: 0;
+    list-style: none;
+
+    > li {
+      margin: 0;
+      padding: 0 !important;
+      border: 0 !important;
+    }
+
+    > li:not(.item-title) {
+      display: block;
+    }
+
+    // Kullanıcı adı (en başta)
+    > li.item-framio-who {
+      order: 0;
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--heading-color, var(--text-color));
+    }
+
+    // "› Kategori seç": sade bordo bağlantı (Threads'teki "Konu ekle" gibi)
+    > li.item-tags {
+      order: 1;
+      display: flex;
+      align-items: center;
+
+      &::before {
+        content: '›';
+        margin-right: 6px;
+        color: var(--muted-color, #94a3b8);
+      }
+    }
+
+    // "veya mevcut tartışmaya ekle": "› Kategori seç" ile aynı satırda, küçük ve sönük
+    > li.item-framio-existing {
+      order: 1;
+      display: flex;
+      align-items: center;
+
+      &::before {
+        content: '·';
+        margin-right: 6px;
+        color: var(--muted-color, #94a3b8);
+      }
+
+      .Button {
+        padding: 0;
+        font-size: 13px;
+        font-weight: 600;
+        color: var(--muted-color, #64748b);
+        text-decoration: underline;
+        text-underline-offset: 2px;
+      }
+    }
+
+    // Yanıtta üst satır ("Yanıt: konu başlığı") küçük ve sönük; tartışmada çekirdek gizler
+    > li.item-title {
+      order: 2;
+      font-size: 12px;
+      color: var(--muted-color, #64748b);
+
+      h3 {
+        font-size: 12px;
+        color: inherit;
+      }
+    }
+
+    // Başlık: tam satır, belirgin
+    > li.item-discussionTitle,
+    > li:has(.DiscussionComposer-title) {
+      order: 3;
+      flex: 0 0 100%;
+      margin-top: 6px;
+
+      h3 {
+        margin: 0;
+      }
+
+      .DiscussionComposer-title,
+      input {
+        width: 100% !important;
+        padding: 0 !important;
+        font-size: 17px !important;
+        font-weight: 600 !important;
+        color: var(--heading-color, var(--text-color)) !important;
+        background: none !important;
+        border: 0 !important;
+      }
+    }
+
+    // Anket: ikincil, sönük metin düğmesi
+    > li:not(.item-tags):not(.item-title):not(.item-framio-who):not(.item-framio-existing):not(:has(.DiscussionComposer-title)) {
+      order: 4;
+      flex: 0 0 100%;
+
+      .Button {
+        padding: 2px 0;
+        font-size: 13px;
+        color: var(--muted-color, #64748b);
+      }
+    }
+  }
+
+  // Kategori seçimi (boş): çerçevesiz, bordo bağlantı
+  .DiscussionComposer-changeTags {
+    border: 0 !important;
+    padding: 0;
+    background: none !important;
+    box-shadow: none !important;
+
+    .TagLabel.untagged {
+      color: var(--ua-accent, var(--primary-color, #c00000));
+      background: none !important;
+      border: 0 !important;
+      font-size: 14px;
+      font-weight: 600;
+      padding: 0;
+    }
+  }
+
+  // Metin alanı: sade
+  .TextEditor-editorContainer {
+    padding-top: 8px;
+  }
+
+  // Araç çubuğu: sönük gri simgeler
+  .TextEditor-toolbar {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+
+    .Button--icon {
+      width: 34px;
+      height: 34px;
+      color: var(--muted-color, #94a3b8);
+    }
+
+    // Fotoğraf Yükle: tek vurgulu araç (yuvarlak, bordo tonlu zemin; yazısız, ipucu başlığıyla)
+    > *:has(.spotter-upload-button),
+    > .spotter-upload-button {
+      order: -1;
+      margin-right: 6px;
+    }
+
+    .spotter-upload-button:not([style]) {
+      width: 36px !important;
+      height: 36px !important;
+      padding: 0 !important;
+      border-radius: 50% !important;
+      background: color-mix(in srgb, var(--ua-accent, var(--primary-color, #c00000)) 14%, transparent) !important;
+      color: var(--ua-accent, var(--primary-color, #c00000)) !important;
+      display: inline-flex !important;
+      align-items: center;
+      justify-content: center;
+
+      .Button-label {
+        display: none !important;
+      }
+
+      .Button-icon {
+        margin: 0 !important;
+        font-size: 17px;
+      }
+    }
+
+    // Yükleme sürerken (düğme satır içi stil taşır): eski yeşil ilerleme çubuğu ve "Yükleniyor… %N" yazısı aynen görünür.
+    // Arka plan, renk ve çerçeve satır içi stilden gelir; burada yalnızca boyut ve yazı görünürlüğü düzenlenir.
+    .spotter-upload-button[style] {
+      width: auto !important;
+      height: 36px !important;
+      padding: 0 14px !important;
+      border-radius: 18px !important;
+      display: inline-flex !important;
+      align-items: center;
+      gap: 6px;
+      white-space: nowrap;
+      font-size: 13px;
+      font-weight: 700;
+
+      .Button-label {
+        display: inline !important;
+        font-size: 13px;
+      }
+
+      .Button-icon {
+        margin: 0 !important;
+      }
+    }
+  }
+
+  // Gönder: tek birincil düğme, kısa yazı (Yayınla / Gönder / Kaydet)
+  .TextEditor-controls li.item-submit .Button {
+    // Yazı ::after ile geldiği için düğme içinde açıkça ortalanır (aksi halde etiket satırı alta kayıyordu)
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 36px;
+    padding: 0 20px;
+    border-radius: 18px;
+    font-weight: 700;
+    line-height: 1;
+
+    .Button-icon {
+      display: none;
+    }
+
+    .Button-label {
+      display: inline-flex !important;
+      align-items: center;
+      font-size: 0;
+      line-height: 1;
+
+      &::after {
+        content: 'Yayınla';
+        font-size: 14px;
+        font-weight: 700;
+        line-height: 1;
+      }
+    }
+  }
+}
+
+.Composer[data-ua-kind='reply']:not(.minimized) .TextEditor-controls li.item-submit .Button .Button-label::after {
+  content: 'Gönder';
+}
+
+.Composer[data-ua-kind='edit']:not(.minimized) .TextEditor-controls li.item-submit .Button .Button-label::after {
+  content: 'Kaydet';
+}
+
+// ---------------------------------------------------------------- MASAÜSTÜ: ortada pencere
+@media (min-width: 768px) {
+  .Composer:not(.minimized):not(.fullScreen):not([style*='display: none']) {
+    // Alt panel yerine ortada, yuvarlak köşeli pencere (açılış animasyonu satır içi bottom/height ile
+    // çalışır; burada konum !important ile sabitlenir, gizlenme/gösterilme satır içi display ile aynen çalışır)
+    position: fixed !important;
+    top: 50% !important;
+    left: 50% !important;
+    right: auto !important;
+    bottom: auto !important;
+    transform: translate(-50%, -50%);
+    width: ~'min(720px, 92vw)' !important;
+    height: ~'min(540px, 86vh)' !important;
+    min-height: 0;
+    margin: 0 !important;
+    border-radius: 18px !important;
+    background: var(--body-bg);
+    // İkinci gölge sayfayı karartır (pencere dışına tıklamayı engellemez)
+    box-shadow: 0 0 0 100vmax rgba(0, 0, 0, 0.32), 0 24px 70px rgba(0, 0, 0, 0.35) !important;
+    overflow: hidden;
+  }
+
+  .Composer:not(.minimized):not(.fullScreen) {
+    .Composer-handle {
+      display: none;
+    }
+
+    // Başlık çubuğu: ortada başlık, altında ince çizgi
+    > .UA-ComposerTitle {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 48px;
+      z-index: 2;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--heading-color, var(--text-color));
+      border-bottom: 1px solid var(--control-bg, #e5e7eb);
+      pointer-events: none;
+    }
+
+    // Küçült / tam ekran / kapat (ve eklentilerin taslak, planla düğmeleri): çubuğun sağında
+    .Composer-controls {
+      top: 0;
+      right: 12px;
+      height: 48px;
+      display: flex;
+      align-items: center;
+      z-index: 3;
+    }
+
+    .Composer-content {
+      padding: 62px 22px 0;
+    }
+
+    .ComposerBody::before {
+      bottom: 66px;
+    }
+
+    // Alt çubuk: araçlar solda, Gönder sağda
+    .TextEditor-controls {
+      display: flex;
+      align-items: flex-end;
+      gap: 10px;
+      margin: 0 -22px;
+      padding: 10px 22px;
+      border-top: 1px solid var(--control-bg, #e5e7eb);
+      // Çekirdek yatay kaydırma veriyordu (alt çubukta kaydırma çubuğu ve kesilen Gönder); sarmak yeterli
+      overflow: visible;
+      white-space: normal;
+
+      > li {
+        margin: 0;
+      }
+
+      > li.TextEditor-toolbar {
+        order: 1;
+        flex: 1 1 auto;
+        min-width: 0;
+        flex-wrap: wrap;
+        row-gap: 2px;
+        gap: 0;
+        overflow: visible;
+
+        // Masaüstünde simgeler biraz daha dar: hepsi tek satıra sığar (sığmazsa sarar, kaydırma olmaz)
+        .Button--icon {
+          width: 30px;
+          height: 34px;
+        }
+      }
+
+      > li.item-preview {
+        order: 2;
+      }
+
+      > li.item-submit {
+        order: 3;
+        flex: none;
+        margin-left: auto;
+      }
+    }
+  }
+
+  .Composer.minimized > .UA-ComposerTitle,
+  .Composer.fullScreen > .UA-ComposerTitle {
+    display: none;
+  }
+}
+
+// ---------------------------------------------------------------- MEVCUT TARTIŞMAYA EKLE: seçici panel
+// Telefonda alttan açılan sayfa, masaüstünde ortada pencere. Yazma ekranının (z-index 1500) üstünde.
+#ua-picker-root .UA-Picker {
+  position: fixed;
+  inset: 0;
+  z-index: 2300;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.45);
+}
+
+#ua-picker-root .UA-Picker-panel {
+  width: 100%;
+  max-height: 82dvh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: 20px 20px 0 0;
+  background: var(--body-bg, #ffffff);
+  color: var(--text-color, #1f2937);
+  box-shadow: 0 -12px 40px rgba(0, 0, 0, 0.3);
+}
+
+@media (min-width: 768px) {
+  #ua-picker-root .UA-Picker {
+    align-items: center;
+  }
+
+  #ua-picker-root .UA-Picker-panel {
+    width: 520px;
+    max-height: 72vh;
+    border-radius: 18px;
+    box-shadow: 0 24px 70px rgba(0, 0, 0, 0.4);
+  }
+}
+
+#ua-picker-root .UA-Picker-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 10px 10px 16px;
+  border-bottom: 1px solid var(--control-bg, #e5e7eb);
+}
+
+#ua-picker-root .UA-Picker-title {
+  flex: 1;
+  min-width: 0;
+  font-size: 15px;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+#ua-picker-root .UA-Picker-back,
+#ua-picker-root .UA-Picker-close {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--muted-color, #64748b);
+  font-size: 24px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+#ua-picker-root .UA-Picker-back {
+  order: -1;
+}
+
+#ua-picker-root .UA-Picker-search {
+  flex: none;
+  padding: 10px 16px;
+
+  input {
+    width: 100%;
+    height: 42px;
+    border-radius: 21px;
+    padding: 0 16px;
+    font-size: 16px;
+  }
+}
+
+#ua-picker-root .UA-Picker-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 0 8px calc(14px + env(safe-area-inset-bottom, 0px));
+  -webkit-overflow-scrolling: touch;
+}
+
+#ua-picker-root .UA-Picker-hint,
+#ua-picker-root .UA-Picker-state {
+  padding: 10px 10px 8px;
+  font-size: 13px;
+  color: var(--muted-color, #64748b);
+}
+
+#ua-picker-root .UA-Picker-cat,
+#ua-picker-root .UA-Picker-item {
+  display: flex;
+  width: 100%;
+  border: 0;
+  border-radius: 12px;
+  background: none;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+
+  &:hover,
+  &:active {
+    background: var(--control-bg, #f1f5f9);
+  }
+}
+
+#ua-picker-root .UA-Picker-cat {
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+  padding: 8px 10px;
+  font-size: 15px;
+  font-weight: 700;
+
+  &.is-child {
+    padding-left: 36px;
+    font-weight: 500;
+  }
+}
+
+#ua-picker-root .UA-Picker-dot {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 5px;
+  background: var(--muted-color, #94a3b8);
+}
+
+#ua-picker-root .UA-Picker-catName {
+  flex: 1;
+  min-width: 0;
+}
+
+#ua-picker-root .UA-Picker-count {
+  flex: none;
+  min-width: 26px;
+  padding: 1px 8px;
+  border-radius: 10px;
+  background: var(--control-bg, #f1f5f9);
+  font-size: 12px;
+  font-weight: 600;
+  text-align: center;
+  color: var(--muted-color, #64748b);
+}
+
+#ua-picker-root .UA-Picker-chev {
+  flex: none;
+  color: var(--muted-color, #94a3b8);
+  font-size: 18px;
+}
+
+#ua-picker-root .UA-Picker-item {
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 12px;
+
+  &.is-locked {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+}
+
+#ua-picker-root .UA-Picker-itemTitle {
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+#ua-picker-root .UA-Picker-itemMeta {
+  font-size: 12px;
+  color: var(--muted-color, #64748b);
+}
+
+#ua-picker-root .UA-Picker-more {
+  display: block;
+  width: 100%;
+  margin-top: 6px;
+  padding: 10px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--control-bg, #f1f5f9);
+  font-weight: 600;
+  cursor: pointer;
+}

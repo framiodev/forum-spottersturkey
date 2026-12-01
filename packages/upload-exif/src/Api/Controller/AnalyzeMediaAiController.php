@@ -218,10 +218,12 @@ class AnalyzeMediaAiController implements RequestHandlerInterface
         $geoCandidate = $this->geoCandidate($candidates);
         // Kullanıcının son 2 saatteki künyeli fotoğrafları: dizine girmemiş olsalar da aynı yerde art arda çekimler yakalanır
         $recent = $similarityOn ? $this->location->recentUserImages((int) $actor->id) : [];
-        // Model referans görselleri (admin): doğrulama sorusunda örnek olarak gider
+        // Model referans görselleri (admin) + forum gönderilerinden öğrenilen marka/model ayrımları
         $refs = $this->refs->forCategory($slugs);
+        $learnedCuesService = resolve(\Framio\UploadExif\Ai\LearnedVehicleCues::class);
+        $learnedCuesText = $learnedCuesService->promptText();
         $modelList = !empty($lines) ? "Forumda kullanılan model adları (uygunsa birebir bu yazımı kullan):\n" . mb_substr(implode("\n", $lines), 0, 2500) . "\n" : '';
-        $parallel = function ($client, $original, $b64, $mime) use ($similarityOn, $geoCandidate, $exif, $locationRule, $recent, $modelList, $cues, $isTruck, $refs) {
+        $parallel = function ($client, $original, $b64, $mime) use ($similarityOn, $geoCandidate, $candidates, $exif, $locationRule, $recent, $modelList, $cues, $learnedCuesText, $isTruck, $refs) {
             $jobs = [];
             if ($similarityOn) {
                 // Sahne (arka plan şeridi) parmak izi: araçtan bağımsız, çekim yeri hafızası
@@ -244,14 +246,26 @@ class AnalyzeMediaAiController implements RequestHandlerInterface
                     . "SADECE JSON.");
             }
 
-            // Model doğrulama: güçlü modele yalnızca marka/model sorulur (hızlı yarışı kazanan zayıf modelin hatasını düzeltir)
-            if ($geoCandidate) {
-                $jobs['vehicle'] = $this->vision->askAsync($client, ['deep' => $this->vision->accurate()] + $geoCandidate, $b64, $mime,
-                    "Bu fotoğraftaki ana aracın markasını ve TAM modelini belirle. Ön/arka maske, far biçimi, ızgara, tavan çizgisi ve yan pencere dizilimine dikkatle bak.\n"
-                    . $cues . ($isTruck ? self::TRUCK_RULE : '') . $modelList
-                    . ($refs ? "Örnek fotoğraflarla karşılaştır; en çok benzeyen örneğin modelini seç, ama ayırt edici ayrıntılar uymuyorsa örneğe zorlama.\n" : '')
-                    . "Yalnızca şu JSON'u döndür: {\"brand\": \"\", \"model\": \"marka adı olmadan\", \"confidence\": \"high|medium|low\"}. SADECE JSON.",
-                    ($this->vision->accurate() || !$this->vision->fast) ? 30.0 : 4.5, $refs);
+            // Çoklu AI marka/model konsensüsü: bağlı TÜM yapay zeka sağlayıcılarına eşzamanlı sorulur
+            $vehiclePrompt = "Bu fotoğraftaki ana aracın markasını ve TAM modelini belirle.\n"
+                . "Kurallar:\n"
+                . "1. Önce MARKAYI kesinleştir: ön/arka amblem/logo, far geometrisi, ızgara, ön cam/A sütunu eğimi, tavan çizgisi ve yan pencere dizilimine dikkatle bak (ör. Neoplan'ın keskin açılı farları ve eğimli ön camı, Temsa Safir/Maraton ön maske ve far yapısı, Mercedes-Benz yıldızı ve Tourismo/Travego maskesi, Setra şerit/logo yapısı, MAN aslan/ızgara tasarımı birbirine karıştırılmamalı).\n"
+                . "2. Örnek fotoğraflar ve forum listesi YALNIZCA aynı marka içindeki alt kasa/varyantı (ör. Tourismo 15 vs 16, Travego 15 vs 16) ayırt etmek içindir; aracın markası veya kasası örneklerle uyuşmuyorsa ASLA örnekteki modele zorlama, araç gerçekten neyse onu yaz.\n"
+                . "3. Yalnızca marka ve modelden kesin eminsen confidence='high' ver; en ufak şüphede 'medium' veya 'low' ver.\n"
+                . $cues . $learnedCuesText . ($isTruck ? self::TRUCK_RULE : '') . $modelList
+                . "Yalnızca şu JSON'u döndür: {\"brand\": \"\", \"model\": \"marka adı olmadan\", \"confidence\": \"high|medium|low\", \"cues\": \"bu aracı diğerlerinden ayıran en belirgin 1 kısa görsel detay\"}. SADECE JSON.";
+
+            $vehicleTimeout = ($this->vision->accurate() || !$this->vision->fast) ? 30.0 : 5.5;
+            foreach ($candidates as $idx => $cand) {
+                $jobs['vehicle_' . $idx] = $this->vision->askAsync(
+                    $client,
+                    ['deep' => $this->vision->accurate()] + $cand,
+                    $b64,
+                    $mime,
+                    $vehiclePrompt,
+                    $vehicleTimeout,
+                    $refs
+                );
             }
 
             return $jobs;
@@ -283,27 +297,69 @@ class AnalyzeMediaAiController implements RequestHandlerInterface
             }
         }
         usort($nearest, fn ($a, $b) => $b['score'] <=> $a['score']);
-        // Model doğrulaması (güçlü model, yüksek/orta güven) hızlı yanıtın marka/modelinin önüne geçer
-        $verified = $side['vehicle'] ?? [];
-        if (!empty($verified['model']) && in_array(strtolower((string) ($verified['confidence'] ?? '')), ['high', 'medium'], true)) {
-            if (!empty($verified['brand'])) $data['brand'] = $verified['brand'];
-            $data['model'] = $verified['model'];
-            $data['model_source'] = 'verified';
+        // Çoklu AI marka/model oylaması (bağlı tüm yapay zekalardan gelen yanıtların konsensüsü)
+        $aiVotes = [];
+        $observedCues = '';
+        $origBrand = mb_strtolower(trim((string) ($data['brand'] ?? '')), 'UTF-8');
+        $origModel = trim((string) ($data['model'] ?? ''));
+        if ($origBrand !== '' && $origModel !== '') {
+            $k0 = $origBrand . '|' . mb_strtolower($origModel, 'UTF-8');
+            $aiVotes[$k0] = ['brand' => trim((string) $data['brand']), 'model' => $origModel, 'score' => 2, 'high' => 0, 'n' => 1, 'cues' => ''];
         }
-        // Forumdaki %95+ benzer gönderiler (elle girilmiş künyeler): marka/model için çoğunluk; yapay zekanın önüne geçer.
-        // Firma, plaka ve konum bu yoldan ALINMAZ.
+        foreach ($side as $sKey => $ver) {
+            if (!str_starts_with((string) $sKey, 'vehicle_') || !is_array($ver)) continue;
+            $vb = trim((string) ($ver['brand'] ?? ''));
+            $vm = trim((string) ($ver['model'] ?? ''));
+            if ($vm === '') continue;
+            if ($vb !== '' && stripos($vm, $vb . ' ') === 0) {
+                $vm = trim(mb_substr($vm, mb_strlen($vb)));
+            }
+            $vc = strtolower((string) ($ver['confidence'] ?? 'medium'));
+            $pts = $vc === 'high' ? 3 : ($vc === 'medium' ? 2 : 1);
+            $vk = mb_strtolower($vb . '|' . $vm, 'UTF-8');
+            if (!isset($aiVotes[$vk])) {
+                $aiVotes[$vk] = ['brand' => $vb, 'model' => $vm, 'score' => 0, 'high' => 0, 'n' => 0, 'cues' => ''];
+            }
+            $aiVotes[$vk]['score'] += $pts;
+            $aiVotes[$vk]['n']++;
+            if ($vc === 'high') $aiVotes[$vk]['high']++;
+            if (!empty($ver['cues']) && $aiVotes[$vk]['cues'] === '') {
+                $aiVotes[$vk]['cues'] = trim((string) $ver['cues']);
+            }
+        }
+
+        // Forumdaki geçmiş fotoğraflarla görsel eşleştirme (%85+ destekleyici oy, %95+ kesin eşleşme)
         $votes = [];
         foreach ((array) ($side['vehicle_sim'] ?? []) as $n) {
-            if (($n['score'] ?? 0) < 0.95) continue;
+            $sc = (float) ($n['score'] ?? 0);
+            if ($sc < 0.85) continue;
             $k = $this->history->kunyeOf($n);
             if (empty($k['model'])) continue;
-            $brand = (string) ($k['brand'] ?? '');
-            $model = $brand !== '' && stripos($k['model'], $brand . ' ') === 0 ? trim(mb_substr($k['model'], mb_strlen($brand))) : $k['model'];
-            $key = mb_strtolower($brand . '|' . $model);
-            $votes[$key] ??= ['brand' => $brand, 'model' => $model, 'n' => 0, 'best' => 0];
-            $votes[$key]['n']++;
-            $votes[$key]['best'] = max($votes[$key]['best'], $n['score']);
+            $brand = trim((string) ($k['brand'] ?? ''));
+            $model = $brand !== '' && stripos($k['model'], $brand . ' ') === 0 ? trim(mb_substr($k['model'], mb_strlen($brand))) : trim((string) $k['model']);
+            $key = mb_strtolower($brand . '|' . $model, 'UTF-8');
+
+            // %85-%94 benzerlik, aynı marka/modeli söyleyen AI oylarını güçlendirir
+            if (isset($aiVotes[$key])) {
+                $aiVotes[$key]['score'] += ($sc >= 0.95 ? 6 : 3);
+            }
+
+            if ($sc >= 0.95) {
+                $votes[$key] ??= ['brand' => $brand, 'model' => $model, 'n' => 0, 'best' => 0];
+                $votes[$key]['n']++;
+                $votes[$key]['best'] = max($votes[$key]['best'], $sc);
+            }
         }
+
+        if ($aiVotes) {
+            usort($aiVotes, fn ($a, $b) => [$b['score'], $b['high'], $b['n']] <=> [$a['score'], $a['high'], $a['n']]);
+            $bestAi = $aiVotes[0];
+            if ($bestAi['brand'] !== '') $data['brand'] = $bestAi['brand'];
+            $data['model'] = $bestAi['model'];
+            $data['model_source'] = 'verified';
+            $observedCues = (string) ($bestAi['cues'] ?? '');
+        }
+
         if ($votes) {
             usort($votes, fn ($a, $b) => [$b['n'], $b['best']] <=> [$a['n'], $a['best']]);
             $v = $votes[0];
@@ -311,21 +367,16 @@ class AnalyzeMediaAiController implements RequestHandlerInterface
             $data['model'] = $v['model'];
             $data['model_source'] = 'similar';
             $data['model_similarity'] = round($v['best'] * 100);
+            // %95+ geçmiş fotoğraf eşleşmesinde AI'nın gördüğü görsel detayı otomatik öğren
+            if ($v['brand'] !== '' && $v['model'] !== '' && $observedCues !== '') {
+                $learnedCuesService->record($v['brand'], $v['model'], '', '', $observedCues);
+            }
         }
         // Şehir içi / kamyon: kullanıcı düzeltmelerinden öğrenilen yazım (AI'nın yazımı → forumdaki yazım)
         if ($isCity || $isTruck) resolve(\Framio\UploadExif\Ai\ModelAliases::class)->apply($isCity ? 'city' : 'truck', $data);
-        $seenModel = (string) ($data['model'] ?? '');
         if ($useHistory) {
-            // Plaka forumda birebir kayıtlıysa (ve firma çelişmiyorsa) araç bilgisi o künyelerden
+            // Plaka forumda birebir kayıtlıysa (ve firma çelişmiyorsa) forum geçmişi KESİN önceliklidir
             ['data' => $data, 'notes' => $notes] = $this->history->enrich($data);
-            // Forum geçmişi fotoğrafta doğrulanan modelle çelişiyorsa fotoğraf esas alınır, çelişki bildirilir (asistan sorar)
-            $norm = fn ($s) => preg_replace('/[^a-z0-9]/', '', strtolower((string) $s));
-            if (in_array($data['model_source'] ?? '', ['verified', 'similar'], true) && $seenModel !== '' && $norm($data['model'] ?? '') !== $norm($seenModel)) {
-                $data['model_history'] = $data['model'];
-                $data['model'] = $seenModel;
-                if (!empty($verified['brand'])) $data['brand'] = $verified['brand'];
-                $notes[] = 'model_conflict';
-            }
         }
 
         // ── Çekim yeri: 1) fotoğrafın GPS bilgisi  2) yapay zekanın kendi tespiti (yüksek/orta güven)

@@ -1,0 +1,1257 @@
+// ============================================================================
+// Ulaşım Arşiv — Mobil tasarım, AŞAMA 3: konu sayfası + künye + lightbox
+// Yalnızca telefon; mobile-home.less'ten sonra yüklenir.
+// Konu sayfası Flarum'un gerçek Post DOM'unu kullanır (beğeni/tepki/yanıt gerçek).
+// ============================================================================
+
+@media (max-width: 767px) {
+  // ------------------------------------------------------------ KONU BAŞLIĞI (hero)
+  .DiscussionHero {
+    padding: 12px 14px 16px;
+    text-align: center;
+
+    .container {
+      padding: 0;
+    }
+
+    .DiscussionHero-items {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    .item-tags {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 6px;
+      margin: 0;
+    }
+
+    .TagLabel {
+      min-height: 40px;
+      padding: 0 12px;
+      margin: 0;
+      display: inline-flex;
+      align-items: center;
+      border-radius: 8px;
+      font-size: 11.5px;
+      font-weight: 700;
+      background: var(--ua-fixed-white, #ffffff) !important;
+      color: var(--ua-fixed-brand, #c00000) !important;
+      border: 0;
+
+      .TagLabel-text {
+        color: inherit !important;
+      }
+
+      &.TagLabel--child {
+        color: #1a1a1a !important;
+      }
+    }
+
+    .DiscussionHero-title {
+      margin: 0;
+      font-size: 20px;
+      font-weight: 800;
+      line-height: 1.2;
+      color: #ffffff;
+    }
+  }
+
+  // Sayfa üstündeki "Paylaş" çubuğu: ince, düzgün hizalı
+  .DiscussionPage-nav {
+    padding: 10px var(--ua-gutter, 12px) 4px !important;
+  }
+
+  // ------------------------------------------------------------ MESAJ KARTLARI
+  .DiscussionPage-stream {
+    padding: 0 !important;
+  }
+
+  // Çekirdek konteyner 15px dolgu veriyor; mesaj kartları kenardan kenara olsun
+  .DiscussionPage-stream .PostStream {
+    margin-left: -15px;
+    margin-right: -15px;
+  }
+
+  .PostStream-item {
+    margin: 0 !important;
+    padding-left: 0 !important;
+    padding-right: 0 !important;
+  }
+
+  .PostStream-timeGap {
+    padding: 14px 16px 6px;
+    text-align: left;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    color: var(--muted-color, #64748b);
+  }
+
+  .PostStream-item > .Post,
+  .PostStream-item .CommentPost {
+    background: var(--body-bg, #ffffff);
+    border-bottom: 8px solid var(--control-bg, #ececec);
+    padding-top: 12px !important;
+    padding-bottom: 0 !important;
+    margin: 0;
+  }
+
+  .Post {
+    padding-left: 0 !important;
+    padding-right: 0 !important;
+  }
+
+  .Post-header {
+    padding: 0 16px 10px;
+  }
+
+  // Fotoğraf alanı: kenardan kenara 3:2, gri şerit yok
+  .Post-body .SpotterCard,
+  .Post-body .SpotterCarousel-Wrapper {
+    width: 100% !important;
+    max-width: 100% !important;
+    margin-left: 0 !important;
+    margin-right: 0 !important;
+    border-radius: 0 !important;
+    background: #111111 !important;
+  }
+
+  // Kaydırmalı mesajlar: yatay parmak kaydırması çalışsın, slayt 3:2 sığsın (masaüstündeki 300px alt sınır kalkar)
+  .Post-body .SpotterCarousel-Container {
+    touch-action: pan-y pinch-zoom;
+    border-radius: 0 !important;
+    background: #111111 !important;
+  }
+
+  .Post-body .SpotterCarousel-Slide {
+    min-height: 0 !important;
+    align-items: center !important;
+  }
+
+  .Post-body .SpotterCard-image-wrapper,
+  .Post-body .SpotterCarousel-Slide {
+    aspect-ratio: 3 / 2;
+    background: #111111;
+    overflow: hidden;
+
+    img {
+      width: 100% !important;
+      height: 100% !important;
+      object-fit: cover !important;
+      display: block;
+    }
+  }
+
+  .Post-body .SpotterCarousel-Dots-Container {
+    padding: 8px 0 2px;
+  }
+
+  // Düz metin / diğer gövde içerikleri kenar boşluğu
+  .Post-body {
+    padding: 0;
+  }
+
+  .Post-body > p,
+  .Post-body > h1,
+  .Post-body > h2,
+  .Post-body > h3,
+  .Post-body > ul:not(:has(.FramioKunyeLink)),
+  .Post-body > ol,
+  .Post-body > blockquote {
+    margin-left: 16px;
+    margin-right: 16px;
+  }
+
+  // ------------------------------------------------------------ KÜNYE (masaüstü gibi: düz kalın madde listesi)
+  .Post-body ul:has(.FramioKunyeLink) {
+    list-style: none;
+    margin: 4px 16px 0;
+    padding: 10px 0 8px;
+    border-bottom: 3px solid var(--control-bg, #dcdcdc);
+
+    li {
+      margin: 0;
+      min-height: 32px;
+      display: flex;
+      align-items: center;
+      font-size: 14px;
+      line-height: 1.3;
+
+      &::before {
+        content: '•';
+        margin-right: 10px;
+        color: var(--muted-color, #64748b);
+        font-weight: 800;
+      }
+
+      strong {
+        font-weight: 700;
+      }
+    }
+  }
+
+  .FramioKunyeLink {
+    color: inherit !important;
+    text-decoration: none !important;
+    border: 0 !important;
+    display: inline-block;
+    padding: 6px 0;
+  }
+
+  // Fotoğraf üstündeki bilgi düğmesi (EXIF & Künye): 44px dokunma hedefi
+  .SpotterCard-InfoToggle {
+    width: var(--ua-tap, 44px) !important;
+    height: var(--ua-tap, 44px) !important;
+    border-radius: 50% !important;
+    background: rgba(0, 0, 0, 0.62) !important;
+    color: #ffffff !important;
+  }
+
+  // ------------------------------------------------------------ EYLEM SATIRI
+  .Post-actions {
+    padding: 2px 8px 4px;
+
+    > ul {
+      display: flex;
+      align-items: center;
+      flex-wrap: nowrap;
+      gap: 0;
+      margin: 0;
+      padding: 0;
+      list-style: none;
+
+      > li {
+        margin: 0;
+      }
+
+      > li:first-child {
+        margin-right: auto;
+      }
+    }
+
+    .Button {
+      min-height: var(--ua-tap, 44px);
+      display: inline-flex;
+      align-items: center;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--muted-color, #64748b);
+    }
+  }
+
+  // ------------------------------------------------------------ YANIT ALANI
+  .ReplyPlaceholder {
+    margin: 12px var(--ua-gutter, 12px) 0;
+    border: 1px solid var(--control-bg, #cfc8c8);
+    border-radius: 24px;
+    min-height: 48px;
+    background: var(--body-bg, #ffffff);
+
+    .Post-header,
+    .Post-container {
+      padding: 0 16px;
+      min-height: 46px;
+      display: flex;
+      align-items: center;
+      color: var(--muted-color, #64748b);
+    }
+  }
+
+  // ------------------------------------------------------------ LIGHTBOX (mobil)
+  // İki farklı lightbox (ana sayfa/kategori ve konu sayfası) aynı sınıfları kullanır;
+  // ortak çekirdek burada: üst çubuk (kapat · sayaç · mesaj gezintisi), fotoğraf, açılır bilgi paneli.
+  body .SpottersGallery-Lightbox.SpottersGallery-Lightbox {
+    position: fixed !important;
+    inset: 0 !important;
+    width: 100% !important;
+    height: 100dvh !important;
+    max-width: none !important;
+    margin: 0 !important;
+    padding: 56px 0 0 !important;
+    background: #000000 !important;
+    color: #ffffff;
+    z-index: 2100 !important;
+    display: flex !important;
+    flex-direction: column !important;
+    overflow: hidden !important;
+  }
+
+  // Üst çubuk
+  body .SpottersGallery-Lightbox.SpottersGallery-Lightbox .SpottersGallery-CloseBtn {
+    position: absolute !important;
+    top: 6px !important;
+    left: 6px !important;
+    right: auto !important;
+    bottom: auto !important;
+    width: var(--ua-tap, 44px) !important;
+    height: var(--ua-tap, 44px) !important;
+    border: 0 !important;
+    background: transparent !important;
+    color: #ffffff !important;
+    z-index: 6 !important;
+    display: flex !important;
+    align-items: center;
+    justify-content: center;
+    font-size: 20px;
+  }
+
+  body .SpottersGallery-Lightbox.SpottersGallery-Lightbox .SpottersGallery-CounterBadge {
+    position: absolute !important;
+    top: 0 !important;
+    left: 56px !important;
+    right: 104px !important;
+    bottom: auto !important;
+    transform: none !important;
+    height: 56px !important;
+    display: flex !important;
+    align-items: center;
+    justify-content: center;
+    padding: 0 !important;
+    background: transparent !important;
+    border: 0 !important;
+    box-shadow: none !important;
+    color: #ffffff !important;
+    font-size: 13px !important;
+    font-weight: 700 !important;
+    text-align: center;
+    white-space: nowrap;
+    z-index: 5;
+  }
+
+  // Mesaj gezintisi (önceki/sonraki mesaj) üst çubuğun sağında
+  body .SpottersGallery-Lightbox.SpottersGallery-Lightbox .SpottersGallery-NavBtn,
+  body .SpottersGallery-Lightbox.SpottersGallery-Lightbox .OuterNav {
+    position: absolute !important;
+    top: 6px !important;
+    bottom: auto !important;
+    transform: none !important;
+    width: var(--ua-tap, 44px) !important;
+    height: var(--ua-tap, 44px) !important;
+    margin: 0 !important;
+    border: 1px solid #3a3a3a !important;
+    border-radius: 50% !important;
+    background: #161616 !important;
+    color: #ffffff !important;
+    z-index: 6 !important;
+    display: flex !important;
+    align-items: center;
+    justify-content: center;
+    font-size: 14px;
+  }
+
+  body .SpottersGallery-Lightbox.SpottersGallery-Lightbox .SpottersGallery-NavBtn.Prev,
+  body .SpottersGallery-Lightbox.SpottersGallery-Lightbox .OuterNav.Prev {
+    left: auto !important;
+    right: 54px !important;
+  }
+
+  body .SpottersGallery-Lightbox.SpottersGallery-Lightbox .SpottersGallery-NavBtn.Next,
+  body .SpottersGallery-Lightbox.SpottersGallery-Lightbox .OuterNav.Next {
+    left: auto !important;
+    right: 6px !important;
+  }
+
+  body .SpottersGallery-Lightbox.SpottersGallery-Lightbox .SpottersGallery-Filmstrip {
+    display: none !important;
+  }
+
+  // Gövde: fotoğraf üstte, bilgi paneli altta
+  body .SpottersGallery-Lightbox.SpottersGallery-Lightbox .SpottersGallery-Lightbox-Wrapper {
+    position: static !important;
+    flex: 1 1 auto !important;
+    min-height: 0 !important;
+    width: 100% !important;
+    height: auto !important;
+    display: flex !important;
+    flex-direction: column !important;
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+
+  body .SpottersGallery-Lightbox.SpottersGallery-Lightbox .SpottersGallery-Lightbox-Body {
+    flex: 1 1 auto !important;
+    min-height: 0 !important;
+    width: 100% !important;
+    height: auto !important;
+    max-width: none !important;
+    max-height: none !important;
+    display: flex !important;
+    flex-direction: column !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    border-radius: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    align-items: stretch !important;
+    justify-content: flex-start !important;
+  }
+
+  body .SpottersGallery-Lightbox.SpottersGallery-Lightbox .SpottersGallery-Lightbox-ImageArea {
+    flex: 1 1 0 !important;
+    min-height: 0 !important;
+    width: 100% !important;
+    height: 0 !important;
+    position: relative !important;
+    padding: 0 !important;
+  }
+
+  body .SpottersGallery-Lightbox.SpottersGallery-Lightbox .SpottersGallery-ImageContainer {
+    position: relative !important;
+    width: 100% !important;
+    height: 100% !important;
+    display: flex !important;
+    align-items: center;
+    justify-content: center;
+    padding: 0 !important;
+    background: transparent !important;
+  }
+
+  body .SpottersGallery-Lightbox.SpottersGallery-Lightbox .SpottersGallery-ImageContainer img,
+  body .SpottersGallery-Lightbox.SpottersGallery-Lightbox .SpottersGallery-ImageStack img,
+  body .SpottersGallery-Lightbox.SpottersGallery-Lightbox .SpottersGallery-ImageFull {
+    max-width: 100% !important;
+    max-height: 100% !important;
+    width: auto !important;
+    height: auto !important;
+    object-fit: contain !important;
+  }
+
+  body .SpottersGallery-Lightbox.SpottersGallery-Lightbox .SpottersGallery-ImageStack {
+    width: 100%;
+    height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+  }
+
+  // Fotoğraf başlığı bindirmesi: panel zaten başlığı gösteriyor
+  body .SpottersGallery-Lightbox.SpottersGallery-Lightbox .SpottersGallery-OverlayTitle {
+    display: none !important;
+  }
+
+  // Yüzen eylemler (paylaş, indir, HQ, tam boyut): sağ üstte yatay
+  body .SpottersGallery-Lightbox.SpottersGallery-Lightbox .SpottersGallery-FloatingActions {
+    position: absolute !important;
+    top: 8px !important;
+    right: 8px !important;
+    left: auto !important;
+    bottom: auto !important;
+    display: flex !important;
+    flex-direction: row !important;
+    gap: 6px !important;
+    z-index: 30 !important;
+  }
+
+  body .SpottersGallery-Lightbox.SpottersGallery-Lightbox .SpottersGallery-FloatBtn {
+    width: var(--ua-tap, 44px) !important;
+    height: var(--ua-tap, 44px) !important;
+    border-radius: 50% !important;
+    background: rgba(0, 0, 0, 0.62) !important;
+    border: 0 !important;
+    color: #ffffff !important;
+    display: flex !important;
+    align-items: center;
+    justify-content: center;
+    font-size: 15px;
+  }
+
+  // Fotoğraflar arası gezinti: kenarlarda
+  body .SpottersGallery-Lightbox.SpottersGallery-Lightbox .SpottersGallery-InnerNav {
+    position: absolute !important;
+    top: 50% !important;
+    transform: translateY(-50%) !important;
+    width: var(--ua-tap, 44px) !important;
+    height: var(--ua-tap, 44px) !important;
+    border-radius: 50% !important;
+    border: 0 !important;
+    background: rgba(0, 0, 0, 0.5) !important;
+    color: #ffffff !important;
+    z-index: 3;
+    display: flex !important;
+    align-items: center;
+    justify-content: center;
+  }
+
+  body .SpottersGallery-Lightbox.SpottersGallery-Lightbox .SpottersGallery-InnerNav.prev {
+    left: 6px !important;
+    right: auto !important;
+  }
+
+  body .SpottersGallery-Lightbox.SpottersGallery-Lightbox .SpottersGallery-InnerNav.next {
+    right: 6px !important;
+    left: auto !important;
+  }
+
+  // "i" düğmesi: sağ altta
+  body .SpottersGallery-Lightbox.SpottersGallery-Lightbox .SpottersGallery-InfoToggle {
+    position: absolute !important;
+    right: 8px !important;
+    bottom: 8px !important;
+    left: auto !important;
+    top: auto !important;
+    width: var(--ua-tap, 44px) !important;
+    height: var(--ua-tap, 44px) !important;
+    border-radius: 50% !important;
+    border: 0 !important;
+    background: rgba(0, 0, 0, 0.62) !important;
+    color: #ffffff !important;
+    z-index: 4 !important;
+    display: flex !important;
+    align-items: center;
+    justify-content: center;
+
+    &.active {
+      background: var(--primary-color) !important;
+    }
+  }
+
+  // Bilgi paneli
+  body .SpottersGallery-Lightbox.SpottersGallery-Lightbox .SpottersGallery-InfoPanel {
+    position: static !important;
+    flex: 0 0 auto !important;
+    width: 100% !important;
+    max-width: none !important;
+    max-height: 52% !important;
+    overflow-y: auto !important;
+    transform: none !important;
+    background: #161616 !important;
+    border-top: 1px solid #333333 !important;
+    border-radius: 0 !important;
+    padding: 14px 16px 24px !important;
+    margin: 0 !important;
+    color: #ffffff !important;
+    text-align: left !important;
+    display: none !important;
+
+    &.is-open {
+      display: block !important;
+    }
+  }
+
+  body .SpottersGallery-Lightbox.SpottersGallery-Lightbox .SpottersGallery-InfoContent {
+    padding: 0 !important;
+    display: block !important;
+    height: auto !important;
+    overflow: visible !important;
+  }
+
+  body .SpottersGallery-Lightbox.SpottersGallery-Lightbox .SpottersGallery-SideCard {
+    background: transparent !important;
+    border: 0 !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+    margin: 0 0 14px !important;
+    color: #ffffff !important;
+  }
+
+  body .SpottersGallery-Lightbox.SpottersGallery-Lightbox .SpottersGallery-SideCard.TitleCard h2 {
+    margin: 0;
+    font-size: 16px;
+    font-weight: 800;
+    color: #ffffff;
+  }
+
+  body .SpottersGallery-Lightbox.SpottersGallery-Lightbox .SpottersGallery-DescHeader h4,
+  body .SpottersGallery-Lightbox.SpottersGallery-Lightbox .ExifCard-Header h4 {
+    margin: 0 0 8px;
+    font-size: 11px;
+    letter-spacing: 0.08em;
+    font-weight: 700;
+    color: #b4b4b4;
+  }
+
+  body .SpottersGallery-Lightbox.SpottersGallery-Lightbox .SpottersGallery-DescContent,
+  body .SpottersGallery-Lightbox.SpottersGallery-Lightbox .ExifCard-Body,
+  body .SpottersGallery-Lightbox.SpottersGallery-Lightbox .ExifCard-Header,
+  body .SpottersGallery-Lightbox.SpottersGallery-Lightbox .SpottersGallery-DescHeader {
+    background: transparent !important;
+    border: 0 !important;
+    box-shadow: none !important;
+    color: #ffffff !important;
+  }
+
+  body .SpottersGallery-Lightbox.SpottersGallery-Lightbox .SpottersGallery-DescContent {
+    padding: 0 !important;
+
+    .SpotterCarousel-Dots-Container {
+      display: none;
+    }
+
+    ul {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      border: 0;
+    }
+
+    li {
+      min-height: 36px;
+      display: flex;
+      align-items: center;
+      justify-content: flex-start !important;
+      text-align: left !important;
+      font-size: 14px;
+
+      &::before {
+        content: '•';
+        margin-right: 10px;
+        color: #b4b4b4;
+      }
+    }
+
+    .FramioKunyeLink {
+      color: #ffffff !important;
+      padding: 8px 0;
+    }
+  }
+
+  body .SpottersGallery-Lightbox.SpottersGallery-Lightbox .ExifCard-Body {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    padding: 0 !important;
+
+    .Exif-StatsGrid {
+      display: contents;
+    }
+
+    .Exif-Row {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      padding: 10px 12px;
+      border-radius: 12px;
+      background: #222222;
+      border: 0;
+      margin: 0;
+
+      text-align: left !important;
+      align-items: flex-start !important;
+
+      .label {
+        font-size: 10px;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+        color: #b4b4b4 !important;
+        font-weight: 600;
+      }
+
+      .value {
+        font-size: 14px;
+        font-weight: 700;
+        color: #ffffff !important;
+        overflow-wrap: anywhere;
+      }
+    }
+  }
+
+  body .SpottersGallery-Lightbox.SpottersGallery-Lightbox .Exif-Footer {
+    margin-top: 8px;
+    padding: 10px 12px;
+    border-radius: 12px;
+    background: #222222;
+    border: 0;
+
+    text-align: left !important;
+
+    .label {
+      display: block;
+      font-size: 10px;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: #b4b4b4 !important;
+      font-weight: 600;
+    }
+
+    .value {
+      font-size: 14px;
+      font-weight: 700;
+      color: #ffffff !important;
+    }
+  }
+
+  // Panel içi hizalama: sola dayalı, tam genişlik, 2 sütunlu EXIF kartları
+  body .SpottersGallery-Lightbox.SpottersGallery-Lightbox .SpottersGallery-InfoPanel {
+    * {
+      text-align: left !important;
+    }
+
+    .SpottersGallery-DescContent,
+    .SpottersGallery-DescContent ul {
+      display: block !important;
+      align-items: stretch !important;
+      width: 100% !important;
+    }
+
+    .SpottersGallery-DescContent li {
+      display: flex !important;
+      justify-content: flex-start !important;
+      align-items: center !important;
+    }
+
+    .SpottersGallery-DescContent li,
+    .SpottersGallery-DescContent li * {
+      color: #ffffff !important;
+    }
+
+    .SpottersGallery-DescHeader,
+    .ExifCard-Header {
+      display: block !important;
+      justify-content: flex-start !important;
+      text-align: left !important;
+    }
+
+    .ExifCard-Body {
+      display: grid !important;
+      grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+      align-items: stretch !important;
+      justify-items: stretch !important;
+      width: 100% !important;
+    }
+
+    .Exif-StatsGrid {
+      display: contents !important;
+    }
+
+    .Exif-Row {
+      width: auto !important;
+      max-width: none !important;
+      align-items: flex-start !important;
+    }
+  }
+
+  // Eylem düğmeleri (Paylaş / İndir / HQ / Orijinal): fotoğrafın ÜSTÜNDE değil, ALTINDA, künye paneliyle arasında.
+  // Çubuk akışa alınır; görsel kalan yüksekliğe sığar. Menüler çubuğa göre yukarı (görselin üstüne) açılır.
+  body .SpottersGallery-Lightbox.SpottersGallery-Lightbox .SpottersGallery-ImageContainer .SpottersGallery-FloatingActions {
+    position: relative !important;
+    top: auto !important;
+    right: auto !important;
+    left: auto !important;
+    bottom: auto !important;
+    order: 2 !important;
+    flex: none !important;
+    width: 100% !important;
+    height: auto !important;
+    margin: 0 !important;
+    padding: 8px 12px 10px !important;
+    display: flex !important;
+    justify-content: center !important;
+    align-items: center !important;
+    gap: 18px !important;
+    background: #000000 !important;
+    z-index: 30 !important;
+  }
+
+  body .SpottersGallery-Lightbox.SpottersGallery-Lightbox .SpottersGallery-ImageContainer .SpottersGallery-ImageStack {
+    order: 1 !important;
+    flex: 1 1 0 !important;
+    min-height: 0 !important;
+    width: 100% !important;
+  }
+
+  // Fotoğraf penceresindeki "Paylaş" paneli (ExifLightboxModal, SharePopover): eskiden düğmenin üstüne ve sağa hizalı
+  // açılıp ekranın üstünden/solundan taşıyordu. Eylem çubuğunun hemen altına, ekran genişliğinde açılır.
+  body .SpottersGallery-Lightbox.SpottersGallery-Lightbox .SpottersGallery-FloatingActions > div[style*='relative'] {
+    position: static !important;
+  }
+
+  body .SpottersGallery-Lightbox.SpottersGallery-Lightbox .SpottersGallery-SharePopover {
+    position: absolute !important;
+    top: auto !important;
+    bottom: calc(100% + 6px) !important;
+    left: 20px !important;
+    right: 20px !important;
+    width: auto !important;
+    max-width: none !important;
+    transform: none !important;
+    z-index: 40 !important;
+  }
+
+  // "İndir" biçim menüsü (JPG / WebP, DownloadChoice): menuPlacement="up" ile düğmenin üstüne ve sola açılıp
+  // ekranın dışına taşıyordu. Paylaş paneli gibi eylem çubuğunun altına, ekran genişliğinde açılır.
+  body .SpottersGallery-Lightbox.SpottersGallery-Lightbox .SpottersGallery-FloatingActions .FramioDownload {
+    position: static !important;
+  }
+
+  body .SpottersGallery-Lightbox.SpottersGallery-Lightbox .FramioDownload-menu {
+    position: absolute !important;
+    top: auto !important;
+    bottom: calc(100% + 6px) !important;
+    left: 20px !important;
+    right: 20px !important;
+    width: auto !important;
+    min-width: 0 !important;
+    max-width: none !important;
+    z-index: 40 !important;
+  }
+
+  // Paylaş menüsü: düğmeler ekranın üstünde olduğundan menü yukarı değil, düğmenin ALTINA açılır
+  // (yukarı açılınca ekranın üstünden taşıp Twitter/Facebook satırları görünmüyordu)
+  body .SpottersGallery-Lightbox.SpottersGallery-Lightbox .SpottersShare-Popup {
+    top: calc(100% + 10px) !important;
+    bottom: auto !important;
+    left: 50% !important;
+    right: auto !important;
+    transform: translateX(-50%) !important;
+    width: min(220px, calc(100vw - 24px)) !important;
+    max-height: 60dvh;
+    overflow-y: auto;
+    z-index: 9999 !important;
+  }
+
+  body .SpottersGallery-Lightbox.SpottersGallery-Lightbox .SpottersShare-Item {
+    min-height: 44px;
+    font-size: 14px;
+    color: var(--text-color, #0f172a);
+  }
+
+  // Koyu temada menü siyah lightbox zemininde kaybolmasın: belirgin zemin, kenarlık ve beyaz yazı
+  html[data-theme^='dark'] body .SpottersGallery-Lightbox.SpottersGallery-Lightbox .SpottersShare-Popup {
+    background: #2a2a2a !important;
+    border: 1px solid #444444;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.6) !important;
+  }
+
+  html[data-theme^='dark'] body .SpottersGallery-Lightbox.SpottersGallery-Lightbox .SpottersShare-Item {
+    color: #ffffff !important;
+  }
+
+  // Künye / EXIF bölümleri: masaüstündeki gibi kartlar (üstte başlık bandı, altında dolgulu içerik).
+  // Eski kuralın negatif kenar boşluğu başlığı yukarı ve sola çekip kırpıyordu; burada sıfırlanır.
+  body .SpottersGallery-Lightbox.SpottersGallery-Lightbox .SpottersGallery-InfoPanel.SpottersGallery-InfoPanel {
+    .SpottersGallery-SideCard.DescCard,
+    .SpottersGallery-SideCard.ExifCard {
+      display: flex !important;
+      flex-direction: column !important;
+      align-items: stretch !important;
+      padding: 0 !important;
+      margin: 0 0 14px !important;
+      overflow: hidden !important;
+      background: #1f1f1f !important;
+      border: 1px solid #2f2f2f !important;
+      border-radius: 12px !important;
+      box-shadow: none !important;
+    }
+
+    .SpottersGallery-DescHeader,
+    .ExifCard-Header {
+      display: block !important;
+      width: 100% !important;
+      margin: 0 !important;
+      padding: 12px 16px !important;
+      background: #292929 !important;
+      border: 0 !important;
+      border-bottom: 1px solid #333333 !important;
+    }
+
+    .SpottersGallery-DescHeader h4,
+    .ExifCard-Header h4 {
+      margin: 0 !important;
+      font-size: 12px !important;
+      line-height: 1.3 !important;
+      letter-spacing: 0.08em !important;
+      text-transform: uppercase;
+      font-weight: 700 !important;
+      color: #b4b4b4 !important;
+    }
+
+    .SpottersGallery-DescContent {
+      padding: 6px 16px 10px !important;
+      font-size: 14px !important;
+    }
+
+    .SpottersGallery-DescContent li {
+      min-height: 40px;
+      border-bottom: 1px solid #2a2a2a;
+
+      &:last-child {
+        border-bottom: 0;
+      }
+    }
+
+    // EXIF: Kamera / Lens tam satır, diğerleri iki sütun (masaüstündeki gibi)
+    .ExifCard-Body {
+      display: flex !important;
+      flex-direction: column !important;
+      gap: 14px !important;
+      padding: 14px 16px !important;
+      width: 100% !important;
+    }
+
+    .Exif-StatsGrid {
+      display: grid !important;
+      grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+      gap: 14px 16px !important;
+      width: 100% !important;
+      margin: 0 !important;
+    }
+
+    .Exif-Row {
+      width: 100% !important;
+      padding: 0 !important;
+      background: transparent !important;
+      border-radius: 0 !important;
+      gap: 3px !important;
+    }
+
+    .Exif-Row .value {
+      font-size: 15px !important;
+    }
+
+    .Exif-Footer {
+      margin: 0 !important;
+      padding: 12px 16px !important;
+      background: #292929 !important;
+      border: 0 !important;
+      border-top: 1px solid #333333 !important;
+      border-radius: 0 !important;
+    }
+  }
+
+  // Masaüstü fare ipuçları (data-tooltip) dokunmatikte düğmenin üstüne yazı bindiriyor
+  body .SpottersGallery-Lightbox.SpottersGallery-Lightbox .SpottersGallery-InfoToggle::before,
+  body .SpottersGallery-Lightbox.SpottersGallery-Lightbox .SpottersGallery-InfoToggle::after,
+  body .SpottersGallery-Lightbox.SpottersGallery-Lightbox .SpottersGallery-FloatBtn::before,
+  body .SpottersGallery-Lightbox.SpottersGallery-Lightbox .SpottersGallery-FloatBtn::after {
+    display: none !important;
+    content: none !important;
+  }
+
+  body .SpottersGallery-Lightbox.SpottersGallery-Lightbox .SpottersGallery-InfoToggle i {
+    font-size: 16px;
+    color: #ffffff !important;
+    display: block;
+  }
+
+  // Panel açıkken "i" düğmesi gizlenen simgesi yerine × gösterir (kapatma işareti)
+  body .SpottersGallery-Lightbox.SpottersGallery-Lightbox .SpottersGallery-InfoToggle.active::after {
+    content: '×' !important;
+    display: block !important;
+    position: static !important;
+    background: none !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+    font-family: inherit !important;
+    font-size: 26px !important;
+    line-height: 1 !important;
+    color: #ffffff !important;
+    opacity: 1 !important;
+    transform: none !important;
+  }
+
+  // Çoklu görselli mesajlar: fotoğraf ile künye arasındaki fazla boşluğu kapat
+  .Post-body .framio-image-container,
+  .Post-body .SpotterCarousel-Wrapper {
+    margin-bottom: 0 !important;
+  }
+
+  .Post-body .SpotterCarousel-Dots-Container {
+    padding: 4px 0 0 !important;
+    margin: 0 !important;
+  }
+
+  .Post-body .SpotterCarousel-Dots {
+    margin: 8px 0 2px !important;
+  }
+
+  .Post-body ul:has(.FramioKunyeLink) {
+    margin-top: 0;
+    padding-top: 4px;
+  }
+}
+
+// ---------------------------------------------------------------- KONU ÜSTÜ EYLEM SATIRI
+// Takip Et / Yer İmi / Paylaş yan yana eşit çipler, ses kanalı üstte tam genişlik pill
+@media (max-width: 767px) {
+  body .DiscussionPage-nav {
+    padding: 12px var(--ua-gutter, 12px) 4px !important;
+    box-sizing: border-box;
+    width: 100%;
+    overflow: hidden;
+  }
+
+  body .DiscussionPage-nav > ul {
+    display: flex !important;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin: 0 !important;
+    padding: 0 !important;
+    list-style: none;
+  }
+
+  body .DiscussionPage-nav > ul > li {
+    margin: 0 !important;
+    padding: 0 !important;
+    width: auto !important;
+    max-width: 100% !important;
+    min-width: 0;
+  }
+
+  // Boş / yer tutucu öğeler boşluk bırakmasın
+  body .DiscussionPage-nav > ul > li.item-controls,
+  body .DiscussionPage-nav > ul > li.item-scrubber {
+    display: none !important;
+  }
+
+  body .DiscussionPage-nav .item-discussion-voice-room {
+    flex: 1 1 100%;
+    order: 0;
+  }
+
+  body .DiscussionPage-nav .item-subscription { flex: 1 1 0; order: 1; }
+  body .DiscussionPage-nav .item-bookmark { flex: 1 1 0; order: 2; }
+  body .DiscussionPage-nav .item-share-social { flex: 1 1 0; order: 3; }
+
+  body .DiscussionPage-nav > ul > li > .Button,
+  body .DiscussionPage-nav > ul > li > button,
+  body .DiscussionPage-nav .SubscriptionMenu .Button {
+    width: 100% !important;
+    height: 40px !important;
+    padding: 0 8px !important;
+    border-radius: 20px !important;
+    font-size: 13px !important;
+    font-weight: 700 !important;
+    display: inline-flex !important;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+  }
+
+  // Takip Et: ayrık menü okunu kaldır, ana düğme tüm çipi doldursun
+  body .DiscussionPage-nav .SubscriptionMenu {
+    display: flex !important;
+    width: 100%;
+  }
+
+  body .DiscussionPage-nav .SubscriptionMenu .SubscriptionMenu-button {
+    flex: 1 1 auto;
+    border-radius: 20px 0 0 20px !important;
+  }
+
+  body .DiscussionPage-nav .SubscriptionMenu .Dropdown-toggle {
+    flex: none;
+    width: 34px !important;
+    padding: 0 !important;
+    border-radius: 0 20px 20px 0 !important;
+  }
+
+  // Etiket yazıları metin kırpmasın: kısa etiketler
+  body .DiscussionPage-nav .Button-labelText {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+@media (max-width: 767px) {
+  // Çipte sığsın diye kısa etiketler
+  body .DiscussionPage-nav .item-bookmark .Button-labelText {
+    font-size: 0;
+  }
+
+  body .DiscussionPage-nav .item-bookmark .Button-labelText::after {
+    content: 'Yer İmi';
+    font-size: 13px;
+  }
+
+  body .DiscussionPage-nav .item-subscription { flex-grow: 1.3; }
+}
+
+// ---------------------------------------------------------------- "BİR YANIT YAZ" ALANI
+// Sosyal medya yorum satırı: avatar + yuvarlak yazı alanı, iç içe geçen kart/gölge yok
+@media (max-width: 767px) {
+  body .PostStream-item > .ReplyPlaceholder {
+    display: block;
+    width: auto !important;
+    margin: 12px var(--ua-gutter, 12px) 16px !important;
+    padding: 0 !important;
+    background: transparent !important;
+    border: 0 !important;
+    border-bottom: 0 !important;
+    box-shadow: none !important;
+    text-align: left;
+  }
+
+  body .ReplyPlaceholder .Post-container {
+    display: flex !important;
+    align-items: center;
+    gap: 10px;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
+  body .ReplyPlaceholder .Post-side {
+    flex: none;
+    width: auto !important;
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+
+  body .ReplyPlaceholder .Post-avatar {
+    width: 36px !important;
+    height: 36px !important;
+    margin: 0 !important;
+  }
+
+  body .ReplyPlaceholder .Post-main {
+    flex: 1 1 auto;
+    min-width: 0;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
+  body .ReplyPlaceholder .Post-header {
+    display: flex;
+    align-items: center;
+    height: 44px;
+    padding: 0 18px !important;
+    margin: 0 !important;
+    border: 1px solid var(--control-bg, #e5e7eb);
+    border-radius: 22px;
+    background: var(--control-bg, #f1f5f9);
+    color: var(--muted-color, #64748b) !important;
+    font-size: 14px;
+    font-weight: 500;
+  }
+
+  // Son kart alt gezinmenin altında kalmasın
+  body .PostStream-item:last-child {
+    margin-bottom: 14px !important;
+  }
+}
+
+@media (max-width: 767px) {
+  body .PostStream-item > .ReplyPlaceholder {
+    width: calc(100% - 2 * var(--ua-gutter, 12px)) !important;
+    box-sizing: border-box;
+  }
+
+  body .ReplyPlaceholder .Post-container {
+    width: 100%;
+  }
+
+  body .ReplyPlaceholder .Post-side {
+    display: block !important;
+  }
+
+  body .ReplyPlaceholder .Post-avatar {
+    display: inline-flex !important;
+  }
+}
+
+@media (max-width: 767px) {
+  body .ReplyPlaceholder .Post-header {
+    width: 100% !important;
+    box-sizing: border-box;
+  }
+}
+
+// ---------------------------------------------------------------- GÖNDERİ ALTI: okuyanlar + "Okunmadı işaretle"
+@media (max-width: 767px) {
+  body .Post-footer:has(.item-who-read),
+  body .Post-footer:has(.item-who-read-unread) {
+    display: block !important;
+    width: 100%;
+    box-sizing: border-box;
+    padding: 6px var(--ua-gutter, 12px) 12px !important;
+  }
+
+  body .Post-footer > ul:has(.item-who-read-unread),
+  body .Post-footer > ul:has(.item-who-read) {
+    display: flex !important;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin: 0 !important;
+    padding: 0 !important;
+    list-style: none;
+  }
+
+  body .Post-footer .item-who-read {
+    flex: 1 1 auto;
+    min-width: 0;
+    height: auto !important;
+  }
+
+  body .Post-footer .item-who-read-unread {
+    flex: none;
+    width: auto !important;
+    height: auto !important;
+  }
+
+  // Küçük, sönük çip: ikon + kısa yazı
+  body .Post-footer .item-who-read-unread > .Button,
+  body .Post-footer .item-who-read-unread > button {
+    width: auto !important;
+    height: 30px !important;
+    padding: 0 12px !important;
+    border-radius: 15px !important;
+    background: var(--control-bg, #f1f5f9) !important;
+    color: var(--muted-color, #64748b) !important;
+    font-size: 12px !important;
+    font-weight: 600 !important;
+    gap: 6px;
+  }
+
+  body .Post-footer .item-who-read-unread .Button-labelText {
+    font-size: 0;
+  }
+
+  body .Post-footer .item-who-read-unread .Button-labelText::after {
+    content: 'Okunmadı yap';
+    font-size: 12px;
+  }
+}
+
+@media (max-width: 767px) {
+  // Eylem satırı tam genişlik; okuyanlar / "okunmadı" satırı onun ALTINA insin (yan yana binmesin)
+  body .Post-main > .Post-actions {
+    float: none !important;
+    clear: both;
+    width: 100% !important;
+    margin: 0 !important;
+  }
+
+  body .Post-main > .Post-actions > ul {
+    display: flex;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+  }
+
+  body .Post-main > .Post-footer {
+    clear: both;
+  }
+}
+
+@media (max-width: 767px) {
+  // Satır, gönderi kartının içinde kalsın (gri ayırıcı çizgiyi ezmesin)
+  body .Post-main > .Post-footer {
+    display: flow-root !important;
+    height: auto !important;
+    min-height: 0 !important;
+    overflow: visible;
+  }
+
+  body .Post-footer > ul {
+    position: static !important;
+    float: none !important;
+    height: auto !important;
+    margin: 0 !important;
+    transform: none !important;
+  }
+
+  body .Post-footer .item-who-read,
+  body .Post-footer .item-who-read-unread {
+    position: static !important;
+    float: none !important;
+    margin: 0 !important;
+  }
+}

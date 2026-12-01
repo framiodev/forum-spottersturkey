@@ -1140,7 +1140,16 @@ export default class AttributeModal extends Modal {
           return;
       }
       const targetBrand = String(brandName).trim();
-      this.availableModels = this.taxonomy.filter(item => String(item.brand).trim() === targetBrand);
+      const seen = new Set();
+      this.availableModels = this.taxonomy.filter(item => {
+          if (String(item.brand || '').trim() !== targetBrand) return false;
+          const m = String(item.model || '').trim();
+          if (!m) return false;
+          const key = m.toLocaleLowerCase('tr');
+          if (seen.has(key)) return false;
+          seen.add(key);
+          return true;
+      });
       m.redraw();
   }
 
@@ -2102,6 +2111,15 @@ export default class AttributeModal extends Modal {
     // Birden Çok Açıklama: fotoğraf sırasıyla künye dizisi; Tek: tek künye metni
     const resultText = this.isMulti() ? this.buildPerPhotoTexts(true) : this.wrapKunye(this.prepareData(), true);
     const customData = this.customPayload();
+    if (window.__framioActiveQuickShare && typeof window.__framioActiveQuickShare.onKunyeConfirmed === 'function') {
+      window.__framioActiveQuickShare.onKunyeConfirmed({
+        brand: String((this.brand && this.brand()) || '').trim(),
+        model: String((this.model && this.model()) || '').trim(),
+        company: String((this.company && this.company()) || '').trim(),
+        plate: String((this.plate && this.plate()) || '').trim(),
+        year: (this.year && this.year()) ? Number(this.year()) : null,
+      });
+    }
     if (this.onsubmitCallback) {
       const ret = this.onsubmitCallback(resultText, customData);
       if (this.editMode && ret && typeof ret.then === 'function') {

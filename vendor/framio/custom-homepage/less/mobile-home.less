@@ -1,0 +1,553 @@
+// ============================================================================
+// Ulaşım Arşiv — Mobil tasarım, AŞAMA 2: ana sayfa
+// Hero + kategori kartları + "Son Gönderilen Mesajlar" kartları.
+// Yalnızca telefon; mobile-v2.less'ten sonra yüklenir.
+// ============================================================================
+
+@media (max-width: 767px) {
+  .UA-Home {
+    display: block;
+    width: 100%;
+    background: var(--body-bg, #ffffff);
+    padding-bottom: 8px;
+  }
+
+  // ------------------------------------------------------------ HERO
+  .UA-Hero {
+    position: relative;
+    margin: 12px var(--ua-gutter, 12px) 0;
+    height: 176px;
+    border-radius: var(--ua-radius-card, 18px);
+    overflow: hidden;
+    background: #222222;
+    color: #ffffff;
+  }
+
+  .UA-Hero-bg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    opacity: 0;
+    transition: opacity 0.6s ease;
+
+    &.is-on {
+      opacity: 1;
+    }
+  }
+
+  // Fotoğrafa dokununca ilgili mesaj açılır; yazı ve düğme üstte kalır
+  .UA-Hero-link {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+  }
+
+  .UA-Hero-body {
+    pointer-events: none;
+    z-index: 2;
+  }
+
+  .UA-Hero-btn {
+    pointer-events: auto;
+  }
+
+  .UA-Hero-dots {
+    z-index: 3;
+  }
+
+  .UA-Hero-shade {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(180deg, rgba(0, 0, 0, 0.45), rgba(0, 0, 0, 0.82));
+  }
+
+  .UA-Hero-body {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 0 22px 14px;
+  }
+
+  .UA-Hero-title {
+    margin: 0;
+    font-size: 23px;
+    font-weight: 800;
+    line-height: 1.15;
+    color: #ffffff;
+  }
+
+  .UA-Hero-text {
+    margin: 6px 0 0;
+    font-size: 13px;
+    line-height: 1.3;
+    opacity: 0.94;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+
+  .UA-Hero-btn {
+    margin-top: 12px;
+    height: 36px;
+    padding: 0 18px;
+    border: 0;
+    border-radius: 12px;
+    background: var(--primary-color);
+    color: #ffffff;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+
+  .UA-Hero-dots {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 2px;
+    display: flex;
+    justify-content: center;
+  }
+
+  .UA-Hero-dotBtn {
+    width: 36px;
+    height: 28px;
+    border: 0;
+    padding: 0;
+    background: transparent;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+  }
+
+  .UA-Hero-dot {
+    display: block;
+    width: 6px;
+    height: 6px;
+    border-radius: 3px;
+    background: rgba(255, 255, 255, 0.5);
+
+    &.is-on {
+      width: 18px;
+      background: #ffffff;
+    }
+  }
+
+  // ------------------------------------------------------------ BÖLÜM BAŞLIKLARI
+  .UA-HomeSection {
+    margin: 0;
+  }
+
+  .UA-SectionHead {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 18px 16px 8px;
+  }
+
+  .UA-SectionTitle {
+    margin: 0;
+    font-size: 18px;
+    font-weight: 800;
+    color: var(--heading-color, var(--text-color, #1a1a1a));
+  }
+
+  .UA-SectionLink {
+    min-height: var(--ua-tap, 44px);
+    padding: 0 4px;
+    border: 0;
+    background: transparent;
+    color: var(--ua-accent, #c00000);
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+
+  // ------------------------------------------------------------ KATEGORİ KARTLARI
+  .UA-CatRow {
+    display: flex;
+    gap: 10px;
+    padding: 0 var(--ua-gutter, 12px) 4px;
+    overflow-x: auto;
+    scroll-snap-type: x proximity;
+    scroll-padding-left: var(--ua-gutter, 12px);
+    scroll-padding-right: var(--ua-gutter, 12px);
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+
+    &::-webkit-scrollbar {
+      display: none;
+    }
+  }
+
+  .UA-CatCard {
+    flex: none;
+    width: 152px;
+    height: 124px;
+    padding: 0;
+    border: 0;
+    border-radius: 16px;
+    overflow: hidden;
+    position: relative;
+    text-align: left;
+    color: #ffffff;
+    scroll-snap-align: start;
+    cursor: pointer;
+
+    &:active {
+      opacity: 0.85;
+    }
+  }
+
+  .UA-CatCard-img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  .UA-CatCard-shade {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(180deg, rgba(0, 0, 0, 0.05), rgba(0, 0, 0, 0.78));
+  }
+
+  .UA-CatCard-icon {
+    position: absolute;
+    left: 12px;
+    top: 12px;
+    color: #ffffff;
+  }
+
+  .UA-CatCard-text {
+    position: absolute;
+    left: 12px;
+    right: 10px;
+    bottom: 10px;
+    display: block;
+  }
+
+  .UA-CatCard-name {
+    display: block;
+    font-size: 14px;
+    font-weight: 800;
+    line-height: 1.15;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+
+  .UA-CatCard-count {
+    display: block;
+    margin-top: 2px;
+    font-size: 12px;
+    opacity: 0.92;
+  }
+
+  // ------------------------------------------------------------ KARTLAR
+  .UA-HomeStream {
+    padding: 0 var(--ua-gutter, 12px);
+  }
+
+  .UA-HomeCard {
+    margin: 0 0 12px;
+    background: var(--control-bg, #ececec);
+    border-radius: var(--ua-radius-card, 18px);
+    box-shadow: var(--ua-shadow, 0 2px 8px rgba(0, 0, 0, 0.14));
+    overflow: hidden;
+    border: 0;
+    padding: 0;
+  }
+
+  .UA-HomeCard-head {
+    display: flex;
+    align-items: center;
+    padding: 4px 4px 4px 12px;
+  }
+
+  .UA-HomeCard-author {
+    flex: 1;
+    min-width: 0;
+    min-height: var(--ua-tap, 44px);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    text-align: left;
+    color: var(--text-color, #1a1a1a);
+    cursor: pointer;
+  }
+
+  .UA-HomeCard-avatar {
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    object-fit: cover;
+    flex: none;
+
+    &.is-letter {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: var(--primary-color, #c00000);
+      color: #ffffff;
+      font-size: 14px;
+      font-weight: 700;
+    }
+  }
+
+  .UA-HomeCard-who {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+
+  .UA-HomeCard-user {
+    font-size: 14px;
+    font-weight: 700;
+    line-height: 1.2;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .UA-HomeCard-time {
+    font-size: 12px;
+    color: var(--muted-color, #595959);
+    line-height: 1.2;
+
+    time {
+      color: inherit;
+    }
+  }
+
+  .UA-HomeCard-more {
+    width: var(--ua-tap, 44px);
+    height: var(--ua-tap, 44px);
+    border: 0;
+    background: transparent;
+    color: var(--text-color, #1a1a1a);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+  }
+
+  .UA-HomeCard-media {
+    position: relative;
+    height: 262px;
+    background: #111111;
+  }
+
+  .UA-HomeCard-photo {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    cursor: pointer;
+
+    img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+  }
+
+  .UA-HomeCard-hq,
+  .UA-HomeCard-count {
+    position: absolute;
+    top: 10px;
+    padding: 3px 10px;
+    border-radius: 12px;
+    background: rgba(0, 0, 0, 0.62);
+    color: #ffffff;
+    font-size: 11px;
+    font-weight: 700;
+    pointer-events: none;
+  }
+
+  .UA-HomeCard-hq {
+    left: 10px;
+  }
+
+  .UA-HomeCard-count {
+    right: 10px;
+    font-size: 12px;
+  }
+
+  .UA-HomeCard-info {
+    position: absolute;
+    right: 8px;
+    bottom: 8px;
+    width: var(--ua-tap, 44px);
+    height: var(--ua-tap, 44px);
+    border-radius: 50%;
+    border: 0;
+    background: rgba(0, 0, 0, 0.62);
+    color: #ffffff;
+    font-size: 17px;
+    font-weight: 800;
+    cursor: pointer;
+  }
+
+  .UA-HomeCard-body {
+    padding: 12px 14px 2px;
+  }
+
+  .UA-HomeCard-title {
+    margin: 0;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 17px;
+    font-weight: 800;
+    line-height: 1.25;
+    color: var(--heading-color, var(--text-color, #1a1a1a));
+  }
+
+  .UA-HomeCard-hot {
+    flex: none;
+    color: #d4452f;
+  }
+
+  .UA-HomeCard-info-line {
+    margin: 4px 0 0;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 13px;
+    color: var(--muted-color, #595959);
+
+    svg {
+      flex: none;
+    }
+
+    span {
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+  }
+
+  .UA-HomeCard-foot {
+    display: flex;
+    align-items: center;
+    margin-top: 10px;
+    padding: 2px 4px 2px 14px;
+    border-top: 1px solid var(--ua-line, rgba(128, 128, 128, 0.28));
+  }
+
+  .UA-HomeCard-open {
+    flex: 1;
+    min-height: var(--ua-tap, 44px);
+    padding: 0;
+    border: 0;
+    background: transparent;
+    text-align: left;
+    color: var(--muted-color, #595959);
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .UA-HomeCard-replies {
+    height: 32px;
+    padding: 0 12px;
+    margin-right: 2px;
+    border-radius: 16px;
+    background: var(--body-bg, #ffffff);
+    color: var(--text-color, #1a1a1a);
+    font-size: 13px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+  }
+
+  .UA-HomeCard-act {
+    width: var(--ua-tap, 44px);
+    height: var(--ua-tap, 44px);
+    border: 0;
+    background: transparent;
+    color: var(--text-color, #1a1a1a);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+
+    &:active {
+      opacity: 0.55;
+    }
+  }
+
+  // ------------------------------------------------------------ ALT DÜĞME
+  .UA-MobileFeed-footer {
+    padding: 4px var(--ua-gutter, 12px) 18px;
+    text-align: center;
+  }
+
+  .UA-HomeMore {
+    height: 48px;
+    padding: 0 28px;
+    border: 0;
+    border-radius: 24px;
+    background: var(--primary-color, #c00000);
+    color: #ffffff;
+    font-size: 15px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+
+  // ------------------------------------------------------------ YÜKLENİYOR (iskelet)
+  .UA-HomeSkeleton {
+    padding: 12px var(--ua-gutter, 12px) 0;
+  }
+
+  .UA-HomeSkeleton-hero,
+  .UA-HomeSkeleton-card {
+    border-radius: var(--ua-radius-card, 18px);
+    background: linear-gradient(90deg, var(--control-bg, #ececec) 25%, rgba(128, 128, 128, 0.18) 50%, var(--control-bg, #ececec) 75%);
+    background-size: 200% 100%;
+    animation: ua-shimmer 1.4s infinite linear;
+  }
+
+  .UA-HomeSkeleton-hero {
+    height: 176px;
+  }
+
+  .UA-HomeSkeleton-card {
+    height: 300px;
+    margin-top: 12px;
+  }
+
+  @keyframes ua-shimmer {
+    from {
+      background-position: 200% 0;
+    }
+    to {
+      background-position: -200% 0;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .UA-HomeSkeleton-hero,
+    .UA-HomeSkeleton-card {
+      animation: none;
+    }
+  }
+}

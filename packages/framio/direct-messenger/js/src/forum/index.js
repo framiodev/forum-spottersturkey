@@ -27,7 +27,6 @@ app.initializers.add('framio-direct-messenger', () => {
   extend(HeaderSecondary.prototype, 'items', function(items) {
     if (app.session && app.session.user) {
       items.add('direct-messages', <MessagesDropdown />, 15);
-      items.add('voice-rooms-btn', <VoiceRoomsHeaderButton />, 14);
     }
   });
 

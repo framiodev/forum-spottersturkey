@@ -1,0 +1,460 @@
+// ============================================================================
+// Ulaşım Arşiv — Mobil tasarım, AŞAMA 4: kategori, galeri, keşfet, profil
+// Yalnızca telefon; mobile-discussion.less'ten sonra yüklenir.
+// ============================================================================
+
+.UA-CatTiles {
+  display: none;
+}
+
+@media (max-width: 767px) {
+  // ------------------------------------------------------------ ANA BÖLÜM SAYFALARI (Akış / Galeri / Keşfet)
+  // Sekme şeridi bu sayfalarda zaten var: geri oku ve sayfa başlığı seçicisi yerine logo kalsın.
+  html.UA-HasTabs {
+    .App-navigation .Navigation-back,
+    .App-titleControl {
+      display: none !important;
+    }
+
+    body .Framio-MobileLogo,
+    body:has(.App-navigation .Navigation-back) .Framio-MobileLogo {
+      display: flex !important;
+    }
+  }
+
+  // ------------------------------------------------------------ KATEGORİ BAŞLIĞI
+  .TagHero {
+    padding: 16px 20px 6px !important;
+    text-align: center;
+    min-height: 0 !important;
+
+    .container,
+    .containerNarrow {
+      padding-bottom: 0 !important;
+      margin-bottom: 0 !important;
+    }
+
+    .containerNarrow {
+      width: 100% !important;
+      max-width: none !important;
+      margin: 0 auto;
+    }
+
+    .container {
+      padding-left: 8px !important;
+      padding-right: 8px !important;
+    }
+
+    // Yol tam genişliği kullanır; başlık ve açıklama okunaklı dar sütunda kalır
+    .Hero-title,
+    .Hero-subtitle {
+      max-width: 340px;
+      margin-left: auto;
+      margin-right: auto;
+    }
+
+    .Hero-title {
+      margin: 0;
+      font-size: 22px;
+      font-weight: 800;
+      line-height: 1.2;
+      color: #ffffff;
+    }
+
+    .Hero-subtitle {
+      margin: 8px auto 0;
+      font-size: 14px;
+      line-height: 1.45;
+      opacity: 0.95;
+    }
+
+    // Yol (breadcrumb): ince çizgiyle ayrılmış tek satır, hap şekli yok
+    .DeepTags-breadcrumbs {
+      margin: 12px 0 0 !important;
+      padding: 2px 0 0 !important;
+      min-height: 0 !important;
+      height: auto !important;
+      border-top: 1px solid rgba(255, 255, 255, 0.22);
+      background: transparent;
+      box-shadow: none;
+    }
+
+    .breadcrumb {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 0 2px;
+      margin: 0;
+      padding: 0;
+      list-style: none;
+      padding-left: 0 !important;
+      padding-right: 0 !important;
+      background: transparent !important;
+      border: 0 !important;
+      border-radius: 0 !important;
+      box-shadow: none !important;
+    }
+
+    .breadcrumb-item {
+      display: flex;
+      flex: 0 0 auto !important;
+      width: auto !important;
+      align-items: center;
+      min-height: var(--ua-tap, 44px);
+      font-size: 13px;
+      font-weight: 700;
+      color: #ffffff;
+      padding: 0 2px !important;
+
+      a {
+        display: inline-flex;
+        align-items: center;
+        min-height: var(--ua-tap, 44px);
+        color: rgba(255, 255, 255, 0.82);
+        font-weight: 600;
+      }
+
+      & + .breadcrumb-item::before {
+        content: '›';
+        padding-right: 6px;
+        color: rgba(255, 255, 255, 0.55);
+        font-size: 15px;
+      }
+    }
+  }
+
+  // ------------------------------------------------------------ ALT KATEGORİ KARTLARI
+  .UA-CatTiles {
+    display: block;
+  }
+
+  .UA-SectionMeta {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--muted-color, #64748b);
+  }
+
+  .UA-CatTiles-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    padding: 0 var(--ua-gutter, 12px);
+  }
+
+  .UA-CatTile {
+    height: 64px;
+    padding: 0 14px;
+    border: 0;
+    border-radius: var(--ua-radius-card, 18px);
+    background: var(--control-bg, #ececec);
+    box-shadow: var(--ua-shadow, 0 2px 8px rgba(0, 0, 0, 0.14));
+    color: var(--text-color, #1a1a1a);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    text-align: left;
+    cursor: pointer;
+
+    // Tek sayıda kategori: son kart tam genişlikte, yarım boş satır kalmaz
+    &:last-child:nth-child(odd) {
+      grid-column: span 2;
+    }
+
+    &:active {
+      opacity: 0.8;
+    }
+  }
+
+  .UA-CatTile-text {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .UA-CatTile-name {
+    display: block;
+    font-size: 15px;
+    font-weight: 800;
+    line-height: 1.2;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .UA-CatTile-count {
+    display: block;
+    margin-top: 2px;
+    font-size: 12px;
+    color: var(--muted-color, #64748b);
+  }
+
+  .UA-CatTile-arrow {
+    font-size: 20px;
+    color: var(--muted-color, #64748b);
+  }
+
+  // ------------------------------------------------------------ ARAÇ ÇUBUĞU (sıralama / arama / yenile)
+  .IndexPage-toolbar {
+    padding: 12px var(--ua-gutter, 12px) 4px;
+  }
+
+  // ------------------------------------------------------------ FOTOĞRAF IZGARASI (kategori + galeri): 2 sütun, 3:2, simetrik
+  // Çekirdek konu listesi -15px kenar boşluğuyla taşırıyor; ızgara sol/sağ eşit kalsın
+  .IndexPage .DiscussionList,
+  .IndexPage .DiscussionList-GalleryView {
+    margin-left: 0 !important;
+    margin-right: 0 !important;
+    width: 100% !important;
+    max-width: 100% !important;
+  }
+
+  .IndexPage .LayoutA-Grid {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 8px !important;
+    padding: 8px var(--ua-gutter, 12px) 0 !important;
+    margin: 0 !important;
+    width: 100% !important;
+    max-width: 100% !important;
+
+    > * {
+      aspect-ratio: 3 / 2 !important;
+      border-radius: 12px !important;
+      overflow: hidden;
+      position: relative;
+      background: #111111;
+    }
+
+    // Tek sayıda fotoğraf: son kart tam genişlikte geniş kare
+    > *:last-child:nth-child(odd) {
+      grid-column: span 2;
+      aspect-ratio: 2 / 1 !important;
+    }
+
+    img {
+      width: 100% !important;
+      height: 100% !important;
+      object-fit: cover !important;
+    }
+
+    .LayoutA-Overlay {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      padding: 22px 10px 8px;
+      background: linear-gradient(transparent, rgba(0, 0, 0, 0.78));
+
+      .Title {
+        font-size: 12px;
+        font-weight: 700;
+        line-height: 1.2;
+        color: #ffffff;
+        display: -webkit-box;
+        -webkit-line-clamp: 2;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
+      }
+    }
+
+    .MultiImageIcon {
+      top: 8px;
+      right: 8px;
+    }
+  }
+
+  // ------------------------------------------------------------ PROFİL
+  // Kahraman alan: avatar, ad, rozet, sonra düzenli bilgi ızgarası (meta · istatistik kartları · biyografi · ek öğeler).
+  .UserHero,
+  .UserCard.Hero {
+    background: linear-gradient(135deg, var(--primary-color), #1a1a1a) !important;
+    text-align: center;
+    padding: 0 !important;
+
+    // Profil kapağı varsa göster (profile-cover özelliği); yazı okunsun diye karartma katmanı
+    &.CoverStudio-hasCover {
+      background:
+        linear-gradient(180deg, rgba(0, 0, 0, 0.3), rgba(0, 0, 0, 0.75)),
+        var(--background-image) var(--cover-focal-x, 50%) var(--cover-focal-y, 50%) / cover no-repeat,
+        #1a1a1a !important;
+    }
+
+    .darkenBackground {
+      background: transparent !important;
+      padding: 20px 16px 20px;
+    }
+
+    .container {
+      padding: 0;
+    }
+
+    .UserCard-profile {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+    }
+
+    .UserCard-avatar .Avatar,
+    .UserCard-avatar img,
+    .UserCard-avatar > span {
+      width: 92px !important;
+      height: 92px !important;
+      line-height: 92px !important;
+      font-size: 36px !important;
+      border: 4px solid rgba(255, 255, 255, 0.92) !important;
+      box-shadow: 0 2px 12px rgba(0, 0, 0, 0.35);
+    }
+
+    .UserCard-identity {
+      margin: 12px 0 0;
+      font-size: 22px;
+      font-weight: 800;
+      color: #ffffff;
+    }
+
+    .UserCard-badges {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 6px;
+      margin: 8px 0 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    // Bilgi bloğu: tam satırlık öğeler (meta, biyografi, ek öğeler) ve eşit genişlikli istatistik kartları
+    .UserCard-info {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: stretch;
+      gap: 8px;
+      width: 100%;
+      margin: 16px 0 0;
+      padding: 0;
+      list-style: none;
+      font-size: 13px;
+      color: rgba(255, 255, 255, 0.92);
+
+      > li {
+        margin: 0;
+        min-width: 0;
+        // Bilinmeyen / eklenti öğeleri: tam satır, ortalı, istatistiklerin ve biyografinin ardından
+        flex: 0 0 100%;
+        order: 5;
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        align-items: center;
+        gap: 8px;
+      }
+
+      // Meta: son görülme + katılım, küçük ve sönük
+      > li.item-lastSeen,
+      > li.item-joined {
+        order: 1;
+        font-size: 12.5px;
+        color: rgba(255, 255, 255, 0.78);
+      }
+
+      > li.item-lastSeen {
+        margin-bottom: -4px;
+      }
+
+      // İstatistik kartları (tartışma, mesaj, hikâye): eşit genişlik, üstte simge altta yazı
+      > li.item-discussion-count,
+      > li.item-comment-count,
+      > li.item-storiesCount {
+        order: 2;
+        flex: 1 1 0;
+        display: block;
+        margin-top: 4px;
+
+        .userStat,
+        .UserCard-storiesCount {
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+          justify-content: center;
+          gap: 4px;
+          height: 100%;
+          padding: 12px 6px;
+          border-radius: 14px;
+          background: rgba(255, 255, 255, 0.13);
+          font-size: 12.5px;
+          font-weight: 600;
+          line-height: 1.25;
+          color: #ffffff;
+
+          .icon,
+          i {
+            margin: 0;
+            font-size: 18px;
+            opacity: 0.9;
+          }
+        }
+      }
+
+      // Biyografi: sade paragraf (kesikli çerçeveli kutu yok)
+      > li.item-bio {
+        order: 3;
+        margin-top: 4px;
+
+        .UserBio {
+          width: 100%;
+          margin: 0;
+          padding: 0 4px;
+          border: 0 !important;
+          background: none !important;
+          font-size: 14px;
+          line-height: 1.55;
+          color: rgba(255, 255, 255, 0.95);
+        }
+      }
+
+      // Coin, unvan, sosyal bağlantılar: tam satır, ortalı hap ve yuvarlak düğmeler
+      > li[class*='pointSystem'],
+      > li[class*='social'] {
+        order: 4;
+      }
+
+      .Badge,
+      .social-button {
+        width: 36px;
+        height: 36px;
+      }
+    }
+
+    .UserCard-controls {
+      display: flex;
+      justify-content: center;
+      margin-top: 12px;
+    }
+  }
+
+  // Eski yükleniyor bloğu: logo + gölgeli kalın yazı yerine sade, soluk metin
+  .Spotters-Skeleton-Container {
+    min-height: 160px !important;
+    margin: 12px var(--ua-gutter, 12px) !important;
+    padding: 24px 16px !important;
+    border-radius: var(--ua-radius-card, 18px) !important;
+    background: var(--control-bg, #ececec) !important;
+
+    img {
+      display: none !important;
+    }
+
+    h3 {
+      font-size: 14px !important;
+      font-weight: 600 !important;
+      text-shadow: none !important;
+      color: var(--muted-color, #64748b) !important;
+    }
+  }
+}
+
+// Logo her sayfada görünür; ortadaki sayfa başlığı seçicisi logoyla çakışmasın
+@media (max-width: 767px) {
+  body .Framio-MobileLogo { display: flex !important; }
+  body .App-titleControl { display: none !important; }
+}
