@@ -4,6 +4,7 @@ import Stream from 'flarum/common/utils/Stream';
 import Avatar from 'flarum/common/components/Avatar';
 import app from 'flarum/forum/app';
 import { fileUrl, fileDims, warm, drawThumb, drawPreview } from '../utils/previewCache';
+import FramioStudioModal from '../studio/FramioStudioModal';
 
 // --- Otomatik imza seçimi: imzanın görselde kapladığı alanla arka planın kontrastı ---
 const imgCache = {};
@@ -815,6 +816,28 @@ export default class WatermarkModal extends Modal {
       this.loadPreview(this.activeIndex);
   }
 
+  openPhotoEditor() {
+      const editorMode = (app.forum && app.forum.attribute('framioPhotoEditor')) || 'studio';
+      if (editorMode === 'disabled') return;
+      const activeFile = this.files[this.activeIndex];
+      if (!activeFile) return;
+
+      const targetIndex = this.activeIndex;
+      app.modal.show(
+          FramioStudioModal,
+          {
+              file: activeFile,
+              onSave: (editedFile) => {
+                  editedFile.__wmKey = 'f' + Math.random().toString(36).slice(2);
+                  this.files[targetIndex] = editedFile;
+                  this.loadPreview(targetIndex);
+                  m.redraw();
+              },
+          },
+          true
+      );
+  }
+
   className() { return 'WatermarkModal Modal--large'; }
   title() { return `İmza Seçimi (${this.activeIndex + 1} / ${this.files.length})`; }
 
@@ -939,16 +962,31 @@ export default class WatermarkModal extends Modal {
                     )}
                 </div>
 
-                {/* SİLME BUTONU (Sol Üst) */}
-                <button 
-                    className="Button Button--icon" 
-                    type="button" 
-                    title="Bu Fotoğrafı Sil"
-                    style={{ position: 'absolute', top: '10px', left: '10px', background: '#ef4444', color: '#fff', border: 'none', borderRadius: '6px', boxShadow: '0 2px 5px rgba(0,0,0,0.2)', width: '32px', height: '32px', padding: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }} 
-                    onclick={(e) => { e.preventDefault(); e.stopPropagation(); this.removeActiveFile(); }}
-                >
-                    <i className="fas fa-trash"></i>
-                </button>
+                {/* SİLME VE DÜZENLEME BUTONLARI (Sol Üst) */}
+                <div style={{ position: 'absolute', top: '10px', left: '10px', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                    <button 
+                        className="Button Button--icon" 
+                        type="button" 
+                        title="Bu Fotoğrafı Sil"
+                        style={{ background: '#ef4444', color: '#fff', border: 'none', borderRadius: '6px', boxShadow: '0 2px 5px rgba(0,0,0,0.2)', width: '32px', height: '32px', padding: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }} 
+                        onclick={(e) => { e.preventDefault(); e.stopPropagation(); this.removeActiveFile(); }}
+                    >
+                        <i className="fas fa-trash"></i>
+                    </button>
+
+                    {((app.forum && app.forum.attribute('framioPhotoEditor')) || 'studio') !== 'disabled' && (
+                        <button
+                            className="Button"
+                            type="button"
+                            title="Fotoğrafı Düzenle"
+                            style={{ background: 'linear-gradient(135deg, #6366f1, #4f46e5)', color: '#fff', border: 'none', borderRadius: '6px', boxShadow: '0 2px 6px rgba(79,70,229,0.35)', height: '32px', padding: '0 10px', display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12px', fontWeight: '600', cursor: 'pointer' }}
+                            onclick={(e) => { e.preventDefault(); e.stopPropagation(); this.openPhotoEditor(); }}
+                        >
+                            <i className="fas fa-magic"></i>
+                            <span>Düzenle</span>
+                        </button>
+                    )}
+                </div>
                 
                 {/* SAYAÇ ROZETİ (Sağ Üst) */}
                 <div style={{ position: 'absolute', top: '10px', right: '10px', background: 'rgba(0,0,0,0.65)', color: '#fff', padding: '4px 10px', borderRadius: '6px', fontSize: '11px', fontWeight: 'bold' }}>

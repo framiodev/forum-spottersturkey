@@ -2450,6 +2450,87 @@ export default class FramioMediaSettingsPage extends ExtensionPage {
             Evet (Fotoğrafların EXIF verileri foruma yansıtılır)
           </Switch>
         </div>
+
+        <div className="Form-group" style={{ marginTop: '24px', paddingTop: '18px', borderTop: '1px solid #eee' }}>
+          <label style={{ fontWeight: 'bold', fontSize: '13px', display: 'flex', alignItems: 'center', gap: '6px' }}>
+            <i className="fas fa-magic" style={{ color: '#6366f1' }}></i> Fotoğraf Düzenleme Editörü (Framio Studio)
+          </label>
+          <select className="FormControl" bidi={this.setting('framio-upload-exif.photo_editor', 'studio')} style={{ maxWidth: '500px' }}>
+            <option value="studio">✨ Framio Studio (Tek Panel: Katman, Maske, Işık/Renk/HSL, Kırpma, AI & İyileştirme)</option>
+            <option value="disabled">⛔ Kapalı (Fotoğraf Düzenleyici Gizli)</option>
+          </select>
+          <div className="helpText" style={{ marginTop: '8px', lineHeight: '1.6', fontSize: '12px', color: '#666' }}>
+            Tamamen reklamsız, tarayıcı içi çalışan ve EXIF verilerini koruyan yerleşik fotoğraf stüdyosu.
+          </div>
+
+          <div style={{ marginTop: '18px', padding: '16px', background: '#f8fafc', borderRadius: '10px', border: '1px solid #e2e8f0' }}>
+            <div style={{ fontWeight: '700', fontSize: '13px', color: '#1e293b', marginBottom: '12px', display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <i className="fas fa-wand-magic-sparkles" style={{ color: '#6366f1' }}></i>
+              AI Görsel Düzenleme (Üretken Dolgu / Nesne Kaldır) & Topaz Labs API
+            </div>
+
+            <div style={{ marginBottom: '12px' }}>
+              <Switch
+                state={this.setting('framio-upload-exif.ai_image_edit_enabled', '1')() !== '0'}
+                onchange={(val) => this.setting('framio-upload-exif.ai_image_edit_enabled')(val ? '1' : '0')}
+              >
+                Editör içinde AI Üretken Dolgu / Nesne Kaldır araçlarını aktif et
+              </Switch>
+            </div>
+
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px', marginBottom: '12px' }}>
+              <div>
+                <label style={{ fontSize: '12px', fontWeight: '600', display: 'block', marginBottom: '4px' }}>Üretken Dolgu / Kaldır Sağlayıcısı</label>
+                <select className="FormControl" bidi={this.setting('framio-upload-exif.ai_image_provider', 'gemini')}>
+                  <option value="gemini">Google Gemini (Mevcut Gemini API anahtarını kullanır)</option>
+                  <option value="fal">Fal.ai — FLUX Fill / Inpainting (En isabetli maskeli dolgu)</option>
+                  <option value="openai">OpenAI — gpt-image-1 (Maskeli düzenleme)</option>
+                </select>
+              </div>
+              <div>
+                <label style={{ fontSize: '12px', fontWeight: '600', display: 'block', marginBottom: '4px' }}>Gemini Görsel Düzenleme Modeli</label>
+                <input
+                  className="FormControl"
+                  placeholder="gemini-2.5-flash-image"
+                  bidi={this.setting('framio-upload-exif.ai_image_gemini_model', 'gemini-2.5-flash-image')}
+                />
+              </div>
+            </div>
+
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '10px' }}>
+              <div>
+                <label style={{ fontSize: '12px', fontWeight: '600', display: 'block', marginBottom: '4px' }}>Fal.ai API Anahtarı (opsiyonel)</label>
+                <input
+                  className="FormControl"
+                  type="password"
+                  placeholder="fal_..."
+                  bidi={this.setting('framio-upload-exif.ai_image_fal_key', '')}
+                />
+              </div>
+              <div>
+                <label style={{ fontSize: '12px', fontWeight: '600', display: 'block', marginBottom: '4px' }}>OpenAI API Anahtarı (boşsa AI sekmesindeki)</label>
+                <input
+                  className="FormControl"
+                  type="password"
+                  placeholder="sk-..."
+                  bidi={this.setting('framio-upload-exif.ai_image_openai_key', '')}
+                />
+              </div>
+              <div>
+                <label style={{ fontSize: '12px', fontWeight: '600', display: 'block', marginBottom: '4px' }}>Topaz Labs API Anahtarı (Enhance / Denoise / Sharpen)</label>
+                <input
+                  className="FormControl"
+                  type="password"
+                  placeholder="Topaz X-API-Key..."
+                  bidi={this.setting('framio-upload-exif.topaz_api_key', '')}
+                />
+              </div>
+            </div>
+            <div className="helpText" style={{ marginTop: '8px', fontSize: '11.5px', color: '#64748b' }}>
+              Topaz API anahtarı girildiğinde editörde <strong>Topaz Netleştir (Enhance)</strong>, <strong>Gürültü Gider (Denoise)</strong> ve <strong>Keskinleştir (Sharpen)</strong> araçları otomatik aktif olur.
+            </div>
+          </div>
+        </div>
         
         <div className="Form-group" style={{ marginTop: '30px', display: 'flex', justifyContent: 'flex-end', borderTop: '1px solid #eee', paddingTop: '20px' }}>
           <Button
