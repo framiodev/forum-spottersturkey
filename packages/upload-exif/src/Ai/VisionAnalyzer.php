@@ -21,12 +21,12 @@ use Illuminate\Contracts\Cache\Repository as Cache;
  */
 class VisionAnalyzer
 {
-    // Ekim 2026 itibarıyla her sağlayıcının hızlı ve güncel görsel modeli
+    // Kasım 2026 itibarıyla her sağlayıcının hızlı ve güncel görsel modeli
     public const PROVIDERS = [
-        'gemini' => ['name' => 'Google Gemini', 'model' => 'gemini-3.5-flash-lite'],
+        'gemini' => ['name' => 'Google Gemini', 'model' => 'gemini-3.8-flash'],
         'groq' => ['name' => 'Groq', 'model' => 'qwen/qwen3.8-27b'],
-        'nvidia' => ['name' => 'NVIDIA NIM', 'model' => 'google/gemma-4-31b-it'],
-        'openrouter' => ['name' => 'OpenRouter', 'model' => 'google/gemma-4-31b-it:free'],
+        'nvidia' => ['name' => 'NVIDIA NIM', 'model' => 'nvidia/nemotron-3.5-super-vl-120b-a12b'],
+        'openrouter' => ['name' => 'OpenRouter', 'model' => 'nvidia/nemotron-3.5-super-vl:free'],
         'openai' => ['name' => 'OpenAI ChatGPT', 'model' => 'gpt-6-luna'],
         'claude' => ['name' => 'Anthropic Claude', 'model' => 'claude-haiku-5-5'],
         'grok' => ['name' => 'xAI Grok', 'model' => 'grok-4.7'],
@@ -44,6 +44,7 @@ class VisionAnalyzer
     // Kaldırılmış, yeni hesaplara kapalı ya da yanlış yazılmış (eski sürümlerin kaydettiği) model adları:
     // bunlar kayıtlıysa sağlayıcının güncel varsayılanı kullanılır
     protected const INVALID_MODELS = ['default', 'custom',
+        'google/gemma-4-31b-it',
         'gemini-3.7-flash', 'gemini-2.0-flash', 'gemini-2.0-flash-lite', 'gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-2.5-pro',
         'claude-sonnet-4.6', 'claude-opus-4.6', 'claude-3-7-sonnet-20250219', 'claude-3-5-sonnet-20241022', 'claude-3-5-haiku-20241022',
         'gpt-oss-120b', 'gpt-4.5-preview', 'gpt-4-turbo',
@@ -165,9 +166,11 @@ class VisionAnalyzer
         $list = [];
 
         if ($actor && !$actor->isGuest() && $this->setting('allow_user_ai_keys', '1') !== '0') {
-            $p = $actor->getPreference('framio_personal_ai_provider');
-            if ($p && $p !== 'default') {
-                $list[] = $this->entry($p, $actor->getPreference('framio_personal_ai_key'), $actor->getPreference('framio_personal_ai_model'), 'user');
+            $k = trim((string) $actor->getPreference('framio_personal_ai_key'));
+            $p = (string) $actor->getPreference('framio_personal_ai_provider');
+            if ($k !== '') {
+                if (!$p || $p === 'default') $p = 'gemini';
+                $list[] = $this->entry($p, $k, $actor->getPreference('framio_personal_ai_model'), 'user');
             }
         }
 
@@ -342,7 +345,23 @@ class VisionAnalyzer
                 return $this->send($client, 'https://api.anthropic.com/v1/messages', ['x-api-key' => $c['key'], 'anthropic-version' => '2023-06-01'], $body, ['thinking' => ['thinking']], $options);
 
             case 'gemini':
-                $config = ['temperature' => 0, 'maxOutputTokens' => empty($c['deep']) ? 500 : 6000, 'responseMimeType' => 'application/json'];
+                $config = [
+                    'temperature' => 0,
+                    'maxOutputTokens' => empty($c['deep']) ? 500 : 6000,
+                    'responseMimeType' => 'application/json',
+                    'responseSchema' => [
+                        'type' => 'OBJECT',
+                        'properties' => [
+                            'company' => ['type' => 'STRING'],
+                            'plate' => ['type' => 'STRING'],
+                            'brand' => ['type' => 'STRING'],
+                            'model' => ['type' => 'STRING'],
+                            'location' => ['type' => 'STRING'],
+                            'year' => ['type' => 'STRING'],
+                            'subject' => ['type' => 'STRING'],
+                        ],
+                    ],
+                ];
                 // Hızlı kipte düşünme en aza indirilir; güçlü (deep) çağrıda model düşünerek yanıtlar
                 $config['thinkingConfig'] = str_starts_with($c['model'], 'gemini-2.5') ? ['thinkingBudget' => empty($c['deep']) ? 0 : 2048] : ['thinkingLevel' => empty($c['deep']) ? 'minimal' : 'high'];
                 $body = [
@@ -471,8 +490,10 @@ class VisionAnalyzer
     /**
      * Görselsiz metin sorusu (ör. asistan komutunu anlama). Sağlayıcılar yarışır; ilk geçerli JSON döner.
      * Ham JSON (iç içe alanlar korunur) döndürülür; hiçbiri yanıt veremezse null.
+     *
+     * @param array<int, array{role:string, content:string}> $messages Çok turlu sohbet geçmişi
      */
-    public function completeJson(array $candidates, string $prompt, float $timeout = 8): ?array
+    public function completeJson(array $candidates, string $prompt, float $timeout = 8, ?string $system = null, array $messages = []): ?array
     {
         if (!$candidates) return null;
         $accurate = $this->accurate();
@@ -487,11 +508,11 @@ class VisionAnalyzer
         $client = new Client(['timeout' => $timeout, 'connect_timeout' => 3]);
         $promises = [];
         foreach ($candidates as $i => $c) {
-            $promises[$i] = $this->textRequest($client, $c, $prompt)->then(function ($res) use ($c) {
+            $promises[$i] = $this->textRequest($client, $c, $prompt, $system, $messages)->then(function ($res) use ($c) {
                 $raw = json_decode((string) $res->getBody(), true) ?: [];
                 $text = match ($c['provider']) {
                     'claude' => collect($raw['content'] ?? [])->firstWhere('type', 'text')['text'] ?? '',
-                    'gemini' => $raw['candidates'][0]['content']['parts'][0]['text'] ?? '',
+                    'gemini' => $this->extractGeminiText($raw),
                     default => $raw['choices'][0]['message']['content'] ?? '',
                 };
                 $text = trim(preg_replace('#<think>.*?</think>#s', '', (string) $text));
@@ -520,32 +541,625 @@ class VisionAnalyzer
         }
     }
 
-    protected function textRequest(Client $client, array $c, string $prompt): PromiseInterface
+    /** Gemini yanıtından düşünce (thought) parçalarını atlayarak asıl metni çıkarır */
+    protected function extractGeminiText(array $raw): string
     {
+        $parts = $raw['candidates'][0]['content']['parts'] ?? [];
+        if (!is_array($parts)) return '';
+        $answer = '';
+        foreach ($parts as $p) {
+            if (!is_array($p) || !isset($p['text']) || !empty($p['thought'])) continue;
+            $answer .= (string) $p['text'];
+        }
+        if ($answer !== '') return $answer;
+
+        return (string) ($parts[0]['text'] ?? '');
+    }
+
+    /**
+     * Çok turlu mesaj geçmişini sağlayıcıya uygun şekilde normalize eder (ardışık aynı roller birleştirilir).
+     *
+     * @param array<int, array{role:string, content:string}> $messages
+     * @return array<int, array{role:string, content:string}>
+     */
+    protected function normalizeTurns(array $messages, string $prompt): array
+    {
+        $turns = [];
+        foreach ($messages as $m) {
+            $role = ($m['role'] ?? '') === 'assistant' ? 'assistant' : 'user';
+            $content = trim((string) ($m['content'] ?? ''));
+            if ($content === '') continue;
+            if ($turns && $turns[count($turns) - 1]['role'] === $role) {
+                $turns[count($turns) - 1]['content'] .= "\n" . $content;
+            } else {
+                $turns[] = ['role' => $role, 'content' => $content];
+            }
+        }
+        // İlk mesaj assistant ise baştan at (Claude/Gemini user ile başlamayı ister)
+        while ($turns && $turns[0]['role'] !== 'user') {
+            array_shift($turns);
+        }
+        if ($turns && $turns[count($turns) - 1]['role'] === 'user') {
+            $turns[count($turns) - 1]['content'] .= "\n" . $prompt;
+        } else {
+            $turns[] = ['role' => 'user', 'content' => $prompt];
+        }
+
+        return $turns;
+    }
+
+    protected function textRequest(Client $client, array $c, string $prompt, ?string $system = null, array $messages = []): PromiseInterface
+    {
+        $turns = $this->normalizeTurns($messages, $prompt);
         switch ($c['provider']) {
             case 'claude':
+                $body = [
+                    'model' => $c['model'],
+                    'max_tokens' => 1200,
+                    'thinking' => ['type' => 'disabled'],
+                    'messages' => $turns,
+                ];
+                if ($system) $body['system'] = $system;
+
                 return $this->send($client, 'https://api.anthropic.com/v1/messages', ['x-api-key' => $c['key'], 'anthropic-version' => '2023-06-01'],
-                    ['model' => $c['model'], 'max_tokens' => 800, 'thinking' => ['type' => 'disabled'], 'messages' => [['role' => 'user', 'content' => $prompt]]],
-                    ['thinking' => ['thinking']]);
+                    $body, ['thinking' => ['thinking']]);
             case 'gemini':
+                $contents = array_map(fn ($t) => [
+                    'role' => $t['role'] === 'assistant' ? 'model' : 'user',
+                    'parts' => [['text' => $t['content']]],
+                ], $turns);
+                $body = [
+                    'contents' => $contents,
+                    'generationConfig' => [
+                        'temperature' => empty($c['deep']) ? 0.2 : 0.4,
+                        'maxOutputTokens' => empty($c['deep']) ? 1200 : 6000,
+                        'responseMimeType' => 'application/json',
+                        'thinkingConfig' => str_starts_with($c['model'], 'gemini-2.5')
+                            ? ['thinkingBudget' => empty($c['deep']) ? 0 : 2048]
+                            : ['thinkingLevel' => empty($c['deep']) ? 'minimal' : 'medium'],
+                    ],
+                ];
+                if ($system) {
+                    $body['systemInstruction'] = ['parts' => [['text' => $system]]];
+                }
+
                 return $this->send($client, 'https://generativelanguage.googleapis.com/v1beta/models/' . rawurlencode($c['model']) . ':generateContent', ['x-goog-api-key' => $c['key']],
-                    ['contents' => [['parts' => [['text' => $prompt]]]], 'generationConfig' => ['temperature' => empty($c['deep']) ? 0 : 0.4, 'maxOutputTokens' => empty($c['deep']) ? 800 : 6000, 'responseMimeType' => 'application/json', 'thinkingConfig' => str_starts_with($c['model'], 'gemini-2.5') ? ['thinkingBudget' => empty($c['deep']) ? 0 : 2048] : ['thinkingLevel' => empty($c['deep']) ? 'minimal' : 'medium']]],
-                    ['generationConfig.thinkingConfig' => ['thinking']]);
+                    $body, ['generationConfig.thinkingConfig' => ['thinking']]);
             default:
                 $p = $c['provider'];
-                $body = ['model' => $c['model'], 'messages' => [['role' => 'user', 'content' => $prompt]], 'response_format' => ['type' => 'json_object']];
+                $chatMessages = $system ? array_merge([['role' => 'system', 'content' => $system]], $turns) : $turns;
+                $body = ['model' => $c['model'], 'messages' => $chatMessages, 'response_format' => ['type' => 'json_object']];
                 if ($p === 'openai') {
-                    $body['max_completion_tokens'] = 800;
+                    $body['max_completion_tokens'] = 1200;
                     $body['reasoning_effort'] = 'minimal';
                 } else {
-                    $body['max_tokens'] = 800;
-                    $body['temperature'] = 0;
+                    $body['max_tokens'] = 1200;
+                    $body['temperature'] = 0.2;
                     if (in_array($p, ['groq', 'nvidia', 'grok'], true)) $body['reasoning_effort'] = $p === 'grok' ? 'low' : 'none';
                 }
                 $headers = ['Authorization' => 'Bearer ' . $c['key']];
 
                 return $this->send($client, self::CHAT_URLS[$p], $headers, $body, ['reasoning_effort' => ['reasoning'], 'response_format' => ['response_format', 'json_object', 'response format'], 'temperature' => ['temperature']]);
         }
+    }
+
+    /**
+     * Doğal Türkçe sesli yanıt (TTS): mevcut Gemini veya OpenAI API anahtarıyla ses üretir.
+     *
+     * @return array{audio:string, mime:string, provider:string}|null
+     */
+    public function synthesizeSpeech(array $candidates, string $text, string $voice = ''): ?array
+    {
+        $text = trim(mb_substr($text, 0, 600));
+        if ($text === '' || !$candidates) return null;
+
+        $cacheKey = 'framio_tts_v2_' . sha1($text . '|' . $voice);
+        if ($hit = $this->cache->get($cacheKey)) {
+            return $hit;
+        }
+
+        // Önce OpenAI (MP3, çok hızlı) veya Gemini TTS (WAV/PCM) anahtarlarını dene
+        $ttsCandidates = [];
+        foreach ($candidates as $c) {
+            if (in_array($c['provider'], ['openai', 'gemini'], true)) {
+                $ttsCandidates[] = $c;
+            }
+        }
+        if (!$ttsCandidates) return null;
+
+        $client = new Client(['timeout' => 15, 'connect_timeout' => 4]);
+
+        foreach ($ttsCandidates as $c) {
+            try {
+                if ($c['provider'] === 'openai') {
+                    $res = $client->post('https://api.openai.com/v1/audio/speech', [
+                        'headers' => [
+                            'Authorization' => 'Bearer ' . $c['key'],
+                            'Content-Type' => 'application/json',
+                        ],
+                        'json' => [
+                            'model' => 'gpt-4o-mini-tts',
+                            'voice' => $voice ?: 'coral',
+                            'input' => $text,
+                            'instructions' => 'Doğal, sıcak, akıcı ve net bir Türkçe diksiyonla konuş.',
+                            'response_format' => 'mp3',
+                        ],
+                    ]);
+                    $bytes = (string) $res->getBody();
+                    if (strlen($bytes) > 256) {
+                        $out = ['audio' => $bytes, 'mime' => 'audio/mpeg', 'provider' => 'openai'];
+                        $this->cache->put($cacheKey, $out, 86400);
+                        return $out;
+                    }
+                } elseif ($c['provider'] === 'gemini') {
+                    $ttsModels = $this->listGeminiModels($c['key'])['tts'] ?? [];
+                    // Flash TTS modellerini öne al (daha hızlı ve yüksek kotalı)
+                    usort($ttsModels, fn ($a, $b) => (int) str_contains($b, 'flash') <=> (int) str_contains($a, 'flash'));
+                    if (!$ttsModels) $ttsModels = ['gemini-2.5-flash-preview-tts'];
+                    foreach ($ttsModels as $ttsModel) {
+                        $tSkip = 'framio_tts_skip_' . sha1($c['key'] . '|' . $ttsModel);
+                        if ($this->cache->get($tSkip)) continue;
+                        try {
+                            $res = $client->post('https://generativelanguage.googleapis.com/v1beta/models/' . rawurlencode($ttsModel) . ':generateContent', [
+                                'headers' => [
+                                    'x-goog-api-key' => $c['key'],
+                                    'Content-Type' => 'application/json',
+                                ],
+                                'json' => [
+                                    'contents' => [['parts' => [['text' => $text]]]],
+                                    'generationConfig' => [
+                                        'responseModalities' => ['AUDIO'],
+                                        'speechConfig' => [
+                                            'voiceConfig' => [
+                                                'prebuiltVoiceConfig' => [
+                                                    'voiceName' => $voice ?: 'Kore',
+                                                ],
+                                            ],
+                                        ],
+                                    ],
+                                ],
+                            ]);
+                            $raw = json_decode((string) $res->getBody(), true) ?: [];
+                            $inline = $raw['candidates'][0]['content']['parts'][0]['inlineData'] ?? null;
+                            if (!empty($inline['data'])) {
+                                $pcm = base64_decode((string) $inline['data'], true);
+                                if ($pcm !== false && strlen($pcm) > 256) {
+                                    $mime = (string) ($inline['mimeType'] ?? '');
+                                    if (str_contains(strtolower($mime), 'pcm') || str_contains(strtolower($mime), 'l16')) {
+                                        $rate = preg_match('/rate=(\d+)/i', $mime, $m) ? (int) $m[1] : 24000;
+                                        $wav = $this->pcmToWav($pcm, $rate, 1, 16);
+                                        $out = ['audio' => $wav, 'mime' => 'audio/wav', 'provider' => 'gemini:' . $ttsModel];
+                                    } else {
+                                        $out = ['audio' => $pcm, 'mime' => $mime ?: 'audio/wav', 'provider' => 'gemini:' . $ttsModel];
+                                    }
+                                    $this->cache->put($cacheKey, $out, 86400);
+                                    return $out;
+                                }
+                            }
+                        } catch (\Throwable $te) {
+                            $this->maybeCacheSkip($tSkip, $te);
+                            continue;
+                        }
+                    }
+                }
+            } catch (\Throwable $e) {
+                continue;
+            }
+        }
+
+        return null;
+    }
+
+    /** Kullanıcının kendi Gemini API anahtarını döner (yoksa null) */
+    public function personalGeminiKey(?User $actor): ?string
+    {
+        if (!$actor || $actor->isGuest() || $this->setting('allow_user_ai_keys', '1') === '0') return null;
+        $k = trim((string) $actor->getPreference('framio_personal_ai_key'));
+        $p = strtolower(trim((string) $actor->getPreference('framio_personal_ai_provider')));
+        if ($k === '' || ($p !== '' && $p !== 'default' && $p !== 'gemini')) return null;
+
+        return $k;
+    }
+
+    /**
+     * Verilen Gemini API anahtarının erişebildiği güncel sohbet (Pro/Flash), Live (canlı ses) ve TTS modellerini listeler.
+     *
+     * @return array{chat:array<int,array{id:string,name:string}>, live:array<int,string>, tts:array<int,string>}
+     */
+    public function listGeminiModels(string $key): array
+    {
+        $key = trim($key);
+        if ($key === '') return ['chat' => [], 'live' => [], 'tts' => []];
+        $cacheKey = 'framio_gemini_models_' . sha1($key);
+        if ($hit = $this->cache->get($cacheKey)) return $hit;
+
+        try {
+            $client = new Client(['timeout' => 12, 'connect_timeout' => 4]);
+            $res = $client->get('https://generativelanguage.googleapis.com/v1beta/models', [
+                'query' => ['pageSize' => 1000],
+                'headers' => ['x-goog-api-key' => $key],
+            ]);
+            $raw = json_decode((string) $res->getBody(), true) ?: [];
+        } catch (\Throwable $e) {
+            return ['chat' => [], 'live' => [], 'tts' => []];
+        }
+
+        $skipChat = ['image', 'tts', 'embedding', 'live', 'audio', 'robotics', 'computer', 'vision', 'imagen', 'native', 'transcribe'];
+        $chat = [];
+        $live = [];
+        $tts = [];
+
+        foreach ((array) ($raw['models'] ?? []) as $m) {
+            $id = preg_replace('#^models/#', '', (string) ($m['name'] ?? ''));
+            if (!str_starts_with($id, 'gemini-')) continue;
+            $methods = (array) ($m['supportedGenerationMethods'] ?? []);
+
+            if (in_array('bidiGenerateContent', $methods, true)) {
+                $live[] = $id;
+            }
+            if (in_array('generateContent', $methods, true)) {
+                if (str_contains($id, 'tts')) {
+                    $tts[] = $id;
+                } else {
+                    $skip = false;
+                    foreach ($skipChat as $s) {
+                        if (str_contains($id, $s)) { $skip = true; break; }
+                    }
+                    if (!$skip) {
+                        $chat[] = ['id' => $id, 'name' => (string) ($m['displayName'] ?? $id)];
+                    }
+                }
+            }
+        }
+
+        $ver = function (string $id): float {
+            return preg_match('/(\d+\.\d+)/', $id, $m) ? (float) $m[1] : 0.0;
+        };
+        usort($chat, fn ($a, $b) => $ver($b['id']) <=> $ver($a['id']) ?: strcmp($b['id'], $a['id']));
+        usort($live, fn ($a, $b) => $ver($b) <=> $ver($a) ?: ((int) str_contains($a, 'preview') <=> (int) str_contains($b, 'preview')));
+        usort($tts, fn ($a, $b) => $ver($b) <=> $ver($a));
+
+        $out = ['chat' => $chat, 'live' => $live, 'tts' => $tts];
+        $this->cache->put($cacheKey, $out, 900);
+
+        return $out;
+    }
+
+    /** Anahtarın erişebildiği en güncel Gemini Live (canlı ses) modelini seçer */
+    public function pickLiveModel(string $key): ?string
+    {
+        $models = $this->listGeminiModels($key);
+
+        return $models['live'][0] ?? null;
+    }
+
+    /** Son completeWithTools hata mesajı (tanı için) */
+    public ?string $lastToolError = null;
+
+    /**
+     * Evrensel Multi-Provider Native Function Calling + Agent Loop.
+     * Gemini (dinamik model keşfi + 404/429 skip cache), Claude ve OpenAI-uyumlu tüm sağlayıcıları
+     * (OpenAI, Groq, OpenRouter, NVIDIA NIM, Grok) destekler.
+     * Salt-okunur sunucu araçlarını ($serverExecutor) kendi içinde zincirleme çalıştırır (en fazla 4 tur).
+     *
+     * @param array<int, array<string, mixed>> $declarations Gemini formatında functionDeclarations listesi
+     * @param array<int, array{role:string, content:string}> $messages Çok turlu geçmiş
+     * @param callable(string, array): ?array $serverExecutor Sunucu aracıysa sonuç dizisi, istemci aracıysa null döner
+     * @return array{type:'text'|'action', text:string, name?:string, args?:array, trace?:array, model?:string, provider?:string}|null
+     */
+    public function completeWithTools(
+        array $candidates,
+        string $prompt,
+        array $declarations,
+        ?string $system,
+        array $messages,
+        callable $serverExecutor,
+        float $timeout = 20
+    ): ?array {
+        $this->lastToolError = null;
+        if (!$candidates) return null;
+
+        $accurate = $this->accurate();
+        if ($this->pick) {
+            $candidates = $this->applyPick($candidates);
+            $accurate = true;
+        } elseif ($accurate) {
+            $candidates = $this->withDeep($candidates);
+        }
+
+        // Gemini adaylarını dinamik aktif model listesiyle genişlet (404/429'da kendi kendini onarır)
+        $expanded = [];
+        $seenKeyModel = [];
+        foreach ($candidates as $c) {
+            $k = ($c['provider'] ?? '') . '|' . ($c['key'] ?? '') . '|' . ($c['model'] ?? '');
+            if (!isset($seenKeyModel[$k])) {
+                $seenKeyModel[$k] = true;
+                $expanded[] = $c;
+            }
+            if (($c['provider'] ?? '') === 'gemini' && !empty($c['key'])) {
+                foreach (array_slice($this->listGeminiModels($c['key'])['chat'] ?? [], 0, 4) as $m) {
+                    $mid = (string) ($m['id'] ?? '');
+                    if ($mid === '') continue;
+                    $mk = 'gemini|' . $c['key'] . '|' . $mid;
+                    if (!isset($seenKeyModel[$mk])) {
+                        $seenKeyModel[$mk] = true;
+                        $expanded[] = ['model' => $mid, 'deep' => false] + $c;
+                    }
+                }
+            }
+        }
+
+        $turns = $this->normalizeTurns($messages, $prompt);
+        $client = new Client(['timeout' => 12, 'connect_timeout' => 4]);
+
+        foreach ($expanded as $c) {
+            $p = (string) ($c['provider'] ?? '');
+            $skipKey = 'framio_tool_skip_' . sha1($p . '|' . ($c['key'] ?? '') . '|' . ($c['model'] ?? ''));
+            if ($this->cache->get($skipKey)) continue;
+
+            $res = match ($p) {
+                'gemini' => $this->runGeminiToolLoop($client, $c, $turns, $declarations, $system, $serverExecutor, $skipKey),
+                'claude' => $this->runClaudeToolLoop($client, $c, $turns, $declarations, $system, $serverExecutor, $skipKey),
+                default => isset(self::CHAT_URLS[$p])
+                    ? $this->runOpenAiToolLoop($client, $c, $turns, $declarations, $system, $serverExecutor, $skipKey)
+                    : null,
+            };
+
+            if ($res !== null) return $res;
+        }
+
+        return null;
+    }
+
+    /** Gemini schema tiplerini (OBJECT/STRING/INTEGER/BOOLEAN) standart JSON Schema küçük harfe çevirir */
+    protected function toJsonSchema(?array $params): array
+    {
+        if (!$params || empty($params['properties'])) {
+            return ['type' => 'object', 'properties' => new \stdClass()];
+        }
+        $props = [];
+        foreach ($params['properties'] as $k => $v) {
+            $props[$k] = ['type' => strtolower((string) ($v['type'] ?? 'string'))];
+            if (!empty($v['description'])) $props[$k]['description'] = $v['description'];
+        }
+        $out = ['type' => 'object', 'properties' => $props];
+        if (!empty($params['required'])) $out['required'] = $params['required'];
+
+        return $out;
+    }
+
+    protected function maybeCacheSkip(string $skipKey, \Throwable $e): void
+    {
+        if ($e instanceof \GuzzleHttp\Exception\RequestException && $e->hasResponse()) {
+            $code = $e->getResponse()->getStatusCode();
+            if (in_array($code, [404, 429], true)) {
+                $this->cache->put($skipKey, 1, 600);
+            }
+        }
+    }
+
+    protected function runGeminiToolLoop(Client $client, array $c, array $turns, array $declarations, ?string $system, callable $serverExecutor, string $skipKey): ?array
+    {
+        $contents = array_map(fn ($t) => [
+            'role' => $t['role'] === 'assistant' ? 'model' : 'user',
+            'parts' => [['text' => $t['content']]],
+        ], $turns);
+        $url = 'https://generativelanguage.googleapis.com/v1beta/models/' . rawurlencode($c['model']) . ':generateContent';
+        $trace = [];
+
+        for ($step = 0; $step < 4; $step++) {
+            $body = [
+                'contents' => $contents,
+                'tools' => [['functionDeclarations' => $declarations]],
+                'generationConfig' => [
+                    'temperature' => 0.25,
+                    'maxOutputTokens' => 1600,
+                ],
+            ];
+            if ($system) $body['systemInstruction'] = ['parts' => [['text' => $system]]];
+
+            try {
+                $res = $client->post($url, [
+                    'headers' => ['x-goog-api-key' => $c['key'], 'Content-Type' => 'application/json'],
+                    'json' => $body,
+                ]);
+                $raw = json_decode((string) $res->getBody(), true) ?: [];
+            } catch (\Throwable $e) {
+                $this->maybeCacheSkip($skipKey, $e);
+                $this->lastToolError = $c['model'] . ': ' . $this->errorMessage($e);
+                return null;
+            }
+
+            $parts = $raw['candidates'][0]['content']['parts'] ?? [];
+            if (!is_array($parts) || !$parts) return null;
+
+            $textOut = '';
+            $calls = [];
+            foreach ($parts as $p) {
+                if (!is_array($p) || !empty($p['thought'])) continue;
+                if (isset($p['text'])) $textOut .= (string) $p['text'];
+                if (isset($p['functionCall']) && is_array($p['functionCall'])) $calls[] = $p['functionCall'];
+            }
+
+            if (!$calls) {
+                return ['type' => 'text', 'text' => trim($textOut), 'trace' => $trace, 'model' => $c['model'], 'provider' => 'gemini'];
+            }
+
+            $contents[] = ['role' => 'model', 'parts' => $parts];
+            $responseParts = [];
+            foreach ($calls as $fc) {
+                $name = (string) ($fc['name'] ?? '');
+                $args = is_array($fc['args'] ?? null) ? $fc['args'] : [];
+                $serverResult = $serverExecutor($name, $args);
+                if ($serverResult === null) {
+                    return ['type' => 'action', 'name' => $name, 'args' => $args, 'text' => trim($textOut), 'trace' => $trace, 'model' => $c['model'], 'provider' => 'gemini'];
+                }
+                $trace[] = ['tool' => $name, 'args' => $args];
+                $responseParts[] = ['functionResponse' => ['name' => $name, 'response' => ['result' => $serverResult]]];
+            }
+            $contents[] = ['role' => 'user', 'parts' => $responseParts];
+        }
+
+        return null;
+    }
+
+    protected function runOpenAiToolLoop(Client $client, array $c, array $turns, array $declarations, ?string $system, callable $serverExecutor, string $skipKey): ?array
+    {
+        $p = $c['provider'];
+        $chatMessages = $system ? array_merge([['role' => 'system', 'content' => $system]], $turns) : $turns;
+        $tools = array_map(fn ($d) => [
+            'type' => 'function',
+            'function' => [
+                'name' => $d['name'],
+                'description' => $d['description'] ?? '',
+                'parameters' => $this->toJsonSchema($d['parameters'] ?? null),
+            ],
+        ], $declarations);
+        $trace = [];
+
+        for ($step = 0; $step < 4; $step++) {
+            $body = [
+                'model' => $c['model'],
+                'messages' => $chatMessages,
+                'tools' => $tools,
+                'tool_choice' => 'auto',
+            ];
+            if ($p === 'openai') $body['max_completion_tokens'] = 1600;
+            else {
+                $body['max_tokens'] = 1600;
+                $body['temperature'] = 0.25;
+            }
+
+            try {
+                $res = $client->post(self::CHAT_URLS[$p], [
+                    'headers' => ['Authorization' => 'Bearer ' . $c['key'], 'Content-Type' => 'application/json'],
+                    'json' => $body,
+                ]);
+                $raw = json_decode((string) $res->getBody(), true) ?: [];
+            } catch (\Throwable $e) {
+                $this->maybeCacheSkip($skipKey, $e);
+                $this->lastToolError = $p . '/' . $c['model'] . ': ' . $this->errorMessage($e);
+                return null;
+            }
+
+            $msg = $raw['choices'][0]['message'] ?? null;
+            if (!is_array($msg)) return null;
+
+            $textOut = trim(preg_replace('#<think>.*?</think>#s', '', (string) ($msg['content'] ?? '')));
+            $calls = is_array($msg['tool_calls'] ?? null) ? $msg['tool_calls'] : [];
+
+            if (!$calls) {
+                return ['type' => 'text', 'text' => $textOut, 'trace' => $trace, 'model' => $c['model'], 'provider' => $p];
+            }
+
+            $chatMessages[] = $msg;
+            foreach ($calls as $tc) {
+                $name = (string) ($tc['function']['name'] ?? '');
+                $args = json_decode((string) ($tc['function']['arguments'] ?? '{}'), true);
+                if (!is_array($args)) $args = [];
+                $serverResult = $serverExecutor($name, $args);
+                if ($serverResult === null) {
+                    return ['type' => 'action', 'name' => $name, 'args' => $args, 'text' => $textOut, 'trace' => $trace, 'model' => $c['model'], 'provider' => $p];
+                }
+                $trace[] = ['tool' => $name, 'args' => $args];
+                $chatMessages[] = [
+                    'role' => 'tool',
+                    'tool_call_id' => (string) ($tc['id'] ?? 'call_' . $step),
+                    'content' => json_encode($serverResult, JSON_UNESCAPED_UNICODE),
+                ];
+            }
+        }
+
+        return null;
+    }
+
+    protected function runClaudeToolLoop(Client $client, array $c, array $turns, array $declarations, ?string $system, callable $serverExecutor, string $skipKey): ?array
+    {
+        $chatMessages = $turns;
+        $tools = array_map(fn ($d) => [
+            'name' => $d['name'],
+            'description' => $d['description'] ?? '',
+            'input_schema' => $this->toJsonSchema($d['parameters'] ?? null),
+        ], $declarations);
+        $trace = [];
+
+        for ($step = 0; $step < 4; $step++) {
+            $body = [
+                'model' => $c['model'],
+                'max_tokens' => 1600,
+                'tools' => $tools,
+                'messages' => $chatMessages,
+            ];
+            if ($system) $body['system'] = $system;
+
+            try {
+                $res = $client->post('https://api.anthropic.com/v1/messages', [
+                    'headers' => ['x-api-key' => $c['key'], 'anthropic-version' => '2023-06-01', 'Content-Type' => 'application/json'],
+                    'json' => $body,
+                ]);
+                $raw = json_decode((string) $res->getBody(), true) ?: [];
+            } catch (\Throwable $e) {
+                $this->maybeCacheSkip($skipKey, $e);
+                $this->lastToolError = 'claude/' . $c['model'] . ': ' . $this->errorMessage($e);
+                return null;
+            }
+
+            $content = $raw['content'] ?? [];
+            if (!is_array($content) || !$content) return null;
+
+            $textOut = '';
+            $calls = [];
+            foreach ($content as $b) {
+                if (($b['type'] ?? '') === 'text') $textOut .= (string) ($b['text'] ?? '');
+                if (($b['type'] ?? '') === 'tool_use') $calls[] = $b;
+            }
+
+            if (!$calls) {
+                return ['type' => 'text', 'text' => trim($textOut), 'trace' => $trace, 'model' => $c['model'], 'provider' => 'claude'];
+            }
+
+            $chatMessages[] = ['role' => 'assistant', 'content' => $content];
+            $results = [];
+            foreach ($calls as $tu) {
+                $name = (string) ($tu['name'] ?? '');
+                $args = is_array($tu['input'] ?? null) ? $tu['input'] : [];
+                $serverResult = $serverExecutor($name, $args);
+                if ($serverResult === null) {
+                    return ['type' => 'action', 'name' => $name, 'args' => $args, 'text' => trim($textOut), 'trace' => $trace, 'model' => $c['model'], 'provider' => 'claude'];
+                }
+                $trace[] = ['tool' => $name, 'args' => $args];
+                $results[] = [
+                    'type' => 'tool_result',
+                    'tool_use_id' => (string) ($tu['id'] ?? ''),
+                    'content' => json_encode($serverResult, JSON_UNESCAPED_UNICODE),
+                ];
+            }
+            $chatMessages[] = ['role' => 'user', 'content' => $results];
+        }
+
+        return null;
+    }
+
+    /** Ham 16-bit PCM verisini tarayıcıların doğrudan çalabileceği WAV formatına sarar */
+    protected function pcmToWav(string $pcm, int $sampleRate = 24000, int $channels = 1, int $bitsPerSample = 16): string
+    {
+        $byteRate = $sampleRate * $channels * ($bitsPerSample / 8);
+        $blockAlign = $channels * ($bitsPerSample / 8);
+        $dataSize = strlen($pcm);
+
+        return 'RIFF'
+            . pack('V', 36 + $dataSize)
+            . 'WAVEfmt '
+            . pack('V', 16)
+            . pack('v', 1)
+            . pack('v', $channels)
+            . pack('V', $sampleRate)
+            . pack('V', $byteRate)
+            . pack('v', $blockAlign)
+            . pack('v', $bitsPerSample)
+            . 'data'
+            . pack('V', $dataSize)
+            . $pcm;
     }
 
     /** Tek sağlayıcıya ayrı bir soru (ör. yalnızca konum); ayrıştırılmış JSON döner */
@@ -562,7 +1176,7 @@ class VisionAnalyzer
         $text = match ($provider) {
             // Claude yanıtında düşünme bloğu varsa metin bloğu sonradır
             'claude' => collect($res['content'] ?? [])->firstWhere('type', 'text')['text'] ?? '',
-            'gemini' => $res['candidates'][0]['content']['parts'][0]['text'] ?? '',
+            'gemini' => $this->extractGeminiText($res),
             default => $res['choices'][0]['message']['content'] ?? '',
         };
         // Düşünme bloğu döndüyse at

@@ -52,6 +52,7 @@ return [
     (new Extend\Routes('api'))
         // Medya Yükleme & Görüntüleme & İndirme
         ->post('/framio-media/upload', 'framio.media.upload', UploadImageController::class)
+        ->get('/framio-media/check-era', 'framio.media.check_era', \Framio\UploadExif\Api\Controller\CheckEraController::class)
         // Gönderi istatistikleri (toplama herkese açık, görüntüleme yalnızca yönetici)
         ->post('/framio-insights/track', 'framio.insights.track', \Framio\UploadExif\Insights\TrackInsightsController::class)
         ->get('/framio-insights', 'framio.insights.show', \Framio\UploadExif\Insights\ShowInsightsController::class)
@@ -98,6 +99,8 @@ return [
 
         // AI Analiz & Künye Otomatik Doldurma
         ->post('/framio-media/analyze-ai', 'framio.media.analyze_ai', AnalyzeMediaAiController::class)
+        // AI Görsel Düzenleme (Generative Fill / Kaldır / Topaz Enhance-Denoise-Sharpen)
+        ->post('/framio-media/ai-edit', 'framio.media.ai_edit', \Framio\UploadExif\Api\Controller\AiImageEditController::class)
         // Framio AI marka/model yazım eşlemesi: künye onayında düzeltme öğrenilir
         ->post('/framio-media/ai-alias', 'framio.media.ai_alias', \Framio\UploadExif\Api\Controller\AiAliasController::class)
         // Yazım standardını eski gönderilere uygulama (admin)
@@ -127,6 +130,11 @@ return [
         ->post('/framio-assistant/schedule/cancel', 'framio.assistant.schedule.cancel', \Framio\UploadExif\Assistant\AssistantController::class)
         ->post('/framio-assistant/seen', 'framio.assistant.seen', \Framio\UploadExif\Assistant\AssistantController::class)
         ->post('/framio-assistant/targets', 'framio.assistant.targets', \Framio\UploadExif\Assistant\AssistantController::class)
+        ->post('/framio-assistant/tts', 'framio.assistant.tts', \Framio\UploadExif\Assistant\AssistantController::class)
+        ->get('/framio-assistant/models', 'framio.assistant.models', \Framio\UploadExif\Assistant\AssistantController::class)
+        ->post('/framio-assistant/models', 'framio.assistant.models.check', \Framio\UploadExif\Assistant\AssistantController::class)
+        ->get('/framio-assistant/live-cfg', 'framio.assistant.live_cfg', \Framio\UploadExif\Assistant\AssistantController::class)
+        ->post('/framio-assistant/tool', 'framio.assistant.tool', \Framio\UploadExif\Assistant\AssistantController::class)
 
         // Canlı güncelleme (yeni sürüm ve yeni mesajlar)
         ->get('/framio/live', 'framio.live', \Framio\UploadExif\Api\Controller\LiveController::class),
@@ -176,7 +184,12 @@ return [
         // Google Drive (yalnızca okuma): OAuth istemci kimliği, API anahtarı ve proje numarası tarayıcıda kullanılan
         // herkese açık tanımlayıcılardır (gizli anahtar değildir); Google Cloud'da alan adıyla kısıtlanmalıdır
         ->serializeToForum('framioLiveEnabled', 'framio-upload-exif.live_enabled', fn ($v) => $v !== '0', true)
-        ->serializeToForum('framioLiveInterval', 'framio-upload-exif.live_interval', 'intval', 30),
+        ->serializeToForum('framioLiveInterval', 'framio-upload-exif.live_interval', 'intval', 30)
+        ->serializeToForum('framioEraGuardEnabled', 'framio-upload-exif.era_guard_enabled', fn ($v) => $v !== '0', true)
+        ->serializeToForum('framioPhotoEditor', 'framio-upload-exif.photo_editor', 'strval', 'photopea')
+        ->serializeToForum('framioAiEditEnabled', 'framio-upload-exif.ai_image_edit_enabled', fn ($v) => $v !== '0', true)
+        ->serializeToForum('framioAiEditProvider', 'framio-upload-exif.ai_image_provider', 'strval', 'gemini')
+        ->serializeToForum('framioTopazEnabled', 'framio-upload-exif.topaz_api_key', fn ($v) => trim((string) $v) !== '', false),
 
     (new Extend\User())
         ->registerPreference('framio_carousel_enabled', 'boolval', true)
@@ -190,7 +203,8 @@ return [
         ->registerPreference('framio_assistant_speak', 'boolval', true)
         ->registerPreference('framio_assistant_auto', 'boolval', true)
         ->registerPreference('framio_assistant_watermark', 'strval', 'none')
-        ->registerPreference('framio_assistant_depth', 'intval', 2)
+        ->registerPreference('framio_assistant_depth', 'intval', 99)
+        ->registerPreference('framio_drive_folders', 'strval', '[]')
         // Boş: sitenin varsayılanı geçerli
         ->registerPreference('framio_assistant_show_actions', fn ($v) => $v === null || $v === '' ? null : (bool) $v, null),
 

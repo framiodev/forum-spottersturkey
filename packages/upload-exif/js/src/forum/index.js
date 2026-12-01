@@ -6,12 +6,14 @@ import LinkButton from 'flarum/common/components/LinkButton';
 import PostControls from 'flarum/forum/utils/PostControls';
 import Button from 'flarum/common/components/Button';
 import UploadButton from './components/UploadButton';
+import ArchivePickerModal, { hasArchiveSources } from './components/ArchivePickerModal';
 import GalleryButton from './components/GalleryButton';
 import UserUploadsPage from './components/UserUploadsPage';
 import UserPhotoMapPage from './components/UserPhotoMapPage';
 import PhotoMapView from './components/PhotoMapView';
 import SpotterImageManager from './components/SpotterImageManager';
 import CustomizePostModal from './components/CustomizePostModal';
+import { getQuickShareComposerClass } from './components/QuickShareComposer';
 import Switch from 'flarum/common/components/Switch';
 import SettingsPage from 'flarum/forum/components/SettingsPage';
 
@@ -36,11 +38,63 @@ if (typeof document !== 'undefined') {
   document.addEventListener('load', markLoaded, true);
   document.addEventListener('error', markLoaded, true);
 
+  // Otomatik koleksiyon kaynak satırını Crosspost kartı tasarımına dönüştür
+  const upgradeAutoCollect = (root) => {
+    if (!root || !root.querySelectorAll) return;
+    const ems = root.matches && root.matches('.Post-body p > em') ? [root] : root.querySelectorAll('.Post-body p > em');
+    ems.forEach((em) => {
+      const p = em.parentElement;
+      if (!p || p.dataset.acUpgraded) return;
+      const text = (em.textContent || '').trim();
+      if (!text.startsWith('Otomatik koleksiyon')) return;
+      const link = em.querySelector('a[href]');
+      if (!link) return;
+      p.dataset.acUpgraded = '1';
+      const title = (link.textContent || '').trim() || 'Kaynak Konu';
+      const href = link.getAttribute('href') || '#';
+
+      const card = document.createElement('div');
+      card.className = 'AutoCollectAttributionBadge';
+
+      const main = document.createElement('div');
+      main.className = 'AutoCollectAttributionBadge-main';
+
+      const iconWrap = document.createElement('div');
+      iconWrap.className = 'AutoCollectAttributionBadge-icon';
+      iconWrap.innerHTML = '<i class="icon fas fa-object-group" aria-hidden="true"></i>';
+
+      const txt = document.createElement('div');
+      txt.className = 'AutoCollectAttributionBadge-text';
+      txt.append('Bu gönderi ');
+      const strong = document.createElement('strong');
+      strong.textContent = 'Otomatik Koleksiyon';
+      txt.append(strong, ' tarafından ');
+      const src = document.createElement('span');
+      src.className = 'AutoCollectAttributionBadge-source';
+      src.textContent = title;
+      txt.append(src, ' başlığından aktarıldı.');
+
+      main.append(iconWrap, txt);
+
+      const action = document.createElement('div');
+      action.className = 'AutoCollectAttributionBadge-action';
+      const btn = document.createElement('a');
+      btn.href = href;
+      btn.className = 'Button Button--primary';
+      btn.innerHTML = '<i class="icon fas fa-external-link-alt" aria-hidden="true"></i><span>Kaynağa Git</span>';
+      action.append(btn);
+
+      card.append(main, action);
+      p.replaceWith(card);
+    });
+  };
+
   // Önbellekten gelen (load olayı betikten önce biten) görseller görünmez kalmasın
   const markComplete = (root) => {
     if (!root || !root.querySelectorAll) return;
     const list = root.matches && root.matches('img.spotter-lazy') ? [root] : root.querySelectorAll('img.spotter-lazy:not(.is-loaded)');
     list.forEach((img) => { if (img.complete) img.classList.add('is-loaded'); });
+    upgradeAutoCollect(root);
   };
   const start = () => {
     markComplete(document);
@@ -115,8 +169,30 @@ app.initializers.add('framio/upload-exif', () => {
   window.FramioPhotoMapView = PhotoMapView;
 
   // 2. EDİTÖR BUTONLARI
+  setTimeout(() => { if (app.session && app.session.user) drive.folders(); }, 1500);
   extend(TextEditor.prototype, 'toolbarItems', function(items) {
     items.add('framio-media-upload', <UploadButton editor={this} />, 102);
+    if (app.session.user && hasArchiveSources()) {
+      items.add(
+        'framio-media-drive',
+        <Button
+          className="Button Button--icon Button--link"
+          icon="fab fa-google-drive"
+          title="Drive / Klasörümden Fotoğraf Seç"
+          aria-label="Drive / Klasörümden Fotoğraf Seç"
+          onclick={() =>
+            app.modal.show(ArchivePickerModal, {
+              onPick: (files) => {
+                if (this._framioUploadBtn) {
+                  this._framioUploadBtn.process({ target: { files, value: '' } });
+                }
+              },
+            })
+          }
+        />,
+        101.5
+      );
+    }
     items.add('framio-media-gallery', <GalleryButton editor={this} />, 101);
     // Framio Asistan: yükleme ve galeri düğmelerinden hemen sonra (admin "araç çubuğu" seçtiyse)
     if (app.session.user && app.forum.attribute('framioAssistantEnabled') !== false && launcher().includes('toolbar')) {
@@ -539,4 +615,37 @@ app.initializers.add('framio/upload-exif', () => {
 
   SpotterImageManager.init();
   window.FramioImageManager = SpotterImageManager;
+
+  window.framioOpenQuickShare = async () => {
+    if (!app.session.user) {
+      app.alerts.show({ type: 'error' }, 'İçerik paylaşmak için giriş yapmalısınız.');
+      return;
+    }
+    try {
+      const QuickShareComposer = await getQuickShareComposerClass();
+      await app.composer.load(QuickShareComposer, {
+        user: app.session.user,
+      });
+      app.composer.show();
+    } catch (e) {
+      app.alerts.show({ type: 'error' }, 'Hızlı paylaşım penceresi açılamadı.');
+    }
+  };
+
+  extend(HeaderSecondary.prototype, 'items', function (items) {
+    if (!app.session || !app.session.user) return;
+    items.add(
+      'framio-quick-share',
+      <Button
+        className="Button Button--flat Button--icon hasIcon QuickShare-headerBtn"
+        icon="fas fa-plus-circle"
+        title="İçerik Paylaş"
+        aria-label="İçerik Paylaş"
+        onclick={() => window.framioOpenQuickShare()}
+      >
+        İçerik Paylaş
+      </Button>,
+      25
+    );
+  });
 });

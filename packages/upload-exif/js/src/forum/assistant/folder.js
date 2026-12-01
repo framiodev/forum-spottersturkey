@@ -61,11 +61,12 @@ const folder = {
   async load() {
     if (this.list) return this.list;
     this.list = (await idbGet('folders')) || [];
-    // Eski tek klasörlü sürümden taşı
+    // Eski tek klasörlü sürümden taşı ve eski anahtarı temizle (silinince geri gelmesin)
     const old = await idbGet('photos');
     if (old && !this.list.length) {
       this.list = [{ id: 'f' + Date.now(), label: old.name, handle: old, enabled: true }];
       await this.save();
+      await idbSet('photos', null);
     }
     return this.list;
   },
@@ -99,6 +100,7 @@ const folder = {
     await this.load();
     this.list = this.list.filter((f) => f.id !== id);
     await this.save();
+    await idbSet('photos', null);
   },
 
   async toggle(id, enabled) {
@@ -260,8 +262,8 @@ const folder = {
       // 1) Yalnızca adlara bakılarak eşleşen dosyalar toplanır (dosya açılmaz: hızlı)
       // Bulut sürücülerinde (ExpanDrive, Google Drive masaüstü vb.) bazı öğeler okuma hatası verebilir:
       // hata veren alt klasör / dosya atlanır, taramanın geri kalanı sürer
-      // Adla (plaka, dosya adı) aramada yalnızca adlara bakılır: derinlik sınırı yok (hızlı)
-      const maxDepth = needle ? Infinity : depth;
+      // Adla (plaka, dosya adı) aramada ya da sınırsız (99+) seçiliyse derinlik sınırı yok
+      const maxDepth = needle || depth >= 99 ? Infinity : depth;
       const entries = [];
       const errors = [];
       const walk = async (dir, level, path) => {

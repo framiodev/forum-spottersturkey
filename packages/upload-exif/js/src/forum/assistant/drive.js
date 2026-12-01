@@ -44,17 +44,40 @@ const drive = {
   },
 
   folders() {
+    let local = [];
     try {
-      return JSON.parse(localStorage.getItem(storeKey()) || '[]');
-    } catch (e) {
-      return [];
+      local = JSON.parse(localStorage.getItem(storeKey()) || '[]');
+    } catch (e) {}
+    const u = app.session && app.session.user;
+    let remote = [];
+    try {
+      const raw = u && u.preferences && u.preferences() ? u.preferences().framio_drive_folders : '';
+      if (raw) remote = JSON.parse(raw);
+    } catch (e) {}
+
+    // Masaüstünde yerel liste var ama sunucu tercihi boşsa bir kez senkronize et
+    if (local.length && !remote.length && u && !this._syncedUp) {
+      this._syncedUp = true;
+      u.savePreferences({ framio_drive_folders: JSON.stringify(local) }).catch(() => {});
     }
+    if (!local.length && remote.length) {
+      try {
+        localStorage.setItem(storeKey(), JSON.stringify(remote));
+      } catch (e) {}
+      return remote;
+    }
+    return local;
   },
 
   saveFolders(list) {
+    const json = JSON.stringify(list || []);
     try {
-      localStorage.setItem(storeKey(), JSON.stringify(list));
+      localStorage.setItem(storeKey(), json);
     } catch (e) {}
+    const u = app.session && app.session.user;
+    if (u) {
+      u.savePreferences({ framio_drive_folders: json }).catch(() => {});
+    }
   },
 
   connected() {
@@ -91,16 +114,24 @@ const drive = {
   /** Klasörün Drive'daki tam yolu ("Medya/Karayolu/Otobüs/2026/Şehirler/Antalya/…"); üst klasörler önbelleklenir */
   async pathOf(id) {
     this.meta = this.meta || this.cacheGet('meta') || {};
+    this._inflightMeta = this._inflightMeta || {};
     const parts = [];
     let cur = id;
     for (let i = 0; cur && i < 30; i++) {
       if (!this.meta[cur]) {
-        try {
-          const j = await (await this.request(`https://www.googleapis.com/drive/v3/files/${cur}?fields=name,parents`)).json();
-          this.meta[cur] = { name: j.name, parent: (j.parents || [])[0] || null };
-        } catch (e) {
-          break;
+        if (!this._inflightMeta[cur]) {
+          const targetId = cur;
+          this._inflightMeta[targetId] = this.request(`https://www.googleapis.com/drive/v3/files/${targetId}?fields=name,parents`)
+            .then((r) => r.json())
+            .then((j) => {
+              this.meta[targetId] = { name: j.name, parent: (j.parents || [])[0] || null };
+              return this.meta[targetId];
+            })
+            .catch(() => null)
+            .finally(() => delete this._inflightMeta[targetId]);
         }
+        const loaded = await this._inflightMeta[cur];
+        if (!loaded) break;
       }
       parts.unshift(this.meta[cur].name);
       cur = this.meta[cur].parent;

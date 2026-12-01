@@ -64,36 +64,170 @@ export function pronounce(text) {
 // Konuşmalar sıraya girer: asistan bir cümleyi bitirmeden ne yeni cümleye ne de işe geçer
 let queue = Promise.resolve();
 let speaking = 0;
+let activeAudio = null;
+let activeResolve = null;
+let activeAbort = null;
+const audioCache = new Map();
 
-/** Türkçe sesli yanıt; konuşma bitince çözülen bir söz (promise) döner */
-export function speak(text) {
-  if (!window.speechSynthesis || !text) return queue;
+/** Tarayıcı sesleri asenkron yüklenir; en doğal Türkçe sesi seçer */
+function bestTurkishVoice() {
+  if (!window.speechSynthesis) return Promise.resolve(null);
+  const pick = (voices) => {
+    const tr = voices.filter((v) => v.lang && v.lang.toLowerCase().startsWith('tr'));
+    if (!tr.length) return null;
+    const score = (v) => {
+      const n = (v.name || '').toLowerCase();
+      let s = 0;
+      if (n.includes('natural') || n.includes('neural')) s += 50;
+      if (n.includes('online')) s += 40;
+      if (n.includes('emel') || n.includes('ahmet')) s += 35;
+      if (n.includes('google')) s += 30;
+      if (n.includes('yelda')) s += 15;
+      if (!v.localService) s += 10;
+      return s;
+    };
+    return tr.sort((a, b) => score(b) - score(a))[0];
+  };
+  const now = window.speechSynthesis.getVoices();
+  if (now && now.length) return Promise.resolve(pick(now));
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => resolve(pick(window.speechSynthesis.getVoices() || [])), 350);
+    window.speechSynthesis.onvoiceschanged = () => {
+      clearTimeout(timer);
+      resolve(pick(window.speechSynthesis.getVoices() || []));
+    };
+  });
+}
+
+/** Sunucu taraflı doğal yapay zeka sesi (Gemini TTS / OpenAI TTS) */
+async function fetchAiAudio(spokenText, signal) {
+  let voice = 'Kore';
+  try {
+    voice = localStorage.getItem('framio-ai-voice') || 'Kore';
+  } catch (e) {}
+  const cacheKey = voice + '|' + spokenText;
+  if (audioCache.has(cacheKey)) return audioCache.get(cacheKey);
+  const apiUrl = app.forum && app.forum.attribute('apiUrl');
+  if (!apiUrl) return null;
+  try {
+    const res = await fetch(apiUrl + '/framio-assistant/tts', {
+      method: 'POST',
+      signal,
+      headers: {
+        'Content-Type': 'application/json',
+        'X-CSRF-Token': (app.session && app.session.csrfToken) || '',
+      },
+      body: JSON.stringify({ text: spokenText, voice }),
+    });
+    if (!res.ok || res.status === 204) return null;
+    const ct = (res.headers.get('content-type') || '').toLowerCase();
+    if (!ct.startsWith('audio/')) return null;
+    const blob = await res.blob();
+    if (!blob || blob.size < 256) return null;
+    const url = URL.createObjectURL(blob);
+    if (audioCache.size >= 25) {
+      const firstKey = audioCache.keys().next().value;
+      URL.revokeObjectURL(audioCache.get(firstKey));
+      audioCache.delete(firstKey);
+    }
+    audioCache.set(cacheKey, url);
+    return url;
+  } catch (e) {
+    return null;
+  }
+}
+
+function playAudioUrl(url) {
+  return new Promise((resolve) => {
+    const audio = new Audio(url);
+    activeAudio = audio;
+    let settled = false;
+    const finish = (ok) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(guard);
+      if (activeAudio === audio) activeAudio = null;
+      if (activeResolve === finish) activeResolve = null;
+      resolve(ok);
+    };
+    activeResolve = finish;
+    const guard = setTimeout(() => finish(false), 25000);
+    audio.onended = () => finish(true);
+    audio.onerror = () => finish(false);
+    audio.play().catch(() => finish(false));
+  });
+}
+
+function speakBrowser(spokenText) {
+  return new Promise(async (resolve) => {
+    if (!window.speechSynthesis) return resolve();
+    try {
+      const u = new SpeechSynthesisUtterance(spokenText);
+      u.lang = 'tr-TR';
+      const voice = await bestTurkishVoice();
+      if (voice) u.voice = voice;
+      u.rate = 1.0;
+      u.pitch = 1.0;
+      // Bazı tarayıcılar "end" olayını kaçırabilir: metin uzunluğuna göre üst sınır
+      const guard = setTimeout(resolve, 2000 + String(spokenText).length * 95);
+      const done = () => {
+        clearTimeout(guard);
+        resolve();
+      };
+      u.onend = done;
+      u.onerror = done;
+      window.speechSynthesis.speak(u);
+    } catch (e) {
+      resolve();
+    }
+  });
+}
+
+/** Sesi önceden indirir (metinle aynı anda çalmak için; en fazla timeoutMs bekler) */
+export async function prefetchSpeech(text, timeoutMs = 4000) {
+  if (!text) return null;
+  const spokenText = pronounce(text).trim();
+  if (!spokenText) return null;
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+  try {
+    const url = await fetchAiAudio(spokenText, ctrl.signal);
+    clearTimeout(timer);
+    return url;
+  } catch (e) {
+    clearTimeout(timer);
+    return null;
+  }
+}
+
+/** Türkçe sesli yanıt; önce doğal AI TTS dener (varsa önceden indirilmiş URL'yi anında çalar), olmazsa tarayıcı sesine düşer */
+export function speak(text, preloadedUrl = null) {
+  if (!text) return queue;
+  const spokenText = pronounce(text).trim();
+  if (!spokenText) return queue;
   speaking++;
-  queue = queue.then(
-    () =>
-      new Promise((resolve) => {
-        try {
-          const u = new SpeechSynthesisUtterance(pronounce(text));
-          u.lang = 'tr-TR';
-          const voice = window.speechSynthesis.getVoices().find((v) => v.lang && v.lang.toLowerCase().startsWith('tr'));
-          if (voice) u.voice = voice;
-          u.rate = 1.05;
-          // Bazı tarayıcılar "end" olayını kaçırabilir: metin uzunluğuna göre üst sınır
-          const guard = setTimeout(resolve, 2000 + String(text).length * 90);
-          const done = () => {
-            clearTimeout(guard);
-            resolve();
-          };
-          u.onend = done;
-          u.onerror = done;
-          window.speechSynthesis.speak(u);
-        } catch (e) {
-          resolve();
-        }
-      })
-  );
+  queue = queue.then(async () => {
+    if (preloadedUrl) {
+      const played = await playAudioUrl(preloadedUrl);
+      if (played) return;
+    }
+    const ctrl = new AbortController();
+    activeAbort = ctrl;
+    const url = await fetchAiAudio(spokenText, ctrl.signal);
+    if (activeAbort === ctrl) activeAbort = null;
+    if (ctrl.signal.aborted) return;
+    if (url) {
+      const played = await playAudioUrl(url);
+      if (played) return;
+    }
+    if (!ctrl.signal.aborted) {
+      await speakBrowser(spokenText);
+    }
+  });
   const mine = queue;
-  mine.then(() => speaking--);
+  mine.then(() => {
+    speaking = Math.max(0, speaking - 1);
+  });
   return mine;
 }
 
@@ -108,7 +242,21 @@ export function whenQuiet() {
 /** Konuşmayı hemen kes (kullanıcı araya girdiğinde) */
 export function hush() {
   try {
-    window.speechSynthesis.cancel();
+    if (activeAbort) {
+      activeAbort.abort();
+      activeAbort = null;
+    }
+    if (activeAudio) {
+      activeAudio.pause();
+      activeAudio.currentTime = 0;
+      activeAudio = null;
+    }
+    if (activeResolve) {
+      const fn = activeResolve;
+      activeResolve = null;
+      fn(false);
+    }
+    if (window.speechSynthesis) window.speechSynthesis.cancel();
   } catch (e) {}
 }
 

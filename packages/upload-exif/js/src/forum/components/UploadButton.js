@@ -5,6 +5,9 @@ import Tooltip from 'flarum/common/components/Tooltip';
 import WatermarkModal from './WatermarkModal';
 import AttributeModal, { prefetchAi } from './AttributeModal';
 import InfoModal from './InfoModal';
+import EraRedirectModal from './EraRedirectModal';
+import ArchivePickerModal, { hasArchiveSources } from './ArchivePickerModal';
+import { findArchiveExifInfo } from '../utils/exifYear';
 
 export default class UploadButton extends Component {
   oninit(vnode) {
@@ -14,6 +17,29 @@ export default class UploadButton extends Component {
     this.fileProgresses = [];
     this.isHoveringCancel = false;
     this.session = null;
+    if (this.attrs.editor) this.attrs.editor._framioUploadBtn = this;
+  }
+
+  oncreate(vnode) {
+    super.oncreate(vnode);
+    this.consumePendingArchiveUpload();
+  }
+
+  onupdate(vnode) {
+    super.onupdate(vnode);
+    this.consumePendingArchiveUpload();
+  }
+
+  consumePendingArchiveUpload() {
+    const pending = window.__framioPendingUpload;
+    if (!pending || !Array.isArray(pending.fileList) || !pending.fileList.length) return;
+    const activeId = this.getActiveReplyDiscussionId();
+    if (pending.discussionId && activeId && String(activeId) !== String(pending.discussionId)) return;
+
+    window.__framioPendingUpload = null;
+    setTimeout(() => {
+      this.continueClassicUpload(pending.fileList, pending.discussionId || activeId);
+    }, 80);
   }
 
   view() {
@@ -29,7 +55,11 @@ export default class UploadButton extends Component {
             color: this.isHoveringCancel ? '#721c24' : '#555', 
             border: '1px solid #ddd', 
             transition: 'none',
-            minWidth: '130px'
+            width: '155px',
+            flexShrink: 0,
+            justifyContent: 'center',
+            whiteSpace: 'nowrap',
+            fontVariantNumeric: 'tabular-nums'
           }}
           onmouseenter={() => this.isHoveringCancel = true}
           onmouseleave={() => this.isHoveringCancel = false}
@@ -50,7 +80,12 @@ export default class UploadButton extends Component {
     const buttonClasses = ['Button', 'spotter-upload-button', 'hasIcon', 'Button--link', 'Button--icon'].join(' ');
     return (
       <Tooltip text="Fotoğraf Yükle"> 
-        <button className={buttonClasses} type="button" onclick={() => !this.loading && this.element.querySelector('input').click()}>
+        <button className={buttonClasses} type="button" onclick={() => {
+            if (this.loading) return;
+            const input = this.element.querySelector('input');
+            this.armPickerWait(input);
+            input.click();
+        }}>
             <Icon name="fas fa-camera" />
             <span className="Button-label">Fotoğraf Yükle</span>
             <input type="file" multiple accept="image/*" style="display:none" onchange={this.process.bind(this)} />
@@ -59,9 +94,12 @@ export default class UploadButton extends Component {
     );
   }
 
-  prefetchTaxonomy() {
-    let discussionId = null;
-    if (app.current && typeof app.current.get === 'function') {
+  prefetchTaxonomy(overrideDiscussionId = null) {
+    let discussionId = overrideDiscussionId || null;
+    if (!discussionId && app.composer && app.composer.body && app.composer.body.attrs && app.composer.body.attrs.discussion) {
+        discussionId = app.composer.body.attrs.discussion.id();
+    }
+    if (!discussionId && app.current && typeof app.current.get === 'function') {
         const discussion = app.current.get('discussion');
         if (discussion) discussionId = discussion.id();
     }
@@ -85,20 +123,229 @@ export default class UploadButton extends Component {
     }
   }
 
-  process(e) {
+  getActiveReplyDiscussionId() {
+    const bodyAttrs = app.composer && app.composer.body && app.composer.body.attrs;
+    // Mevcut bir gönderiyi düzenlerken (EditPostComposer) başlık yönlendirmesi yapılmaz
+    if (bodyAttrs && bodyAttrs.post) return null;
+    if (bodyAttrs && bodyAttrs.discussion && typeof bodyAttrs.discussion.id === 'function') {
+        return String(bodyAttrs.discussion.id());
+    }
+    return null;
+  }
+
+  async process(e) {
     const fileList = Array.from(e.target.files);
     if (fileList.length === 0) return;
     fileList.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' }));
-    
-    this.prefetchTaxonomy();
+    e.target.value = '';
+
+    this._redirectedToArchive = false;
+
+    const discussionId = this.getActiveReplyDiscussionId();
+    const eraGuardEnabled = app.forum && app.forum.attribute('framioEraGuardEnabled') !== false;
+
+    if (eraGuardEnabled && discussionId) {
+        try {
+            const archiveInfo = await findArchiveExifInfo(fileList);
+            if (archiveInfo && archiveInfo.oldestYear) {
+                let apiUrl = app.forum.attribute('apiUrl');
+                if (window.location.protocol === 'https:' && apiUrl.startsWith('http:')) {
+                    apiUrl = apiUrl.replace(/^http:/, 'https:');
+                }
+                const check = await app.request({
+                    method: 'GET',
+                    url: apiUrl + '/framio-media/check-era',
+                    params: {
+                        discussion_id: discussionId,
+                        year: archiveInfo.oldestYear,
+                    },
+                }).catch(() => null);
+
+                if (check && check.mismatch) {
+                    if (this._hideOverlay) this._hideOverlay();
+                    app.modal.show(EraRedirectModal, {
+                        data: check,
+                        archiveInfo,
+                        onSelectArchive: (target) => this.switchDiscussionAndContinue(target, fileList),
+                        onContinueCurrent: () => this.continueClassicUpload(fileList, discussionId),
+                    });
+                    return;
+                }
+            }
+        } catch (err) {
+            // Hata durumunda kullanıcıyı engellemeden klasik akıştan devam et
+        }
+    }
+
+    this.continueClassicUpload(fileList, discussionId);
+  }
+
+  async switchDiscussionAndContinue(target, fileList) {
+    try {
+        const draftText = (app.composer && app.composer.fields && typeof app.composer.fields.content === 'function')
+            ? app.composer.fields.content()
+            : '';
+        // Flarum 2'de ReplyComposer lazy-load olduğu için mevcut açık composer'ın sınıfını doğrudan al
+        const ReplyComposerClass =
+            (app.composer && app.composer.body && app.composer.body.componentClass) ||
+            (window.flarum && window.flarum.reg && window.flarum.reg.get('core', 'forum/components/ReplyComposer'));
+
+        const targetDiscussion = await app.store.find('discussions', target.id);
+
+        // Yüklemeyi yeni açılacak ReplyComposer içindeki aktif UploadButton devralsın
+        window.__framioPendingUpload = {
+            discussionId: String(targetDiscussion.id()),
+            fileList,
+        };
+
+        // Yeni Arşiv başlığına geç, rota geçişinden sonra yanıt penceresini o başlık için aç
+        m.route.set(app.route.discussion(targetDiscussion));
+        await new Promise((resolve) => setTimeout(resolve, 80));
+
+        app.composer.clear();
+        await app.composer.load(ReplyComposerClass, {
+            user: app.session.user,
+            discussion: targetDiscussion,
+        });
+        app.composer.show();
+
+        if (draftText && app.composer.fields && typeof app.composer.fields.content === 'function') {
+            app.composer.fields.content(draftText);
+        }
+        m.redraw();
+
+        app.alerts.show({ type: 'success' }, 'Arşiv başlığına geçildi: ' + targetDiscussion.title());
+    } catch (err) {
+        window.__framioPendingUpload = null;
+        app.alerts.show({ type: 'error' }, 'Seçilen arşiv başlığı açılamadı, mevcut başlıkta devam ediliyor.');
+        this.continueClassicUpload(fileList, this.getActiveReplyDiscussionId());
+    }
+  }
+
+  continueClassicUpload(fileList, discussionId = null) {
+    this.prefetchTaxonomy(discussionId);
     // Framio AI künyeyi kullanıcı imza seçerken okumaya başlar (ilk fotoğraf)
-    prefetchAi(fileList[0]);
+    // Fotoğraf seçildiği an başlar; küçültme artık hafif (768 px'te çözülür), böylece künye ekranına gelmeden sonuç hazır olur
+    const aiPromise = prefetchAi(fileList[0]);
+    if (window.__framioActiveQuickShare && typeof window.__framioActiveQuickShare.onPhotoSelected === 'function') {
+        window.__framioActiveQuickShare.onPhotoSelected(fileList[0], aiPromise);
+    } else if (aiPromise && app.composer && app.composer.body && !this.getActiveReplyDiscussionId()) {
+        // "Yeni paylaşım" ekranında da mevcut uygun tartışma varsa kullanıcıya tek tıkla geçiş öner
+        aiPromise.then(async (ai) => {
+            const d = (ai && ai.data) || {};
+            if (!d.brand && !d.model && !d.plate) return;
+            try {
+                const r = await app.request({
+                    method: 'POST',
+                    url: app.forum.attribute('apiUrl') + '/framio-assistant/route',
+                    body: { plate: d.plate || '', brand: d.brand || '', model: d.model || '', company: d.company || '', year: d.year ? Number(d.year) : null },
+                    errorHandler: () => {},
+                });
+                const top = r && r.suggestions && r.suggestions[0];
+                if (top && top.discussion_id) {
+                    const old = document.getElementById('framio-topic-hint-banner');
+                    if (old) old.remove();
+                    const bar = document.createElement('div');
+                    bar.id = 'framio-topic-hint-banner';
+                    bar.style.cssText = 'position:fixed;bottom:64px;left:12px;right:12px;z-index:99999;background:#8b0c1a;color:#fff;padding:10px 14px;border-radius:12px;box-shadow:0 8px 24px rgba(0,0,0,.35);display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:13px;font-weight:600;';
+                    bar.innerHTML = `<span>Uygun tartışma: <u>${String(top.title).replace(/</g, '&lt;')}</u></span><div style="display:flex;gap:6px;flex-shrink:0;"><button type="button" data-go="1" style="background:#fff;border:0;color:#8b0c1a;border-radius:8px;padding:5px 10px;cursor:pointer;font-weight:700;">O tartışmaya geç</button><button type="button" data-close="1" style="background:rgba(255,255,255,.2);border:0;color:#fff;border-radius:8px;padding:5px 8px;cursor:pointer;">×</button></div>`;
+                    bar.querySelector('[data-close]').onclick = () => bar.remove();
+                    bar.querySelector('[data-go]').onclick = async () => {
+                        const saved = app.composer && app.composer.fields && app.composer.fields.content ? app.composer.fields.content() : '';
+                        bar.remove();
+                        try {
+                            const disc = await app.store.find('discussions', String(top.discussion_id));
+                            await app.composer.load(() => import('flarum/forum/components/ReplyComposer'), { user: app.session.user, discussion: disc });
+                            app.composer.show();
+                            if (saved && app.composer.fields && app.composer.fields.content) {
+                                app.composer.fields.content(saved);
+                            }
+                            m.redraw();
+                        } catch (e) {}
+                    };
+                    document.body.appendChild(bar);
+                    setTimeout(() => bar.remove(), 30000);
+                }
+            } catch (e) {}
+        }).catch(() => {});
+    }
+
+    // Fotoğraflar çözülüp imza penceresi açılana kadar kullanıcıya geri bildirim ver
+    this.showPrepareOverlay(fileList.length);
 
     app.modal.show(WatermarkModal, {
         files: fileList,
         onconfirm: (result) => this.startUpload(result.files || fileList, result)
     });
-    e.target.value = '';
+  }
+
+  /** Seçimden imza penceresi görünene kadar dönen bir "hazırlanıyor" katmanı (en çok 20 sn). */
+  showPrepareOverlay(count, text, maxMs) {
+    const existing = document.querySelector('.UA-PrepareOverlay');
+    if (existing) {
+        // Dosya geldi: "alınıyor" yazısı "hazırlanıyor" olsun
+        const s = existing.querySelector('span:last-child');
+        if (s && !text) s.textContent = count > 1 ? count + ' fotoğraf hazırlanıyor…' : 'Fotoğraf hazırlanıyor…';
+        return;
+    }
+    const el = document.createElement('div');
+    el.className = 'UA-PrepareOverlay';
+    el.setAttribute('role', 'status');
+    const label = text || (count > 1 ? count + ' fotoğraf hazırlanıyor…' : 'Fotoğraf hazırlanıyor…');
+    el.innerHTML = '<div class="UA-PrepareOverlay-box"><span class="UA-PrepareOverlay-spin"></span><span></span></div>';
+    el.querySelector('span:last-child').textContent = label;
+    document.body.appendChild(el);
+
+    let done = false;
+    const remove = () => {
+        if (done) return;
+        done = true;
+        clearInterval(poll);
+        clearTimeout(limit);
+        el.remove();
+        if (this._hideOverlay === remove) this._hideOverlay = null;
+    };
+    this._hideOverlay = remove;
+    // Takılırsa dokununca kapanır
+    el.addEventListener('click', remove);
+    const poll = setInterval(() => {
+        if (document.querySelector('.WatermarkModal')) remove();
+    }, 150);
+    const limit = setTimeout(remove, maxMs || 20000);
+  }
+
+  /**
+   * Telefonda galeriden fotoğraf seçilince tarayıcı dosyayı (özellikle bulut/büyük fotoğrafı) alırken
+   * sayfaya hiçbir şey bildirmez; "change" olayı saniyelerce geç gelir. Seçici kapanıp sayfaya dönülünce
+   * (odak geri gelince) "alınıyor" katmanını hemen göster; iptal edilirse / dosya gelirse kaldır.
+   */
+  armPickerWait(input) {
+    if (this._pickerArmed) return;
+    this._pickerArmed = true;
+    let picked = false;
+    let timer = null;
+    const cleanup = () => {
+        this._pickerArmed = false;
+        clearTimeout(timer);
+        window.removeEventListener('focus', onReturn);
+        document.removeEventListener('visibilitychange', onReturn);
+        input.removeEventListener('change', onChange);
+        input.removeEventListener('cancel', onCancel);
+    };
+    const onChange = () => { picked = true; cleanup(); };
+    const onCancel = () => { cleanup(); if (this._hideOverlay) this._hideOverlay(); };
+    const onReturn = () => {
+        if (document.visibilityState === 'hidden') return;
+        clearTimeout(timer);
+        // İptal olayı geliyorsa önce o işlensin; gelmezse katman gösterilir (en çok 12 sn, dokununca kapanır)
+        timer = setTimeout(() => {
+            if (!picked) this.showPrepareOverlay(1, 'Fotoğraf alınıyor…', 12000);
+        }, 350);
+    };
+    input.addEventListener('change', onChange);
+    input.addEventListener('cancel', onCancel);
+    window.addEventListener('focus', onReturn);
+    document.addEventListener('visibilitychange', onReturn);
   }
 
   startUpload(fileList, result) {
@@ -289,8 +536,10 @@ export default class UploadButton extends Component {
                   textToInsert += '\n';
               }
 
-              // Editöre yapıştır
-              if (this.attrs.editor && typeof this.attrs.editor.insertAtCursor === 'function') {
+              // Editöre yapıştır (arşiv başlığına geçildiyse yeni açılan ReplyComposer editörünü kullan)
+              if (this._redirectedToArchive && app.composer && app.composer.editor && typeof app.composer.editor.insertAtCursor === 'function') {
+                  app.composer.editor.insertAtCursor(textToInsert);
+              } else if (this.attrs.editor && typeof this.attrs.editor.insertAtCursor === 'function') {
                   this.attrs.editor.insertAtCursor(textToInsert);
               } else if (app.composer && app.composer.editor) {
                   app.composer.editor.insertAtCursor(textToInsert);

@@ -18,17 +18,54 @@ export function fileUrl(file) {
     return u;
 }
 
-/** Özgün piksel boyutu; görsel arka planda çözülür, ana iş parçacığı beklemez */
+/** JPEG (SOF0/SOF2) veya PNG (IHDR) başlığından gerçek piksel boyutunu 0 ms'de okur (mobil tarayıcı alt-örneklemesinden etkilenmez) */
+async function readHeaderDims(file) {
+    try {
+        const buf = await file.slice(0, 128 * 1024).arrayBuffer();
+        const v = new DataView(buf);
+        const len = v.byteLength;
+        // PNG: 89 50 4E 47 ... IHDR width (16..19), height (20..23)
+        if (len >= 24 && v.getUint32(0) === 0x89504e47) {
+            return { width: v.getUint32(16), height: v.getUint32(20) };
+        }
+        // JPEG: FF D8 ... SOF0..SOF3 / SOF5..SOF7 / SOF9..SOF11 / SOF13..SOF15
+        if (len >= 4 && v.getUint16(0) === 0xffd8) {
+            let offset = 2;
+            while (offset + 9 < len) {
+                if (v.getUint8(offset) !== 0xff) break;
+                const marker = v.getUint8(offset + 1);
+                if (marker === 0xd9 || marker === 0xda) break;
+                const segLen = v.getUint16(offset + 2);
+                if (
+                    (marker >= 0xc0 && marker <= 0xc3) ||
+                    (marker >= 0xc5 && marker <= 0xc7) ||
+                    (marker >= 0xc9 && marker <= 0xcb) ||
+                    (marker >= 0xcd && marker <= 0xcf)
+                ) {
+                    return { width: v.getUint16(offset + 7), height: v.getUint16(offset + 5) };
+                }
+                if (segLen < 2) break;
+                offset += 2 + segLen;
+            }
+        }
+    } catch (e) {}
+    return null;
+}
+
+/** Özgün piksel boyutu; önce dosya başlığından gerçek boyutu okur, yoksa görseli çözer */
 export function fileDims(file) {
     if (!file) return Promise.resolve({ width: 0, height: 0 });
     let p = dims.get(file);
     if (!p) {
-        p = new Promise((resolve) => {
-            const img = new Image();
-            img.decoding = 'async';
-            img.onload = () => resolve({ width: img.naturalWidth, height: img.naturalHeight });
-            img.onerror = () => resolve({ width: 0, height: 0 });
-            img.src = fileUrl(file);
+        p = readHeaderDims(file).then((hdr) => {
+            if (hdr && hdr.width > 0 && hdr.height > 0) return hdr;
+            return new Promise((resolve) => {
+                const img = new Image();
+                img.decoding = 'async';
+                img.onload = () => resolve({ width: img.naturalWidth, height: img.naturalHeight });
+                img.onerror = () => resolve({ width: 0, height: 0 });
+                img.src = fileUrl(file);
+            });
         });
         dims.set(file, p);
     }

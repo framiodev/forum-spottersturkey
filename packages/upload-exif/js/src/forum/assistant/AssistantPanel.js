@@ -11,11 +11,14 @@ const fold = (s) =>
     .replace(/[^a-z0-9\s]/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();
-import { canListen, listenOnce, speak, whenQuiet, hush } from './speech';
+import { canListen, listenOnce, speak, prefetchSpeech, whenQuiet, hush } from './speech';
+import { LiveVoiceSession } from './liveVoice';
 import ghost from './ghost';
 import drive from './drive';
-import { shotYear, plateKey, slots, localStamp, humanDate, isAny, isYes } from './planner';
+import { shotYear, plateKey, slots, localStamp, humanDate, isAny, isYes, parseArchivePath } from './planner';
 import { getMeta, putMeta } from './catalog';
+import { indexFiles } from './findex';
+import ArchiveBrowser from './ArchiveBrowser';
 import AttributeModal from '../components/AttributeModal';
 
 /** Asistanda seçilen yapay zeka modeli ("" = otomatik) */
@@ -83,7 +86,8 @@ function kunyeText(f) {
   return `[framio-kunye theme="${theme}"]\n${lines.join('\n')}\n[/framio-kunye]`;
 }
 
-function upload(file, watermark) {
+/** Dayanıklı yükleme: ağ kopması veya 429/502/503/504 hatalarında üstel bekleme (1.5s, 3s, 6s) ile yeniden dener */
+function uploadOnce(file, watermark) {
   return new Promise((resolve, reject) => {
     const data = new FormData();
     data.append('spotter_image', file);
@@ -94,14 +98,54 @@ function upload(file, watermark) {
     xhr.onload = () => {
       try {
         const res = JSON.parse(xhr.responseText);
-        res.bbcode ? resolve(res.bbcode) : reject(new Error('Yükleme yanıtı boş.'));
+        if (res.bbcode) return resolve(res.bbcode);
+        const err = new Error('Yükleme yanıtı boş.');
+        err.status = xhr.status;
+        reject(err);
       } catch (e) {
-        reject(new Error('Yükleme başarısız (' + xhr.status + ').'));
+        const err = new Error('Yükleme başarısız (' + xhr.status + ').');
+        err.status = xhr.status;
+        reject(err);
       }
     };
-    xhr.onerror = () => reject(new Error('Yükleme sırasında bağlantı kesildi.'));
+    xhr.onerror = () => {
+      const err = new Error('Yükleme sırasında bağlantı kesildi.');
+      err.retryable = true;
+      reject(err);
+    };
     xhr.send(data);
   });
+}
+
+async function upload(file, watermark, retries = 3) {
+  let lastErr;
+  for (let attempt = 0; attempt < retries; attempt++) {
+    try {
+      return await uploadOnce(file, watermark);
+    } catch (e) {
+      lastErr = e;
+      const retryable = e.retryable || [0, 429, 502, 503, 504].includes(e.status);
+      if (!retryable || attempt === retries - 1) throw e;
+      await new Promise((r) => setTimeout(r, 1500 * Math.pow(2, attempt)));
+    }
+  }
+  throw lastErr;
+}
+
+// Genel klavye kısayolu (framio-drive esinli): Alt+A veya Ctrl+Shift+Boşluk ile asistanı aç/kapat
+if (typeof window !== 'undefined' && !window._framioAssistantHotkey) {
+  window._framioAssistantHotkey = true;
+  window.addEventListener('keydown', (e) => {
+    const isAltA = e.altKey && !e.ctrlKey && !e.metaKey && (e.key === 'a' || e.key === 'A');
+    const isCtrlShiftSpace = e.ctrlKey && e.shiftKey && e.code === 'Space';
+    if (!isAltA && !isCtrlShiftSpace) return;
+    if (!app.session || !app.session.user || app.forum.attribute('framioAssistantEnabled') === false) return;
+    e.preventDefault();
+    if (typeof assistant !== 'undefined') {
+      assistant.toggle();
+    }
+  });
+  window.addEventListener('pagehide', () => hush());
 }
 
 class Panel extends Component {
@@ -127,9 +171,300 @@ class Panel extends Component {
     this.convs = [];
     this.showArchived = false;
     this.sideOpen = window.innerWidth >= 900;
+    this.liveSession = null;
+    this.liveState = 'idle';
+    this.showKeyBox = false;
+    this.showBrowser = false;
+    this.showSettings = false;
+    this.personalKey = pref('framio_personal_ai_key', '');
+    this.personalModels = [];
+    this.savingKey = false;
+    this.keyMsg = '';
+    this.loadPersonalModels();
     this.loadConversations();
     if (this.convId) this.loadHistory(this.convId);
     else this.welcome();
+  }
+
+  onremove() {
+    hush();
+    this.stopLiveVoice();
+  }
+
+  loadPersonalModels() {
+    return app
+      .request({ method: 'GET', url: api('/framio-assistant/models'), errorHandler: () => {} })
+      .then((res) => {
+        if (res && Array.isArray(res.chat)) {
+          this.personalModels = res.chat.map((m) => ({
+            id: 'gemini|' + m.id,
+            label: 'Kişisel · ' + (m.name || m.id),
+          }));
+          m.redraw();
+        }
+      })
+      .catch(() => {});
+  }
+
+  async savePersonalKey() {
+    const key = String(this.personalKey || '').trim();
+    this.savingKey = true;
+    this.keyMsg = '';
+    m.redraw();
+    try {
+      await app.session.user.savePreferences({
+        framio_personal_ai_provider: key ? 'gemini' : 'default',
+        framio_personal_ai_key: key,
+      });
+      await this.loadPersonalModels();
+      this.keyMsg = key ? 'Kaydedildi! Artık kendi Google hesabınızın modelleri kullanılıyor.' : 'Kişisel anahtar temizlendi.';
+    } catch (e) {
+      this.keyMsg = 'Kaydedilemedi. Lütfen tekrar deneyin.';
+    }
+    this.savingKey = false;
+    m.redraw();
+  }
+
+  async toggleLiveVoice() {
+    if (this.liveSession) {
+      this.stopLiveVoice();
+      return;
+    }
+    hush();
+    let savedVoice = 'Kore';
+    try {
+      savedVoice = localStorage.getItem('framio-ai-voice') || 'Kore';
+    } catch (e) {}
+    const session = new LiveVoiceSession({
+      voice: savedVoice,
+      onState: (st) => {
+        this.liveState = st;
+        m.redraw();
+      },
+      onUserText: (txt) => {
+        this.log.push({ who: 'me', text: txt, at: Date.now() });
+        this.remember('me', txt);
+        m.redraw();
+      },
+      onAssistantText: (txt) => {
+        this.log.push({ who: 'bot', text: txt, at: Date.now() });
+        this.remember('bot', txt);
+        m.redraw();
+      },
+      onToolCall: async ({ name, args }) => {
+        try {
+          const res = await app.request({
+            method: 'POST',
+            url: api('/framio-assistant/tool'),
+            body: { name, args: args || {} },
+            errorHandler: () => {},
+          });
+          if (res && res.ok) return res.result;
+          // İstemci/yazma aksiyonu
+          if (name === 'connect_folder') {
+            this.showSources = true;
+            m.redraw();
+            return { ok: true, message: 'Kaynak bağlama ekranı açıldı.' };
+          }
+          if (name === 'cancel_schedule') {
+            await app.request({ method: 'POST', url: api('/framio-assistant/schedule/cancel'), body: {}, errorHandler: () => {} });
+            return { ok: true, message: 'Bekleyen planlar iptal edildi.' };
+          }
+          if (name === 'share_photo' || name === 'batch_share' || name === 'plan_schedule') {
+            const summary = [args && args.plate, args && args.brand, args && args.model, args && args.company, args && args.location].filter(Boolean).join(' ') || 'fotoğraf paylaş';
+            this.command(summary);
+            return { ok: true, message: 'Paylaşım akışı panelde başlatıldı.' };
+          }
+          return { ok: true };
+        } catch (e) {
+          return { error: 'Araç çalıştırılamadı.' };
+        }
+      },
+      onError: (msg) => {
+        this.say(msg, false, false);
+        this.stopLiveVoice();
+      },
+    });
+    this.liveSession = session;
+    try {
+      await session.start();
+    } catch (e) {
+      this.liveSession = null;
+      this.liveState = 'idle';
+      if (e && e.needKey) {
+        this.showKeyBox = true;
+        this.keyMsg = 'Canlı sesli sohbet için kendi Google Gemini API anahtarınızı ekleyin.';
+      } else {
+        this.say((e && e.message) || 'Canlı sesli sohbet başlatılamadı.', false, false);
+      }
+      m.redraw();
+    }
+  }
+
+  stopLiveVoice() {
+    if (this.liveSession) {
+      this.liveSession.stop();
+      this.liveSession = null;
+    }
+    this.liveState = 'idle';
+    m.redraw();
+  }
+
+  /** Katlanabilir araç çağrısı (agent trace) bloğu */
+  traceView(l) {
+    const labels = {
+      get_section_topics: 'Forum bölümleri ve güncel başlıklar tarandı',
+      search_forum: 'Forumda arama yapıldı',
+      find_topic: 'Uygun forum başlığı eşleştirildi',
+      list_schedule: 'Bekleyen planlı paylaşımlar kontrol edildi',
+    };
+    const items = l.items || [];
+    return (
+      <details className="FramioAssistant-trace">
+        <summary>
+          <i className="fas fa-check-circle" style="color:var(--primary-color);"></i>
+          <span>
+            {items.length} işlem yapıldı{l.model ? ' · ' + l.model : ''}
+          </span>
+          <i className="fas fa-chevron-down" style="margin-left:auto;opacity:.6;font-size:10px;"></i>
+        </summary>
+        <ul className="FramioAssistant-traceList">
+          {items.map((it) => (
+            <li className="FramioAssistant-traceItem">
+              <i className="fas fa-wrench" style="opacity:.6;font-size:10px;"></i>
+              <span>{labels[it.tool] || it.tool}</span>
+              {it.args && Object.keys(it.args).length ? (
+                <span className="FramioAssistant-traceArgs">{JSON.stringify(it.args)}</span>
+              ) : null}
+            </li>
+          ))}
+        </ul>
+      </details>
+    );
+  }
+
+  /** Canlı görev kontrol listesi ve ilerleme çubuğu */
+  checklistView() {
+    const t = this.task;
+    if (!t) return null;
+    const phase = t.phase || 'scan';
+    const order = ['targets', 'scan', 'seen', 'analyze'];
+    const cur = order.indexOf(phase);
+    const pct = cur <= 0 ? 15 : cur === 1 ? 40 : cur === 2 ? 65 : 85;
+    const rows = [
+      { key: 'targets', label: t.targets ? `${t.targets.length} hedef başlık belirlendi` : 'Hedef başlıklar belirlendi' },
+      { key: 'scan', label: 'Kaynaklar (Drive / klasör) taranıyor' },
+      { key: 'seen', label: 'Daha önce paylaşılanlar ayıklanıyor' },
+      { key: 'analyze', label: 'Fotoğraflar analiz edilip künye hazırlanıyor' },
+    ];
+    return (
+      <div className="FramioAssistant-checklist">
+        <div className="FramioAssistant-checklist-head">
+          <span>
+            <i className="fas fa-tasks" style="margin-right:6px;color:var(--primary-color);"></i>
+            Görev İlerlemesi
+          </span>
+          <button type="button" className="Button" style="padding:2px 8px;font-size:11px;" onclick={() => this.cancelTask()}>
+            Durdur
+          </button>
+        </div>
+        <div className="FramioAssistant-checklist-bar">
+          <div className="FramioAssistant-checklist-fill" style={`width:${pct}%`}></div>
+        </div>
+        <div className="FramioAssistant-checklist-items">
+          {rows.map((r, i) => {
+            const st = i < cur ? 'done' : i === cur ? 'active' : 'wait';
+            const ic = st === 'done' ? 'fas fa-check-circle' : st === 'active' ? 'fas fa-spinner fa-spin' : 'far fa-circle';
+            return (
+              <div className={'FramioAssistant-checklist-row is-' + st}>
+                <i className={ic}></i>
+                <span>{r.label}</span>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    );
+  }
+
+  keyBoxView() {
+    const savedVoice = (() => {
+      try {
+        return localStorage.getItem('framio-ai-voice') || 'Kore';
+      } catch (e) {
+        return 'Kore';
+      }
+    })();
+    return (
+      <div className="FramioAssistant-keyBox" style="padding:12px 16px;background:rgba(0,0,0,.04);border-bottom:1px solid rgba(0,0,0,.08);display:flex;flex-direction:column;gap:8px;">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:13px;">
+          <strong>
+            <i className="fas fa-key"></i> Kendi Google Gemini API Anahtarınız & Ses Ayarı
+          </strong>
+          <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer" style="font-size:12px;">
+            Google AI Studio'dan al ↗
+          </a>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <input
+            type="password"
+            className="FormControl"
+            style="flex:1;min-width:200px;"
+            placeholder="AIzaSy... (Kendi Google hesabınızın Gemini API anahtarı)"
+            value={this.personalKey}
+            oninput={(e) => (this.personalKey = e.target.value)}
+          />
+          <select
+            className="FormControl"
+            style="width:auto;"
+            title="Asistan ses tonu"
+            value={savedVoice}
+            onchange={(e) => {
+              try {
+                localStorage.setItem('framio-ai-voice', e.target.value);
+              } catch (x) {}
+              m.redraw();
+            }}
+          >
+            <option value="Kore">Ses: Kore (Doğal Kadın)</option>
+            <option value="Aoede">Ses: Aoede (Sıcak Kadın)</option>
+            <option value="Puck">Ses: Puck (Dinamik Erkek)</option>
+            <option value="Charon">Ses: Charon (Derin Erkek)</option>
+            <option value="Fenrir">Ses: Fenrir (Güçlü Erkek)</option>
+          </select>
+          <Button className="Button Button--primary" loading={this.savingKey} onclick={() => this.savePersonalKey()}>
+            Kaydet
+          </Button>
+          <Button
+            className="Button"
+            onclick={() => {
+              this.keyMsg = 'Bağlantı test ediliyor…';
+              m.redraw();
+              app
+                .request({ method: 'POST', url: api('/framio-assistant/models'), body: { key: String(this.personalKey || '').trim() }, errorHandler: () => {} })
+                .then((res) => {
+                  if (res && res.has_key && (res.chat || []).length) {
+                    this.keyMsg = `Bağlantı başarılı! ${res.chat.length} sohbet, ${(res.live || []).length} canlı ses, ${(res.tts || []).length} TTS modeli erişilebilir.`;
+                  } else {
+                    this.keyMsg = 'Anahtar doğrulanamadı veya model listesi alınamadı.';
+                  }
+                  m.redraw();
+                })
+                .catch(() => {
+                  this.keyMsg = 'Bağlantı testi başarısız.';
+                  m.redraw();
+                });
+            }}
+          >
+            Test Et
+          </Button>
+          <Button className="Button" onclick={() => (this.showKeyBox = false)}>
+            Kapat
+          </Button>
+        </div>
+        {this.keyMsg ? <div style="font-size:12px;opacity:.85;">{this.keyMsg}</div> : null}
+      </div>
+    );
   }
 
   /** Bu oturum şu an ekranda mı (arka plandaysa sesli okunmaz, bildirim gider) */
@@ -241,13 +576,264 @@ class Panel extends Component {
     );
   }
 
+  /** Klasör gezgininden elle seçilen tam fotoğraf(lar)ı hiç arama yapmadan doğrudan onay kartına alır */
+  async shareDirectFiles(arr) {
+    if (!arr || !arr.length) return;
+    this.showBrowser = false;
+    this.showSettings = false;
+    this.showSources = false;
+    const names = arr.map((x) => x.name).join(', ');
+    this.log.push({ who: 'me', text: `Seçilen ${arr.length} fotoğrafı paylaş: ${names}`, at: Date.now() });
+    this.step('Seçilen fotoğraf(lar) hazırlanıyor…');
+    m.redraw();
+
+    try {
+      const prepared = [];
+      for (const it of arr) {
+        const file = it.file || (await drive.download(it.id, it.name));
+        let fullPath = it.path || '';
+        if (it.kind === 'drive' && it.id && !fullPath.includes('/')) {
+          try {
+            const parts = await drive.pathOf(it.id);
+            if (parts && parts.length) fullPath = parts.join('/');
+          } catch (e) {}
+        }
+        prepared.push({ name: it.name, path: fullPath, file, source: it.kind || 'drive' });
+      }
+      const main = prepared[0];
+      const extras = prepared.slice(1);
+      const parsed = parseArchivePath(main.path, main.name) || {};
+      const exifY = parsed.year ? parsed.year : String((await shotYear(main.file)) || '');
+      const f = {
+        company: parsed.company || '',
+        plate: parsed.plate || plateText(main.name) || '',
+        brand: parsed.brand || '',
+        model: parsed.model || '',
+        location: parsed.location || '',
+        year: exifY,
+      };
+
+      // Klasör yolundan marka/model eksikse yalnızca bu seçili fotoğrafı analiz et
+      if (!f.brand || !f.model) {
+        this.step(`"${main.name}" analiz ediliyor…`);
+        const fd = new FormData();
+        fd.append('image', await shrink(main.file), 'ai.jpg');
+        fd.append('file_name', main.name);
+        if (aiPick()) fd.append('ai_pick', aiPick());
+        const ai = await app.request({ method: 'POST', url: api('/framio-media/analyze-ai'), body: fd });
+        const d = (ai && ai.data) || {};
+        ['company', 'plate', 'brand', 'model', 'location', 'year'].forEach((k) => {
+          if (!f[k] && d[k]) f[k] = d[k];
+        });
+      }
+      await this.canon(f);
+
+      const routeRes = await app.request({
+        method: 'POST',
+        url: api('/framio-assistant/route'),
+        body: { plate: f.plate, brand: f.brand, model: f.model, company: f.company, year: f.year ? Number(f.year) : null, hint: main.path },
+      });
+      const topic = (routeRes && routeRes.suggestions && routeRes.suggestions[0]) || null;
+      this.step(null);
+      if (!topic) {
+        return this.say(`"${main.name}" için uygun bir başlık bulamadım.`);
+      }
+
+      const summary = [[f.company, f.plate].filter(Boolean).join(' | '), [f.brand, f.model].filter(Boolean).join(' '), f.location].filter(Boolean).join(' · ');
+      const choice = await this.confirmItem(main, f, topic, summary, extras);
+      if (choice !== 'yes') {
+        return this.say('Paylaşım iptal edildi.');
+      }
+
+      const cf = this.confirming;
+      const toUpload = cf && cf.items && cf.items.length ? cf.items.map((x) => x.file || x.blob) : prepared.map((x) => x.file);
+      const wm = pref('framio_assistant_watermark', 'none');
+      this.step(`${toUpload.length} fotoğraf yükleniyor…`);
+      const bbcodes = [];
+      for (const file of toUpload) {
+        bbcodes.push(await upload(file, wm));
+      }
+      const kunye = this.confirmedKunye || kunyeText(f);
+      const content = [bbcodes.join('\n'), kunye].filter(Boolean).join('\n\n');
+      await app.request({
+        method: 'POST',
+        url: api('/posts'),
+        body: { data: { type: 'posts', attributes: { content }, relationships: { discussion: { data: { type: 'discussions', id: String(topic.discussion_id) } } } } },
+      });
+      app.request({ method: 'POST', url: api('/framio-assistant/learn'), body: { brand: f.brand, model: f.model, company: f.company, discussion_id: topic.discussion_id } }).catch(() => {});
+      this.step(null);
+      return this.say(`Paylaştım: ${summary} → ${topic.title}`);
+    } catch (e) {
+      this.step(null);
+      return this.say((e && e.message) || 'Seçilen fotoğraf paylaşılamadı.');
+    }
+  }
+
+  /** Asistanın kendi iç Ayarlar sekmesi: API Anahtarı, Ses, Davranış ve Kaynaklar */
+  settingsView() {
+    const speakOn = !!pref('framio_assistant_speak', true);
+    const autoOn = !!pref('framio_assistant_auto', true);
+    const savedVoice = (() => {
+      try {
+        return localStorage.getItem('framio-ai-voice') || 'Kore';
+      } catch (e) {
+        return 'Kore';
+      }
+    })();
+    return (
+      <div className="FramioAssistant-settingsPage">
+        <div className="FramioAssistant-settingsCard">
+          <h4>
+            <i className="fas fa-key"></i> Google Gemini Hesabı & API Anahtarı
+          </h4>
+          <p className="helpText">Kendi Google hesabınızın Gemini API anahtarını girerek Pro modelleri ve Canlı Sesli Sohbeti kullanabilirsiniz.</p>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;">
+            <input
+              type="password"
+              className="FormControl"
+              style="flex:1;min-width:200px;"
+              placeholder="AIzaSy..."
+              value={this.personalKey}
+              oninput={(e) => (this.personalKey = e.target.value)}
+            />
+            <Button className="Button Button--primary" loading={this.savingKey} onclick={() => this.savePersonalKey()}>
+              Kaydet
+            </Button>
+            <Button
+              className="Button"
+              onclick={() => {
+                this.keyMsg = 'Bağlantı test ediliyor…';
+                m.redraw();
+                app
+                  .request({ method: 'POST', url: api('/framio-assistant/models'), body: { key: String(this.personalKey || '').trim() }, errorHandler: () => {} })
+                  .then((res) => {
+                    this.keyMsg =
+                      res && res.has_key && (res.chat || []).length
+                        ? `Bağlantı başarılı! ${res.chat.length} sohbet, ${(res.live || []).length} canlı ses, ${(res.tts || []).length} TTS modeli erişilebilir.`
+                        : 'Anahtar doğrulanamadı.';
+                    m.redraw();
+                  })
+                  .catch(() => {
+                    this.keyMsg = 'Bağlantı testi başarısız.';
+                    m.redraw();
+                  });
+              }}
+            >
+              Test Et
+            </Button>
+          </div>
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-top:6px;font-size:12px;">
+            <span>{this.keyMsg || ''}</span>
+            <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer">
+              Google AI Studio'dan anahtar al ↗
+            </a>
+          </div>
+        </div>
+
+        <div className="FramioAssistant-settingsCard">
+          <h4>
+            <i className="fas fa-volume-up"></i> Ses & Davranış
+          </h4>
+          <div className="FramioAssistant-settingsRow">
+            <label>Sesli yanıtları oku</label>
+            <input
+              type="checkbox"
+              checked={speakOn}
+              onchange={(e) => app.session.user.savePreferences({ framio_assistant_speak: e.target.checked }).then(() => m.redraw())}
+            />
+          </div>
+          <div className="FramioAssistant-settingsRow">
+            <label>Asistan ses tonu</label>
+            <select
+              className="FormControl"
+              style="width:auto;"
+              value={savedVoice}
+              onchange={(e) => {
+                try {
+                  localStorage.setItem('framio-ai-voice', e.target.value);
+                } catch (x) {}
+                m.redraw();
+              }}
+            >
+              <option value="Kore">Kore (Doğal Kadın)</option>
+              <option value="Aoede">Aoede (Sıcak Kadın)</option>
+              <option value="Puck">Puck (Dinamik Erkek)</option>
+              <option value="Charon">Charon (Derin Erkek)</option>
+              <option value="Fenrir">Fenrir (Güçlü Erkek)</option>
+            </select>
+          </div>
+          <div className="FramioAssistant-settingsRow">
+            <label>Öğrenilen başlıklarda otomatik paylaşım</label>
+            <input
+              type="checkbox"
+              checked={autoOn}
+              onchange={(e) => app.session.user.savePreferences({ framio_assistant_auto: e.target.checked }).then(() => m.redraw())}
+            />
+          </div>
+        </div>
+
+        <div className="FramioAssistant-settingsCard">
+          <h4>
+            <i className="far fa-folder-open"></i> Fotoğraf Kaynakları & Tarama
+          </h4>
+          {this.sourcesView()}
+        </div>
+      </div>
+    );
+  }
+
   sidebarView() {
     const list = this.convs.filter((c) => !!c.archived === this.showArchived);
+    const activeNav = this.showSettings ? 'settings' : this.showBrowser ? 'browser' : 'chat';
     return (
       <aside className="FramioAssistant-side">
-        <button type="button" className="FramioAssistant-new" onclick={() => this.newConversation()}>
+        <button
+          type="button"
+          className="FramioAssistant-new"
+          onclick={() => {
+            this.showBrowser = false;
+            this.showSettings = false;
+            this.showSources = false;
+            this.newConversation();
+          }}
+        >
           <i className="fas fa-plus"></i> Yeni sohbet
         </button>
+        <div className="FramioAssistant-nav">
+          <button
+            type="button"
+            className={activeNav === 'chat' ? 'is-active' : ''}
+            onclick={() => {
+              this.showBrowser = false;
+              this.showSettings = false;
+              this.showSources = false;
+            }}
+          >
+            <i className="fas fa-comments"></i> Sohbet
+          </button>
+          <button
+            type="button"
+            className={activeNav === 'browser' ? 'is-active' : ''}
+            onclick={() => {
+              this.showBrowser = true;
+              this.showSettings = false;
+              this.showSources = false;
+            }}
+          >
+            <i className="far fa-images"></i> Klasörler
+          </button>
+          <button
+            type="button"
+            className={activeNav === 'settings' ? 'is-active' : ''}
+            onclick={() => {
+              this.showSettings = true;
+              this.showBrowser = false;
+              this.showSources = false;
+            }}
+          >
+            <i className="fas fa-sliders-h"></i> Ayarlar
+          </button>
+        </div>
         <div className="FramioAssistant-sideTabs">
           <button type="button" className={!this.showArchived ? 'is-active' : ''} onclick={() => (this.showArchived = false)}>
             Sohbetler
@@ -326,8 +912,12 @@ class Panel extends Component {
     }, 30);
   }
 
-  say(text, voice = true, store = true) {
+  async say(text, voice = true, store = true) {
     this.log.forEach((l) => l.who === 'step' && (l.done = true));
+    const shouldSpeak = voice && this.shown() && pref('framio_assistant_speak', true);
+    // Sesli yanıt açıksa sesi önceden indir ve önceki konuşmanın bitmesini bekle ki metin ile ses birebir aynı anda başlasın
+    const preUrl = shouldSpeak ? await prefetchSpeech(text, 10000) : null;
+    if (shouldSpeak) await whenQuiet();
     const now = Date.now();
     this.log.forEach((l) => {
       if (l.who === 'step' && !l.done) {
@@ -341,9 +931,8 @@ class Panel extends Component {
     if (store) this.remember('bot', text);
     if (!this.shown()) {
       if (store) assistant.notify(this.sessionKey, text);
-      voice = false;
     }
-    const spoken = voice && pref('framio_assistant_speak', true) ? speak(text) : Promise.resolve();
+    const spoken = shouldSpeak ? speak(text, preUrl) : Promise.resolve();
     m.redraw();
     setTimeout(() => {
       const el = this.$('.FramioAssistant-log');
@@ -364,20 +953,13 @@ class Panel extends Component {
           <span className="FramioAssistant-badge">
             <i className="fas fa-magic"></i>
           </span>
-          <strong>{assistantName()}</strong>
-          <button
-            type="button"
-            className={'FramioAssistant-folder' + (this.showSources ? ' is-open' : '')}
-            title="Fotoğraf kaynaklarını yönet"
-            aria-expanded={this.showSources ? 'true' : 'false'}
-            onclick={() => {
-              this.showSources = !this.showSources;
-              folder.load().then(() => m.redraw());
-            }}
-          >
-            <i className="far fa-folder"></i> {this.folderName || 'Kaynak ekle'} <i className={'fas fa-chevron-' + (this.showSources ? 'up' : 'down')}></i>
-          </button>
-          {(app.forum.attribute('framioAiModels') || []).length ? (
+          <div className="FramioAssistant-brandTitle">
+            <strong>{assistantName()}</strong>
+            <span className="FramioAssistant-modePill">
+              {this.showSettings ? 'Ayarlar' : this.showBrowser ? 'Klasörler' : 'Sohbet'}
+            </span>
+          </div>
+          {(this.personalModels.length || (app.forum.attribute('framioAiModels') || []).length) ? (
             <select
               className="FramioAssistant-model"
               title="Yapay zeka modeli"
@@ -390,6 +972,9 @@ class Panel extends Component {
               }}
             >
               <option value="">Otomatik (en doğru)</option>
+              {this.personalModels.map((o) => (
+                <option value={o.id}>{o.label}</option>
+              ))}
               {(app.forum.attribute('framioAiModels') || []).map((o) => (
                 <option value={o.id}>{o.label}</option>
               ))}
@@ -400,11 +985,58 @@ class Panel extends Component {
           </button>
         </header>
 
-        {this.showSources ? this.sourcesView() : null}
+        <div className="FramioAssistant-mobileTabs">
+          <button
+            type="button"
+            className={!this.showBrowser && !this.showSettings ? 'is-active' : ''}
+            onclick={() => {
+              this.showBrowser = false;
+              this.showSettings = false;
+              this.showSources = false;
+            }}
+          >
+            <i className="fas fa-comments"></i> Sohbet
+          </button>
+          <button
+            type="button"
+            className={this.showBrowser ? 'is-active' : ''}
+            onclick={() => {
+              this.showBrowser = true;
+              this.showSettings = false;
+              this.showSources = false;
+            }}
+          >
+            <i className="far fa-images"></i> Klasörler
+          </button>
+          <button
+            type="button"
+            className={this.showSettings ? 'is-active' : ''}
+            onclick={() => {
+              this.showSettings = true;
+              this.showBrowser = false;
+              this.showSources = false;
+            }}
+          >
+            <i className="fas fa-sliders-h"></i> Ayarlar
+          </button>
+        </div>
 
-        <div className={'FramioAssistant-log' + (this.showSources ? ' is-hidden' : '')}>
+        {this.showKeyBox ? this.keyBoxView() : null}
+        {this.showSources ? this.sourcesView() : null}
+        {this.showSettings ? this.settingsView() : null}
+        {this.showBrowser ? (
+          <ArchiveBrowser
+            onUpload={(file, wm) => upload(file, wm)}
+            onShareSelected={(arr) => this.shareDirectFiles(arr)}
+          />
+        ) : null}
+        {this.task && this.task.running && !this.showBrowser && !this.showSettings ? this.checklistView() : null}
+
+        <div className={'FramioAssistant-log' + (this.showSources || this.showBrowser || this.showSettings ? ' is-hidden' : '')}>
           {this.log.map((l) =>
-            l.who === 'choices' ? (
+            l.who === 'trace' ? (
+              this.traceView(l)
+            ) : l.who === 'choices' ? (
               this.choicesView()
             ) : l.who === 'thumbs' ? (
               <div className="FramioAssistant-thumbs">
@@ -476,6 +1108,22 @@ class Panel extends Component {
           </div>
         ) : null}
 
+        {this.liveState !== 'idle' ? (
+          <div style="padding:8px 16px;background:rgba(160,16,36,.12);border-top:1px solid rgba(160,16,36,.25);display:flex;align-items:center;justify-content:space-between;font-size:13px;">
+            <span>
+              <i className="fas fa-circle" style="color:#d93025;margin-right:8px;font-size:10px;"></i>
+              {this.liveState === 'connecting'
+                ? 'Canlı sesli bağlantı kuruluyor…'
+                : this.liveState === 'speaking'
+                  ? 'Asistan konuşuyor… (araya girebilirsiniz)'
+                  : 'Canlı sesli sohbet aktif · Dinliyorum…'}
+            </span>
+            <button type="button" className="Button Button--danger" style="padding:4px 10px;font-size:12px;" onclick={() => this.stopLiveVoice()}>
+              Sonlandır
+            </button>
+          </div>
+        ) : null}
+
         <form
           className="FramioAssistant-input"
           onsubmit={(e) => {
@@ -483,8 +1131,17 @@ class Panel extends Component {
             this.command(this.input);
           }}
         >
+          <button
+            type="button"
+            className={'FramioAssistant-mic' + (this.liveState !== 'idle' ? ' is-on' : '')}
+            title={this.liveState !== 'idle' ? 'Canlı sesli sohbeti kapat' : 'Canlı sesli sohbet (Gemini Live)'}
+            aria-label="Canlı sesli sohbet"
+            onclick={() => this.toggleLiveVoice()}
+          >
+            <i className={this.liveState !== 'idle' ? 'fas fa-phone-slash' : 'fas fa-headset'}></i>
+          </button>
           {canListen() ? (
-            <button type="button" className={'FramioAssistant-mic' + (this.listening ? ' is-on' : '')} aria-label="Sesli komut" onclick={() => this.listen()}>
+            <button type="button" className={'FramioAssistant-mic' + (this.listening ? ' is-on' : '')} title="Tek cümle sesli komut" aria-label="Sesli komut" onclick={() => this.listen()}>
               <i className="fas fa-microphone"></i>
             </button>
           ) : null}
@@ -586,6 +1243,10 @@ class Panel extends Component {
     if (this.kunyeOpen) setTimeout(() => this.editKunye(), 50);
     cf.left = 120;
     this.step(null);
+    if (typeof intent !== 'undefined' && intent && Array.isArray(intent.trace) && intent.trace.length) {
+      this.log.push({ who: 'trace', items: intent.trace, model: intent.model || '' });
+      m.redraw();
+    }
     m.redraw();
     return this.say(`${it.reply ? it.reply + ' ' : ''}Güncelledim: ${cf.summary}. ${cf.topic.title} başlığına paylaşayım mı?`);
   }
@@ -713,7 +1374,7 @@ class Panel extends Component {
               Durdur
             </Button>
           </div>
-          <p className="helpText">Yanıt vermezseniz {cf.left} saniye sonra kendiliğinden paylaşırım. Pozları sıralayabilir, kaldırabilir ya da bilgisayarınızdan ekleyebilirsiniz.</p>
+          <p className="helpText">{cf.paused ? 'Onayınızı bekliyorum. Pozları sıralayabilir, kaldırabilir ya da bilgisayarınızdan ekleyebilirsiniz.' : `Yanıt vermezseniz ${cf.left} saniye sonra kendiliğinden paylaşırım. Pozları sıralayabilir, kaldırabilir ya da bilgisayarınızdan ekleyebilirsiniz.`}</p>
         </div>
       </div>
     );
@@ -724,8 +1385,30 @@ class Panel extends Component {
    * Sonuç bu tarayıcının kataloğuna yazılır; aynı dosya bir daha gönderilmez.
    */
   async quickAnalyze(c) {
+    const fromPath = parseArchivePath(c.path, c.name);
+    // Yapılandırılmış Drive/klasör yolunda marka + (model veya plaka) hazırsa Vision AI'ya gitmeden anında döner
+    if (fromPath && fromPath.brand && (fromPath.model || fromPath.plate)) {
+      const f = {
+        company: fromPath.company || '',
+        plate: fromPath.plate || plateText(c.name) || '',
+        brand: fromPath.brand || '',
+        model: fromPath.model || '',
+        location: fromPath.location || '',
+        subject: 'vehicle',
+        year: fromPath.year || '',
+        note: fromPath.note || '',
+      };
+      putMeta(c, f);
+      return f;
+    }
     const hit = await getMeta(c);
-    if (hit) return Object.assign({}, hit, { plate: plateText(c.name) || hit.plate });
+    if (hit) {
+      return Object.assign({}, hit, {
+        plate: (fromPath && fromPath.plate) || plateText(c.name) || hit.plate,
+        year: (fromPath && fromPath.year) || hit.year || '',
+        location: (fromPath && fromPath.location) || hit.location || '',
+      });
+    }
     const im = await this.img(c);
     const fd = new FormData();
     fd.append('image', await shrink(im), 'ai.jpg');
@@ -735,7 +1418,15 @@ class Panel extends Component {
     fd.append('quick', '1');
     const ai = await app.request({ method: 'POST', url: api('/framio-media/analyze-ai'), body: fd });
     const d = (ai && ai.data) || {};
-    const f = { company: d.company || '', plate: plateText(c.name) || d.plate || '', brand: d.brand || '', model: d.model || '', subject: d.subject || '', year: d.year || '' };
+    const f = {
+      company: (fromPath && fromPath.company) || d.company || '',
+      plate: (fromPath && fromPath.plate) || plateText(c.name) || d.plate || '',
+      brand: (fromPath && fromPath.brand) || d.brand || '',
+      model: (fromPath && fromPath.model) || d.model || '',
+      location: (fromPath && fromPath.location) || d.location || '',
+      subject: d.subject || '',
+      year: (fromPath && fromPath.year) || d.year || '',
+    };
     putMeta(c, f);
     return f;
   }
@@ -843,7 +1534,7 @@ class Panel extends Component {
       this.folderName = folder.name();
       m.redraw();
     };
-    const depth = String(pref('framio_assistant_depth', 2));
+    const depth = String(pref('framio_assistant_depth', 99));
     const local = folder.list || [];
     const drives = drive.folders();
 
@@ -928,6 +1619,7 @@ class Panel extends Component {
             onchange={(e) => app.session.user.savePreferences({ framio_assistant_depth: Number(e.target.value) }).then(() => m.redraw())}
           >
             <option value="0">Yalnızca seçtiğim klasör</option>
+            <option value="99">Sınırsız (tüm alt klasörler)</option>
             <option value="1">1 alt klasöre kadar</option>
             <option value="2">2 alt klasöre kadar</option>
             <option value="6">Tüm alt klasörler (yavaş olabilir)</option>
@@ -1176,6 +1868,10 @@ class Panel extends Component {
       return this.say('Komutu işleyemedim.');
     }
     this.step(null);
+    if (typeof intent !== 'undefined' && intent && Array.isArray(intent.trace) && intent.trace.length) {
+      this.log.push({ who: 'trace', items: intent.trace, model: intent.model || '' });
+      m.redraw();
+    }
 
     // Asistan bir soru sormuştu: cevapsa göreve devam; yeni ve tam bir istekse eski görev bırakılır
     if (this.task && this.task.waiting) {
@@ -1222,7 +1918,7 @@ class Panel extends Component {
 
     let files = [];
     try {
-      const depth = Number(pref('framio_assistant_depth', 2));
+      const depth = Number(pref('framio_assistant_depth', 99));
       // Komutta yer belirtildiyse ("Antalya alt klasörlerindeki") önce o klasör bulunur, yalnızca içine bakılır
       const placeWords = intent.location
         ? intent.location.split(/[\s,/]+/).map((w) => w.replace(/['’](da|de|ta|te|nda|nde|ndaki|ndeki|daki|deki)$/i, '')).filter((w) => w.length > 2 && !/^(otogar|otogarı|terminal|garaj|il|ilçe)$/i.test(w))
@@ -1463,6 +2159,10 @@ class Panel extends Component {
       card.topic = card.suggestions.length ? String(card.suggestions[0].discussion_id) : '';
     } catch (e) {}
     this.step(null);
+    if (typeof intent !== 'undefined' && intent && Array.isArray(intent.trace) && intent.trace.length) {
+      this.log.push({ who: 'trace', items: intent.trace, model: intent.model || '' });
+      m.redraw();
+    }
     card.state = 'ready';
     card.auto = false;
     const f = card.fields;
@@ -1511,9 +2211,17 @@ class Panel extends Component {
     try {
       const r = await app.request({ method: 'POST', url: api('/framio-assistant/parse'), body: { text, context: question, card: card ? card.fields : null, history: [] } });
       this.step(null);
+    if (typeof intent !== 'undefined' && intent && Array.isArray(intent.trace) && intent.trace.length) {
+      this.log.push({ who: 'trace', items: intent.trace, model: intent.model || '' });
+      m.redraw();
+    }
       return r || {};
     } catch (e) {
       this.step(null);
+    if (typeof intent !== 'undefined' && intent && Array.isArray(intent.trace) && intent.trace.length) {
+      this.log.push({ who: 'trace', items: intent.trace, model: intent.model || '' });
+      m.redraw();
+    }
       return {};
     }
   }
@@ -1598,6 +2306,10 @@ class Panel extends Component {
       const t0 = this.task;
       const options = await this.discover(intent);
       this.step(null);
+    if (typeof intent !== 'undefined' && intent && Array.isArray(intent.trace) && intent.trace.length) {
+      this.log.push({ who: 'trace', items: intent.trace, model: intent.model || '' });
+      m.redraw();
+    }
       if (options.length > 1) {
         const fl = intent.filters || {};
         const what2 = fl.model ? `${fl.model} fotoğrafları ${options.length} farklı yerde var` : `${fl.company} için ${options.length} farklı marka/model buldum`;
@@ -1616,6 +2328,15 @@ class Panel extends Component {
     }
     if (intent.auto) {
       await this.say(`Anladım: ${from}${year}${place}${scope} ${what}. Otomatik başlıyorum; durdurmak için "iptal" deyin.`);
+      return this.runTask();
+    }
+    // Agent zaten komutu netleştirip batch_share çağırdıysa eski robotik şablonu ve sihirbaz sorularını atla
+    if (intent.agent) {
+      const fl = intent.filters || {};
+      const flTxt = [fl.company, fl.brand, fl.model, fl.plate].filter(Boolean).join(' · ');
+      const bits = [intent.shot_year ? String(intent.shot_year) : '', intent.location || '', intent.section || '', flTxt].filter(Boolean);
+      const natural = intent.reply || `Tamam, ${bits.length ? bits.join(' · ') + ' için ' : ''}bağlı kaynakları tarayıp uygun fotoğrafları hazırlıyorum.`;
+      await this.say(natural);
       return this.runTask();
     }
     await this.say(`Anladım: ${from}${year}${place}${scope} ${what}. Birkaç sorum var.`);
@@ -1773,7 +2494,7 @@ class Panel extends Component {
     }
 
     // 1) Aday fotoğraflar (kaynak kısıtı, filtre dosya adında geçiyorsa önce onlar)
-    const depth = Number(pref('framio_assistant_depth', 2));
+    const depth = Number(pref('framio_assistant_depth', 99));
     const pool = Math.min(400, t.count * 6);
     let candidates = [];
     t.placeFromPath = false;
@@ -1805,7 +2526,17 @@ class Panel extends Component {
         const ddirs = await drive.locate(
           { year: intent.shot_year, place: [intent.location, ...ordered].filter(Boolean).map((p) => String(p).replace(/['’]\S*$/, '').replace(/(otogarı|otogari)/gi, 'Otogar')), brand: fl.brand, model: fl.model, hint: [intent.section, intent.note].filter(Boolean).join(' ') },
           (x) => this.step(x),
-          (names) => this.prompt(`"${intent.location}" klasörü birden fazla bölümde var: ${names.join(' ya da ')}. Hangisinden seçeyim?`)
+          (names) => {
+            const ctx = fold([intent.text, intent.section, fl.brand, fl.model, fl.company].filter(Boolean).join(' '));
+            const autoPick = (re, reName) => (re.test(ctx) ? names.find((n) => reName.test(fold(n))) : null);
+            const hit =
+              autoPick(/\b(otobus|sehirlerarasi|sehirici|turizm|kamyon|cekici|midibus|minibus|mercedes|setra|neoplan|man|temsa|otokar|bmc|karsan|isuzu|iveco|scania|volvo|ford|travego|tourismo|safir|maraton|fortuna|tourliner|citaro|conecto)\b/, /karayol/) ||
+              autoPick(/\b(ucak|havayolu|boeing|airbus|thy|pegasus|sunexpress)\b/, /havayol/) ||
+              autoPick(/\b(tren|metro|tramvay|tcdd|marmaray|yht)\b/, /demiryol/) ||
+              autoPick(/\b(vapur|feribot|gemi|ido|budo)\b/, /deniz/);
+            if (hit) return Promise.resolve(hit);
+            return this.prompt(`"${intent.location}" klasörü birden fazla bölümde var: ${names.join(' ya da ')}. Hangisinden seçeyim?`);
+          }
         );
         if (ddirs.length) {
           this.step(`Klasör bulundu: ${ddirs.slice(0, 3).map((d) => d.path).join(' · ')}${ddirs.length > 3 ? ` (+${ddirs.length - 3})` : ''}`);
@@ -1879,7 +2610,7 @@ class Panel extends Component {
               const segs = x.parts.map(fold);
               if (segs.some((q) => /^videolar?$|^video$/.test(q))) return;
               if (intent.shot_year && !segs.some((q) => q.split(' ').includes(String(intent.shot_year)))) return;
-              if (secWords.length && !secWords.some((w) => segs.some((q) => q.includes(w.slice(0, 7))))) return;
+              if (secWords.length && !secWords.some((w) => segs.some((q) => q.includes(w)))) return;
               if (locWords.length && !locWords.every((w) => segs.some((q) => q.includes(w)))) return;
               dirs.push({ id: x.id, path: x.parts.join('/') });
             });
@@ -1958,11 +2689,15 @@ class Panel extends Component {
     }
 
     // 2) Daha önce yüklenmiş olanlar çıkarılır ("yeni" fotoğraflar)
+    t.running = true;
+    t.phase = 'seen';
+    m.redraw();
     this.step('Daha önce paylaştıklarınızı ayıklıyorum…');
     try {
       const seen = new Set((await app.request({ method: 'POST', url: api('/framio-assistant/seen'), body: { names: candidates.map((c) => c.name) } })).seen || []);
       candidates = candidates.filter((c) => !seen.has(c.name));
       t.pool = candidates;
+      indexFiles(candidates);
     } catch (e) {}
 
     // 3) Çekim yılı ve çeşitlilik (her araç bir kez)
@@ -2156,9 +2891,11 @@ class Panel extends Component {
         let topic = t.topic;
         if (!topic) {
           if (t.targets) {
-            // Model birebir eşleşmeli: yalnızca bu modelin başlığı (marka düzeyi öneriler sayılmaz);
-            // o başlık doluysa fotoğraf başka bir modele KONMAZ
-            const own = c.target || sugg.find((x) => x.reason !== 'brand' && t.targets.some((g) => g.discussion_id === x.discussion_id));
+            // Model birebir eşleşmeli: önce f.model ile birebir uyan hedef başlık, sonra route önerisi, en son uyumluysa c.target
+            const fm = fold(f.model || '');
+            const byModel = fm ? t.targets.find((g) => this.modelTerms(g.title).some((term) => term && fm.includes(term))) : null;
+            const cTargetOk = c.target && (!fm || this.modelTerms(c.target.title).some((term) => term && fm.includes(term))) ? c.target : null;
+            const own = byModel || sugg.find((x) => x.reason !== 'brand' && t.targets.some((g) => g.discussion_id === x.discussion_id)) || cTargetOk;
             if (!own) {
               this.step(`"${c.name}" (${[f.brand, f.model].filter(Boolean).join(' ')}) hedef başlıklardan birinin modeli değil, atlıyorum.`);
               continue;
@@ -2448,6 +3185,7 @@ const assistant = {
   /** Kapatmak işleri durdurmaz: paneller gizlenir, arka planda sürer */
   close() {
     this.visible = false;
+    hush();
     this.sessions.forEach((x) => (x.el.style.display = 'none'));
     document.body.classList.remove('framio-assistant-open');
     ghost.hide();

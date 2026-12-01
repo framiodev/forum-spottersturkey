@@ -65,3 +65,102 @@ export function isAny(text) {
 export function isYes(text) {
   return /^(evet|tamam|olur|onay|başla|devam|uygun|peki|hadi|yap)/i.test(String(text || '').trim().toLocaleLowerCase('tr-TR'));
 }
+
+const KNOWN_BRANDS = [
+  'mercedes-benz', 'mercedes', 'setra', 'neoplan', 'man', 'temsa', 'otokar', 'bmc', 'karsan',
+  'isuzu', 'iveco', 'scania', 'volvo', 'ford', 'güleryüz', 'akia', 'tcv', 'hyundai', 'fiat',
+  'renault', 'peugeot', 'volkswagen', 'daf', 'mitsubishi', 'yutong', 'bozankaya', 'solaris',
+  'van hool', 'vdl', 'irizar', 'skoda', 'togg',
+];
+
+const SECTION_RE = /(şehirlerarası|şehiriçi|turizm|kamyon|çekici|midibüs|minibüs|tramvay|metro|tren|vapur|feribot|uçak|havacılık)/i;
+const KASA_RE = /^(yeni kasa|eski kasa|makyajlı|facelift|euro\s*\d)$/i;
+const DETAIL_RE = /(otogar içi|peron|çıkış|giriş|park|garaj|cadde|bulvar|kavşak|durak|terminal içi|ön|arka|yan)/i;
+
+/**
+ * Yapılandırılmış Drive / klasör yolundan künye çıkarır:
+ * ".../2026/Şehirler/Ankara/Şehirlerarası Otobüsler/AŞTİ Otogar/Otogar İçi/Peron Çıkışı/Mercedes-Benz/Travego/Yeni Kasa/16 SHD/Pamukkale/06 FTA 598/..."
+ */
+export function parseArchivePath(path, fileName = '') {
+  const segs = String(path || '')
+    .split(/[\\/]+/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+  if (!segs.length) return null;
+
+  // Son segment dosya adıysa ayır
+  if (fileName && segs[segs.length - 1] === fileName) segs.pop();
+  else if (/\.[a-z0-9]{2,5}$/i.test(segs[segs.length - 1])) segs.pop();
+
+  const out = { company: '', plate: '', brand: '', model: '', location: '', year: '', section: '', note: '', fromPath: false };
+  let city = '';
+  let locMain = '';
+  let sectionIdx = -1;
+  let brandIdx = -1;
+  let plateIdx = -1;
+
+  const formatPlate = (s) => {
+    const m = String(s || '')
+      .toLocaleUpperCase('tr-TR')
+      .match(/\b(0[1-9]|[1-7]\d|8[01])[\s_.-]*([A-ZÇĞİÖŞÜ]{1,3})[\s_.-]*(\d{2,5})\b/);
+    return m ? `${m[1]} ${m[2]} ${m[3]}` : '';
+  };
+
+  segs.forEach((seg, i) => {
+    const low = seg.toLocaleLowerCase('tr-TR');
+    if (!out.year && /^(19\d{2}|20\d{2})$/.test(seg)) out.year = seg;
+    if (low === 'şehirler' && segs[i + 1]) city = segs[i + 1];
+    if (sectionIdx === -1 && SECTION_RE.test(seg)) {
+      sectionIdx = i;
+      out.section = seg;
+    }
+    if (brandIdx === -1 && KNOWN_BRANDS.some((b) => low === b || low.startsWith(b + ' '))) {
+      brandIdx = i;
+      out.brand = seg;
+    }
+    const pl = formatPlate(seg);
+    if (pl) {
+      plateIdx = i;
+      out.plate = pl;
+    }
+  });
+
+  if (!out.plate && fileName) out.plate = formatPlate(fileName);
+
+  // Konum: bölüm sonrası ilk genel konum klasörü (detay klasörleri hariç)
+  if (sectionIdx !== -1) {
+    const end = brandIdx !== -1 ? brandIdx : segs.length;
+    for (let i = sectionIdx + 1; i < end; i++) {
+      if (!DETAIL_RE.test(segs[i]) && !/^(19\d{2}|20\d{2})$/.test(segs[i])) {
+        locMain = segs[i];
+        break;
+      }
+    }
+  }
+  if (locMain && city && !locMain.toLocaleLowerCase('tr-TR').includes(city.toLocaleLowerCase('tr-TR'))) {
+    out.location = `${locMain}, ${city}`;
+  } else {
+    out.location = locMain || city || '';
+  }
+
+  // Model, kasa ve firma: marka ile plaka arasındaki klasörler
+  if (brandIdx !== -1) {
+    const end = plateIdx > brandIdx ? plateIdx : segs.length;
+    const between = segs.slice(brandIdx + 1, end);
+    if (between.length) {
+      // Plaka varsa ondan hemen önceki klasör firmadır (ör. "Pamukkale")
+      if (plateIdx > brandIdx && between.length >= 2) {
+        out.company = between.pop();
+      }
+      const modelParts = [];
+      between.forEach((p) => {
+        if (KASA_RE.test(p)) out.note = out.note ? `${out.note}, ${p}` : p;
+        else modelParts.push(p);
+      });
+      out.model = modelParts.join(' ');
+    }
+  }
+
+  out.fromPath = !!(out.brand || out.plate || out.year || out.location);
+  return out.fromPath ? out : null;
+}
