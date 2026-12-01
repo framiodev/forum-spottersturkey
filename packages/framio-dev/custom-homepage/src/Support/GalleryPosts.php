@@ -76,8 +76,12 @@ class GalleryPosts
         }
 
         return $this->cache->remember($key, max(1, $this->cacheMinutes()) * 60, function () use ($actor) {
-            $posts = \Flarum\Post\Post::whereVisibleTo($actor)->where('type', 'comment')->whereNull('hidden_at')
-                ->orderByDesc('created_at')->limit(60)->with(['user', 'discussion'])->get();
+            $latestQuery = \Flarum\Post\Post::whereVisibleTo($actor)->where('type', 'comment')->whereNull('hidden_at');
+            $autoTargets = $this->autoCollectTargetIds();
+            if ($autoTargets) {
+                $latestQuery->whereNotIn('id', $autoTargets);
+            }
+            $posts = $latestQuery->orderByDesc('created_at')->limit(60)->with(['user', 'discussion'])->get();
             $groups = [];
             $recent = []; // tartışma → son 24 saatteki mesaj sayısı
             $streak = []; // tartışma → en yeni mesajlardan başlayarak kesintisiz art arda mesaj sayısı
@@ -171,6 +175,11 @@ class GalleryPosts
                 }
             });
 
+        $autoTargets = $this->autoCollectTargetIds();
+        if ($autoTargets) {
+            $query->whereNotIn('posts.id', $autoTargets);
+        }
+
         if ($tag !== null && $tag !== '') {
             $query->whereHas('discussion.tags', fn ($q) => $q->where('slug', $tag));
         }
@@ -204,7 +213,8 @@ class GalleryPosts
         // Mobil akış kartı için beğeni sayıları (tek sorguda)
         $posts = is_array($posts) ? $posts : iterator_to_array($posts, false);
         $likeCounts = [];
-        $ids = array_map(fn ($p) => $p->id, $posts);
+        $ids = array_map(fn ($p) => (int) $p->id, $posts);
+        $collectionsBySource = $this->autoCollectionsForPosts($ids);
         if ($ids && $this->db->getSchemaBuilder()->hasTable('post_likes')) {
             $likeCounts = $this->db->table('post_likes')->whereIn('post_id', $ids)
                 ->selectRaw('post_id, COUNT(*) as n')->groupBy('post_id')->pluck('n', 'post_id')->all();
@@ -259,6 +269,7 @@ class GalleryPosts
                     'editedAt' => $post->edited_at?->toIso8601String(),
                     'renderFailed' => false,
                     'isApproved' => true,
+                    'autoCollections' => $collectionsBySource[(int) $post->id] ?? [],
                     'likesCount' => (int) ($likeCounts[$post->id] ?? 0),
                 ],
                 'relationships' => $rel,
@@ -376,5 +387,54 @@ class GalleryPosts
         }
 
         return $map;
+    }
+
+    /** Otomatik koleksiyonla oluşturulan kopya mesaj ID'leri (listelerde çift görünmemesi için) */
+    private function autoCollectTargetIds(): array
+    {
+        if (!$this->db->getSchemaBuilder()->hasTable('framio_auto_collect')) {
+            return [];
+        }
+
+        return $this->db->table('framio_auto_collect')
+            ->whereNotNull('target_post_id')
+            ->pluck('target_post_id')
+            ->map(fn ($id) => (int) $id)
+            ->all();
+    }
+
+    /**
+     * Kaynak gönderi ID'lerine göre otomatik koleksiyon hedef başlıklarını döndürür.
+     *
+     * @param int[] $postIds
+     * @return array<int, array<int, array{title:string, url:string}>>
+     */
+    private function autoCollectionsForPosts(array $postIds): array
+    {
+        if (!$postIds || !$this->db->getSchemaBuilder()->hasTable('framio_auto_collect')) {
+            return [];
+        }
+
+        $rows = $this->db->table('framio_auto_collect as ac')
+            ->join('posts as tp', 'tp.id', '=', 'ac.target_post_id')
+            ->join('discussions as td', 'td.id', '=', 'tp.discussion_id')
+            ->whereIn('ac.source_post_id', $postIds)
+            ->whereNotNull('ac.target_post_id')
+            ->whereNull('tp.hidden_at')
+            ->whereNull('td.hidden_at')
+            ->select(['ac.source_post_id', 'td.id as discussion_id', 'td.title', 'tp.number'])
+            ->get();
+
+        $out = [];
+        foreach ($rows as $row) {
+            $sid = (int) $row->source_post_id;
+            $url = '/d/' . (int) $row->discussion_id . '/' . (int) $row->number;
+            $out[$sid][] = [
+                'title' => (string) $row->title,
+                'url' => $url,
+            ];
+        }
+
+        return $out;
     }
 }

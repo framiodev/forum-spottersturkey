@@ -105,20 +105,39 @@ class AutoCollect
             $client = new Client(['timeout' => 20, 'connect_timeout' => 4]);
             $bytes = (string) $client->get($url)->getBody();
             [$small, $mime] = $this->vision->shrink($bytes, 'image/jpeg', 512, true);
-            $prompt = "Bu bir ulaşım aracı fotoğrafı. Şu soruyu fotoğraftaki ANA araç için yanıtla:\n" . $rule['question']
-                . "\nYalnızca şu JSON'u döndür: {\"answer\": \"yes|no\", \"confidence\": \"high|medium|low\"}. Emin değilsen \"no\" ve \"low\". SADECE JSON.";
-            $res = $this->vision->askAsync($client, $cands[0], base64_encode($small), $mime, $prompt, 20)->wait();
-            $yes = strtolower((string) ($res['answer'] ?? '')) === 'yes';
-
-            return ['answer' => $yes, 'confidence' => strtolower((string) ($res['confidence'] ?? 'low')), 'image' => $url, 'error' => null];
+            $b64 = base64_encode($small);
+            $plainText = trim(preg_replace('/\s+/', ' ', strip_tags(preg_replace('/\[[^\]]+\]/', '', (string) $post->content))));
+            $textPart = $plainText !== '' ? "\nGönderi metni / künye:\n" . mb_substr($plainText, 0, 600) . "\n" : '';
+            $prompt = "Bu bir ulaşım aracı fotoğrafı." . $textPart
+                . "Şu soruyu fotoğraftaki ANA araç ve (varsa) gönderi künyesi için ÇOK SIKI ve seçici şekilde yanıtla:\n" . $rule['question']
+                . "\nŞüpheli, sınırda kalan veya yalnızca kısmen uyan durumlarda KESİNLİKLE \"no\" döndür. Yalnızca %100 kesin ve bariz durumlarda \"yes\" ve \"high\" döndür."
+                . "\nYalnızca şu JSON'u döndür: {\"answer\": \"yes|no\", \"confidence\": \"high|medium|low\"}. SADECE JSON.";
         } catch (Throwable $e) {
             return ['answer' => false, 'confidence' => 'none', 'image' => $url, 'error' => mb_substr($e->getMessage(), 0, 200)];
         }
+
+        $lastErr = null;
+        foreach ($cands as $cand) {
+            try {
+                $res = $this->vision->askAsync($client, $cand, $b64, $mime, $prompt, 20)->wait();
+                if (!is_array($res) || !isset($res['answer'])) {
+                    $lastErr = 'geçersiz yanıt';
+                    continue;
+                }
+                $yes = strtolower((string) $res['answer']) === 'yes';
+
+                return ['answer' => $yes, 'confidence' => strtolower((string) ($res['confidence'] ?? 'low')), 'image' => $url, 'error' => null];
+            } catch (Throwable $e) {
+                $lastErr = mb_substr($e->getMessage(), 0, 200);
+            }
+        }
+
+        return ['answer' => false, 'confidence' => 'none', 'image' => $url, 'error' => $lastErr ?: 'yapay zekâ hatası'];
     }
 
     public static function accepted(array $j): bool
     {
-        return $j['answer'] && in_array($j['confidence'], ['high', 'medium'], true);
+        return $j['answer'] && $j['confidence'] === 'high';
     }
 
     /** Kararı kaydeder; kabul edildiyse ve $publish ise hedef başlığa ekler */

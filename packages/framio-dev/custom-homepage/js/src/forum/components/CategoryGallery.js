@@ -32,6 +32,7 @@ export default class CategoryGallery extends Component {
         this.lightboxOpen = false;
         this.infoPanelOpen = false;
         this.shareOpen = false;
+        this.topicsOpen = false;
         this.activePostIndex = 0;
         this.activeImageIndex = 0;
         
@@ -287,7 +288,8 @@ export default class CategoryGallery extends Component {
                             images: postImages,
                             postContentHtml: post.attributes?.contentHtml || '',
                             postContentLoaded: true,
-                            postContentLoading: false
+                            postContentLoading: false,
+                            autoCollections: Array.isArray(post.attributes?.autoCollections) ? post.attributes.autoCollections : []
                         });
                     }
                 }
@@ -430,6 +432,7 @@ export default class CategoryGallery extends Component {
         this.lightboxOpen = true;
         this.infoPanelOpen = false;
         this.shareOpen = false;
+        this.topicsOpen = false;
         $('body').addClass('SpottersGallery-NoScroll');
         document.cookie = "framio_lightbox_open=1; path=/";
         document.cookie = "framio_original_url=" + encodeURIComponent(this.originalUrl) + "; path=/";
@@ -441,6 +444,7 @@ export default class CategoryGallery extends Component {
     closeLightbox() {
         this.lightboxOpen = false;
         this.shareOpen = false;
+        this.topicsOpen = false;
         $('body').removeClass('SpottersGallery-NoScroll');
         document.cookie = "framio_lightbox_open=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT";
         document.cookie = "framio_original_url=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT";
@@ -453,6 +457,7 @@ export default class CategoryGallery extends Component {
         this.activePostIndex = (this.activePostIndex + 1) % this.galleryPosts.length;
         this.activeImageIndex = 0;
         this.shareOpen = false;
+        this.topicsOpen = false;
         const post = this.galleryPosts[this.activePostIndex];
         this.fetchPostContent(post);
         this.updateBrowserUrl(post);
@@ -464,6 +469,7 @@ export default class CategoryGallery extends Component {
         this.activePostIndex = (this.activePostIndex - 1 + this.galleryPosts.length) % this.galleryPosts.length;
         this.activeImageIndex = 0;
         this.shareOpen = false;
+        this.topicsOpen = false;
         const post = this.galleryPosts[this.activePostIndex];
         this.fetchPostContent(post);
         this.updateBrowserUrl(post);
@@ -512,6 +518,14 @@ export default class CategoryGallery extends Component {
     toggleShare(e) {
         if(e) e.stopPropagation();
         this.shareOpen = !this.shareOpen;
+        if (this.shareOpen) this.topicsOpen = false;
+        m.redraw();
+    }
+
+    toggleTopics(e) {
+        if(e) e.stopPropagation();
+        this.topicsOpen = !this.topicsOpen;
+        if (this.topicsOpen) this.shareOpen = false;
         m.redraw();
     }
 
@@ -529,7 +543,8 @@ export default class CategoryGallery extends Component {
         document.execCommand("Copy");
         textArea.remove();
         app.alerts.show({ type: 'success' }, 'BBCode kopyalandı!');
-        this.shareOpen = false; 
+        this.shareOpen = false;
+        this.topicsOpen = false; 
     }
 
     shareSocial(platform, image) {
@@ -543,6 +558,7 @@ export default class CategoryGallery extends Component {
         }
         if (shareUrl) window.open(shareUrl, '_blank', 'width=600,height=400');
         this.shareOpen = false;
+        this.topicsOpen = false;
     }
 
     /**
@@ -751,9 +767,29 @@ export default class CategoryGallery extends Component {
                                     </div>
 
                                     {discussionId && (
-                                        <a href={discussionUrl} target="_blank" className="SpottersGallery-FloatBtn primary" data-tooltip="Konuya Git">
-                                            {icon('fas fa-external-link-square-alt')}
-                                        </a>
+                                        (currentPost.autoCollections && currentPost.autoCollections.length > 0) ? (
+                                            <div style={{position: 'relative'}}>
+                                                <button className="SpottersGallery-FloatBtn primary" onclick={(e) => this.toggleTopics(e)} data-tooltip="Konuya Git">
+                                                    {icon('fas fa-external-link-square-alt')}
+                                                </button>
+                                                {this.topicsOpen && (
+                                                    <div className="SpottersShare-Popup" style={{minWidth: '220px'}}>
+                                                        <a href={discussionUrl} target="_blank" className="SpottersShare-Item" onclick={() => { this.topicsOpen = false; }}>
+                                                            {icon('fas fa-comments')} {currentPost.discussionTitle || 'Ana Konu'}
+                                                        </a>
+                                                        {currentPost.autoCollections.map((col) => (
+                                                            <a href={col.url} target="_blank" className="SpottersShare-Item" onclick={() => { this.topicsOpen = false; }}>
+                                                                {icon('fas fa-object-group')} {col.title}
+                                                            </a>
+                                                        ))}
+                                                    </div>
+                                                )}
+                                            </div>
+                                        ) : (
+                                            <a href={discussionUrl} target="_blank" className="SpottersGallery-FloatBtn primary" data-tooltip="Konuya Git">
+                                                {icon('fas fa-external-link-square-alt')}
+                                            </a>
+                                        )
                                     )}
                                     <a href={this.getOriginalUrl(currentImage)} target="_blank" className="SpottersGallery-FloatBtn" data-tooltip="Orijinal Boyut">
                                         {icon('fas fa-expand-arrows-alt')}
