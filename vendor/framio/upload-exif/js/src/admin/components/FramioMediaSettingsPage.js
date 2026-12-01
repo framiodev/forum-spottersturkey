@@ -2831,6 +2831,14 @@ export default class FramioMediaSettingsPage extends ExtensionPage {
               Boş bırakılırsa otomatik: adında "Arşiv" geçen etiketler (ör. "Arşiv İçerikleri", "Otobüs Fotoğrafları Arşivi") Arşiv, diğer fotoğraf başlıkları Güncel sayılır.
               Arşiv karşılığı sırasıyla: aynı adlı başlık → aynı bölümün Arşiv etiketindeki marka başlığı → "Diğer …" başlığı. Alt etiketler üst etiketinin dönemini alır.
             </div>
+            <div style={{ marginTop: '10px' }}>
+              <Switch
+                state={this.setting('framio-upload-exif.era_guard_enabled', '1')() !== '0'}
+                onchange={(val) => this.setting('framio-upload-exif.era_guard_enabled')(val ? '1' : '0')}
+              >
+                Manuel fotoğraf yüklemede EXIF yılı kontrolü (Güncel başlığa arşiv yılı fotoğrafı seçilince doğru Arşiv başlığını seçtir)
+              </Switch>
+            </div>
           </div>
           {this.modelMapEditor()}
           <Switch state={this.setting('framio-upload-exif.assistant_show_actions', '1')() !== '0'} onchange={(val) => this.setting('framio-upload-exif.assistant_show_actions')(val ? '1' : '0')}>

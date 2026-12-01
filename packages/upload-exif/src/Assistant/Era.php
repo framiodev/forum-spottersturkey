@@ -155,4 +155,79 @@ class Era
 
         return null;
     }
+
+    /** Başlığın bağlı olduğu bölümdeki Arşiv etiket kimlikleri (aynı kök veya eşleşen Arşiv üst etiketi) */
+    public function archiveTagIdsForDiscussion(int $discussionId): array
+    {
+        $roots = array_unique(array_map(fn ($t) => $this->root($t), $this->discussionTags($discussionId)));
+
+        // 1) Aynı kök altında Arşiv alt etiketi varsa (örn. Ulaşım Arşiv: "… → Arşiv İçerikleri")
+        $sameRoot = array_values(array_filter(
+            array_keys($this->tags()),
+            fn ($t) => $this->tagEra((int) $t) === self::ARCHIVE && in_array($this->root((int) $t), $roots, true)
+        ));
+        if (!empty($sameRoot)) {
+            return $sameRoot;
+        }
+
+        // 2) Güncel ve Arşiv ayrı üst etiketlerse (örn. Spotters Turkey: "Güncel Otobüs …" → "Otobüs … Arşivi")
+        $stop = ['guncel', 'arsiv', 'arsivi', 'fotograflari', 'fotografi', 'bolumu', 'bolum', 'icerikleri', 've', 'ile'];
+        $keywords = [];
+        foreach ($roots as $rootId) {
+            $rootTag = $this->tags()[$rootId] ?? null;
+            if (!$rootTag) continue;
+            $slug = Str::slug((string) $rootTag->name);
+            foreach (explode('-', $slug) as $w) {
+                if (strlen($w) >= 3 && !in_array($w, $stop, true)) {
+                    $keywords[$w] = true;
+                }
+            }
+        }
+        if (empty($keywords)) {
+            return [];
+        }
+
+        $matchedRoots = [];
+        foreach ($this->tags() as $id => $tag) {
+            if ($tag->parent_id) continue;
+            if ($this->tagEra((int) $id) !== self::ARCHIVE) continue;
+            $slug = Str::slug((string) $tag->name);
+            foreach (array_keys($keywords) as $kw) {
+                if (str_contains($slug, $kw)) {
+                    $matchedRoots[] = (int) $id;
+                    break;
+                }
+            }
+        }
+        if (empty($matchedRoots)) {
+            return [];
+        }
+
+        return array_values(array_filter(
+            array_keys($this->tags()),
+            fn ($t) => $this->tagEra((int) $t) === self::ARCHIVE && in_array($this->root((int) $t), $matchedRoots, true)
+        ));
+    }
+
+    /** Sitedeki tüm Arşiv etiket kimlikleri */
+    public function allArchiveTagIds(): array
+    {
+        return array_values(array_filter(
+            array_keys($this->tags()),
+            fn ($t) => $this->tagEra((int) $t) === self::ARCHIVE
+        ));
+    }
+
+    /** Bir başlığın etiket adları (görüntüleme için) */
+    public function discussionTagNames(int $discussionId): array
+    {
+        $names = [];
+        foreach ($this->discussionTags($discussionId) as $tid) {
+            if (isset($this->tags()[$tid])) {
+                $names[] = (string) $this->tags()[$tid]->name;
+            }
+        }
+
+        return $names;
+    }
 }
