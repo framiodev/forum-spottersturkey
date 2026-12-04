@@ -252,14 +252,18 @@
     }
   }
 
-  // Gönder: tek birincil düğme, kısa yazı (Yayınla / Gönder / Kaydet)
+  // Gönder: tek birincil düğme, kısa yazı (Yayınla / Gönder / Kaydet) — yükleme çubuğuyla aynı sabit genişlik
   .TextEditor-controls li.item-submit .Button:not(.spotter-upload-progress-btn) {
     // Yazı ::after ile geldiği için düğme içinde açıkça ortalanır (aksi halde etiket satırı alta kayıyordu)
     display: inline-flex;
     align-items: center;
     justify-content: center;
+    width: 170px;
+    min-width: 170px;
+    height: 36px;
     min-height: 36px;
-    padding: 0 20px;
+    padding: 0 14px;
+    box-sizing: border-box;
     border-radius: 18px;
     font-weight: 700;
     line-height: 1;
@@ -275,7 +279,7 @@
       line-height: 1;
 
       &::after {
-        content: 'Yayınla';
+        content: 'Yay\0131nla';
         font-size: 14px;
         font-weight: 700;
         line-height: 1;
@@ -317,11 +321,11 @@
   }
 }
 
-.Composer[data-ua-kind='reply']:not(.minimized) .TextEditor-controls li.item-submit .Button .Button-label::after {
-  content: 'Gönder';
+.Composer[data-ua-kind='reply']:not(.minimized) .TextEditor-controls li.item-submit .Button:not(.spotter-upload-progress-btn) .Button-label::after {
+  content: 'G\00f6nder';
 }
 
-.Composer[data-ua-kind='edit']:not(.minimized) .TextEditor-controls li.item-submit .Button .Button-label::after {
+.Composer[data-ua-kind='edit']:not(.minimized) .TextEditor-controls li.item-submit .Button:not(.spotter-upload-progress-btn) .Button-label::after {
   content: 'Kaydet';
 }
 
@@ -336,7 +340,7 @@
     right: auto !important;
     bottom: auto !important;
     transform: translate(-50%, -50%);
-    width: ~'min(880px, 94vw)' !important;
+    width: ~'min(720px, 92vw)' !important;
     height: ~'min(540px, 86vh)' !important;
     min-height: 0;
     margin: 0 !important;
