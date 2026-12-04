@@ -8,10 +8,82 @@
 use Flarum\Extend;
 use Flarum\Frontend\Document;
 
+$autoDismissAlerts = function (Document $document) {
+    $document->head[] = '
+        <style>
+            .AlertManager-alert {
+                transition: opacity 0.6s ease, transform 0.6s ease;
+            }
+            .AlertManager-alert.AlertManager-alert--fading {
+                opacity: 0 !important;
+                transform: translateY(8px);
+                pointer-events: none;
+            }
+        </style>';
+
+    $document->foot[] = '
+        <script>
+        (function() {
+            var DISPLAY_MS = 5500;
+            var FADE_MS = 600;
+
+            function scheduleAlert(alertEl) {
+                if (!alertEl || alertEl.dataset.autoDismissBound) return;
+                var dismissBtn = alertEl.querySelector(".Alert-dismiss");
+                if (!dismissBtn) return;
+
+                alertEl.dataset.autoDismissBound = "1";
+
+                setTimeout(function() {
+                    if (!document.body.contains(alertEl)) return;
+                    alertEl.classList.add("AlertManager-alert--fading");
+
+                    setTimeout(function() {
+                        if (!document.body.contains(alertEl)) return;
+                        var btn = alertEl.querySelector(".Alert-dismiss");
+                        if (btn) {
+                            btn.click();
+                        } else {
+                            alertEl.remove();
+                        }
+                    }, FADE_MS);
+                }, DISPLAY_MS);
+            }
+
+            function scanAlerts() {
+                document.querySelectorAll(".AlertManager-alert").forEach(scheduleAlert);
+            }
+
+            function init() {
+                scanAlerts();
+                var observer = new MutationObserver(function(mutations) {
+                    for (var i = 0; i < mutations.length; i++) {
+                        if (mutations[i].addedNodes.length) {
+                            scanAlerts();
+                            break;
+                        }
+                    }
+                });
+                observer.observe(document.body, { childList: true, subtree: true });
+            }
+
+            if (document.readyState === "loading") {
+                document.addEventListener("DOMContentLoaded", init);
+            } else {
+                init();
+            }
+        })();
+        </script>';
+};
+
 return [
     new Extend\Locales(__DIR__.'/vendor/framio/engagement/modules/who-read/resources/locale'),
 
+    (new Extend\Frontend('admin'))
+        ->content($autoDismissAlerts),
+
     (new Extend\Frontend('forum'))
+        ->content($autoDismissAlerts)
         ->content(function (Document $document) {
             $document->foot[] = '
                 <script>
