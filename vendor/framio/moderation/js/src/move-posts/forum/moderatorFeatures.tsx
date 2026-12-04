@@ -6,9 +6,11 @@ import CommentPost from 'flarum/forum/components/CommentPost';
 import DiscussionPage from 'flarum/forum/components/DiscussionPage';
 import PostControls from 'flarum/forum/utils/PostControls';
 import MovePostsModal from './components/MovePostsModal';
+import type PostModel from 'flarum/common/models/Post';
 
 export default function extendModeratorFeatures() {
   const selectedPosts = new Set<string>();
+  let isDeleting = false;
 
   const tr = (key: string, fallback: string, params?: Record<string, unknown>) => {
     const translations = (app.translator as any)?.translations;
@@ -51,7 +53,7 @@ extend(CommentPost.prototype, 'headerItems', function (items) {
       >
         {isSelected
           ? tr('fof-move-posts.forum.post.selected_move_copy', 'Seçildi')
-          : tr('fof-move-posts.forum.post.select_move_copy', 'Taşı / Kopyala için seç')}
+          : tr('fof-move-posts.forum.post.select_post', 'Gönderi Seç')}
       </Button>
     );
   }
@@ -78,6 +80,53 @@ extend(CommentPost.prototype, 'headerItems', function (items) {
     });
   };
 
+  const canBulkDelete = () => {
+    for (const id of selectedPosts) {
+      const post = app.store.getById<PostModel>('posts', id);
+      if (post && !post.isHidden() && post.canHide()) {
+        return true;
+      }
+    }
+    return false;
+  };
+
+  const bulkDeleteSelected = async () => {
+    const deletable: PostModel[] = [];
+    for (const id of selectedPosts) {
+      const post = app.store.getById<PostModel>('posts', id);
+      if (post && !post.isHidden() && post.canHide()) {
+        deletable.push(post);
+      }
+    }
+
+    if (deletable.length === 0) return;
+
+    if (!confirm(`${deletable.length} gönderiyi silmek istediğinize emin misiniz?`)) {
+      return;
+    }
+
+    isDeleting = true;
+    m.redraw();
+
+    let deletedCount = 0;
+    for (const post of deletable) {
+      try {
+        await post.save({ isHidden: true });
+        selectedPosts.delete(post.id() as string);
+        deletedCount++;
+      } catch {
+        // continue with remaining posts
+      }
+    }
+
+    isDeleting = false;
+    m.redraw();
+
+    if (deletedCount > 0) {
+      app.alerts.show({ type: 'success' }, `${deletedCount} gönderi silindi.`);
+    }
+  };
+
   extend(DiscussionPage.prototype, 'sidebarItems', function (items) {
     if (selectedPosts.size > 0) {
       items.add(
@@ -85,18 +134,34 @@ extend(CommentPost.prototype, 'headerItems', function (items) {
         <Button
           icon="fas fa-exchange-alt"
           className="Button Button--primary MovePosts-Button"
+          disabled={isDeleting}
           onclick={() => openMoveModal(this.discussion)}
         >
-          {tr('fof-move-posts.forum.discussion.move_or_copy', 'Gönderi Taşı / Kopyala')}
+          {tr('fof-move-posts.forum.discussion.move_or_copy', 'Taşı / Kopyala')}
           <span className="Bubble MovePosts-Button-count">{selectedPosts.size}</span>
         </Button>
       );
+
+      if (canBulkDelete()) {
+        items.add(
+          'bulkDeletePosts',
+          <Button
+            icon="fas fa-trash-alt"
+            className="Button Button--danger MovePosts-DeleteButton"
+            loading={isDeleting}
+            onclick={() => bulkDeleteSelected()}
+          >
+            {tr('fof-move-posts.forum.discussion.bulk_delete', 'Seçilenleri Sil')}
+          </Button>
+        );
+      }
 
       items.add(
         'clearMovePosts',
         <Button
           icon="fas fa-times"
           className="Button MovePosts-ClearButton"
+          disabled={isDeleting}
           onclick={() => {
             selectedPosts.clear();
             m.redraw();
@@ -116,27 +181,37 @@ extend(CommentPost.prototype, 'headerItems', function (items) {
         <div className="MovePosts-FloatingBar-inner">
           <div className="MovePosts-FloatingBar-info">
             <span className="MovePosts-FloatingBar-count">{selectedPosts.size}</span>
-            <span className="MovePosts-FloatingBar-label">
-              {selectedPosts.size === 1 ? 'Gönderi Seçildi' : 'Gönderi Seçildi'}
-            </span>
+            <span className="MovePosts-FloatingBar-label">Gönderi Seçildi</span>
           </div>
           <div className="MovePosts-FloatingBar-actions">
             <Button
               className="Button"
               icon="fas fa-times"
+              disabled={isDeleting}
               onclick={() => {
                 selectedPosts.clear();
                 m.redraw();
               }}
             >
-              {tr('fof-move-posts.forum.discussion.clear_selection', 'Seçimi Temizle')}
+              {tr('fof-move-posts.forum.discussion.clear_selection', 'Temizle')}
             </Button>
+            {canBulkDelete() ? (
+              <Button
+                className="Button Button--danger MovePosts-DeleteButton"
+                icon="fas fa-trash-alt"
+                loading={isDeleting}
+                onclick={() => bulkDeleteSelected()}
+              >
+                {tr('fof-move-posts.forum.discussion.bulk_delete', 'Sil')}
+              </Button>
+            ) : null}
             <Button
               className="Button Button--primary"
               icon="fas fa-exchange-alt"
+              disabled={isDeleting}
               onclick={() => openMoveModal(this.discussion)}
             >
-              {tr('fof-move-posts.forum.discussion.move_or_copy', 'Gönderi Taşı / Kopyala')}
+              {tr('fof-move-posts.forum.discussion.move_or_copy', 'Taşı / Kopyala')}
             </Button>
           </div>
         </div>
@@ -159,7 +234,7 @@ extend(PostControls, 'moderationControls', function (items, post) {
   items.add(
     'movePost',
     <Button
-      icon="fas fa-arrow-right"
+      icon={operation === 'move' ? 'far fa-check-square' : 'fas fa-check-square'}
       onclick={() => {
         if (operation === 'move') {
           selectedPosts.add(postId);
@@ -171,8 +246,8 @@ extend(PostControls, 'moderationControls', function (items, post) {
       }}
     >
       {operation === 'move'
-        ? tr('fof-move-posts.forum.post.select_move_copy', 'Taşı / Kopyala için seç')
-        : tr('fof-move-posts.forum.post.unselect_move_copy', 'Seçimi kaldır')}
+        ? tr('fof-move-posts.forum.post.select_post', 'Gönderi Seç')
+        : tr('fof-move-posts.forum.post.unselect_move_copy', 'Seçimi Kaldır')}
     </Button>
   );
 });
