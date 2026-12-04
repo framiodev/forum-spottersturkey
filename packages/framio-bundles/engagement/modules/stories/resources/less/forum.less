@@ -112,11 +112,20 @@
 }
 
 .FramioStoryViewerModal {
+  &.Modal {
+    max-width: 100vw !important;
+    width: 100vw !important;
+    height: 100vh !important;
+    margin: 0 !important;
+  }
   .Modal-content {
-    background: #000;
-    padding: 0;
-    overflow: hidden;
-    border-radius: 16px;
+    background: transparent !important;
+    box-shadow: none !important;
+    border: 0 !important;
+    padding: 0 !important;
+    width: 100vw;
+    height: 100vh;
+    border-radius: 0;
   }
   .Modal-header,
   .Modal-close {
@@ -124,21 +133,192 @@
   }
 }
 
+.FramioStoryStage {
+  position: fixed;
+  inset: 0;
+  background: #1a1a1a;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1050;
+
+  &-brand {
+    position: fixed;
+    top: 18px;
+    left: 24px;
+    color: #fff;
+    font-size: 18px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    z-index: 10;
+
+    @media (max-width: 767px) {
+      display: none;
+    }
+  }
+
+  &-close {
+    position: fixed;
+    top: 16px;
+    right: 20px;
+    background: rgba(255, 255, 255, 0.12);
+    border: 0;
+    color: #fff;
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    font-size: 18px;
+    cursor: pointer;
+    z-index: 10;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    &:hover {
+      background: rgba(255, 255, 255, 0.24);
+    }
+  }
+
+  &-row {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 24px;
+    width: 100%;
+    height: 100%;
+    padding: 20px;
+    box-sizing: border-box;
+
+    @media (max-width: 767px) {
+      padding: 0;
+      gap: 0;
+    }
+  }
+
+  &-sideCol {
+    display: flex;
+    align-items: center;
+    gap: 20px;
+
+    @media (max-width: 960px) {
+      display: none;
+    }
+  }
+
+  &-sideCard {
+    position: relative;
+    width: 175px;
+    height: 310px;
+    border-radius: 12px;
+    overflow: hidden;
+    border: 0;
+    padding: 0;
+    cursor: pointer;
+    background: #111;
+    opacity: 0.65;
+    transition: transform 0.18s ease, opacity 0.18s ease;
+
+    &:hover {
+      opacity: 0.92;
+      transform: scale(1.03);
+    }
+  }
+
+  &-sideBg {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    filter: brightness(0.55) blur(1px);
+  }
+
+  &-sideOverlay {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    color: #fff;
+  }
+
+  &-sideName {
+    font-size: 13px;
+    font-weight: 600;
+    text-shadow: 0 1px 4px rgba(0, 0, 0, 0.8);
+    max-width: 140px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  &-navBtn {
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    border: 0;
+    background: rgba(255, 255, 255, 0.2);
+    color: #fff;
+    font-size: 15px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    transition: background 0.15s ease;
+
+    &:hover {
+      background: rgba(255, 255, 255, 0.35);
+    }
+
+    @media (max-width: 767px) {
+      display: none;
+    }
+  }
+}
+
 .FramioStoryViewer {
   position: relative;
-  width: 100%;
+  height: 90vh;
+  max-height: 860px;
   aspect-ratio: 9 / 16;
-  max-height: 84vh;
+  max-width: 100vw;
+  border-radius: 12px;
   background: #000;
   color: #fff;
   overflow: hidden;
   user-select: none;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.65);
+
+  @media (max-width: 767px) {
+    height: 100vh;
+    width: 100vw;
+    max-height: none;
+    border-radius: 0;
+  }
 
   &-img {
     width: 100%;
     height: 100%;
     object-fit: cover;
     display: block;
+    opacity: 0;
+    transition: opacity 0.18s ease;
+
+    &.is-loaded {
+      opacity: 1;
+    }
+  }
+
+  &-loader {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 28px;
+    color: rgba(255, 255, 255, 0.75);
+    z-index: 2;
   }
 
   &-top {
