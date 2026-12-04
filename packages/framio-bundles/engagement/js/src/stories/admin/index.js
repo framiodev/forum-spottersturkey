@@ -1,7 +1,7 @@
 import app from 'flarum/admin/app';
 
 app.initializers.add('framio-engagement:stories', () => {
-  app.extensionData
+  app.registry
     .for('framio-engagement:stories')
     .registerPermission(
       {
