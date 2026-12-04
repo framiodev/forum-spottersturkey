@@ -54,8 +54,8 @@ export default class UploadButton extends Component {
           color: this.isHoveringCancel ? '#721c24' : '#555',
           border: '1px solid #ddd',
           transition: 'none',
-          width: '170px',
-          minWidth: '170px',
+          width: '120px',
+          minWidth: '120px',
           flexShrink: 0,
           justifyContent: 'center',
           whiteSpace: 'nowrap',
@@ -77,7 +77,7 @@ export default class UploadButton extends Component {
       >
         {this.isHoveringCancel ? <Icon name="fas fa-times" /> : <Icon name="fas fa-spinner fa-spin" />}
         <span className="Button-label">
-          {this.isHoveringCancel ? 'İptal Et' : (this.progressPercent === 100 ? 'İşleniyor...' : `Yükleniyor... %${this.progressPercent}`)}
+          {this.isHoveringCancel ? 'İptal Et' : (this.progressPercent === 100 ? 'İşleniyor' : `%${this.progressPercent}`)}
         </span>
       </button>
     );
