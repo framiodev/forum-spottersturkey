@@ -224,6 +224,41 @@
     }
   }
 
+  /* Action Mode Tabs (Move vs Copy) */
+  .MovePostsModal-actionTabs {
+    display: inline-flex;
+    align-self: flex-start;
+    background: var(--control-bg);
+    padding: 3px;
+    border-radius: var(--border-radius);
+    gap: 4px;
+    border: 1px solid color-mix(in srgb, var(--muted-color) 20%, transparent);
+  }
+
+  .MovePostsModal-actionTab {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 14px;
+    border: none;
+    border-radius: calc(var(--border-radius) - 2px);
+    background: transparent;
+    color: var(--muted-color);
+    font-weight: 600;
+    font-size: 13px;
+    cursor: pointer;
+    transition: all 0.15s ease;
+
+    &:hover {
+      color: var(--heading-color);
+    }
+
+    &.active {
+      background: var(--primary-color);
+      color: #fff;
+    }
+  }
+
   /* Destination Mode Tabs */
   .MovePostsModal-modeTabs {
     display: grid;
@@ -351,6 +386,17 @@
       background: var(--control-bg);
       color: var(--muted-color);
       align-items: center;
+    }
+
+    &--info {
+      background: color-mix(in srgb, var(--primary-color) 11%, transparent);
+      border: 1px solid color-mix(in srgb, var(--primary-color) 32%, transparent);
+      color: var(--text-color);
+
+      i,
+      .icon {
+        color: var(--primary-color);
+      }
     }
 
     &--success {

@@ -23,10 +23,13 @@ fof-move-posts:
       move_posts_to_same_discussion: You cannot move posts to the same discussion.
 
     modal:
+      action_copy: Copy
+      action_move: Move
       cancel: Cancel
       change_target: Change
       check: Check Operation Type
       checking_status: Checking move compatibility...
+      copy_title: Copy Posts
       destination: Move to Existing Discussion
       discussion_help: The tags of the source discussion will be used, and can be changed after creation.
       discussion_name: => core.forum.composer_discussion.title_placeholder
@@ -38,13 +41,16 @@ fof-move-posts:
       source_discussion: Source
       status:
         complex_move: Will be a complex move, posts will be pushed between posts, leading to old URL references of the target discussion's posts to change as well.
+        copy_info: "Copy mode: Selected posts will remain in the source discussion and duplicates will be appended to the target discussion."
         old_to_new_move: => fof-move-posts.ref.status.old_to_new_move
         simple_move: Will be a simple move, posts will all be added at the end of the discussion.
       submit: Move Posts
+      submit_copy: Copy Posts
       title: => fof-move-posts.ref.move_posts
       confirm_move_all_to_new_discussion:  You are about to move all posts from this discussion into a new one. In most cases, it makes more sense to edit the existing discussion instead, for example by changing its title, tags, or other attributes. Do you want to continue?
 
     alerts:
+      posts_copied_to: "{count, plural, one {Post copied to {target_discussion}.} other {Copied {count} posts to {target_discussion}.}}"
       posts_moved_to: "{count, plural, one {Post moved to {target_discussion}.} other {Moved {count} posts to {target_discussion}.}}"
 
     notifications:

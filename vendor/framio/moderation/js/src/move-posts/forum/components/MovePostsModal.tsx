@@ -26,6 +26,7 @@ export interface MovePostsModalAttrs extends IInternalModalAttrs {
 
 export interface MovePostsResponse {
   status: string;
+  copied?: boolean;
   postCount: number;
   firstMovedPostNumber: number;
   sourceDiscussionId: string;
@@ -33,6 +34,7 @@ export interface MovePostsResponse {
 }
 
 type MoveStatus = 'simple_move' | 'complex_move' | 'old_to_new_move' | null;
+type ActionMode = 'move' | 'copy';
 
 function tr(key: string, fallback: string, params?: Record<string, unknown>) {
   const translations = (app.translator as any)?.translations;
@@ -62,6 +64,7 @@ function extractPostSnippet(post: Post, maxLength = 180): { text: string; imageC
 export default class MovePostsModal extends FormModal<MovePostsModalAttrs> {
   postIds: string[] = [];
   isLoading: Stream<'check' | 'submit' | false> = Stream(false);
+  actionMode: Stream<ActionMode> = Stream('move');
   newDiscussion: Stream<boolean> = Stream(false);
   newDiscussionTitle: Stream<string> = Stream('');
   targetDiscussion: Discussion | null = null;
@@ -88,7 +91,22 @@ export default class MovePostsModal extends FormModal<MovePostsModalAttrs> {
   }
 
   title() {
-    return app.translator.trans('fof-move-posts.forum.modal.title');
+    return this.actionMode() === 'copy'
+      ? tr('fof-move-posts.forum.modal.copy_title', 'Gönderileri Kopyala')
+      : app.translator.trans('fof-move-posts.forum.modal.title');
+  }
+
+  setActionMode(mode: ActionMode) {
+    if (this.actionMode() === mode) return;
+    this.actionMode(mode);
+    this.checkStatus = null;
+    this.checkError = null;
+    this.alertAttrs = null;
+    m.redraw();
+
+    if (mode === 'move' && !this.newDiscussion() && this.targetDiscussion && this.postIds.length > 0) {
+      this.runCheck();
+    }
   }
 
   selectTargetDiscussion(discussion: Discussion) {
@@ -292,8 +310,53 @@ export default class MovePostsModal extends FormModal<MovePostsModalAttrs> {
     );
   }
 
+  renderActionModeSection() {
+    const isCopy = this.actionMode() === 'copy';
+
+    return (
+      <div className="MovePostsModal-section">
+        <div className="MovePostsModal-actionTabs">
+          <button
+            type="button"
+            className={classList('MovePostsModal-actionTab', { active: !isCopy })}
+            onclick={() => this.setActionMode('move')}
+          >
+            <Icon name="fas fa-exchange-alt" />
+            <span>{tr('fof-move-posts.forum.modal.action_move', 'Taşı')}</span>
+          </button>
+          <button
+            type="button"
+            className={classList('MovePostsModal-actionTab', { active: isCopy })}
+            onclick={() => this.setActionMode('copy')}
+          >
+            <Icon name="fas fa-copy" />
+            <span>{tr('fof-move-posts.forum.modal.action_copy', 'Kopyala')}</span>
+          </button>
+        </div>
+      </div>
+    );
+  }
+
   renderStatusPreview() {
-    if (this.newDiscussion() || !this.targetDiscussion || this.postIds.length === 0) {
+    if (this.postIds.length === 0) {
+      return null;
+    }
+
+    if (this.actionMode() === 'copy') {
+      return (
+        <div className="MovePostsModal-status MovePostsModal-status--info">
+          <Icon name="fas fa-copy" />
+          <span>
+            {tr(
+              'fof-move-posts.forum.modal.status.copy_info',
+              'Kopyalama: Seçili gönderiler kaynak tartışmada kalacak, birer kopyası hedef tartışmanın sonuna eklenecektir.'
+            )}
+          </span>
+        </div>
+      );
+    }
+
+    if (this.newDiscussion() || !this.targetDiscussion) {
       return null;
     }
 
@@ -340,9 +403,12 @@ export default class MovePostsModal extends FormModal<MovePostsModalAttrs> {
   }
 
   content() {
+    const isCopy = this.actionMode() === 'copy';
+
     return (
       <div className="Modal-body Form">
         {this.renderSelectedPostsPreview()}
+        {this.renderActionModeSection()}
         {this.renderDestinationSection()}
         {this.renderStatusPreview()}
 
@@ -350,11 +416,13 @@ export default class MovePostsModal extends FormModal<MovePostsModalAttrs> {
           <Button
             className="Button Button--primary"
             type="submit"
-            icon="fas fa-exchange-alt"
+            icon={isCopy ? 'fas fa-copy' : 'fas fa-exchange-alt'}
             loading={this.isLoading() === 'submit'}
             disabled={this.isLoading() === 'check' || !this.canSubmit()}
           >
-            {app.translator.trans('fof-move-posts.forum.modal.submit')}
+            {isCopy
+              ? tr('fof-move-posts.forum.modal.submit_copy', 'Gönderileri Kopyala')
+              : app.translator.trans('fof-move-posts.forum.modal.submit')}
           </Button>
           <Button className="Button" onclick={() => this.hide()} disabled={this.isLoading() === 'submit'}>
             {tr('fof-move-posts.forum.modal.cancel', 'İptal')}
@@ -366,7 +434,7 @@ export default class MovePostsModal extends FormModal<MovePostsModalAttrs> {
 
   canSubmit(): boolean {
     if (this.postIds.length === 0) return false;
-    if (this.checkStatus === 'old_to_new_move') return false;
+    if (this.actionMode() === 'move' && this.checkStatus === 'old_to_new_move') return false;
 
     if (this.newDiscussion()) {
       return this.newDiscussionTitle().trim().length > 0;
@@ -379,6 +447,7 @@ export default class MovePostsModal extends FormModal<MovePostsModalAttrs> {
     const data: Record<string, unknown> = {
       sourceDiscussionId: this.attrs.discussion.id(),
       postIds: this.postIds,
+      copy: this.actionMode() === 'copy',
     };
 
     if (this.newDiscussion()) {
@@ -392,6 +461,7 @@ export default class MovePostsModal extends FormModal<MovePostsModalAttrs> {
   }
 
   runCheck() {
+    if (this.actionMode() === 'copy') return;
     if (!this.targetDiscussionId() || this.postIds.length === 0) return;
 
     this.onsubmit(null, true).then((response: any) => {
@@ -414,6 +484,7 @@ export default class MovePostsModal extends FormModal<MovePostsModalAttrs> {
     // Warn before moving the entire discussion into a new one
     if (
       !emulate &&
+      this.actionMode() === 'move' &&
       this.newDiscussion() &&
       this.attrs.discussion.commentCount() === this.postIds.length &&
       !confirm(app.translator.trans('fof-move-posts.forum.modal.confirm_move_all_to_new_discussion') as string)
@@ -468,14 +539,27 @@ export default class MovePostsModal extends FormModal<MovePostsModalAttrs> {
 
     app.alerts.show(
       { type: 'success' },
-      app.translator.trans('fof-move-posts.forum.alerts.posts_moved_to', {
-        count: response.postCount,
-        target_discussion: (
-          <LinkButton href={app.route.discussion(targetDiscussion, response.firstMovedPostNumber)}>
-            {targetDiscussion.title()}
-          </LinkButton>
-        ),
-      })
+      response.copied
+        ? tr(
+            'fof-move-posts.forum.alerts.posts_copied_to',
+            `${response.postCount} gönderi "${targetDiscussion.title()}" tartışmasına kopyalandı.`,
+            {
+              count: response.postCount,
+              target_discussion: (
+                <LinkButton href={app.route.discussion(targetDiscussion, response.firstMovedPostNumber)}>
+                  {targetDiscussion.title()}
+                </LinkButton>
+              ),
+            }
+          )
+        : app.translator.trans('fof-move-posts.forum.alerts.posts_moved_to', {
+            count: response.postCount,
+            target_discussion: (
+              <LinkButton href={app.route.discussion(targetDiscussion, response.firstMovedPostNumber)}>
+                {targetDiscussion.title()}
+              </LinkButton>
+            ),
+          })
     );
 
     m.route.set(app.route.discussion(targetDiscussion, response.firstMovedPostNumber));

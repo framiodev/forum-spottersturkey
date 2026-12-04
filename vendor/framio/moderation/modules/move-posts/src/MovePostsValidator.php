@@ -22,5 +22,6 @@ class MovePostsValidator extends AbstractValidator
         'targetDiscussionId' => 'required_without:newDiscussion|integer',
         'newDiscussion' => 'sometimes',
         'newDiscussionTitle' => 'required_with:newDiscussion|string',
+        'copy' => 'sometimes|boolean',
     ];
 }
