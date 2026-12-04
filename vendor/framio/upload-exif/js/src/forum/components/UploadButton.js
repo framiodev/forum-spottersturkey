@@ -563,7 +563,8 @@ export default class UploadButton extends Component {
               const kunyeSourceText = String(attributeText || textToInsert || '');
               const locMatch = kunyeSourceText.match(/(?:Çekim\s*Yeri|Şehir|Konum)\s*[:\-]\s*([^\r\n|*]+)/i)
                   || kunyeSourceText.match(/(?:^|\n)\s*[•\-\*]?\s*([^\r\n\/|•]{2,60}?)\s*\/\s*(?:'?\d{2}|(?:19|20)\d{2})\b/i);
-              const fallbackLocationName = (locMatch && locMatch[1] ? locMatch[1].trim() : '') || (this.session && this.session.locationName) || '';
+              // Önce session.locationName (detaylı: "AŞTİ - Ankara"), yoksa künyedeki şehir
+              const fallbackLocationName = (this.session && this.session.locationName) || (locMatch && locMatch[1] ? locMatch[1].replace(/^\*+|\*+$/g, '').trim() : '') || '';
               const perPhoto = this.session && this.session.customPerPhoto;
               const customTargets = perPhoto
                   ? (this.session.codesByIndex || validCodes).map((code, i) => ({ code, ...(perPhoto[i] || {}), locationName: (perPhoto[i] && perPhoto[i].locationName) || fallbackLocationName })).filter(t => t.code && (t.music || t.gps || t.locationName))

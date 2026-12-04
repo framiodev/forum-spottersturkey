@@ -7,12 +7,14 @@ let debounceTimer = null;
 function trackSearchQuery(query) {
     const q = (query || '').trim();
     if (!q || q.length < 2 || q === lastTrackedQuery) return;
+    const apiUrl = app.forum && typeof app.forum.attribute === 'function' ? app.forum.attribute('apiUrl') : null;
+    if (!apiUrl) return;
     
     lastTrackedQuery = q;
 
     m.request({
         method: 'POST',
-        url: app.forum.attribute('apiUrl') + '/seo/searches',
+        url: apiUrl + '/seo/searches',
         headers: { 'X-CSRF-Token': app.session.csrfToken },
         body: {
             query: q
@@ -23,8 +25,9 @@ function trackSearchQuery(query) {
 export default function () {
     // Intercept search input/submit in Flarum search component
     // Arama bileşeni gerektiğinde yüklenir: adla bağlanır
-    extend('flarum/forum/components/Search', 'oncreate', function (vnode) {
-        const input = vnode.dom.querySelector('input');
+    extend('flarum/forum/components/Search', 'oncreate', function (_original, vnode) {
+        const root = vnode?.dom || this.element;
+        const input = root ? root.querySelector('input') : null;
         if (input) {
             input.addEventListener('keydown', (e) => {
                 if (e.key === 'Enter') {

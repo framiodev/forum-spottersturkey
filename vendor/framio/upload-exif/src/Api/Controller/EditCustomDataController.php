@@ -78,7 +78,7 @@ class EditCustomDataController implements RequestHandlerInterface
                 }
                 $img->exif_data = json_encode($exif);
             } elseif ($locationName !== null && trim((string) $locationName) !== '') {
-                $locText = trim((string) $locationName);
+                $locText = trim((string) $locationName, " \t\n\r\0\x0B*•-|_");
                 $hasLocCols = $img->getConnection()->getSchemaBuilder()->hasColumn('framio_media_images', 'latitude');
                 if ($hasLocCols) {
                     $img->location_name = mb_substr($locText, 0, 255);

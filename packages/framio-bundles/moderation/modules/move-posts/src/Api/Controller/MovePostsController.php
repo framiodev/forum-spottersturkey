@@ -38,6 +38,7 @@ class MovePostsController implements RequestHandlerInterface
 
         return new JsonResponse([
             'status' => $result['status'],
+            'copied' => (bool) ($result['copied'] ?? false),
             'postCount' => $result['postCount'],
             'firstMovedPostNumber' => $result['firstMovedPostNumber'],
             'sourceDiscussionId' => (string) $result['sourceDiscussion']->id,

@@ -14,36 +14,51 @@ fof-move-posts:
       first_moved_tooltip: 'Taşındı'
     discussion:
       move_posts: '=> fof-move-posts.ref.move_posts'
+      clear_selection: 'Seçimi Temizle'
     error:
       move_old_post_to_newer_discussion: '=> fof-move-posts.ref.status.old_to_new_move'
       move_posts_to_same_discussion: 'Gönderileri aynı tartışmaya taşıyamazsınız.'
     modal:
+      action_copy: 'Kopyala'
+      action_move: 'Taşı'
+      cancel: 'İptal'
+      change_target: 'Değiştir'
       check: 'İşlem Türünü Kontrol Et'
-      destination: 'Hedef Tartışma'
+      checking_status: 'Taşıma işlemi kontrol ediliyor...'
+      copy_title: 'Gönderileri Kopyala'
+      destination: 'Mevcut Tartışmaya Taşı'
+      destination_copy: 'Mevcut Tartışmaya Kopyala'
       discussion_help: 'Kaynak tartışmanın etiketleri kullanılacak olup oluşturulduktan sonra değiştirilebilir.'
       discussion_name: '=> core.forum.composer_discussion.title_placeholder'
-      new_discussion: 'Yeni Tartışma'
+      media_only_post: 'Medya içeriği'
+      new_discussion: 'Yeni Tartışma Oluştur'
+      no_posts_selected: 'Seçili gönderi kalmadı.'
+      search_help: 'Hedef tartışmayı başlığıyla (en az 3 karakter) veya tartışma ID numarasıyla arayabilirsiniz.'
       selected_posts: '{count, plural, one {1 Gönderi Seçildi} other {{count} Gönderi Seçildi}}'
+      source_discussion: 'Kaynak'
       status:
-        complex_move: 'Karmaşık bir taşıma olacak; gönderiler araya eklenecektir, bu da hedef tartışmadaki eski URL referanslarının değişmesine neden olabilir.'
+        complex_move: 'Karmaşık taşıma: Gönderiler kronolojik olarak araya eklenecek, hedef tartışmadaki eski gönderi bağlantıları değişebilir.'
+        copy_info: 'Kopyalama: Seçili gönderiler kaynak tartışmada kalacak, birer kopyası hedef tartışmanın sonuna eklenecektir.'
         old_to_new_move: '=> fof-move-posts.ref.status.old_to_new_move'
-        simple_move: 'Basit bir taşıma olacak; gönderilerin tümü tartışmanın sonuna eklenecektir.'
-      submit: 'Devam Et'
+        simple_move: 'Basit taşıma: Seçili gönderilerin tümü hedef tartışmanın sonuna eklenecektir.'
+      submit: 'Gönderileri Taşı'
+      submit_copy: 'Gönderileri Kopyala'
       title: '=> fof-move-posts.ref.move_posts'
       confirm_move_all_to_new_discussion: 'Bu tartışmadaki tüm gönderileri yeni bir tartışmaya taşımak üzeresiniz. Çoğu durumda, başlığını veya etiketlerini düzenlemek daha mantıklıdır. Yine de devam etmek istiyor musunuz?'
     alerts:
+      posts_copied_to: '{count, plural, one {Gönderi {target_discussion} tartışmasına kopyalandı.} other {{count} gönderi {target_discussion} tartışmasına kopyalandı.}}'
       posts_moved_to: '{count, plural, one {Gönderi {target_discussion} tartışmasına taşındı.} other {{count} gönderi {target_discussion} tartışmasına taşındı.}}'
     notifications:
       post_moved_text: 'Bir veya birden fazla gönderiniz {targetDiscussionTitle} tartışmasına taşındı.'
     post:
-      unmove: 'Taşımaktan vazgeç'
-      move: 'Taşımak için seç'
-      moving: 'Gönderi Taşınıyor'
+      unmove: 'Seçimi kaldır'
+      move: 'Taşı / Kopyala için seç'
+      moving: 'Seçildi'
     post_stream:
       post_moved: '{count, plural, one {{username}, bir gönderiyi {target_discussion} tartışmasına taşıdı.} other {{username}, {count} gönderiyi {target_discussion} tartışmasına taşıdı.}}'
 
   ref:
-    move_posts: 'Gönderileri Taşı'
+    move_posts: 'Gönderi Taşı / Kopyala'
     status:
       old_to_new_move: 'Eski bir gönderi daha yeni bir tartışmaya taşınamaz.'
 

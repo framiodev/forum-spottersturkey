@@ -35,5 +35,13 @@ app.initializers.add('fof-pwa', () => {
       .catch((error) => {
         console.error('[fof-pwa] SW initialization failed:', error);
       });
+
+    // Sekme açıkken okunmamış bildirim sayısını periyodik olarak güncelle
+    if (app.session.user && typeof window !== 'undefined') {
+      window.setInterval(() => {
+        if (document.visibilityState !== 'visible' || !app.session.user) return;
+        app.store.find('users', app.session.user.id()!).then(() => m.redraw()).catch(() => {});
+      }, 60000);
+    }
   });
 });

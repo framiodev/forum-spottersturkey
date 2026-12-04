@@ -20,10 +20,10 @@ return [
         ->get('/framio-broadcast', 'framio.broadcast.state', BroadcastController::class)
         ->post('/framio-broadcast', 'framio.broadcast.action', BroadcastController::class),
 
-    // Grup duyurusunun üyelere giden site bildirimi. Varsayılan: site içi bildirim açık;
-    // tarayıcı (PWA push) ve e-posta üyenin bildirim ayarlarından açılır.
+    // Grup duyurusunun üyelere giden site bildirimi. Varsayılan: site içi, tarayıcı (PWA push)
+    // ve e-posta bildirimleri açık; üye isterse bildirim ayarlarından kapatabilir.
     (new Extend\Notification())
-        ->type(HighlightBlueprint::class, ['alert']),
+        ->type(HighlightBlueprint::class, ['alert', 'email']),
 
     (new Extend\View())
         ->namespace('framio-broadcast', __DIR__ . '/resources/views'),

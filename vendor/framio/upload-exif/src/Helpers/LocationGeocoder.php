@@ -118,9 +118,16 @@ class LocationGeocoder
         'mecidiyekoy' => [41.0666, 28.9949],
         'esenler' => [41.0398, 28.8942],
         'esenler otogar' => [41.0398, 28.8942],
+        'esenler otogari' => [41.0398, 28.8942],
+        'buyuk istanbul otogari' => [41.0398, 28.8942],
+        'istanbul otogari' => [41.0398, 28.8942],
+        'bayrampasa otogari' => [41.0398, 28.8942],
+        'hosdere' => [41.0644, 28.6656],
+        'hadimkoy' => [41.1586, 28.6225],
         'alibeykoy' => [41.0772, 28.9478],
         'alibeykoy cep otogari' => [41.0772, 28.9478],
         'harem' => [41.0112, 29.0125],
+        'harem otogari' => [41.0112, 29.0125],
         'sabiha gokcen' => [40.8986, 29.3092],
         'istanbul havalimani' => [41.2753, 28.7519],
         'bakirkoy' => [40.9792, 28.8720],
@@ -130,6 +137,7 @@ class LocationGeocoder
         'avcilar' => [40.9792, 28.7214],
         'beylikduzu' => [41.0010, 28.6419],
         'asti' => [39.9182, 32.8127],
+        'ankara otogari' => [39.9182, 32.8127],
         'kizilay' => [39.9208, 32.8541],
         'ulus' => [39.9416, 32.8546],
         'sihhiye' => [39.9290, 32.8551],
@@ -139,19 +147,41 @@ class LocationGeocoder
         'bornova' => [38.4697, 27.2139],
         'karsiyaka' => [38.4561, 27.1100],
         'izotas' => [38.4317, 27.2128],
+        'izmir otogari' => [38.4317, 27.2128],
         'adnan menderes' => [38.2924, 27.1570],
+        'eskisehir otogari' => [39.7757, 30.5529],
+        'bursa terminali' => [40.2680, 29.0512],
+        'bursa otogari' => [40.2680, 29.0512],
+        'antalya otogari' => [36.9231, 30.6658],
+        'afyon otogari' => [38.7638, 30.5177],
+        'afyonkarahisar otogari' => [38.7638, 30.5177],
+        'konya otogari' => [37.9497, 32.5126],
+        'kayseri otogari' => [38.7385, 35.4241],
+        'adana otogari' => [36.9885, 35.2529],
+        'trabzon otogari' => [40.9969, 39.7662],
+        'samsun otogari' => [41.2624, 36.3372],
+        'gaziantep otogari' => [37.0994, 37.3812],
     ];
 
     private static array $runtimeCache = [];
 
     public static function normalize(string $text): string
     {
-        $t = mb_strtolower(trim($text), 'UTF-8');
-        $map = [
-            'ç' => 'c', 'ğ' => 'g', 'ı' => 'i', 'ö' => 'o', 'ş' => 's', 'ü' => 'u',
-            'â' => 'a', 'î' => 'i', 'û' => 'u', 'İ' => 'i', 'I' => 'i',
+        // Türkçe büyük İ -> mb_strtolower ile "i" + combining dot (U+0307) üretebilir; önce harita sonra küçültme
+        $preMap = [
+            'İ' => 'i', 'I' => 'i', 'ı' => 'i',
+            'Ç' => 'c', 'ç' => 'c',
+            'Ğ' => 'g', 'ğ' => 'g',
+            'Ö' => 'o', 'ö' => 'o',
+            'Ş' => 's', 'ş' => 's',
+            'Ü' => 'u', 'ü' => 'u',
+            'Â' => 'a', 'â' => 'a',
+            'Î' => 'i', 'î' => 'i',
+            'Û' => 'u', 'û' => 'u',
+            "\u{0307}" => '',
         ];
-        $t = strtr($t, $map);
+        $t = mb_strtolower(strtr(trim($text), $preMap), 'UTF-8');
+        $t = str_replace("\u{0307}", '', $t);
         $t = preg_replace('/[^a-z0-9\s]/u', ' ', $t);
         return trim(preg_replace('/\s+/', ' ', $t));
     }
@@ -178,14 +208,22 @@ class LocationGeocoder
             return self::$runtimeCache[$norm];
         }
 
-        // 1. Tam eşleşme
+        // 1. Tam eşleşme (kullanıcı sadece "İstanbul", "AŞTİ", "Kadıköy" vb. yazdıysa anında 0ms dön)
         if (isset(self::$builtInPlaces[$norm])) {
             [$lat, $lon] = self::$builtInPlaces[$norm];
             return self::$runtimeCache[$norm] = ['lat' => $lat, 'lon' => $lon, 'matched' => $norm];
         }
 
-        // 2. Parçalı eşleşme (ör: "İstanbul / Kadıköy", "Ankara - AŞTİ", "İzmir Otogar")
-        // Önce daha uzun/spesifik anahtarları dene (ör: "kadikoy" > "istanbul")
+        // 2. Metin tek bir il adından daha detaylıysa (ör. "Hoşdere - İstanbul", "Sincan / Ankara")
+        // önce Nominatim ile tam semt/ilçe koordinatını bul; bulamazsa şehir merkezine düş.
+        if ($allowRemote) {
+            $remote = self::queryNominatim($raw);
+            if ($remote !== null) {
+                return self::$runtimeCache[$norm] = $remote;
+            }
+        }
+
+        // 3. Parçalı eşleşme fallback (Nominatim kapalıysa veya sonuç dönmezse şehir/merkez koordinatı)
         $keys = array_keys(self::$builtInPlaces);
         usort($keys, fn ($a, $b) => strlen($b) <=> strlen($a));
 
@@ -197,13 +235,17 @@ class LocationGeocoder
             }
         }
 
-        // 3. Uzak Nominatim fallback
-        if (!$allowRemote) {
-            return self::$runtimeCache[$norm] = null;
-        }
+        return self::$runtimeCache[$norm] = null;
+    }
 
+    protected static function queryNominatim(string $query): ?array
+    {
         try {
-            $url = 'https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=tr&q=' . rawurlencode($raw);
+            $clean = trim(preg_replace('/\s*[\-\/|,•]+\s*/u', ', ', trim($query, " \t\n\r\0\x0B*•-|_")));
+            if ($clean === '') {
+                return null;
+            }
+            $url = 'https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=tr&q=' . rawurlencode($clean);
             $ctx = stream_context_create([
                 'http' => [
                     'method' => 'GET',
@@ -215,18 +257,18 @@ class LocationGeocoder
             if ($resp) {
                 $json = json_decode($resp, true);
                 if (is_array($json) && !empty($json[0]['lat']) && !empty($json[0]['lon'])) {
-                    return self::$runtimeCache[$norm] = [
+                    return [
                         'lat' => round((float) $json[0]['lat'], 6),
                         'lon' => round((float) $json[0]['lon'], 6),
-                        'matched' => (string) ($json[0]['display_name'] ?? $raw),
+                        'matched' => (string) ($json[0]['display_name'] ?? $clean),
                     ];
                 }
             }
         } catch (\Throwable $e) {
-            // Ağ hatasında sessizce null dön
+            // Ağ hatasında sessizce fallback'e düş
         }
 
-        return self::$runtimeCache[$norm] = null;
+        return null;
     }
 
     /**

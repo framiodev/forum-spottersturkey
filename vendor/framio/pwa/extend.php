@@ -39,7 +39,8 @@ return [
             'fof-pwa.firebase-config.store',
             ApiController\AddFirebaseConfigController::class
         )
-        ->post('/reset_vapid', 'fof-pwa.reset_vapid', ApiController\ResetVAPIDKeysController::class),
+        ->post('/reset_vapid', 'fof-pwa.reset_vapid', ApiController\ResetVAPIDKeysController::class)
+        ->post('/pwa/test-push', 'fof-pwa.test_push', ApiController\SendTestPushController::class),
 
     (new Extend\Routes('forum'))
         ->get('/webmanifest', 'fof-pwa.webmanifest', ForumController\WebManifestController::class)

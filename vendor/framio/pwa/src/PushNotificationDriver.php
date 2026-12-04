@@ -37,10 +37,15 @@ class PushNotificationDriver implements NotificationDriverInterface
         $defaultPrefToEmail = $this->settings->get('fof-pwa.pushNotifPreferenceDefaultToEmail');
 
         if ($this->notifications->supports($blueprintClass)) {
+            $defaultEnabled = $defaultPrefToEmail && (
+                in_array('email', $enabled, true) ||
+                in_array($blueprintClass::getType(), ['postLiked', 'communityHighlight'], true)
+            );
+
             User::registerPreference(
                 User::getNotificationPreferenceKey($blueprintClass::getType(), 'push'),
                 'boolval',
-                $defaultPrefToEmail && in_array('email', $enabled)
+                $defaultEnabled
             );
         }
     }
@@ -60,7 +65,11 @@ class PushNotificationDriver implements NotificationDriverInterface
             return $user->getPreference(User::getNotificationPreferenceKey($blueprint->getType(), 'push'));
         });
 
-        $userIds = Arr::pluck($users, 'id');
+        $userIds = array_values(Arr::pluck($users, 'id'));
+
+        if (empty($userIds)) {
+            return;
+        }
 
         $this->queue->push(new SendPushNotificationsJob($blueprint, $userIds));
     }

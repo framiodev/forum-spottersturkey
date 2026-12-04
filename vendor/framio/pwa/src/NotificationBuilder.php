@@ -42,10 +42,30 @@ class NotificationBuilder
     public function build(BlueprintInterface $blueprint): NotificationMessage
     {
         return new NotificationMessage(
-            $this->getTitle($blueprint),
-            $this->getBody($blueprint),
+            $this->cleanText($this->getTitle($blueprint), 120),
+            $this->cleanText($this->getBody($blueprint), 180),
             $this->getUrl($blueprint),
         );
+    }
+
+    protected function cleanText(string $html, int $maxLength = 180): string
+    {
+        if ($html === '') {
+            return '';
+        }
+
+        // Remove script/style blocks and replace block tags with spaces before stripping
+        $text = preg_replace('/<(br|\/p|\/div|\/li|\/h[1-6])\b[^>]*>/i', ' ', $html) ?? $html;
+        $text = strip_tags($text);
+        $text = html_entity_decode($text, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+        $text = preg_replace('/\s+/u', ' ', $text) ?? $text;
+        $text = trim($text);
+
+        if ($maxLength > 0 && mb_strlen($text, 'UTF-8') > $maxLength) {
+            return rtrim(mb_substr($text, 0, $maxLength - 1, 'UTF-8')) . '…';
+        }
+
+        return $text;
     }
 
     protected function getTitle(BlueprintInterface $blueprint): string
@@ -53,10 +73,20 @@ class NotificationBuilder
         if ($blueprint instanceof MailableInterface) {
             return $blueprint->getEmailSubject($this->translator);
         } elseif (in_array(get_class($blueprint), self::SUPPORTED_NON_EMAIL_BLUEPRINTS)) {
+            $fromUser = $blueprint->getFromUser();
+            $username = $fromUser ? $fromUser->getDisplayNameAttribute() : '';
+
             if ($blueprint->getType() == 'postLiked') {
                 return $this->translator->trans(
                     'flarum-likes.forum.notifications.post_liked_text',
-                    ['username' => $blueprint->getFromUser()->getDisplayNameAttribute()]
+                    ['username' => $username]
+                );
+            }
+
+            if ($blueprint->getType() == 'discussionRenamed') {
+                return $this->translator->trans(
+                    'core.forum.notifications.discussion_renamed_text',
+                    ['username' => $username]
                 );
             }
         }

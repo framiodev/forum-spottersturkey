@@ -11,6 +11,7 @@
 
 namespace FoF\MovePosts\Command;
 
+use Carbon\Carbon;
 use Flarum\Discussion\Discussion;
 use Flarum\Discussion\DiscussionRepository;
 use Flarum\Lock\Event\DiscussionWasLocked;
@@ -89,6 +90,7 @@ class MovePostsHandler
         $this->validator->validateMissingKeys()->assertValid($data);
 
         $newDiscussion = Arr::get($data, 'newDiscussion', false);
+        $copy = (bool) Arr::get($data, 'copy', false);
 
         $sourceDiscussion = $this->discussions->findOrFail(Arr::get($data, 'sourceDiscussionId'));
 
@@ -109,6 +111,23 @@ class MovePostsHandler
 
         if ($sourceDiscussion->id === $targetDiscussion->id){
             throw new MovePostsToSameDiscussionException();
+        }
+
+        if ($copy) {
+            if ($emulate) {
+                return self::SIMPLE_MOVE;
+            }
+
+            $copiedPosts = $this->copyPosts($posts, $targetDiscussion, (bool) $newDiscussion);
+
+            return [
+                'status' => self::SIMPLE_MOVE,
+                'copied' => true,
+                'postCount' => $copiedPosts->count(),
+                'firstMovedPostNumber' => $copiedPosts->min('number'),
+                'sourceDiscussion' => $sourceDiscussion->fresh(),
+                'targetDiscussion' => $targetDiscussion->fresh(),
+            ];
         }
 
         if (! $newDiscussion && $posts->first()->created_at < $targetDiscussion->firstPost->created_at) {
@@ -191,6 +210,50 @@ class MovePostsHandler
             'sourceDiscussion' => $sourceDiscussion->fresh(),
             'targetDiscussion' => $targetDiscussion->fresh(),
         ];
+    }
+
+    /**
+     * Copies selected posts to the end of the target discussion without modifying the source discussion.
+     *
+     * @param EloquentCollection<int, CommentPost> $posts
+     * @return EloquentCollection<int, CommentPost>
+     */
+    protected function copyPosts(EloquentCollection $posts, Discussion $targetDiscussion, bool $newDiscussion): EloquentCollection
+    {
+        $lastNumber = (int) ($targetDiscussion->posts()->max('number') ?? 0);
+        $copiedPosts = new EloquentCollection();
+        $now = Carbon::now();
+
+        foreach ($posts as $index => $sourcePost) {
+            $lastNumber++;
+
+            $newPost = new CommentPost();
+            $newPost->discussion_id = $targetDiscussion->id;
+            $newPost->user_id = $sourcePost->user_id;
+            $newPost->type = 'comment';
+            $newPost->setRawAttributes(array_merge($newPost->getAttributes(), [
+                'content' => $sourcePost->getRawOriginal('content'),
+            ]));
+            $newPost->created_at = $now->copy()->addSeconds($index);
+            $newPost->ip_address = $sourcePost->ip_address;
+            $newPost->number = $lastNumber;
+            $newPost->is_private = (bool) $sourcePost->is_private;
+            $newPost->save();
+
+            $copiedPosts->push($newPost);
+        }
+
+        if ($newDiscussion && $copiedPosts->isNotEmpty()) {
+            $targetDiscussion->setFirstPost($copiedPosts->first());
+        }
+
+        $targetDiscussion->post_number_index = $lastNumber;
+        $targetDiscussion->refreshCommentCount();
+        $targetDiscussion->refreshParticipantCount();
+        $targetDiscussion->refreshLastPost();
+        $targetDiscussion->save();
+
+        return $copiedPosts;
     }
 
     /**
