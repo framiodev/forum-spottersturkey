@@ -317,52 +317,55 @@ class AiCaptionService
             . "5. Çalıştığı veya görüntülendiği hatlar / güzergâhlar (örn: İstanbul-Ürgüp hattı)\n\n"
             . "Bulduğun her somut detayı eksiksiz yaz. Bulamadığın maddeyi atla, asla uydurma. Hiçbir kayıt yoksa sadece 'KAYIT_YOK' yaz.";
 
+        $geminiModels = ['gemini-2.5-flash', 'gemini-2.0-flash'];
         foreach ($geminiKeys as $key) {
             if (empty($key)) continue;
-            try {
-                $url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent?key=" . urlencode($key);
-                $payload = [
-                    'contents' => [
-                        [
-                            'role' => 'user',
-                            'parts' => [['text' => $researchPrompt]]
+            foreach ($geminiModels as $geminiModel) {
+                try {
+                    $url = "https://generativelanguage.googleapis.com/v1beta/models/{$geminiModel}:generateContent?key=" . urlencode($key);
+                    $payload = [
+                        'contents' => [
+                            [
+                                'role' => 'user',
+                                'parts' => [['text' => $researchPrompt]]
+                            ]
+                        ],
+                        'tools' => [['google_search' => new \stdClass()]],
+                        'generationConfig' => [
+                            'temperature' => 0.2,
+                            'maxOutputTokens' => 2048,
                         ]
-                    ],
-                    'tools' => [['google_search' => new \stdClass()]],
-                    'generationConfig' => [
-                        'temperature' => 0.2,
-                        'maxOutputTokens' => 2048,
-                    ]
-                ];
+                    ];
 
-                $response = $this->client->post($url, [
-                    'json' => $payload,
-                    'headers' => ['Content-Type' => 'application/json'],
-                    'timeout' => 25
-                ]);
+                    $response = $this->client->post($url, [
+                        'json' => $payload,
+                        'headers' => ['Content-Type' => 'application/json'],
+                        'timeout' => 25
+                    ]);
 
-                $data = json_decode($response->getBody()->getContents(), true);
-                $text = trim((string) ($data['candidates'][0]['content']['parts'][0]['text'] ?? ''));
+                    $data = json_decode($response->getBody()->getContents(), true);
+                    $text = trim((string) ($data['candidates'][0]['content']['parts'][0]['text'] ?? ''));
 
-                $sources = [];
-                $chunks = $data['candidates'][0]['groundingMetadata']['groundingChunks'] ?? [];
-                foreach ($chunks as $chunk) {
-                    $web = $chunk['web'] ?? null;
-                    if (!empty($web['uri'])) {
-                        $sources[] = [
-                            'title' => trim((string) ($web['title'] ?? parse_url($web['uri'], PHP_URL_HOST) ?? 'Web Kaynağı')),
-                            'url' => (string) $web['uri'],
-                            'type' => 'web'
-                        ];
+                    $sources = [];
+                    $chunks = $data['candidates'][0]['groundingMetadata']['groundingChunks'] ?? [];
+                    foreach ($chunks as $chunk) {
+                        $web = $chunk['web'] ?? null;
+                        if (!empty($web['uri'])) {
+                            $sources[] = [
+                                'title' => trim((string) ($web['title'] ?? parse_url($web['uri'], PHP_URL_HOST) ?? 'Web Kaynağı')),
+                                'url' => (string) $web['uri'],
+                                'type' => 'web'
+                            ];
+                        }
                     }
-                }
 
-                if (!empty($text) && !str_contains($text, 'KAYIT_YOK')) {
-                    return ['text' => $text, 'sources' => $sources];
+                    if (!empty($text) && !str_contains($text, 'KAYIT_YOK')) {
+                        return ['text' => $text, 'sources' => $sources];
+                    }
+                    return ['text' => '', 'sources' => $sources];
+                } catch (\Exception $e) {
+                    $this->logger->warning("[Gemini Plate Research Failed ({$geminiModel})] " . $e->getMessage());
                 }
-                return ['text' => '', 'sources' => $sources];
-            } catch (\Exception $e) {
-                $this->logger->warning('[Gemini Plate Research Failed] ' . $e->getMessage());
             }
         }
 
@@ -461,7 +464,7 @@ class AiCaptionService
 
         foreach ($geminiKeys as $key) {
             try {
-                $url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent?key=" . urlencode($key);
+                $url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=" . urlencode($key);
                 $payload = [
                     'contents' => [
                         [
@@ -643,8 +646,6 @@ class AiCaptionService
      */
     protected function callGemini(string $apiKey, string $systemPrompt, string $userPrompt, bool $enableSearch, ?array $inlineImage = null): array
     {
-        $url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent?key=" . urlencode($apiKey);
-
         $parts = [['text' => $userPrompt]];
         if (!empty($inlineImage['data'])) {
             $parts[] = [
@@ -677,38 +678,50 @@ class AiCaptionService
             $payload['tools'] = [['google_search' => new \stdClass()]];
         }
 
-        $response = $this->client->post($url, [
-            'json' => $payload,
-            'headers' => ['Content-Type' => 'application/json']
-        ]);
+        $lastError = 'Gemini boş yanıt döndürdü';
+        foreach (['gemini-2.5-flash', 'gemini-2.0-flash'] as $geminiModel) {
+            try {
+                $url = "https://generativelanguage.googleapis.com/v1beta/models/{$geminiModel}:generateContent?key=" . urlencode($apiKey);
+                $response = $this->client->post($url, [
+                    'json' => $payload,
+                    'headers' => ['Content-Type' => 'application/json']
+                ]);
 
-        $data = json_decode($response->getBody()->getContents(), true);
-        $caption = $data['candidates'][0]['content']['parts'][0]['text'] ?? '';
+                $data = json_decode($response->getBody()->getContents(), true);
+                $caption = $data['candidates'][0]['content']['parts'][0]['text'] ?? '';
 
-        if (empty($caption)) {
-            return ['success' => false, 'error' => 'Gemini boş yanıt döndürdü'];
-        }
+                if (empty($caption)) {
+                    $lastError = "Gemini ({$geminiModel}) boş yanıt döndürdü";
+                    continue;
+                }
 
-        // Google Search Grounding kaynaklarını ayıkla
-        $groundingSources = [];
-        $chunks = $data['candidates'][0]['groundingMetadata']['groundingChunks'] ?? [];
-        foreach ($chunks as $chunk) {
-            $web = $chunk['web'] ?? null;
-            if (!empty($web['uri'])) {
-                $groundingSources[] = [
-                    'title' => trim((string) ($web['title'] ?? parse_url($web['uri'], PHP_URL_HOST) ?? 'Web Kaynağı')),
-                    'url' => (string) $web['uri'],
-                    'type' => 'web'
+                // Google Search Grounding kaynaklarını ayıkla
+                $groundingSources = [];
+                $chunks = $data['candidates'][0]['groundingMetadata']['groundingChunks'] ?? [];
+                foreach ($chunks as $chunk) {
+                    $web = $chunk['web'] ?? null;
+                    if (!empty($web['uri'])) {
+                        $groundingSources[] = [
+                            'title' => trim((string) ($web['title'] ?? parse_url($web['uri'], PHP_URL_HOST) ?? 'Web Kaynağı')),
+                            'url' => (string) $web['uri'],
+                            'type' => 'web'
+                        ];
+                    }
+                }
+
+                return [
+                    'success' => true,
+                    'caption' => trim($caption),
+                    'source' => 'gemini',
+                    'sources' => $groundingSources
                 ];
+            } catch (\Exception $e) {
+                $lastError = "Gemini ({$geminiModel}): " . $e->getMessage();
+                $this->logger->warning('[Gemini Call Failed] ' . $lastError);
             }
         }
 
-        return [
-            'success' => true,
-            'caption' => trim($caption),
-            'source' => 'gemini',
-            'sources' => $groundingSources
-        ];
+        return ['success' => false, 'error' => $lastError];
     }
 
     /**
