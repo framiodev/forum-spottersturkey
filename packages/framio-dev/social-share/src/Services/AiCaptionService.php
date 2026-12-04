@@ -62,6 +62,23 @@ class AiCaptionService
         $openRouterKey = trim($this->settings->get('framio-social-share.openrouter_api_key', ''));
         $geminiKeys = array_filter(array_map('trim', preg_split('/[\r\n,]+/', $geminiKeysRaw)));
 
+        // Upload-EXIF eklentisinde tanımlı çalışan Gemini anahtarlarını da yedek havuza ekle
+        $exifProviders = json_decode((string) $this->settings->get('framio-upload-exif.ai_providers', '[]'), true);
+        if (is_array($exifProviders)) {
+            foreach ($exifProviders as $ep) {
+                if (($ep['provider'] ?? '') === 'gemini' && ($ep['enabled'] ?? true) && !empty($ep['key'])) {
+                    $ek = trim((string) $ep['key']);
+                    if ($ek !== '' && !in_array($ek, $geminiKeys, true)) {
+                        $geminiKeys[] = $ek;
+                    }
+                }
+            }
+        }
+        $exifKey = trim((string) $this->settings->get('framio-upload-exif.ai_api_key', ''));
+        if ($exifKey !== '' && !in_array($exifKey, $geminiKeys, true)) {
+            $geminiKeys[] = $exifKey;
+        }
+
         $isDeepMode = ($length !== 'short');
         $enableGoogleSearch = $isDeepMode || !empty($plaka);
 
@@ -672,10 +689,13 @@ class AiCaptionService
         $lastError = 'Gemini boş yanıt döndürdü';
         foreach (['gemini-flash-latest', 'gemini-3.8-flash', 'gemini-4-hydrogen', 'gemini-3.6-flash', 'gemini-3.5-flash-lite'] as $geminiModel) {
             try {
-                $url = "https://generativelanguage.googleapis.com/v1beta/models/{$geminiModel}:generateContent?key=" . urlencode($apiKey);
+                $url = "https://generativelanguage.googleapis.com/v1beta/models/{$geminiModel}:generateContent";
                 $response = $this->client->post($url, [
                     'json' => $payload,
-                    'headers' => ['Content-Type' => 'application/json']
+                    'headers' => [
+                        'Content-Type' => 'application/json',
+                        'x-goog-api-key' => $apiKey
+                    ]
                 ]);
 
                 $data = json_decode($response->getBody()->getContents(), true);
