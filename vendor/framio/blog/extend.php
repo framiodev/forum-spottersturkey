@@ -28,6 +28,12 @@ return [
     (new Extend\Middleware('forum'))
         ->insertBefore(ResolveRoute::class, RedirectTrailingSlash::class),
 
+    // SEO Sitemaps & RSS Feed (must be registered BEFORE variable /blog/{slug} route)
+    (new Extend\Routes('forum'))
+        ->get('/blog/sitemap.xml', 'framio-blog.sitemap', BlogSitemapController::class)
+        ->get('/blog/news-sitemap.xml', 'framio-blog.news-sitemap', BlogNewsSitemapController::class)
+        ->get('/blog/rss.xml', 'framio-blog.rss', BlogRssController::class),
+
     // Independent Blog / News CMS Frontend Routes
     (new Extend\Frontend('forum'))
         ->js(__DIR__.'/js/dist/forum.js')
@@ -37,12 +43,6 @@ return [
         ->route('/blog/category/{category}', 'framio-blog.category', BlogOverviewContent::class)
         ->route('/blog/{slug}/edit', 'framio-blog.edit', BlogComposeContent::class)
         ->route('/blog/{slug}', 'framio-blog.article', BlogArticleContent::class),
-
-    // SEO Sitemaps & RSS Feed
-    (new Extend\Routes('forum'))
-        ->get('/blog/sitemap.xml', 'framio-blog.sitemap', BlogSitemapController::class)
-        ->get('/blog/news-sitemap.xml', 'framio-blog.news-sitemap', BlogNewsSitemapController::class)
-        ->get('/blog/rss.xml', 'framio-blog.rss', BlogRssController::class),
 
     (new Extend\Frontend('admin'))
         ->js(__DIR__.'/js/dist/admin.js')
