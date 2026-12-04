@@ -95,11 +95,18 @@ export default function addPushNotifications(): void {
             <Button
               className="Button Button--link"
               onclick={async () => {
+                let syncWarning = '';
                 try {
                   const registration = await getServiceWorkerRegistration();
                   if (registration) {
                     await syncPushSubscription(registration);
                   }
+                } catch (syncError: any) {
+                  console.warn('[fof-pwa] Push subscription sync warning:', syncError);
+                  syncWarning = syncError?.message ? ` (${syncError.message})` : '';
+                }
+
+                try {
                   const res: any = await app.request({
                     method: 'POST',
                     url: `${app.forum.attribute<string>('apiUrl')}/pwa/test-push`,
@@ -107,11 +114,12 @@ export default function addPushNotifications(): void {
                   if (res && res.ok) {
                     app.alerts.show({ type: 'success' }, `Test bildirimi gönderildi (${res.sent}/${res.total} cihaz).`);
                   } else {
-                    app.alerts.show({ type: 'error' }, res?.error || 'Test bildirimi gönderilemedi.');
+                    app.alerts.show({ type: 'error' }, (res?.error || 'Test bildirimi gönderilemedi.') + syncWarning);
                   }
-                } catch (error) {
+                } catch (error: any) {
                   console.error('[fof-pwa] Test push failed:', error);
-                  app.alerts.show({ type: 'error' }, 'Test bildirimi gönderilirken hata oluştu.');
+                  const msg = error?.response?.error || error?.message || 'Test bildirimi gönderilirken hata oluştu.';
+                  app.alerts.show({ type: 'error' }, msg + syncWarning);
                 }
               }}
             >
