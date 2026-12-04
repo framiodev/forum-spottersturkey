@@ -39,6 +39,7 @@ export default class CustomizePostModal extends Modal {
     this.mapSearchQuery = this.initialLocationText;
     this.isGeocoding = false;
     this.geocodeTimer = null;
+    this.resolvedCity = "";
     this.recentLocations = this.loadRecentLocations();
     this.mapElement = null;
 
@@ -350,7 +351,26 @@ export default class CustomizePostModal extends Modal {
     this.currentLon = Number(lon.toFixed(6));
     this.selectedGps = { lat: this.currentLat, lon: this.currentLon, source };
     this.hasPinnedLocation = true;
+    this.reverseGeocodeCity(this.currentLat, this.currentLon);
     m.redraw();
+  }
+
+  reverseGeocodeCity(lat, lon) {
+    fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lon}&zoom=10&addressdetails=1`, {
+      headers: { "Accept-Language": "tr" },
+    })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        const addr = data && data.address;
+        if (!addr) return;
+        const rawCity = addr.province || addr.state || addr.city || addr.town || "";
+        const cleanCity = String(rawCity).replace(/\s+İli$/i, "").trim();
+        if (cleanCity) {
+          this.resolvedCity = cleanCity;
+          m.redraw();
+        }
+      })
+      .catch(() => {});
   }
 
   geocodeAndPin(queryText, source = "manual", silent = false) {
@@ -458,6 +478,7 @@ export default class CustomizePostModal extends Modal {
       this.attrs.onconfirm({
         music: this.selectedMusic,
         gps: this.selectedGps,
+        city: this.resolvedCity || null,
       });
     }
     // Eğer onback yoksa (örneğin daha önceden paylaşılmış gönderiyi düzenleme durumu), modal kapatılır
