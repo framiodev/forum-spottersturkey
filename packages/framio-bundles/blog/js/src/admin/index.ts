@@ -1,34 +1,56 @@
 import app from 'flarum/admin/app';
-import { extend } from 'flarum/common/extend';
-import BasicsPage from 'flarum/admin/components/BasicsPage';
-import PermissionGrid from 'flarum/admin/components/PermissionGrid';
-import addCategorySelectionSettingComponent from './addCategorySelectionSettingComponent';
-import { BLOG_PERMISSION_CATEGORY } from './permissions';
+import BlogAdminPage from '../cms/admin/BlogAdminPage';
 
-export { default as extend } from './extend';
-
-app.initializers.add('fof-blog', () => {
-  addCategorySelectionSettingComponent();
-
-  // Add the blog's custom permission category to the permission grid
-  extend(PermissionGrid.prototype, 'permissionItems', function (items) {
-    // Add blog permissions
-    items.add(
-      'blog',
+app.initializers.add('framio-blog', () => {
+  app.registry
+    .for('framio-blog')
+    .registerPage(BlogAdminPage)
+    .registerPermission(
       {
-        label: app.translator.trans('fof-blog.admin.blog'),
-        children: this.attrs.extensionId
-          ? app.registry.getExtensionPermissions(this.attrs.extensionId!, BLOG_PERMISSION_CATEGORY).toArray()
-          : app.registry.getAllPermissions(BLOG_PERMISSION_CATEGORY).toArray(),
+        icon: 'fas fa-pen-nib',
+        label: 'Blog makalesi yazabilir',
+        permission: 'framio-blog.write',
       },
-      80
+      'start'
+    )
+    .registerPermission(
+      {
+        icon: 'fas fa-paper-plane',
+        label: 'Onaysız makale yayınlayabilir ve zamanlayabilir',
+        permission: 'framio-blog.publish',
+      },
+      'start'
+    )
+    .registerPermission(
+      {
+        icon: 'fas fa-check-double',
+        label: 'Makaleleri onaylayabilir, düzenleyebilir ve manşete taşıyabilir',
+        permission: 'framio-blog.approve',
+      },
+      'moderate'
+    )
+    .registerPermission(
+      {
+        icon: 'fas fa-folder-open',
+        label: 'Blog kategorilerini ve şablonlarını yönetebilir',
+        permission: 'framio-blog.manageCategories',
+      },
+      'moderate'
+    )
+    .registerPermission(
+      {
+        icon: 'fas fa-comment',
+        label: 'Blog makalelerine yorum yapabilir',
+        permission: 'framio-blog.comment',
+      },
+      'reply'
+    )
+    .registerPermission(
+      {
+        icon: 'fas fa-shield-alt',
+        label: 'Blog yorumlarını yönetebilir',
+        permission: 'framio-blog.moderateComments',
+      },
+      'moderate'
     );
-  });
-
-  extend(BasicsPage, 'homePageItems', (items) => {
-    items.add('blog', {
-      path: '/blog',
-      label: app.translator.trans('fof-blog.admin.blog'),
-    });
-  });
 });

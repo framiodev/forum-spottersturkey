@@ -1,18 +1,44 @@
-@import "./Admin/Tabs.less";
-@import "./Admin/TagsTable.less";
-
-.FoFBlog {
-  padding: 30px 0;
+.FramioBlogAdmin-tabs {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 20px;
 }
 
-.FoFBlog-SelectCategories {
-  margin-bottom: 20px;
-  button {
-    float: right
-  }
+.FramioBlogAdmin-inlineForm {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  margin-bottom: 18px;
+  flex-wrap: wrap;
+}
 
-  &:after {
-    content: " ";
-    clear: both
+.FramioBlogAdmin-stackForm {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 18px;
+}
+
+.FramioBlogAdmin-row {
+  display: flex;
+  gap: 10px;
+}
+
+.FramioBlogAdmin-table {
+  width: 100%;
+  border-collapse: collapse;
+
+  th,
+  td {
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--control-bg);
+    text-align: left;
   }
+}
+
+.FramioBlogAdmin-dot {
+  display: inline-block;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
 }

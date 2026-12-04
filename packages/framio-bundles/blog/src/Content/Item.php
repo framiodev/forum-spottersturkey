@@ -45,6 +45,10 @@ class Item
      */
     private function getApiDocument(ServerRequestInterface $request, int $id): mixed
     {
+        if ($id <= 0) {
+            throw new RouteNotFoundException();
+        }
+
         $response = $this->api->withParentRequest($request)->get("/discussions/{$id}");
 
         if ($response->getStatusCode() === 404) {
