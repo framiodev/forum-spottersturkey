@@ -80,11 +80,10 @@ class AiCaptionService
         }
 
         $isDeepMode = ($length !== 'short');
-        $enableGoogleSearch = $isDeepMode || !empty($plaka);
 
-        // 1.2. Gemini varsa: DuckDuckGo/ara çağrı gürültüsü olmadan DOĞRUDAN tek istekte Gemini + Google Search kullan.
-        // Gemini yoksa (sadece Groq/OpenRouter varsa): Tavily/DuckDuckGo araştırmasını çalıştır.
-        if (empty($geminiKeys) && $isDeepMode && (!empty($plaka) || !empty($sirket))) {
+        // 1.2. Tavily API anahtarı giriliyse (veya Gemini yoksa) web/sosyal medya aramasını çalıştır
+        $tavilyKey = trim($this->settings->get('framio-social-share.tavily_api_key', ''));
+        if ($isDeepMode && (!empty($tavilyKey) || empty($geminiKeys)) && (!empty($plaka) || !empty($sirket))) {
             $webInvestigation = $this->performDeepTransitInvestigation($sirket, $plaka, $model, $cleanCity, $inlineImage);
             if (!empty($webInvestigation['text'])) {
                 $contextParts[] = $webInvestigation['text'];
@@ -103,11 +102,11 @@ class AiCaptionService
 
         $errors = [];
 
-        // 3.1. Doğrudan Gemini + Google Search Grounding + Inline Görsel (Tek İstek — Kota Dostu)
+        // 3.1. Doğrudan Gemini + Inline Görsel (Google Search Grounding olmadan, hızlı & kotasız)
         foreach ($geminiKeys as $key) {
             if (empty($key)) continue;
             try {
-                $res = $this->callGemini($key, $systemPrompt, $userPrompt, $enableGoogleSearch, $inlineImage);
+                $res = $this->callGemini($key, $systemPrompt, $userPrompt, false, $inlineImage);
                 if ($res['success']) {
                     $mergedSources = $this->deduplicateSources(array_merge($sources, $res['sources'] ?? []));
                     $res['sources'] = $mergedSources;
@@ -627,8 +626,7 @@ class AiCaptionService
             . "📸: {$yazar}\n\n"
             . "{Hashtagler}";
 
-        $userPrompt = "Önce Google Arama aracını kullanarak \"{$plaka}\" plakasını (ve gerekirse \"{$plaka}\" {$sirket} {$model}) ara; Facebook (Güncel Ulaşım, Bus Spotter), Instagram, YouTube ve ulaşım haber sitelerindeki model yılı, 2+1 koltuk düzeni, bireysel araç sahibi/işletmeci adı, önceki firma, teknik donanım (aynasız/kamera sistemi, dış renk, özel döşeme) ve çalıştığı hat bilgilerini bul.\n\n"
-            . "Ardından bulduğun TÜM doğrulanmış somut bilgileri kullanarak şablona uygun, sade ve düz Türkçe gönderi metnini yaz.\n\n"
+        $userPrompt = "Verilen araç bilgilerini, ekli fotoğrafı ve (varsa) arşiv kayıtlarını inceleyerek şablona uygun, sade, net ve doğrudan bilgi veren Türkçe gönderi metnini yaz.\n\n"
             . "Araç ve Fotoğraf Bilgileri:\n"
             . "- Şirket/Firma: " . ($sirket ?: 'Bilinmiyor') . "\n"
             . "- Plaka: " . ($plaka ?: 'Belirtilmemiş') . "\n"
@@ -678,13 +676,10 @@ class AiCaptionService
             ],
             'generationConfig' => [
                 'temperature' => 0.45,
-                'maxOutputTokens' => 2048,
+                'maxOutputTokens' => 1500,
+                'thinkingConfig' => ['thinkingLevel' => 'minimal'],
             ]
         ];
-
-        if ($enableSearch) {
-            $payload['tools'] = [['google_search' => new \stdClass()]];
-        }
 
         $lastError = 'Gemini boş yanıt döndürdü';
         foreach (['gemini-flash-latest', 'gemini-3.8-flash', 'gemini-4-hydrogen', 'gemini-3.6-flash', 'gemini-3.5-flash-lite'] as $geminiModel) {
@@ -706,25 +701,11 @@ class AiCaptionService
                     continue;
                 }
 
-                // Google Search Grounding kaynaklarını ayıkla
-                $groundingSources = [];
-                $chunks = $data['candidates'][0]['groundingMetadata']['groundingChunks'] ?? [];
-                foreach ($chunks as $chunk) {
-                    $web = $chunk['web'] ?? null;
-                    if (!empty($web['uri'])) {
-                        $groundingSources[] = [
-                            'title' => trim((string) ($web['title'] ?? parse_url($web['uri'], PHP_URL_HOST) ?? 'Web Kaynağı')),
-                            'url' => (string) $web['uri'],
-                            'type' => 'web'
-                        ];
-                    }
-                }
-
                 return [
                     'success' => true,
                     'caption' => trim($caption),
                     'source' => 'gemini',
-                    'sources' => $groundingSources
+                    'sources' => []
                 ];
             } catch (\GuzzleHttp\Exception\RequestException $e) {
                 $respBody = $e->hasResponse() ? (string) $e->getResponse()->getBody() : $e->getMessage();
@@ -733,36 +714,6 @@ class AiCaptionService
             } catch (\Exception $e) {
                 $lastError = "Gemini ({$geminiModel}): " . $e->getMessage();
                 $this->logger->warning('[Gemini Call Failed] ' . $lastError);
-            }
-        }
-
-        // Eğer Google Search Grounding kotası yüzünden (429/400) tüm modeller başarısız olduysa,
-        // en azından görsel + forum arşiviyle Grounding olmadan Gemini'yi bir kez dene
-        if ($enableSearch && isset($payload['tools'])) {
-            unset($payload['tools']);
-            foreach (['gemini-3.8-flash', 'gemini-flash-latest'] as $geminiModel) {
-                try {
-                    $url = "https://generativelanguage.googleapis.com/v1beta/models/{$geminiModel}:generateContent";
-                    $response = $this->client->post($url, [
-                        'json' => $payload,
-                        'headers' => [
-                            'Content-Type' => 'application/json',
-                            'x-goog-api-key' => $apiKey
-                        ]
-                    ]);
-                    $data = json_decode($response->getBody()->getContents(), true);
-                    $caption = $data['candidates'][0]['content']['parts'][0]['text'] ?? '';
-                    if (!empty($caption)) {
-                        return [
-                            'success' => true,
-                            'caption' => trim($caption),
-                            'source' => 'gemini',
-                            'sources' => []
-                        ];
-                    }
-                } catch (\Exception $e) {
-                    $this->logger->warning("[Gemini No-Search Fallback Failed ({$geminiModel})] " . $e->getMessage());
-                }
             }
         }
 
