@@ -1841,9 +1841,16 @@ export default class AttributeModal extends Modal {
           if (customData) {
               if (customData.music !== undefined) rawData.customMusic = customData.music;
               if (customData.gps !== undefined) rawData.customGps = customData.gps;
+              if (customData.city) {
+                  rawData.location = customData.city;
+                  if (rawData.dynamicFields && typeof rawData.dynamicFields === 'object') {
+                      rawData.dynamicFields.location = customData.city;
+                  }
+              }
               if (rawData.customScope === 'photo' && rawData.photoData && rawData.photoData[rawData.photoIndex]) {
                   rawData.photoData[rawData.photoIndex].customMusic = rawData.customMusic;
                   rawData.photoData[rawData.photoIndex].customGps = rawData.customGps;
+                  if (customData.city) rawData.photoData[rawData.photoIndex].location = customData.city;
               }
           }
           app.modal.show(AttributeModal, {
