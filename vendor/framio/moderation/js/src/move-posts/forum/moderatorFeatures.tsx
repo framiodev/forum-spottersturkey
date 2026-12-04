@@ -10,6 +10,14 @@ import MovePostsModal from './components/MovePostsModal';
 export default function extendModeratorFeatures() {
   const selectedPosts = new Set<string>();
 
+  const tr = (key: string, fallback: string, params?: Record<string, unknown>) => {
+    const translations = (app.translator as any)?.translations;
+    if (translations && key in translations) {
+      return app.translator.trans(key, params);
+    }
+    return fallback;
+  };
+
   extend(CommentPost.prototype, 'oninit', function () {
     this.subtree.check(() => selectedPosts.has(this.attrs.post.id() as string));
     this.subtree.check(() => selectedPosts.size > 0);
@@ -41,7 +49,9 @@ extend(CommentPost.prototype, 'headerItems', function (items) {
         }}
         icon={isSelected ? 'fas fa-check-square' : 'far fa-square'}
       >
-        {app.translator.trans(`fof-move-posts.forum.post.${isSelected ? 'moving' : 'move'}`)}
+        {isSelected
+          ? tr('fof-move-posts.forum.post.selected_move_copy', 'Seçildi')
+          : tr('fof-move-posts.forum.post.select_move_copy', 'Taşı / Kopyala için seç')}
       </Button>
     );
   }
@@ -68,14 +78,6 @@ extend(CommentPost.prototype, 'headerItems', function (items) {
     });
   };
 
-  const tr = (key: string, fallback: string, params?: Record<string, unknown>) => {
-    const translations = (app.translator as any)?.translations;
-    if (translations && key in translations) {
-      return app.translator.trans(key, params);
-    }
-    return fallback;
-  };
-
   extend(DiscussionPage.prototype, 'sidebarItems', function (items) {
     if (selectedPosts.size > 0) {
       items.add(
@@ -85,7 +87,7 @@ extend(CommentPost.prototype, 'headerItems', function (items) {
           className="Button Button--primary MovePosts-Button"
           onclick={() => openMoveModal(this.discussion)}
         >
-          {app.translator.trans('fof-move-posts.forum.discussion.move_posts')}
+          {tr('fof-move-posts.forum.discussion.move_or_copy', 'Gönderi Taşı / Kopyala')}
           <span className="Bubble MovePosts-Button-count">{selectedPosts.size}</span>
         </Button>
       );
@@ -134,7 +136,7 @@ extend(CommentPost.prototype, 'headerItems', function (items) {
               icon="fas fa-exchange-alt"
               onclick={() => openMoveModal(this.discussion)}
             >
-              {app.translator.trans('fof-move-posts.forum.discussion.move_posts')}
+              {tr('fof-move-posts.forum.discussion.move_or_copy', 'Gönderi Taşı / Kopyala')}
             </Button>
           </div>
         </div>
@@ -168,7 +170,9 @@ extend(PostControls, 'moderationControls', function (items, post) {
         m.redraw();
       }}
     >
-      {app.translator.trans(`fof-move-posts.forum.post.${operation}`)}
+      {operation === 'move'
+        ? tr('fof-move-posts.forum.post.select_move_copy', 'Taşı / Kopyala için seç')
+        : tr('fof-move-posts.forum.post.unselect_move_copy', 'Seçimi kaldır')}
     </Button>
   );
 });

@@ -92,7 +92,7 @@ export default class MovePostsModal extends FormModal<MovePostsModalAttrs> {
   }
 
   title() {
-    return tr('fof-move-posts.forum.modal.title', 'Gönderi Taşı / Kopyala');
+    return tr('fof-move-posts.forum.modal.move_or_copy_title', 'Gönderi Taşı / Kopyala');
   }
 
   setActionMode(mode: ActionMode) {
