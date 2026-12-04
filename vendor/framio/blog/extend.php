@@ -31,7 +31,6 @@ return [
     // Independent Blog / News CMS Frontend Routes
     (new Extend\Frontend('forum'))
         ->js(__DIR__.'/js/dist/forum.js')
-        ->jsDirectory(__DIR__.'/js/dist/forum')
         ->css(__DIR__.'/less/Forum.less')
         ->route('/blog', 'framio-blog.overview', BlogOverviewContent::class)
         ->route('/blog/compose', 'framio-blog.compose', BlogComposeContent::class)
@@ -47,7 +46,6 @@ return [
 
     (new Extend\Frontend('admin'))
         ->js(__DIR__.'/js/dist/admin.js')
-        ->jsDirectory(__DIR__.'/js/dist/admin')
         ->css(__DIR__.'/less/Admin.less'),
 
     // Independent CMS REST API
