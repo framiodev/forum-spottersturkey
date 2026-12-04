@@ -91,11 +91,28 @@
 }
 
 /* MovePostsModal */
+.ModalManager:has(.MovePostsModal) {
+  display: flex !important;
+  align-items: center;
+  justify-content: center;
+  padding: 20px 16px;
+}
+
 .MovePostsModal {
+  margin: auto !important;
+  width: 100%;
+
+  .Modal-content {
+    max-height: calc(100vh - 40px);
+    display: flex;
+    flex-direction: column;
+  }
+
   .Modal-body {
     display: flex;
     flex-direction: column;
     gap: 18px;
+    overflow-y: auto;
   }
 
   .MovePostsModal-section {
