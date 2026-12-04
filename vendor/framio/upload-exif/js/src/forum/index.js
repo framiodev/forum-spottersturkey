@@ -172,7 +172,8 @@ app.initializers.add('framio/upload-exif', () => {
   setTimeout(() => { if (app.session && app.session.user) drive.folders(); }, 1500);
   extend(TextEditor.prototype, 'controlItems', function(items) {
     if (this._framioUploadBtn && this._framioUploadBtn.loading && items.has('submit')) {
-      items.replace('submit', this._framioUploadBtn.renderSubmitProgress());
+      items.remove('submit');
+      items.add('submit', this._framioUploadBtn.renderSubmitProgress(), 100);
     }
   });
 
