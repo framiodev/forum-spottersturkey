@@ -53,31 +53,21 @@ class AiCaptionService
             $sources = array_merge($sources, $forumArchive['sources']);
         }
 
-        // 1.1. İlk görseli bir kez indir (Gemini'ye inline göndermek için)
+        // 1.1. İlk görseli bir kez indir (Gemini'ye tek çağrıda inline göndermek için)
         $inlineImage = !empty($images) ? $this->loadImageAsBase64((string) reset($images)) : null;
 
-        // API anahtarlarını erken hazırla (Aşama 1 Google Search bilgi toplama için de kullanılacak)
+        // API anahtarlarını hazırla
         $geminiKeysRaw = $this->settings->get('framio-social-share.gemini_api_key', '');
         $groqApiKey = trim($this->settings->get('framio-social-share.groq_api_key', ''));
         $openRouterKey = trim($this->settings->get('framio-social-share.openrouter_api_key', ''));
         $geminiKeys = array_filter(array_map('trim', preg_split('/[\r\n,]+/', $geminiKeysRaw)));
 
-        // 1.2. AŞAMA 1 — Doğrudan Google Search ile Plaka Bilgi Toplama (Google AI Bakışı mantığı)
-        // Ayrı bir araştırma çağrısı yaparak Gemini'nin şablon doldurmak yerine gerçekten Google'da
-        // Facebook (Güncel Ulaşım, Bus Spotter), Instagram, YouTube ve haber sitelerini taramasını sağlar.
         $isDeepMode = ($length !== 'short');
-        if ($isDeepMode && !empty($plaka) && !empty($geminiKeys)) {
-            $factSheet = $this->researchPlateWithGeminiSearch($geminiKeys, $plaka, $sirket, $model);
-            if (!empty($factSheet['text'])) {
-                $contextParts[] = "[Google Canlı Plaka & Filo Araştırması]:\n" . $factSheet['text'];
-            }
-            if (!empty($factSheet['sources'])) {
-                $sources = array_merge($sources, $factSheet['sources']);
-            }
-        }
+        $enableGoogleSearch = $isDeepMode || !empty($plaka);
 
-        // 1.3. Ek Web & Sosyal Medya Taraması (Tavily / DuckDuckGo: Facebook, Instagram, YouTube, Haber Siteleri)
-        if ($isDeepMode && (!empty($plaka) || !empty($sirket))) {
+        // 1.2. Gemini varsa: DuckDuckGo/ara çağrı gürültüsü olmadan DOĞRUDAN tek istekte Gemini + Google Search kullan.
+        // Gemini yoksa (sadece Groq/OpenRouter varsa): Tavily/DuckDuckGo araştırmasını çalıştır.
+        if (empty($geminiKeys) && $isDeepMode && (!empty($plaka) || !empty($sirket))) {
             $webInvestigation = $this->performDeepTransitInvestigation($sirket, $plaka, $model, $cleanCity, $inlineImage);
             if (!empty($webInvestigation['text'])) {
                 $contextParts[] = $webInvestigation['text'];
@@ -96,8 +86,7 @@ class AiCaptionService
 
         $errors = [];
 
-        // 3.1. AŞAMA 2 — Gemini ile Sade, Bilgi Odaklı Metin Üretimi (Görsel inline + gerekirse Google Search)
-        $enableGoogleSearch = ($length !== 'short') || !empty($plaka);
+        // 3.1. Doğrudan Gemini + Google Search Grounding + Inline Görsel (Tek İstek — Kota Dostu)
         foreach ($geminiKeys as $key) {
             if (empty($key)) continue;
             try {
@@ -621,7 +610,9 @@ class AiCaptionService
             . "📸: {$yazar}\n\n"
             . "{Hashtagler}";
 
-        $userPrompt = "Araç ve Fotoğraf Bilgileri:\n"
+        $userPrompt = "Önce Google Arama aracını kullanarak \"{$plaka}\" plakasını (ve gerekirse \"{$plaka}\" {$sirket} {$model}) ara; Facebook (Güncel Ulaşım, Bus Spotter), Instagram, YouTube ve ulaşım haber sitelerindeki model yılı, 2+1 koltuk düzeni, bireysel araç sahibi/işletmeci adı, önceki firma, teknik donanım (aynasız/kamera sistemi, dış renk, özel döşeme) ve çalıştığı hat bilgilerini bul.\n\n"
+            . "Ardından bulduğun TÜM doğrulanmış somut bilgileri kullanarak şablona uygun, sade ve düz Türkçe gönderi metnini yaz.\n\n"
+            . "Araç ve Fotoğraf Bilgileri:\n"
             . "- Şirket/Firma: " . ($sirket ?: 'Bilinmiyor') . "\n"
             . "- Plaka: " . ($plaka ?: 'Belirtilmemiş') . "\n"
             . "- Araç Modeli: " . ($model ?: 'Belirtilmemiş') . "\n"
