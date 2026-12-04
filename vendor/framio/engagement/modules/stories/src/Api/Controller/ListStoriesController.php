@@ -6,6 +6,7 @@ use Carbon\Carbon;
 use Flarum\Http\RequestUtil;
 use Framio\Engagement\Stories\Model\Story;
 use Framio\Engagement\Stories\Model\StoryView;
+use Framio\Engagement\Stories\Service\StorySchema;
 use Laminas\Diactoros\Response\JsonResponse;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
@@ -15,6 +16,7 @@ class ListStoriesController implements RequestHandlerInterface
 {
     public function handle(ServerRequestInterface $request): ResponseInterface
     {
+        StorySchema::ensureTables();
         $actor = RequestUtil::getActor($request);
         $now = Carbon::now();
 

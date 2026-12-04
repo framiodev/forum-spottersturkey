@@ -6,6 +6,7 @@ use Carbon\Carbon;
 use Flarum\Http\RequestUtil;
 use Flarum\Post\Post;
 use Framio\Engagement\Stories\Model\Story;
+use Framio\Engagement\Stories\Service\StorySchema;
 use Framio\Engagement\Stories\Service\StoryStorageService;
 use Laminas\Diactoros\Response\JsonResponse;
 use Psr\Http\Message\ResponseInterface;
@@ -21,6 +22,7 @@ class CreateStoryController implements RequestHandlerInterface
 
     public function handle(ServerRequestInterface $request): ResponseInterface
     {
+        StorySchema::ensureTables();
         $actor = RequestUtil::getActor($request);
         $actor->assertRegistered();
 
