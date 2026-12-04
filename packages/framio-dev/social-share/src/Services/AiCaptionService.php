@@ -726,9 +726,43 @@ class AiCaptionService
                     'source' => 'gemini',
                     'sources' => $groundingSources
                 ];
+            } catch (\GuzzleHttp\Exception\RequestException $e) {
+                $respBody = $e->hasResponse() ? (string) $e->getResponse()->getBody() : $e->getMessage();
+                $lastError = "Gemini ({$geminiModel}): " . mb_substr($respBody, 0, 400);
+                $this->logger->warning('[Gemini Call Failed] ' . $lastError);
             } catch (\Exception $e) {
                 $lastError = "Gemini ({$geminiModel}): " . $e->getMessage();
                 $this->logger->warning('[Gemini Call Failed] ' . $lastError);
+            }
+        }
+
+        // Eğer Google Search Grounding kotası yüzünden (429/400) tüm modeller başarısız olduysa,
+        // en azından görsel + forum arşiviyle Grounding olmadan Gemini'yi bir kez dene
+        if ($enableSearch && isset($payload['tools'])) {
+            unset($payload['tools']);
+            foreach (['gemini-3.8-flash', 'gemini-flash-latest'] as $geminiModel) {
+                try {
+                    $url = "https://generativelanguage.googleapis.com/v1beta/models/{$geminiModel}:generateContent";
+                    $response = $this->client->post($url, [
+                        'json' => $payload,
+                        'headers' => [
+                            'Content-Type' => 'application/json',
+                            'x-goog-api-key' => $apiKey
+                        ]
+                    ]);
+                    $data = json_decode($response->getBody()->getContents(), true);
+                    $caption = $data['candidates'][0]['content']['parts'][0]['text'] ?? '';
+                    if (!empty($caption)) {
+                        return [
+                            'success' => true,
+                            'caption' => trim($caption),
+                            'source' => 'gemini',
+                            'sources' => []
+                        ];
+                    }
+                } catch (\Exception $e) {
+                    $this->logger->warning("[Gemini No-Search Fallback Failed ({$geminiModel})] " . $e->getMessage());
+                }
             }
         }
 
