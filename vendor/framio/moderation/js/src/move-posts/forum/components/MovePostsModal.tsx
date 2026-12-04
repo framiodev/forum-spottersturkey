@@ -4,7 +4,7 @@ import FormModal from 'flarum/common/components/FormModal';
 import LinkButton from 'flarum/common/components/LinkButton';
 import Icon from 'flarum/common/components/Icon';
 import LoadingIndicator from 'flarum/common/components/LoadingIndicator';
-import avatar from 'flarum/common/helpers/avatar';
+import Avatar from 'flarum/common/components/Avatar';
 import username from 'flarum/common/helpers/username';
 import humanTime from 'flarum/common/helpers/humanTime';
 import classList from 'flarum/common/utils/classList';
@@ -167,7 +167,7 @@ export default class MovePostsModal extends FormModal<MovePostsModalAttrs> {
               return (
                 <div className="MovePostsModal-postItem" key={postId}>
                   <div className="MovePostsModal-postAvatar">
-                    {user ? avatar(user, { className: 'Avatar--small' }) : <span className="Avatar Avatar--small">?</span>}
+                    {user ? <Avatar user={user} className="Avatar--small" /> : <span className="Avatar Avatar--small">?</span>}
                   </div>
                   <div className="MovePostsModal-postBody">
                     <div className="MovePostsModal-postMeta">
