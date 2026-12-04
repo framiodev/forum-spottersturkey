@@ -11,23 +11,28 @@ interface PushPayload {
   icon?: string;
   badge?: string;
   link?: string;
+  tag?: string;
 }
 
 self.addEventListener('install', (event) => {
+  self.skipWaiting();
   event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.add(OFFLINE_URL)));
 });
 
 self.addEventListener('activate', (event) => {
   event.waitUntil(
-    caches
-      .keys()
-      .then((cacheNames) =>
-        Promise.all(
-          cacheNames
-            .filter((cacheName) => cacheName.startsWith('fof-pwa-offline') && cacheName !== CACHE_NAME)
-            .map((cacheName) => caches.delete(cacheName))
-        )
-      )
+    Promise.all([
+      self.clients.claim(),
+      caches
+        .keys()
+        .then((cacheNames) =>
+          Promise.all(
+            cacheNames
+              .filter((cacheName) => cacheName.startsWith('fof-pwa-offline') && cacheName !== CACHE_NAME)
+              .map((cacheName) => caches.delete(cacheName))
+          )
+        ),
+    ])
   );
 });
 
@@ -70,14 +75,18 @@ self.addEventListener('push', (event) => {
         return;
       }
 
-      await self.registration.showNotification(payload.title, {
+      const options: NotificationOptions & { renotify?: boolean } = {
         body: payload.content,
         icon: payload.icon,
         badge: payload.badge,
+        tag: payload.tag,
+        renotify: Boolean(payload.tag),
         data: {
           link: payload.link,
         },
-      });
+      };
+
+      await self.registration.showNotification(payload.title || 'Yeni bildirim', options);
     })()
   );
 });
@@ -91,5 +100,22 @@ self.addEventListener('notificationclick', (event) => {
     return;
   }
 
-  event.waitUntil(self.clients.openWindow(link));
+  event.waitUntil(
+    (async () => {
+      const targetUrl = new URL(link, self.location.origin).href;
+      const clientList = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+
+      for (const client of clientList) {
+        if ('focus' in client && client.url.startsWith(self.location.origin)) {
+          await client.focus();
+          if ('navigate' in client && client.url !== targetUrl) {
+            await client.navigate(targetUrl);
+          }
+          return;
+        }
+      }
+
+      await self.clients.openWindow(targetUrl);
+    })()
+  );
 });

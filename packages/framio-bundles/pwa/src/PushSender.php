@@ -51,7 +51,18 @@ class PushSender
      */
     public function notify(BlueprintInterface $blueprint, array $userIds = []): void
     {
-        $users = User::whereIn('id', $userIds)->get()->all();
+        if (empty($userIds)) {
+            return;
+        }
+
+        $vapidPublic = (string) $this->settings->get('fof-pwa.vapid.public');
+        $vapidPrivate = (string) $this->settings->get('fof-pwa.vapid.private');
+        if ($vapidPublic === '' || $vapidPrivate === '') {
+            $this->logger->warning('[PWA PUSH] VAPID keys are not configured; skipping push delivery.');
+            return;
+        }
+
+        $users = User::with('pushSubscriptions')->whereIn('id', $userIds)->get()->all();
 
         $this->log('[PWA PUSH] Notification Type: '.$blueprint::getType());
         $this->log('[PWA PUSH] Sending for users with ids: '.json_encode(Arr::pluck($users, 'id')));
@@ -76,11 +87,16 @@ class PushSender
             }
         }
 
+        if (empty($notifications)) {
+            $this->log('[PWA PUSH] No active push subscriptions found for target users.');
+            return;
+        }
+
         $auth = [
             'VAPID' => [
                 'subject'    => $this->url->to('forum')->base(),
-                'publicKey'  => Util::url_encode($this->settings->get('fof-pwa.vapid.public')),
-                'privateKey' => Util::url_encode($this->settings->get('fof-pwa.vapid.private')),
+                'publicKey'  => Util::url_encode($vapidPublic),
+                'privateKey' => Util::url_encode($vapidPrivate),
             ],
         ];
 
@@ -93,35 +109,39 @@ class PushSender
 
         $this->log("[PWA PUSH] Attempting to send $sendingCounter notifications.\n\n");
 
-        $webPush = new WebPush($auth, [
-            'topic' => $topic,
-            'TTL'   => (int) $this->settings->get('fof-pwa.pushNotificationTtl'),
-        ]);
-        $webPush->setReuseVAPIDHeaders(true);
-        $webPush->setAutomaticPadding(false);
+        try {
+            $webPush = new WebPush($auth, [
+                'topic' => $topic,
+                'TTL'   => (int) $this->settings->get('fof-pwa.pushNotificationTtl'),
+            ]);
+            $webPush->setReuseVAPIDHeaders(true);
+            $webPush->setAutomaticPadding(false);
 
-        // send multiple notifications with payload
-        foreach ($notifications as $notification) {
-            $webPush->queueNotification(
-                $notification['subscription'],
-                $notification['payload']
-            );
-        }
-
-        $sentCounter = 0;
-
-        /**
-         * Check sent results.
-         *
-         * @var MessageSentReport $report
-         */
-        foreach ($webPush->flush() as $report) {
-            if ($this->handleReport($report)) {
-                $sentCounter++;
+            // send multiple notifications with payload
+            foreach ($notifications as $notification) {
+                $webPush->queueNotification(
+                    $notification['subscription'],
+                    $notification['payload']
+                );
             }
-        }
 
-        $this->log("[PWA PUSH] Sent $sentCounter notifications successfully.\n\n");
+            $sentCounter = 0;
+
+            /**
+             * Check sent results.
+             *
+             * @var MessageSentReport $report
+             */
+            foreach ($webPush->flush() as $report) {
+                if ($this->handleReport($report)) {
+                    $sentCounter++;
+                }
+            }
+
+            $this->log("[PWA PUSH] Sent $sentCounter notifications successfully.\n\n");
+        } catch (\Throwable $e) {
+            $this->logger->error('[PWA PUSH] Delivery failed: '.$e->getMessage());
+        }
     }
 
     protected function handleReport(MessageSentReport $report): bool
@@ -153,6 +173,7 @@ class PushSender
             'title'   => $message->title(),
             'content' => $message->body(),
             'link'    => $message->url(),
+            'tag'     => $blueprint->getType().'-'.strval($blueprint->getSubject()->id ?? 0),
         ];
 
         if ($faviconPath = $this->settings->get('favicon_path')) {

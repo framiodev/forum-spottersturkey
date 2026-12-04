@@ -6,13 +6,24 @@ import { hasEnabledPushPreference, pushConfigured, supportsWebPush } from './uti
 import LinkButton from 'flarum/common/components/LinkButton';
 
 const OPT_IN_DISMISSED_KEY = 'fof-pwa.notif-alert.dismissed';
+const OPT_IN_DISMISS_TTL_MS = 7 * 24 * 60 * 60 * 1000; // 7 gün sonra tekrar hatırlat
 
 function rememberDismissal(): void {
   localStorage.setItem(OPT_IN_DISMISSED_KEY, JSON.stringify({ timestamp: Date.now() }));
 }
 
 function hasDismissedOptIn(): boolean {
-  return localStorage.getItem(OPT_IN_DISMISSED_KEY) !== null;
+  const raw = localStorage.getItem(OPT_IN_DISMISSED_KEY);
+  if (!raw) return false;
+  try {
+    const parsed = JSON.parse(raw);
+    if (parsed && typeof parsed.timestamp === 'number') {
+      return Date.now() - parsed.timestamp < OPT_IN_DISMISS_TTL_MS;
+    }
+  } catch {
+    return false;
+  }
+  return false;
 }
 
 export default function showOptInAlert() {

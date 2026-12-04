@@ -280,17 +280,18 @@ class Broadcaster
             ->where('subscription', 'follow')
             ->pluck('user_id')->all();
 
-        $users = User::query()
+        $item = $this->builder->item($first, 'reply');
+        $label = $item['lines'][0] ?? (string) $first->discussion->title;
+        $blueprint = new HighlightBlueprint($first, count($posts), $label);
+        $syncer = resolve(NotificationSyncer::class);
+
+        User::query()
             ->where('is_email_confirmed', true)
             ->whereNotIn('id', array_values(array_unique(array_merge($authorIds, $followers))) ?: [0])
             ->where(fn ($q) => $q->whereNull('suspended_until')->orWhere('suspended_until', '<', Carbon::now()))
-            ->get()
-            ->all();
-
-        $item = $this->builder->item($first, 'reply');
-        $label = $item['lines'][0] ?? (string) $first->discussion->title;
-
-        resolve(NotificationSyncer::class)->sync(new HighlightBlueprint($first, count($posts), $label), $users);
+            ->chunkById(100, function ($users) use ($syncer, $blueprint) {
+                $syncer->sync($blueprint, $users->all());
+            });
     }
 
     /** WhatsApp elle modu: bekleyenlerin hazır metni (gruplara kopyalanır) */

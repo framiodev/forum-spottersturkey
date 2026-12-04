@@ -84,6 +84,49 @@ export default function addPushNotifications(): void {
       return;
     }
 
+    if (Notification.permission === 'granted') {
+      items.add(
+        'push-test-button',
+        <Alert
+          type="success"
+          dismissible={false}
+          className="pwa-setting-alert"
+          controls={[
+            <Button
+              className="Button Button--link"
+              onclick={async () => {
+                try {
+                  const registration = await getServiceWorkerRegistration();
+                  if (registration) {
+                    await syncPushSubscription(registration);
+                  }
+                  const res: any = await app.request({
+                    method: 'POST',
+                    url: `${app.forum.attribute<string>('apiUrl')}/pwa/test-push`,
+                  });
+                  if (res && res.ok) {
+                    app.alerts.show({ type: 'success' }, `Test bildirimi gönderildi (${res.sent}/${res.total} cihaz).`);
+                  } else {
+                    app.alerts.show({ type: 'error' }, res?.error || 'Test bildirimi gönderilemedi.');
+                  }
+                } catch (error) {
+                  console.error('[fof-pwa] Test push failed:', error);
+                  app.alerts.show({ type: 'error' }, 'Test bildirimi gönderilirken hata oluştu.');
+                }
+              }}
+            >
+              Test bildirimi gönder
+            </Button>,
+          ]}
+        >
+          <Icon name="fas fa-bell" />
+          Tarayıcı bildirimleri bu cihazda aktif.
+        </Alert>,
+        10
+      );
+      return;
+    }
+
     if (Notification.permission === 'denied') {
       items.add(
         'push-optin-denied',
