@@ -375,3 +375,24 @@
     box-shadow: 0 10px 28px rgba(0, 0, 0, 0.3);
   }
 }
+
+/* Instagram tarzı profil / gönderi avatar hikaye halkası */
+.FramioStoryAvatarRing {
+  cursor: pointer !important;
+  padding: 2px !important;
+  box-sizing: border-box !important;
+  transition: transform 0.15s ease;
+
+  &:hover {
+    transform: scale(1.06);
+  }
+
+  &.is-unread {
+    background: linear-gradient(135deg, #f59e0b, #ef4444, #d946ef) !important;
+    box-shadow: 0 0 0 2px var(--body-bg), 0 0 0 4.5px #ef4444;
+  }
+
+  &.is-viewed {
+    box-shadow: 0 0 0 2px var(--body-bg), 0 0 0 4px var(--muted-more-color);
+  }
+}

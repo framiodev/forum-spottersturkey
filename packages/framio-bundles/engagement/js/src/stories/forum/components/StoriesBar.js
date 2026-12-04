@@ -1,34 +1,12 @@
 import Component from 'flarum/common/Component';
 import app from 'flarum/forum/app';
-import StoryViewerModal from './StoryViewerModal';
 import StoryStudioModal from './StoryStudioModal';
+import storiesState from '../storiesState';
 
 export default class StoriesBar extends Component {
   oninit(vnode) {
     super.oninit(vnode);
-    this.loading = true;
-    this.groups = [];
-    this.canCreate = false;
-    this.loadStories();
-  }
-
-  loadStories() {
-    this.loading = true;
-    app
-      .request({
-        method: 'GET',
-        url: app.forum.attribute('apiUrl') + '/framio/stories',
-      })
-      .then((res) => {
-        this.groups = res.groups || [];
-        this.canCreate = !!res.canCreate;
-        this.loading = false;
-        m.redraw();
-      })
-      .catch(() => {
-        this.loading = false;
-        m.redraw();
-      });
+    storiesState.load();
   }
 
   openStudio() {
@@ -38,27 +16,25 @@ export default class StoriesBar extends Component {
         images: [],
         canGoBack: false,
         forumStoryMode: true,
-        onForumStoryPublished: () => this.loadStories(),
+        onForumStoryPublished: () => storiesState.load(true),
       });
       return;
     }
     app.modal.show(StoryStudioModal, {
-      onPublished: () => this.loadStories(),
-    });
-  }
-
-  openViewer(groupIndex) {
-    app.modal.show(StoryViewerModal, {
-      groups: this.groups,
-      startGroupIndex: groupIndex,
-      onChanged: () => this.loadStories(),
+      onPublished: () => storiesState.load(true),
     });
   }
 
   view() {
     const user = app.session.user;
+    const groups = storiesState.groups || [];
+    const hideIfEmpty = !!(this.attrs && this.attrs.hideIfEmpty);
 
-    if (!this.loading && !user && this.groups.length === 0) {
+    if (hideIfEmpty && groups.length === 0) {
+      return null;
+    }
+
+    if (!storiesState.loading && !user && groups.length === 0) {
       return null;
     }
 
@@ -89,12 +65,12 @@ export default class StoriesBar extends Component {
             </button>
           )}
 
-          {this.groups.map((group, idx) => (
+          {groups.map((group, idx) => (
             <button
               type="button"
               key={group.user.id}
               className="FramioStoriesBar-item"
-              onclick={() => this.openViewer(idx)}
+              onclick={() => storiesState.openViewerAt(idx)}
             >
               <div className={'FramioStoriesBar-ring ' + (group.hasUnviewed ? 'is-unread' : 'is-viewed')}>
                 <div className="FramioStoriesBar-avatarWrap">
