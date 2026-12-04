@@ -127,10 +127,10 @@ const CUSTOM_CSS = `
             background: transparent;
             border: 0;
             box-shadow: none;
-            border-radius: 12px;
+            border-radius: 0;
         }
         .Watermark-Left .Watermark-preview-area > div { align-items: flex-start !important; }
-        .WatermarkModal .Watermark-Left .Watermark-preview-area img { border-radius: 12px; box-shadow: 0 4px 16px rgba(0,0,0,.12); }
+        .WatermarkModal .Watermark-Left .Watermark-preview-area img { border-radius: 0; box-shadow: 0 4px 16px rgba(0,0,0,.12); }
         .Watermark-Right {
             width: 340px;
             flex-shrink: 0;
@@ -158,7 +158,7 @@ const CUSTOM_CSS = `
         align-items: center;
         justify-content: center;
         background: var(--control-bg);
-        border-radius: 12px;
+        border-radius: 0;
         box-shadow: inset 0 2px 10px rgba(0,0,0,0.02);
         overflow: hidden;
         min-height: 240px;
@@ -171,12 +171,12 @@ const CUSTOM_CSS = `
         box-shadow: 0 4px 16px rgba(0,0,0,0.12);
     }
     /* Ekran boyutunda önizleme (24 MP görsel yerine): yazma / geçişlerde yeniden boyama maliyetsiz */
-    .Watermark-preview-area canvas.WmPreviewCanvas { display: block; max-width: 100%; max-height: 440px; width: auto; height: auto; border-radius: 12px; box-shadow: 0 4px 16px rgba(0,0,0,.12); background: #e9edf1; }
+    .Watermark-preview-area canvas.WmPreviewCanvas { display: block; max-width: 100%; max-height: 440px; width: auto; height: auto; border-radius: 0; box-shadow: 0 4px 16px rgba(0,0,0,.12); background: #e9edf1; }
     /* Fotoğraf hazırlanırken sabit boyutlu çerçeve ve içinde uyarı; hazır olunca yumuşakça belirir */
     .Watermark-preview-area canvas.WmPreviewCanvas:not(.is-sharp) { width: 480px; max-width: 100%; height: 320px; opacity: 0; }
     .Watermark-preview-area canvas.WmPreviewCanvas.is-sharp { animation: wmPvIn .2s ease-out; }
     @keyframes wmPvIn { from { opacity: 0; } to { opacity: 1; } }
-    .WmPreviewLoading { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 8px; border-radius: 12px; background: #e9edf1; color: #475569; font-size: 13px; font-weight: 600; pointer-events: none; }
+    .WmPreviewLoading { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 8px; border-radius: 0; background: #e9edf1; color: #475569; font-size: 13px; font-weight: 600; pointer-events: none; }
     .WmPreviewBox.is-sharp .WmPreviewLoading { display: none; }
 
     /* Plaka / boyut bilgisi */

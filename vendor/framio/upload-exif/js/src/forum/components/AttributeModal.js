@@ -42,7 +42,7 @@ const CUSTOM_CSS = `
         align-items: flex-start;
         justify-content: center;
         background: #f4f6f8;
-        border-radius: 12px;
+        border-radius: 0;
         border: 1px solid #e1e4e8;
         padding: 0;
         box-shadow: inset 0 2px 10px rgba(0,0,0,0.02);
