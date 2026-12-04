@@ -146,12 +146,21 @@ class LocationGeocoder
 
     public static function normalize(string $text): string
     {
-        $t = mb_strtolower(trim($text), 'UTF-8');
-        $map = [
-            'ç' => 'c', 'ğ' => 'g', 'ı' => 'i', 'ö' => 'o', 'ş' => 's', 'ü' => 'u',
-            'â' => 'a', 'î' => 'i', 'û' => 'u', 'İ' => 'i', 'I' => 'i',
+        // Türkçe büyük İ -> mb_strtolower ile "i" + combining dot (U+0307) üretebilir; önce harita sonra küçültme
+        $preMap = [
+            'İ' => 'i', 'I' => 'i', 'ı' => 'i',
+            'Ç' => 'c', 'ç' => 'c',
+            'Ğ' => 'g', 'ğ' => 'g',
+            'Ö' => 'o', 'ö' => 'o',
+            'Ş' => 's', 'ş' => 's',
+            'Ü' => 'u', 'ü' => 'u',
+            'Â' => 'a', 'â' => 'a',
+            'Î' => 'i', 'î' => 'i',
+            'Û' => 'u', 'û' => 'u',
+            "\u{0307}" => '',
         ];
-        $t = strtr($t, $map);
+        $t = mb_strtolower(strtr(trim($text), $preMap), 'UTF-8');
+        $t = str_replace("\u{0307}", '', $t);
         $t = preg_replace('/[^a-z0-9\s]/u', ' ', $t);
         return trim(preg_replace('/\s+/', ' ', $t));
     }
