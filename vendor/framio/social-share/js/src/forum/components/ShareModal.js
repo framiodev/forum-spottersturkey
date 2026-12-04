@@ -435,19 +435,22 @@ export default class ShareModal extends Modal {
     }
     
     this.aiProgressStep = Stream('');
+    this.aiCustomPrompt = Stream('');
+    this.aiLastSource = Stream('');
+    this.aiSources = Stream([]);
   }
 
   generateAiCaption(length = 'medium') {
     this.aiLoading(true);
     this.aiLength(length);
-    this.aiProgressStep(length === 'web' ? '🔍 1/4: Plaka ve araç geçmişi taranıyor...' : '✨ Metin hazırlanıyor...');
+    this.aiProgressStep(length === 'web' ? '🔍 1/4: Forum arşivi ve plaka geçmişi taranıyor...' : '✨ Metin hazırlanıyor...');
 
     let progressTimer = null;
     if (length === 'web') {
       let step = 0;
       const steps = [
-        '🔍 1/4: Plaka ve araç geçmişi taranıyor...',
-        '🌐 2/4: YouTube, Instagram ve forum arşivleri taranıyor...',
+        '🔍 1/4: Forum arşivi ve plaka geçmişi taranıyor...',
+        '🌐 2/4: Web ve sektörel arşivler taranıyor...',
         '🔄 3/4: Önceki firma ve teslimat geçmişi doğrulanıyor...',
         '✍️ 4/4: Spotter arşiv metni sentezleniyor...'
       ];
@@ -460,12 +463,20 @@ export default class ShareModal extends Modal {
       }, 2000);
     }
 
+    const selectedImgUrls = (this.images || [])
+      .filter((img) => img && img.selected && img.url)
+      .map((img) => img.url);
+    const metaPayload = Object.assign({}, this.postMeta || {}, {
+      images: selectedImgUrls.length > 0 ? selectedImgUrls : ((this.postMeta && this.postMeta.images) || [])
+    });
+
     app.request({
         method: 'POST',
         url: app.forum.attribute('apiUrl') + '/framio/social-share/ai-generate',
         body: {
             length: length,
-            meta: this.postMeta || {}
+            custom_prompt: (this.aiCustomPrompt() || '').trim(),
+            meta: metaPayload
         }
     }).then((res) => {
         if (progressTimer) clearInterval(progressTimer);
@@ -474,7 +485,10 @@ export default class ShareModal extends Modal {
         if (res && res.success && res.caption) {
             if (this.postToFb()) this.messageFb(res.caption);
             if (this.postToIg()) this.messageIg(res.caption);
-            if (this.postToThreads()) this.messageThreads(res.caption);
+            if (this.postToThreads()) this.messageThreads(res.threads_caption || res.caption);
+
+            this.aiLastSource(res.source || '');
+            this.aiSources(Array.isArray(res.sources) ? res.sources : []);
 
             app.alerts.show({ type: 'success' }, `✨ ${length === 'web' ? 'Derin Arşiv & Filo Araştırması' : 'AI Metni'} başarıyla tamamlandı.`);
         } else if (res && res.error) {
@@ -1343,29 +1357,67 @@ export default class ShareModal extends Modal {
                 </div>
 
                 {/* AI Metin Oluşturucu & Orijinale Dön Araç Çubuğu */}
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', background: 'linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%)', border: '1px solid #e2e8f0', borderRadius: '10px', padding: '8px 12px', flexWrap: 'wrap', gap: '8px' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: 'var(--primary-color, #e03131)', fontSize: '12px', fontWeight: '600' }}>
-                        <i className={`fas ${this.aiLoading() ? 'fa-spinner fa-spin' : 'fa-wand-magic-sparkles'}`}></i>
-                        <span>{this.aiLoading() ? (this.aiProgressStep() || 'AI Araştırma Yapıyor...') : 'AI Metin Oluşturucu:'}</span>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', background: 'linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%)', border: '1px solid #e2e8f0', borderRadius: '10px', padding: '8px 12px' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: 'var(--primary-color, #e03131)', fontSize: '12px', fontWeight: '600' }}>
+                            <i className={`fas ${this.aiLoading() ? 'fa-spinner fa-spin' : 'fa-wand-magic-sparkles'}`}></i>
+                            <span>{this.aiLoading() ? (this.aiProgressStep() || 'AI Araştırma Yapıyor...') : 'AI Metin Oluşturucu:'}</span>
+                            {!this.aiLoading() && this.aiLastSource() ? (
+                                <span style={{ fontSize: '10px', fontWeight: '600', padding: '2px 6px', borderRadius: '999px', background: '#e2e8f0', color: '#475569', textTransform: 'uppercase' }}>
+                                    {this.aiLastSource() === 'rule_based' ? 'Şablon' : this.aiLastSource()}
+                                </span>
+                            ) : null}
+                        </div>
+
+                        <div style={{ display: 'flex', gap: '4px', alignItems: 'center', flexWrap: 'wrap' }}>
+                            <button type="button" disabled={this.aiLoading()} onclick={(e) => { e.preventDefault(); this.generateAiCaption('short'); }} style={{ padding: '5px 9px', fontSize: '11px', borderRadius: '6px', border: '1px solid #cbd5e1', background: '#ffffff', color: '#334155', cursor: this.aiLoading() ? 'not-allowed' : 'pointer', fontWeight: '600', transition: 'all 0.2s', outline: 'none' }} title="Tek cümlelik kısa ve vurucu metin">
+                                ⚡ Kısa
+                            </button>
+                            <button type="button" disabled={this.aiLoading()} onclick={(e) => { e.preventDefault(); this.generateAiCaption('medium'); }} style={{ padding: '5px 9px', fontSize: '11px', borderRadius: '6px', border: '1px solid #cbd5e1', background: '#ffffff', color: '#334155', cursor: this.aiLoading() ? 'not-allowed' : 'pointer', fontWeight: '600', transition: 'all 0.2s', outline: 'none' }} title="Dengeli 1-2 cümlelik arşiv metni">
+                                ✨ Orta
+                            </button>
+                            <button type="button" disabled={this.aiLoading()} onclick={(e) => { e.preventDefault(); this.generateAiCaption('long'); }} style={{ padding: '5px 9px', fontSize: '11px', borderRadius: '6px', border: '1px solid #cbd5e1', background: '#ffffff', color: '#334155', cursor: this.aiLoading() ? 'not-allowed' : 'pointer', fontWeight: '600', transition: 'all 0.2s', outline: 'none' }} title="Detaylı 2 paragraflık arşiv metni">
+                                📖 Uzun
+                            </button>
+                            <button type="button" disabled={this.aiLoading()} onclick={(e) => { e.preventDefault(); this.generateAiCaption('web'); }} style={{ padding: '5px 11px', fontSize: '11px', borderRadius: '6px', border: 'none', background: 'linear-gradient(135deg, #6366f1 0%, #4f46e5 100%)', color: '#ffffff', cursor: this.aiLoading() ? 'not-allowed' : 'pointer', fontWeight: '600', transition: 'all 0.2s', outline: 'none', boxShadow: '0 2px 6px rgba(99,102,241,0.3)' }} title="Forum arşivi, görsel ve web kaynaklarını araştırarak derin arşiv metni üretir">
+                                🌐 Web / Filo Araştır
+                            </button>
+                            <button type="button" onclick={(e) => { e.preventDefault(); this.resetToOriginalCaption(); }} style={{ marginLeft: '4px', padding: '5px 9px', fontSize: '11px', borderRadius: '6px', border: '1px solid #e2e8f0', background: '#ffffff', color: '#64748b', cursor: 'pointer', fontWeight: '600', transition: 'all 0.2s', outline: 'none', display: 'flex', alignItems: 'center', gap: '4px' }} title="Orijinal şablon metnine geri dön">
+                                <i className="fas fa-undo"></i> Orijinal
+                            </button>
+                        </div>
                     </div>
 
-                    <div style={{ display: 'flex', gap: '4px', alignItems: 'center', flexWrap: 'wrap' }}>
-                        <button type="button" disabled={this.aiLoading()} onclick={(e) => { e.preventDefault(); this.generateAiCaption('short'); }} style={{ padding: '5px 9px', fontSize: '11px', borderRadius: '6px', border: '1px solid #cbd5e1', background: '#ffffff', color: '#334155', cursor: this.aiLoading() ? 'not-allowed' : 'pointer', fontWeight: '600', transition: 'all 0.2s', outline: 'none' }} title="Kısa ve öz kurumsal metin">
-                            ⚡ Kısa
-                        </button>
-                        <button type="button" disabled={this.aiLoading()} onclick={(e) => { e.preventDefault(); this.generateAiCaption('medium'); }} style={{ padding: '5px 9px', fontSize: '11px', borderRadius: '6px', border: '1px solid #cbd5e1', background: '#ffffff', color: '#334155', cursor: this.aiLoading() ? 'not-allowed' : 'pointer', fontWeight: '600', transition: 'all 0.2s', outline: 'none' }} title="Dengeli kurumsal metin">
-                            ✨ Orta
-                        </button>
-                        <button type="button" disabled={this.aiLoading()} onclick={(e) => { e.preventDefault(); this.generateAiCaption('long'); }} style={{ padding: '5px 9px', fontSize: '11px', borderRadius: '6px', border: '1px solid #cbd5e1', background: '#ffffff', color: '#334155', cursor: this.aiLoading() ? 'not-allowed' : 'pointer', fontWeight: '600', transition: 'all 0.2s', outline: 'none' }} title="Detaylı hikaye ve künyeli metin">
-                            📖 Uzun
-                        </button>
-                        <button type="button" disabled={this.aiLoading()} onclick={(e) => { e.preventDefault(); this.generateAiCaption('web'); }} style={{ padding: '5px 11px', fontSize: '11px', borderRadius: '6px', border: 'none', background: 'linear-gradient(135deg, #6366f1 0%, #4f46e5 100%)', color: '#ffffff', cursor: this.aiLoading() ? 'not-allowed' : 'pointer', fontWeight: '600', transition: 'all 0.2s', outline: 'none', boxShadow: '0 2px 6px rgba(99,102,241,0.3)' }} title="Görsel ve plakayı internette araştırarak derin arşiv metni üretir">
-                            🌐 Web / Filo Araştır
-                        </button>
-                        <button type="button" onclick={(e) => { e.preventDefault(); this.resetToOriginalCaption(); }} style={{ marginLeft: '4px', padding: '5px 9px', fontSize: '11px', borderRadius: '6px', border: '1px solid #e2e8f0', background: '#ffffff', color: '#64748b', cursor: 'pointer', fontWeight: '600', transition: 'all 0.2s', outline: 'none', display: 'flex', alignItems: 'center', gap: '4px' }} title="Orijinal şablon metnine geri dön">
-                            <i className="fas fa-undo"></i> Orijinal
-                        </button>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                        <input
+                            type="text"
+                            className="FormControl"
+                            value={this.aiCustomPrompt()}
+                            oninput={(e) => this.aiCustomPrompt(e.target.value)}
+                            disabled={this.aiLoading()}
+                            placeholder="AI'a özel not ekle (opsiyonel — örn: yeni teslimat, eski firma Pamukkale, ilk sefer...)"
+                            style={{ flex: 1, fontSize: '11.5px', padding: '5px 10px', borderRadius: '6px', border: '1px solid #cbd5e1', background: '#ffffff', height: '30px' }}
+                        />
                     </div>
+
+                    {this.aiSources().length > 0 ? (
+                        <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '5px', fontSize: '11px', color: '#475569' }}>
+                            <span style={{ fontWeight: '600' }}><i className="fas fa-link" style={{ marginRight: '3px' }}></i>Kaynaklar:</span>
+                            {this.aiSources().map((src, idx) => (
+                                <a
+                                    key={idx}
+                                    href={src.url}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', padding: '2px 7px', borderRadius: '999px', background: src.type === 'forum' ? '#ecfdf5' : '#eef2ff', color: src.type === 'forum' ? '#047857' : '#4338ca', border: `1px solid ${src.type === 'forum' ? '#a7f3d0' : '#c7d2fe'}`, textDecoration: 'none', maxWidth: '220px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
+                                    title={src.title}
+                                >
+                                    <i className={`fas ${src.type === 'forum' ? 'fa-archive' : 'fa-globe'}`} style={{ fontSize: '10px' }}></i>
+                                    <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{src.title}</span>
+                                </a>
+                            ))}
+                        </div>
+                    ) : null}
                 </div>
 
                 {selectedImagesArray.length > 1 && this.activePlatformTab() === 'facebook' && this.postToFb() ? this.renderPhotoKunyeEditor(selectedImagesArray) : null}

@@ -5,18 +5,24 @@ namespace Framio\SocialShare\Services;
 use GuzzleHttp\Client;
 use Psr\Log\LoggerInterface;
 use Flarum\Settings\SettingsRepositoryInterface;
+use Illuminate\Database\ConnectionInterface;
 
 class AiCaptionService
 {
     protected Client $client;
     protected LoggerInterface $logger;
     protected SettingsRepositoryInterface $settings;
+    protected ?ConnectionInterface $db;
 
-    public function __construct(LoggerInterface $logger, SettingsRepositoryInterface $settings)
-    {
+    public function __construct(
+        LoggerInterface $logger,
+        SettingsRepositoryInterface $settings,
+        ?ConnectionInterface $db = null
+    ) {
         $this->client = new Client(['timeout' => 25]);
         $this->logger = $logger;
         $this->settings = $settings;
+        $this->db = $db;
     }
 
     public function generate(array $params): array
@@ -36,12 +42,33 @@ class AiCaptionService
         $cleanCity = $parsed['city'];
         $cleanYear = $parsed['year'];
 
-        // 1. Görsel & Canlı Web Araştırması (Vision + Multi-hop Deep Transit Search)
+        // 1. Forum İçi Arşiv Araması (Her modda hızlı ve %100 doğrulanmış yerel kayıt)
         $images = $params['images'] ?? [];
-        $webContext = '';
-        if ($length === 'web' || $length === 'research' || !empty($plaka) || !empty($images)) {
-            $webContext = $this->performDeepTransitInvestigation($sirket, $plaka, $model, $cleanCity, $images);
+        $sources = [];
+        $contextParts = [];
+
+        $forumArchive = $this->searchForumArchive($plaka);
+        if (!empty($forumArchive['text'])) {
+            $contextParts[] = $forumArchive['text'];
+            $sources = array_merge($sources, $forumArchive['sources']);
         }
+
+        // 1.1. İlk görseli bir kez indir (Gemini'ye tek çağrıda inline göndermek için)
+        $inlineImage = !empty($images) ? $this->loadImageAsBase64((string) reset($images)) : null;
+
+        // 1.2. Canlı Web Araştırması (YALNIZCA 'web' / 'research' modunda çalışır)
+        $isWebResearch = ($length === 'web' || $length === 'research');
+        if ($isWebResearch) {
+            $webInvestigation = $this->performDeepTransitInvestigation($sirket, $plaka, $model, $cleanCity, $inlineImage);
+            if (!empty($webInvestigation['text'])) {
+                $contextParts[] = $webInvestigation['text'];
+            }
+            if (!empty($webInvestigation['sources'])) {
+                $sources = array_merge($sources, $webInvestigation['sources']);
+            }
+        }
+
+        $webContext = implode("\n\n", $contextParts);
 
         // 2. Sistem ve Kullanıcı Promptlarını Hazırla
         $prompts = $this->buildPrompts($sirket, $plaka, $model, $cleanCity, $yazar, $cleanYear, $length, $trivia, $customPrompt, $webContext);
@@ -58,12 +85,15 @@ class AiCaptionService
 
         $errors = [];
 
-        // 3.1. Gemini Anahtarlarını Sırayla Dene
+        // 3.1. Gemini Anahtarlarını Sırayla Dene (Görsel varsa tek çağrıda inline gönderir)
         foreach ($geminiKeys as $key) {
             if (empty($key)) continue;
             try {
-                $res = $this->callGemini($key, $systemPrompt, $userPrompt, $length === 'web');
+                $res = $this->callGemini($key, $systemPrompt, $userPrompt, $isWebResearch, $inlineImage);
                 if ($res['success']) {
+                    $mergedSources = $this->deduplicateSources(array_merge($sources, $res['sources'] ?? []));
+                    $res['sources'] = $mergedSources;
+                    $res['threads_caption'] = $this->buildThreadsCaption($res['caption']);
                     return $res;
                 }
                 $errors[] = "Gemini (" . substr($key, 0, 8) . "...): " . ($res['error'] ?? 'Başarısız');
@@ -78,6 +108,8 @@ class AiCaptionService
             try {
                 $res = $this->callGroq($groqApiKey, $systemPrompt, $userPrompt);
                 if ($res['success']) {
+                    $res['sources'] = $this->deduplicateSources($sources);
+                    $res['threads_caption'] = $this->buildThreadsCaption($res['caption']);
                     return $res;
                 }
                 $errors[] = "Groq: " . ($res['error'] ?? 'Başarısız');
@@ -92,6 +124,8 @@ class AiCaptionService
             try {
                 $res = $this->callOpenRouter($openRouterKey, $systemPrompt, $userPrompt);
                 if ($res['success']) {
+                    $res['sources'] = $this->deduplicateSources($sources);
+                    $res['threads_caption'] = $this->buildThreadsCaption($res['caption']);
                     return $res;
                 }
                 $errors[] = "OpenRouter: " . ($res['error'] ?? 'Başarısız');
@@ -103,7 +137,10 @@ class AiCaptionService
 
         // Eğer hiçbir API key girilmemişse veya tümü başarısız olduysa kural bazlı kurumsal şablon
         if (empty($geminiKeys) && empty($groqApiKey) && empty($openRouterKey)) {
-            return $this->generateRuleBasedCaption($sirket, $plaka, $model, $cleanCity, $yazar, $cleanYear, $length, $trivia);
+            $res = $this->generateRuleBasedCaption($sirket, $plaka, $model, $cleanCity, $yazar, $cleanYear, $length, $trivia);
+            $res['sources'] = $this->deduplicateSources($sources);
+            $res['threads_caption'] = $this->buildThreadsCaption($res['caption']);
+            return $res;
         }
 
         // Hata durumunu net aktar
@@ -115,17 +152,113 @@ class AiCaptionService
     }
 
     /**
-     * Görsel Analizi (Vision) ve Çok Aşamalı Çapraz Sektörel Araştırma Yapar
+     * Forum veritabanında aynı plaka için daha önce açılmış arşiv konularını tarar.
      */
-    protected function performDeepTransitInvestigation(string $sirket, string $plaka, string $model, string $city, array $images = []): string
+    protected function searchForumArchive(string $plaka): array
+    {
+        $cleanPlaka = preg_replace('/\s+/', ' ', trim($plaka));
+        if (empty($cleanPlaka) || !$this->db) {
+            return ['text' => '', 'sources' => []];
+        }
+
+        $compactPlaka = preg_replace('/\s+/', '', $cleanPlaka);
+        if (strlen($compactPlaka) < 5) {
+            return ['text' => '', 'sources' => []];
+        }
+
+        try {
+            $rows = $this->db->table('discussions')
+                ->select(['id', 'title', 'slug', 'created_at'])
+                ->whereNull('hidden_at')
+                ->where(function ($q) use ($cleanPlaka, $compactPlaka) {
+                    $q->where('title', 'LIKE', '%' . $cleanPlaka . '%')
+                      ->orWhere('title', 'LIKE', '%' . $compactPlaka . '%');
+                })
+                ->orderBy('created_at', 'desc')
+                ->limit(5)
+                ->get();
+
+            if ($rows->isEmpty()) {
+                return ['text' => '', 'sources' => []];
+            }
+
+            $baseUrl = rtrim(Brand::get()['url'], '/');
+            $lines = [];
+            $sources = [];
+
+            foreach ($rows as $row) {
+                $year = !empty($row->created_at) ? substr((string) $row->created_at, 0, 4) : '';
+                $title = trim((string) $row->title);
+                $lines[] = ($year ? "({$year}) " : '') . $title;
+                $sources[] = [
+                    'title' => $title,
+                    'url' => "{$baseUrl}/d/{$row->id}" . (!empty($row->slug) ? "-{$row->slug}" : ''),
+                    'type' => 'forum'
+                ];
+            }
+
+            return [
+                'text' => "[Forum İçi Arşiv Kayıtları - %100 Doğrulanmış]:\n- " . implode("\n- ", $lines),
+                'sources' => $sources
+            ];
+        } catch (\Exception $e) {
+            $this->logger->warning('[Forum Archive Search Failed] ' . $e->getMessage());
+            return ['text' => '', 'sources' => []];
+        }
+    }
+
+    /**
+     * Görseli (URL veya yerel yol) base64 + mime_type olarak yükler.
+     */
+    protected function loadImageAsBase64(string $imageUrl): ?array
+    {
+        if (empty($imageUrl)) return null;
+
+        try {
+            $raw = '';
+            $mimeType = 'image/jpeg';
+
+            if (str_starts_with($imageUrl, 'http://') || str_starts_with($imageUrl, 'https://')) {
+                $res = $this->client->get($imageUrl, ['timeout' => 8]);
+                $raw = $res->getBody()->getContents();
+                $contentType = $res->getHeaderLine('Content-Type');
+                if (str_contains($contentType, 'png')) {
+                    $mimeType = 'image/png';
+                } elseif (str_contains($contentType, 'webp')) {
+                    $mimeType = 'image/webp';
+                }
+            } else {
+                $localPath = function_exists('public_path') ? public_path($imageUrl) : $imageUrl;
+                if (file_exists($localPath)) {
+                    $raw = file_get_contents($localPath);
+                    $ext = strtolower(pathinfo($localPath, PATHINFO_EXTENSION));
+                    if ($ext === 'png') $mimeType = 'image/png';
+                    elseif ($ext === 'webp') $mimeType = 'image/webp';
+                }
+            }
+
+            if (empty($raw)) return null;
+
+            return [
+                'mime_type' => $mimeType,
+                'data' => base64_encode($raw)
+            ];
+        } catch (\Exception $e) {
+            return null;
+        }
+    }
+
+    /**
+     * Görsel Analizi (Vision) ve Çok Aşamalı Çapraz Sektörel Araştırma Yapar (Sadece Web Modu)
+     */
+    protected function performDeepTransitInvestigation(string $sirket, string $plaka, string $model, string $city, ?array $inlineImage = null): array
     {
         $visionInsights = '';
         $cleanPlaka = preg_replace('/\s+/', ' ', trim($plaka));
 
-        // 1. Varsa İlk Görseli Gemini Vision ile Analiz Et (Renk, Kasa, Özel Seri / Filo İpuçları)
-        if (!empty($images)) {
-            $firstImage = reset($images);
-            $visionInsights = $this->analyzeImageWithVision($firstImage);
+        // 1. Web sorgularını zenginleştirmek için görselden kısa renk/kaplama ipucu çıkar
+        if (!empty($inlineImage)) {
+            $visionInsights = $this->analyzeImageWithVision($inlineImage);
         }
 
         // 2. Çapraz Arama Sorguları Matrisi Oluştur
@@ -155,13 +288,17 @@ class AiCaptionService
 
         // 3. Tavily AI Search (Varsa) veya Web Scraper ile Arama Yap
         $allSnippets = [];
+        $webSources = [];
         $tavilyKey = trim($this->settings->get('framio-social-share.tavily_api_key', ''));
 
         if (!empty($tavilyKey)) {
             foreach (array_slice($queries, 0, 4) as $tq) {
                 $res = $this->searchTavily($tavilyKey, $tq);
-                if (!empty($res)) {
-                    $allSnippets[] = $res;
+                if (!empty($res['text'])) {
+                    $allSnippets[] = $res['text'];
+                }
+                if (!empty($res['sources'])) {
+                    $webSources = array_merge($webSources, $res['sources']);
                 }
             }
         }
@@ -186,37 +323,23 @@ class AiCaptionService
             $contextParts[] = "[İnternet Arşiv & Filo Kayıtları]:\n- " . implode("\n- ", array_slice($unique, 0, 8));
         }
 
-        return implode("\n\n", $contextParts);
+        return [
+            'text' => implode("\n\n", $contextParts),
+            'sources' => $webSources
+        ];
     }
 
     /**
      * Gemini Vision kullanarak otobüs görselindeki renk, kaplama ve filo özelliklerini çözer
      */
-    protected function analyzeImageWithVision(string $imageUrl): string
+    protected function analyzeImageWithVision(array $inlineImage): string
     {
         $geminiKeysRaw = $this->settings->get('framio-social-share.gemini_api_key', '');
         $geminiKeys = array_filter(array_map('trim', preg_split('/[\r\n,]+/', $geminiKeysRaw)));
         if (empty($geminiKeys)) return '';
 
-        // Görsel yerel dosya yolu veya web URL'si olabilir
-        $base64Image = '';
-        $mimeType = 'image/jpeg';
-
-        try {
-            if (str_starts_with($imageUrl, 'http://') || str_starts_with($imageUrl, 'https://')) {
-                $res = $this->client->get($imageUrl, ['timeout' => 8]);
-                $base64Image = base64_encode($res->getBody()->getContents());
-            } else {
-                // Yerel dosya
-                $localPath = public_path($imageUrl);
-                if (file_exists($localPath)) {
-                    $base64Image = base64_encode(file_get_contents($localPath));
-                }
-            }
-        } catch (\Exception $e) {
-            return '';
-        }
-
+        $base64Image = $inlineImage['data'] ?? '';
+        $mimeType = $inlineImage['mime_type'] ?? 'image/jpeg';
         if (empty($base64Image)) return '';
 
         $visionPrompt = "Sen bir otobüs ve ticari araç spotter uzmanısın. Bu fotoğraftaki otobüsü dikkatle incele. Şu 3 bilgiyi 10-15 kelimede Türkçe olarak ver:\n1. Aracın tam gövde rengi (örn: Metalik Şampanya, Metalik Siyah, Mat Füme, Beyaz)\n2. Aracın modeli ve kasa tipi\n3. Varsa dikkat çeken özel kaplama, şerit, logo veya jant detayı.\nSadece bu bilgileri yaz.";
@@ -293,7 +416,7 @@ class AiCaptionService
     /**
      * Tavily AI Search API üzerinden derin transit araması
      */
-    protected function searchTavily(string $apiKey, string $query): string
+    protected function searchTavily(string $apiKey, string $query): array
     {
         try {
             $res = $this->client->post('https://api.tavily.com/search', [
@@ -309,6 +432,7 @@ class AiCaptionService
             ]);
             $data = json_decode($res->getBody()->getContents(), true);
             $snippets = [];
+            $sources = [];
             if (!empty($data['answer'])) {
                 $snippets[] = $data['answer'];
             }
@@ -317,12 +441,22 @@ class AiCaptionService
                     if (!empty($r['content'])) {
                         $snippets[] = $r['content'];
                     }
+                    if (!empty($r['url'])) {
+                        $sources[] = [
+                            'title' => trim((string) ($r['title'] ?? parse_url($r['url'], PHP_URL_HOST) ?? 'Web Kaynağı')),
+                            'url' => (string) $r['url'],
+                            'type' => 'web'
+                        ];
+                    }
                 }
             }
-            return implode("\n- ", array_slice($snippets, 0, 4));
+            return [
+                'text' => implode("\n- ", array_slice($snippets, 0, 4)),
+                'sources' => array_slice($sources, 0, 3)
+            ];
         } catch (\Exception $e) {
             $this->logger->warning('[Tavily Search Failed] ' . $e->getMessage());
-            return '';
+            return ['text' => '', 'sources' => []];
         }
     }
 
@@ -341,13 +475,21 @@ class AiCaptionService
         string $customPrompt,
         string $webContext = ''
     ): array {
+        $lengthInstruction = match ($length) {
+            'short' => "UZUNLUK MODU (KISA): Yalnızca TEK, çok kısa ve vurucu bir spotter cümlesi yaz (en fazla 15-22 kelime). Gereksiz yan cümle kurma.",
+            'long' => "UZUNLUK MODU (UZUN): 2 kısa paragraf halinde (toplam 3-4 cümle, yaklaşık 60-85 kelime) detaylı, zengin bir arşiv metni yaz. İlk paragrafta araç, gövde/renk detayı ve firma bağlamını; ikinci paragrafta sahadaki çekim anını ve (varsa doğrulanmış) filo geçmişini aktar.",
+            'web', 'research' => "UZUNLUK MODU (DERİN ARŞİV & FİLO ARAŞTIRMASI): 2-3 bilgi dolu cümle (yaklaşık 50-75 kelime) yaz. Forum içi veya internet araştırmasından çıkan doğrulanmış plaka/devir/teslimat/renk geçmişi varsa bunu mutlaka öne çıkar.",
+            default => "UZUNLUK MODU (ORTA): 1 veya 2 akıcı, dengeli ve bilgi dolu spotter cümlesi yaz (yaklaşık 28-45 kelime).",
+        };
+
         $systemPrompt = "Sen Türkiye'nin en seçkin otobüs spotter ve arşiv topluluklarının (@" . Brand::get()['handle'] . ", @ulasiminfo, @spottersturkey, @spottersturkeycom, @busarchivetr, @busspotter_tr, @guncelulasim, @tr_truckspotter, @_tr.busarchive, @tr.busarchive, @tr.vehiclespotter) üslubuyla profesyonel gönderi metni yazan kıdemli bir arşiv editörüsün.\n\n"
             . "ARAŞTIRMA VE BİLGİ DOĞRULUĞU KURALLARI (ÇOK KRİTİK):\n"
-            . "1. KESİNLİKLE BİLGİ UYDURMA (HALLUCINATION YASAKTIR): Yalnızca verilen bilgilerde veya 'İnternet ve Filo/Sektör/Hat Bilgileri' bölümünde geçen GERÇEK doğrulanmış bilgileri kullan.\n"
-            . "2. Eğer bir aracın geçmişi (örneğin İtalya sipariş iptali veya önceki firma geçişleri) internet araştırmasında ÇIKMAMIŞSA, ASLA böyle bir geçmiş uydurma!\n"
-            . "3. Geçmiş bilgisi yoksa, firmanın genel sefer bölgesine (örneğin Ege/Akdeniz/Marmara/Ankara hatları), model yılına ve sahadaki çekim anına odaklan.\n\n"
+            . "1. KESİNLİKLE BİLGİ UYDURMA (HALLUCINATION YASAKTIR): Yalnızca verilen bilgilerde, fotoğrafta gördüğün detaylarda veya 'Arşiv / İnternet Bilgileri' bölümünde geçen GERÇEK doğrulanmış bilgileri kullan.\n"
+            . "2. Eğer bir aracın geçmişi (örneğin önceki firma geçişleri veya teslimat yılı) kayıtlarda ÇIKMAMIŞSA, ASLA böyle bir geçmiş uydurma!\n"
+            . "3. Geçmiş bilgisi yoksa, firmanın genel sefer bölgesine (örneğin Ege/Akdeniz/Marmara/Ankara hatları), aracın görseldeki renk/kasa detayına ve sahadaki çekim anına odaklan.\n\n"
+            . $lengthInstruction . "\n\n"
             . "YAZIM MANTIĞI VE CÜMLE KURGUSU:\n"
-            . "Tek veya en fazla iki akıcı, bilgi dolu ve dinamik bir spotter cümlesi kuracaksın. Cümlenin içinde mutlaka şu unsurlar organik ve akıcı şekilde birleşecek:\n"
+            . "Cümlenin içinde mutlaka şu unsurlar organik ve akıcı şekilde birleşecek:\n"
             . "1. FİRMA / HAT / MODEL BİLGİSİ (Örn: 'Ege ve İç Anadolu hatlarındaki seferleriyle tanınan Anadolu Ulaşım filosuna ait 64 AN 439 plakalı Mercedes-Benz Tourismo 16 RHD,')\n"
             . "2. SAHADAKİ CANLI ARŞİV HAREKETİ / PERON / ÇEKİM ANI (Örn: '...seferi öncesinde objektiflerimize yansıyor.' veya '...peronda görüntülendi.')\n\n"
             . "KESİNLİKLE UYULACAK DİĞER KURALLAR:\n"
@@ -357,7 +499,7 @@ class AiCaptionService
             . "4. Basın ve arşiv dili: Tarafsız, belgesel niteliğinde, sektörel ve teknik.\n\n"
             . "ÇIKTI FORMATI TAM OLARAK ŞU ŞABLONDA OLMALIDIR (Boşluklara ve emojilere harfiyen uy):\n\n"
             . "{Şirket} & {Model}\n\n"
-            . "{Yukarıdaki mantıkla oluşturduğun tek parçalı, zengin spotter haber cümlesi}\n\n"
+            . "{Yukarıdaki uzunluk moduna ve mantığa göre oluşturduğun spotter haber metni}\n\n"
             . "{Eğer Trivia bilgisi verilmişse aynen buraya koy, yoksa bu satırı atla}\n\n"
             . Brand::get()['more_info'] . "\n\n"
             . "> {Şirket} | {Plaka}\n"
@@ -387,19 +529,32 @@ class AiCaptionService
     }
 
     /**
-     * Google Gemini API Çağrısı (Google Search Grounding Destekli)
+     * Google Gemini API Çağrısı (system_instruction + Inline Vision + Google Search Grounding Destekli)
      */
-    protected function callGemini(string $apiKey, string $systemPrompt, string $userPrompt, bool $enableSearch): array
+    protected function callGemini(string $apiKey, string $systemPrompt, string $userPrompt, bool $enableSearch, ?array $inlineImage = null): array
     {
         $url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent?key=" . urlencode($apiKey);
 
+        $parts = [['text' => $userPrompt]];
+        if (!empty($inlineImage['data'])) {
+            $parts[] = [
+                'inline_data' => [
+                    'mime_type' => $inlineImage['mime_type'] ?? 'image/jpeg',
+                    'data' => $inlineImage['data']
+                ]
+            ];
+        }
+
         $payload = [
+            'system_instruction' => [
+                'parts' => [
+                    ['text' => $systemPrompt]
+                ]
+            ],
             'contents' => [
                 [
                     'role' => 'user',
-                    'parts' => [
-                        ['text' => $systemPrompt . "\n\n" . $userPrompt]
-                    ]
+                    'parts' => $parts
                 ]
             ],
             'generationConfig' => [
@@ -424,7 +579,90 @@ class AiCaptionService
             return ['success' => false, 'error' => 'Gemini boş yanıt döndürdü'];
         }
 
-        return ['success' => true, 'caption' => trim($caption), 'source' => 'gemini'];
+        // Google Search Grounding kaynaklarını ayıkla
+        $groundingSources = [];
+        $chunks = $data['candidates'][0]['groundingMetadata']['groundingChunks'] ?? [];
+        foreach ($chunks as $chunk) {
+            $web = $chunk['web'] ?? null;
+            if (!empty($web['uri'])) {
+                $groundingSources[] = [
+                    'title' => trim((string) ($web['title'] ?? parse_url($web['uri'], PHP_URL_HOST) ?? 'Web Kaynağı')),
+                    'url' => (string) $web['uri'],
+                    'type' => 'web'
+                ];
+            }
+        }
+
+        return [
+            'success' => true,
+            'caption' => trim($caption),
+            'source' => 'gemini',
+            'sources' => $groundingSources
+        ];
+    }
+
+    /**
+     * Threads 500 karakter sınırına uygun güvenli metin üretir.
+     */
+    protected function buildThreadsCaption(string $caption, int $maxLength = 495): string
+    {
+        $caption = trim($caption);
+        if (mb_strlen($caption) <= $maxLength) {
+            return $caption;
+        }
+
+        $lines = preg_split('/\r?\n/', $caption);
+        $lastIdx = count($lines) - 1;
+
+        // 1. Adım: Son satırdaki fazla hashtagleri en fazla 3 taneye indir
+        if ($lastIdx >= 0 && str_contains($lines[$lastIdx], '#')) {
+            $tags = preg_split('/\s+/', trim($lines[$lastIdx]));
+            if (count($tags) > 3) {
+                $lines[$lastIdx] = implode(' ', array_slice($tags, 0, 3));
+                $candidate = trim(implode("\n", $lines));
+                if (mb_strlen($candidate) <= $maxLength) {
+                    return $candidate;
+                }
+            }
+        }
+
+        // 2. Adım: Hâlâ uzunsa gövde paragrafını temiz şekilde kısalt, künyeyi koru
+        $blocks = preg_split('/\r?\n\r?\n/', trim(implode("\n", $lines)));
+        if (count($blocks) >= 3) {
+            $bodyBlock = $blocks[1];
+            $otherLength = mb_strlen(implode("\n\n", $blocks)) - mb_strlen($bodyBlock);
+            $allowedBody = $maxLength - $otherLength - 3;
+            if ($allowedBody >= 40) {
+                $blocks[1] = rtrim(mb_substr($bodyBlock, 0, $allowedBody), " ,.;:") . '...';
+                $candidate = implode("\n\n", $blocks);
+                if (mb_strlen($candidate) <= $maxLength) {
+                    return $candidate;
+                }
+            }
+        }
+
+        return rtrim(mb_substr($caption, 0, $maxLength - 3), " ,.;:") . '...';
+    }
+
+    /**
+     * Kaynak listesini URL bazında tekilleştirir (en fazla 5 kaynak).
+     */
+    protected function deduplicateSources(array $sources): array
+    {
+        $seen = [];
+        $unique = [];
+        foreach ($sources as $s) {
+            $url = trim((string) ($s['url'] ?? ''));
+            if (empty($url) || isset($seen[$url])) continue;
+            $seen[$url] = true;
+            $unique[] = [
+                'title' => trim((string) ($s['title'] ?? $url)),
+                'url' => $url,
+                'type' => $s['type'] ?? 'web'
+            ];
+            if (count($unique) >= 5) break;
+        }
+        return $unique;
     }
 
     /**
