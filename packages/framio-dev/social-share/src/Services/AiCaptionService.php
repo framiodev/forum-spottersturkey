@@ -308,15 +308,14 @@ class AiCaptionService
             return ['text' => '', 'sources' => []];
         }
 
-        $researchPrompt = "Google'da \"{$cleanPlaka}\" plakasını (ayrıca \"{$cleanPlaka}\" {$sirket} {$model} şeklinde) ara.\n"
-            . "Özellikle Facebook (Güncel Ulaşım, Bus Spotter vb.), Instagram (busspotter_tr, guncelulasim, haberulasim, busarchivetr, spottersturkey, küçük spotter hesapları), YouTube ve ulaşım haber sitelerindeki (haberulasim.com, magazinulasim.com, ulasimplatformu.com) paylaşımları incele.\n\n"
-            . "Sadece Google aramasında GERÇEKTEN bulduğun somut bilgileri maddeler halinde, kısa ve düz Türkçe ile yaz:\n"
-            . "- Model yılı ve koltuk düzeni (örn: 2026 model, 2+1)\n"
-            . "- Çalıştığı firma ve varsa araç sahibi / bireysel işletmeci adı\n"
-            . "- Varsa önceki firma, devir veya sıfır teslimat geçmişi\n"
-            . "- Somut teknik/donanım ve renk detayları (örn: kamera sistemli/aynasız, dış renk, özel döşeme, jant)\n"
-            . "- Çalıştığı veya görüntülendiği hatlar / güzergâhlar (örn: İstanbul-Ürgüp hattı)\n\n"
-            . "ÖNEMLİ: Bulamadığın maddeyi ASLA uydurma, sadece doğrulanan maddeleri yaz. Hiçbir şey bulamazsan sadece 'KAYIT_YOK' yaz.";
+        $researchPrompt = "Google'da doğrudan \"{$cleanPlaka}\" plakasını (ve gerekirse \"{$cleanPlaka}\" otobüs) ara.\n"
+            . "Facebook (Güncel Ulaşım, Bus Spotter vb.), Instagram, YouTube ve haber sitelerindeki tüm sonuçları inceleyip bu araç hakkında bulabildiğin TÜM somut bilgileri maddeler halinde çıkar:\n"
+            . "1. Model yılı ve koltuk düzeni (örn: 2026 model, 2+1)\n"
+            . "2. Çalıştığı firma ve varsa bireysel araç sahibi / işletmeci adı (kişi veya şirket adı varsa mutlaka yaz)\n"
+            . "3. Varsa önceki firma, devir veya teslimat geçmişi\n"
+            . "4. Donanım ve görünüm detayları (dış renk, özel döşeme, kamera sistemli / aynasız / MirrorCam vb.)\n"
+            . "5. Çalıştığı veya görüntülendiği hatlar / güzergâhlar (örn: İstanbul-Ürgüp hattı)\n\n"
+            . "Bulduğun her somut detayı eksiksiz yaz. Bulamadığın maddeyi atla, asla uydurma. Hiçbir kayıt yoksa sadece 'KAYIT_YOK' yaz.";
 
         foreach ($geminiKeys as $key) {
             if (empty($key)) continue;
@@ -331,8 +330,8 @@ class AiCaptionService
                     ],
                     'tools' => [['google_search' => new \stdClass()]],
                     'generationConfig' => [
-                        'temperature' => 0.1,
-                        'maxOutputTokens' => 700,
+                        'temperature' => 0.2,
+                        'maxOutputTokens' => 2048,
                     ]
                 ];
 
@@ -602,7 +601,7 @@ class AiCaptionService
             . "ÜSLUP KURALLARI (ÇOK ÖNEMLİ — SÜSLÜ/EDEBİ DİL YASAKTIR):\n"
             . "1. DÜZ, SADE VE NET TÜRKÇE KULLAN: Masalsı, edebi, allayıp pullayan, abartılı bir dil KESİNLİKLE YASAKTIR.\n"
             . "2. ŞU KLİŞE VE SÜSLÜ İFADELERİ ASLA KULLANMA: 'dikkat çeken', 'öne çıkan', 'göz kamaştıran', 'karakteristik', 'yoğun temposuyla', 'yolları arşınlayan', 'objektiflerimize yansıdı', 'arşivdeki yerini aldı', 'konforlu seyahat', 'üstün hizmet', 'modern tasarım'.\n"
-            . "3. SADECE SOMUT BİLGİ VER: Model yılı, koltuk düzeni (2+1 vb.), araç sahibi / bireysel işletmeci adı, önceki firma / devir geçmişi, teknik donanım (kamera sistemli/aynasız, dış renk, özel döşeme) ve çalıştığı hat bilgisi (örn: İstanbul-Ürgüp hattı) gibi doğrulanmış gerçekleri doğrudan yaz.\n"
+            . "3. SADECE SOMUT BİLGİ VER VE HİÇBİRİNİ ATLAMA: Araştırma bölümünde gelen TÜM doğrulanmış detayları — model yılı, koltuk düzeni (2+1 vb.), bireysel araç sahibi / işletmeci adı, önceki firma / devir geçmişi, teknik donanım (kamera sistemli/aynasız, dış renk, özel döşeme) ve çalıştığı hat bilgisi (örn: İstanbul-Ürgüp hattı) — eksiksiz olarak metne dahil et. Araştırmada bilgi varken tek cümleyle geçiştirme!\n"
             . "4. BİLGİ UYDURMA (HALLUCINATION YASAKTIR): Verilen araştırma sonuçlarında veya fotoğrafta olmayan hiçbir bilgiyi (model yılı, sahip adı, eski firma, hat) uydurma. Ekstra bilgi yoksa lafı uzatıp süsleme, sadece eldeki gerçek bilgiyi sade şekilde yaz.\n"
             . "5. 'Fotoğrafı ... çekti' yazma (altta 📸 künyesi var). 1. şahıs ('firmamız/filomuz') kullanma. Kaynak URL'lerini veya '[1]' gibi dipnotları metne koyma.\n\n"
             . $lengthInstruction . "\n\n"
@@ -669,8 +668,8 @@ class AiCaptionService
                 ]
             ],
             'generationConfig' => [
-                'temperature' => 0.55,
-                'maxOutputTokens' => 1500,
+                'temperature' => 0.45,
+                'maxOutputTokens' => 2048,
             ]
         ];
 
