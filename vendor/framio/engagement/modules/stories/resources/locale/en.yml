@@ -1,0 +1,23 @@
+framio-stories:
+  admin:
+    permissions:
+      create: Create stories
+      moderate: Delete any story
+  forum:
+    your_story: Your Story
+    add_story: Add Story
+    share_as_story: Share as Story
+    studio_title: Create Story
+    source_upload: Upload New Photo
+    source_posts: My Past Posts
+    overlay_text_label: Add Text Overlay
+    overlay_text_placeholder: Write a short caption...
+    frame_style: Frame Style
+    frame_modern: Modern Card
+    frame_polaroid: Polaroid
+    frame_full: Full Screen
+    publish_button: Share Story (24h)
+    publishing: Sharing...
+    go_to_discussion: Go to Discussion
+    delete_confirm: Are you sure you want to delete this story?
+    no_posts_found: No past posts with images found.

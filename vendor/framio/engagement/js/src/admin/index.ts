@@ -11,6 +11,7 @@ import '../share-social/admin/index';
 import '../who-read/admin/index';
 import e3 from '../who-read/admin/extend';
 import '../bookmarks/admin/index';
+import '../stories/admin/index';
 
 // Her modül kendi registry bağlamına kaydeder; sekmeler bu bağlamları okur.
 const tabs = [
@@ -20,6 +21,7 @@ const tabs = [
   { key: 'share-social', id: 'framio-engagement:share-social', legacyId: 'fof-share-social', title: 'Sosyal Paylaşım' },
   { key: 'who-read', id: 'framio-engagement:who-read', legacyId: 'clarkwinkelmann-who-read', title: 'Okuyanlar' },
   { key: 'bookmarks', id: 'framio-engagement:bookmarks', legacyId: 'fof-bookmarks', title: 'Yer İmleri' },
+  { key: 'stories', id: 'framio-engagement:stories', title: 'Hikayeler (Stories)', always: true },
 ];
 
 export const extend = [...(e0 ?? []), ...(e1 ?? []), ...(e2 ?? []), ...(e3 ?? []), new Extend.Admin().page(framioGroupPage(tabs))];

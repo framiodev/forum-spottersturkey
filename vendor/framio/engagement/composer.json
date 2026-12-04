@@ -22,6 +22,7 @@
             "Framio\\Engagement\\Polls\\": "modules/polls/src/",
             "Framio\\Engagement\\Reactions\\": "modules/reactions/src/",
             "Framio\\Engagement\\ShareSocial\\": "modules/share-social/src/",
+            "Framio\\Engagement\\Stories\\": "modules/stories/src/",
             "Framio\\Engagement\\WhoRead\\": "modules/who-read/src/"
         }
     },

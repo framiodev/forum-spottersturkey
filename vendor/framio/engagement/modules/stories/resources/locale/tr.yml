@@ -1,0 +1,23 @@
+framio-stories:
+  admin:
+    permissions:
+      create: Hikaye oluşturabilir
+      moderate: Başkalarının hikayelerini silebilir
+  forum:
+    your_story: Hikayen
+    add_story: Hikaye Ekle
+    share_as_story: Hikayede Paylaş
+    studio_title: Hikaye Oluştur
+    source_upload: Yeni Fotoğraf Yükle
+    source_posts: Geçmiş Gönderilerim
+    overlay_text_label: Üzerine Yazı Ekle
+    overlay_text_placeholder: Hikayene kısa bir not ekle...
+    frame_style: Çerçeve Stili
+    frame_modern: Modern Kart
+    frame_polaroid: Polaroid
+    frame_full: Tam Ekran
+    publish_button: Hikayeyi Paylaş (24 Saat)
+    publishing: Paylaşılıyor...
+    go_to_discussion: Konuya Git
+    delete_confirm: Bu hikayeyi silmek istediğine emin misin?
+    no_posts_found: Görsel içeren geçmiş gönderin bulunamadı.

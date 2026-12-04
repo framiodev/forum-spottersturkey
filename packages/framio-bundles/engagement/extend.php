@@ -19,6 +19,7 @@ return [
     ...ModuleManager::conditional('share-social', require __DIR__.'/modules/share-social/extend.php'),
     ...ModuleManager::conditional('who-read', require __DIR__.'/modules/who-read/extend.php'),
     ...ModuleManager::conditional('bookmarks', require __DIR__.'/modules/bookmarks/extend.php'),
+    ...ModuleManager::conditional('stories', require __DIR__.'/modules/stories/extend.php'),
 
     (new Extend\Frontend('admin'))
         ->js(__DIR__.'/js/dist/admin.js')

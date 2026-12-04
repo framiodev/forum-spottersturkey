@@ -11,6 +11,7 @@ const e3 = gateExtenders('share-social', require('../share-social/forum/extend')
 gate('who-read', () => require('../who-read/forum/index'));
 gate('bookmarks', () => require('../bookmarks/forum/index'));
 const e4 = gateExtenders('bookmarks', require('../bookmarks/forum/extend').default);
+gate('stories', () => require('../stories/forum/index'));
 export const extend = [...(e0 ?? []), ...(e1 ?? []), ...(e2 ?? []), ...(e3 ?? []), ...(e4 ?? [])];
 
 
