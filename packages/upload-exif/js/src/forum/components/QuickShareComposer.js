@@ -23,6 +23,8 @@ export async function getQuickShareComposerClass() {
   }
 
   class QuickShareComposer extends ComposerBody {
+  static isQuickShareComposer = true;
+
   static initAttrs(attrs) {
     super.initAttrs(attrs);
     attrs.submitLabel = attrs.submitLabel || 'Yanıtı Gönder';
@@ -44,6 +46,13 @@ export async function getQuickShareComposerClass() {
     this.searchLoading = false;
     this._searchTimer = null;
     this._aiRunId = 0;
+
+    if (this.composer) {
+      this.composer.data = this.data.bind(this);
+      if (this.attrs.draft) {
+        this.composer.draft = this.attrs.draft;
+      }
+    }
 
     this._onDocClick = (e) => {
       if (this.pickerOpen && this.element && !e.target.closest('.QuickShare-pickerWrap')) {
@@ -468,6 +477,10 @@ export async function getQuickShareComposerClass() {
               discussion_id: Number(discussion.id()),
             },
           }).catch(() => {});
+        }
+
+        if (this.composer && this.composer.draft) {
+          this.composer.draft.delete().catch(() => {});
         }
 
         this.composer.hide();

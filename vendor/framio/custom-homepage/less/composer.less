@@ -220,18 +220,25 @@
     }
 
     // Yükleme sürerken (düğme satır içi stil taşır): eski yeşil ilerleme çubuğu ve "Yükleniyor… %N" yazısı aynen görünür.
-    // Arka plan, renk ve çerçeve satır içi stilden gelir; burada yalnızca boyut ve yazı görünürlüğü düzenlenir.
+    // Sabit genişlik ve tabular-nums ile yüzde değiştikçe diğer araç çubuğu ikonlarının kayması engellenir.
     .spotter-upload-button[style] {
-      width: auto !important;
+      width: 170px !important;
+      min-width: 170px !important;
+      max-width: 170px !important;
       height: 36px !important;
-      padding: 0 14px !important;
+      padding: 0 12px !important;
       border-radius: 18px !important;
       display: inline-flex !important;
       align-items: center;
+      justify-content: center !important;
+      flex-shrink: 0 !important;
+      box-sizing: border-box !important;
       gap: 6px;
       white-space: nowrap;
+      overflow: hidden;
       font-size: 13px;
       font-weight: 700;
+      font-variant-numeric: tabular-nums;
 
       .Button-label {
         display: inline !important;
@@ -240,6 +247,7 @@
 
       .Button-icon {
         margin: 0 !important;
+        flex-shrink: 0;
       }
     }
   }

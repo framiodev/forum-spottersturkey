@@ -227,14 +227,14 @@ export default function () {
     }
   };
 
+  const isSupportedComposer = (state: ComposerState): boolean =>
+    state.bodyMatches('flarum/forum/components/DiscussionComposer') ||
+    state.bodyMatches('flarum/forum/components/ReplyComposer') ||
+    Boolean((state.body?.componentClass as any)?.isQuickShareComposer);
+
   // Add save draft button and status text to composer
   extend('flarum/forum/components/Composer', 'controlItems', function (items) {
-    if (
-      !(this.state.bodyMatches('flarum/forum/components/DiscussionComposer') || this.state.bodyMatches('flarum/forum/components/ReplyComposer')) ||
-      !app.forum.attribute('canSaveDrafts') ||
-      this.state.position === 'minimized'
-    )
-      return;
+    if (!isSupportedComposer(this.state) || !app.forum.attribute('canSaveDrafts') || this.state.position === 'minimized') return;
 
     const classNames = ['Button', 'Button--icon', 'Button--link'];
 
@@ -287,8 +287,13 @@ export default function () {
           onclick={async () => {
             haptic('medium');
             try {
+              const isQuickShare = Boolean((this.state.body?.componentClass as any)?.isQuickShareComposer);
+              if (isQuickShare && !this.state.data?.()?.relationships?.discussion) {
+                app.alerts.show({ type: 'error' }, 'Lütfen önce bir tartışma seçin veya fotoğraf yükleyin.');
+                return;
+              }
               let draft = this.state.draft;
-              if (!draft) {
+              if (!draft || this.state.changed?.()) {
                 draft = await this.state.saveDraft();
               }
               if (!draft && this.state.draft) {
@@ -328,7 +333,7 @@ export default function () {
   extend(ComposerState.prototype, 'load', function (this: ComposerState) {
     if (!app.forum.attribute('canSaveDrafts')) return;
 
-    if (this.bodyMatches('flarum/forum/components/DiscussionComposer') || this.bodyMatches('flarum/forum/components/ReplyComposer')) {
+    if (isSupportedComposer(this)) {
       // Local autosave on input
       this.localSaveHandler = () => {
         try {
