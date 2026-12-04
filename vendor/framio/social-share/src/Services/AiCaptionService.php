@@ -306,7 +306,7 @@ class AiCaptionService
             . "5. Çalıştığı veya görüntülendiği hatlar / güzergâhlar (örn: İstanbul-Ürgüp hattı)\n\n"
             . "Bulduğun her somut detayı eksiksiz yaz. Bulamadığın maddeyi atla, asla uydurma. Hiçbir kayıt yoksa sadece 'KAYIT_YOK' yaz.";
 
-        $geminiModels = ['gemini-2.5-flash', 'gemini-2.0-flash'];
+        $geminiModels = ['gemini-flash-latest', 'gemini-3-flash-preview', 'gemini-2.5-flash-lite'];
         foreach ($geminiKeys as $key) {
             if (empty($key)) continue;
             foreach ($geminiModels as $geminiModel) {
@@ -453,7 +453,7 @@ class AiCaptionService
 
         foreach ($geminiKeys as $key) {
             try {
-                $url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=" . urlencode($key);
+                $url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent?key=" . urlencode($key);
                 $payload = [
                     'contents' => [
                         [
@@ -670,7 +670,7 @@ class AiCaptionService
         }
 
         $lastError = 'Gemini boş yanıt döndürdü';
-        foreach (['gemini-2.5-flash', 'gemini-2.0-flash'] as $geminiModel) {
+        foreach (['gemini-flash-latest', 'gemini-3-flash-preview', 'gemini-2.5-flash-lite'] as $geminiModel) {
             try {
                 $url = "https://generativelanguage.googleapis.com/v1beta/models/{$geminiModel}:generateContent?key=" . urlencode($apiKey);
                 $response = $this->client->post($url, [
