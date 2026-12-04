@@ -47,7 +47,9 @@ export default class CustomizePostModal extends Modal {
     this.currentLon = this.selectedGps ? Number(this.selectedGps.lon) : (this.attrs.initialGps?.lon ? Number(this.attrs.initialGps.lon) : 32.8541);
     this.hasPinnedLocation = Boolean(this.selectedGps || (this.attrs.initialGps && this.attrs.initialGps.lat));
 
-    this.loadDefaultMusic();
+    if (this.activeTab === "music") {
+      this.loadDefaultMusic();
+    }
   }
 
   className() {
@@ -115,7 +117,9 @@ export default class CustomizePostModal extends Modal {
     if (this.searchTimeout) clearTimeout(this.searchTimeout);
 
     if (!val || val.trim().length < 2) {
+      if (this.activeTab === "music") {
       this.loadDefaultMusic();
+    }
       return;
     }
 
@@ -356,16 +360,16 @@ export default class CustomizePostModal extends Modal {
     this.isGeocoding = true;
     m.redraw();
 
-    app
-      .request({
-        method: "GET",
-        url: app.forum.attribute("apiUrl") + "/framio-media/geocode",
-        params: { q },
-      })
-      .then((res) => {
-        if (res && res.found && res.lat && res.lon) {
-          const lat = parseFloat(res.lat);
-          const lon = parseFloat(res.lon);
+    // Sunucu PHP worker'larını (503 EP limiti) meşgul etmemek için doğrudan tarayıcıdan Nominatim sorgula
+    const cleanQ = q.replace(/\s*[\-\/|,•]+\s*/g, ", ");
+    fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=tr&q=${encodeURIComponent(cleanQ)}`, {
+      headers: { "Accept-Language": "tr" },
+    })
+      .then((r) => (r.ok ? r.json() : []))
+      .then((data) => {
+        if (Array.isArray(data) && data.length > 0 && data[0].lat && data[0].lon) {
+          const lat = parseFloat(data[0].lat);
+          const lon = parseFloat(data[0].lon);
           this.setCoordinates(lat, lon, source);
 
           if (this.mapInstance) {
@@ -738,7 +742,7 @@ export default class CustomizePostModal extends Modal {
                 if (this.mapSearchQuery.trim().length >= 3) {
                   this.geocodeTimer = setTimeout(() => {
                     this.geocodeAndPin(this.mapSearchQuery, "manual", true);
-                  }, 450);
+                  }, 700);
                 }
               }}
             />
