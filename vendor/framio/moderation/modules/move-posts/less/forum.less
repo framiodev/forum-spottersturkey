@@ -36,7 +36,8 @@
 
 .MovePosts-FloatingBar-inner {
   pointer-events: auto;
-  display: flex;
+  box-sizing: border-box;
+  display: inline-flex;
   align-items: center;
   justify-content: space-between;
   gap: 16px;
@@ -45,8 +46,8 @@
   box-shadow: 0 8px 28px rgba(0, 0, 0, 0.18);
   border-radius: calc(var(--border-radius) * 1.5);
   padding: 10px 16px;
-  max-width: 640px;
-  width: 100%;
+  max-width: calc(100vw - 32px);
+  width: auto;
 }
 
 .MovePosts-FloatingBar-info {
@@ -55,6 +56,8 @@
   gap: 10px;
   font-weight: 600;
   color: var(--heading-color);
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .MovePosts-FloatingBar-count {
@@ -69,12 +72,22 @@
   color: #fff;
   font-size: 13px;
   font-weight: 700;
+  flex-shrink: 0;
+}
+
+.MovePosts-FloatingBar-label {
+  white-space: nowrap;
 }
 
 .MovePosts-FloatingBar-actions {
   display: flex;
   align-items: center;
   gap: 8px;
+  flex-shrink: 0;
+
+  .Button {
+    white-space: nowrap;
+  }
 }
 
 /* MovePostsModal */

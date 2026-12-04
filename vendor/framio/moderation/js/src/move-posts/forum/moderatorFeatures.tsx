@@ -68,6 +68,14 @@ extend(CommentPost.prototype, 'headerItems', function (items) {
     });
   };
 
+  const tr = (key: string, fallback: string, params?: Record<string, unknown>) => {
+    const translations = (app.translator as any)?.translations;
+    if (translations && key in translations) {
+      return app.translator.trans(key, params);
+    }
+    return fallback;
+  };
+
   extend(DiscussionPage.prototype, 'sidebarItems', function (items) {
     if (selectedPosts.size > 0) {
       items.add(
@@ -92,7 +100,7 @@ extend(CommentPost.prototype, 'headerItems', function (items) {
             m.redraw();
           }}
         >
-          {app.translator.trans('fof-move-posts.forum.discussion.clear_selection')}
+          {tr('fof-move-posts.forum.discussion.clear_selection', 'Seçimi Temizle')}
         </Button>
       );
     }
@@ -107,7 +115,7 @@ extend(CommentPost.prototype, 'headerItems', function (items) {
           <div className="MovePosts-FloatingBar-info">
             <span className="MovePosts-FloatingBar-count">{selectedPosts.size}</span>
             <span className="MovePosts-FloatingBar-label">
-              {app.translator.trans('fof-move-posts.forum.modal.selected_posts', { count: selectedPosts.size })}
+              {selectedPosts.size === 1 ? 'Gönderi Seçildi' : 'Gönderi Seçildi'}
             </span>
           </div>
           <div className="MovePosts-FloatingBar-actions">
@@ -119,7 +127,7 @@ extend(CommentPost.prototype, 'headerItems', function (items) {
                 m.redraw();
               }}
             >
-              {app.translator.trans('fof-move-posts.forum.discussion.clear_selection')}
+              {tr('fof-move-posts.forum.discussion.clear_selection', 'Seçimi Temizle')}
             </Button>
             <Button
               className="Button Button--primary"

@@ -34,6 +34,14 @@ export interface MovePostsResponse {
 
 type MoveStatus = 'simple_move' | 'complex_move' | 'old_to_new_move' | null;
 
+function tr(key: string, fallback: string, params?: Record<string, unknown>) {
+  const translations = (app.translator as any)?.translations;
+  if (translations && key in translations) {
+    return app.translator.trans(key, params);
+  }
+  return fallback;
+}
+
 function extractPostSnippet(post: Post, maxLength = 180): { text: string; imageCount: number } {
   const html = post.contentHtml() || '';
   if (!html) return { text: '', imageCount: 0 };
@@ -138,14 +146,14 @@ export default class MovePostsModal extends FormModal<MovePostsModalAttrs> {
             {app.translator.trans('fof-move-posts.forum.modal.selected_posts', { count: this.postIds.length })}
           </span>
           <span className="MovePostsModal-sourceBadge">
-            {app.translator.trans('fof-move-posts.forum.modal.source_discussion')}:{' '}
+            {tr('fof-move-posts.forum.modal.source_discussion', 'Kaynak')}:{' '}
             <strong>{this.attrs.discussion.title()}</strong>
           </span>
         </div>
 
         {this.postIds.length === 0 ? (
           <div className="MovePostsModal-empty">
-            {app.translator.trans('fof-move-posts.forum.modal.no_posts_selected')}
+            {tr('fof-move-posts.forum.modal.no_posts_selected', 'Seçili gönderi kalmadı.')}
           </div>
         ) : (
           <div className="MovePostsModal-postList">
@@ -173,7 +181,7 @@ export default class MovePostsModal extends FormModal<MovePostsModalAttrs> {
                       ) : null}
                     </div>
                     <div className="MovePostsModal-postSnippet">
-                      {text || (imageCount > 0 ? app.translator.trans('fof-move-posts.forum.modal.media_only_post') : `#${postId}`)}
+                      {text || (imageCount > 0 ? tr('fof-move-posts.forum.modal.media_only_post', 'Medya içeriği') : `#${postId}`)}
                     </div>
                   </div>
                   <Button
@@ -260,7 +268,7 @@ export default class MovePostsModal extends FormModal<MovePostsModalAttrs> {
                   icon="fas fa-times"
                   onclick={() => this.clearTargetDiscussion()}
                 >
-                  {app.translator.trans('fof-move-posts.forum.modal.change_target')}
+                  {tr('fof-move-posts.forum.modal.change_target', 'Değiştir')}
                 </Button>
               </div>
             ) : (
@@ -270,7 +278,12 @@ export default class MovePostsModal extends FormModal<MovePostsModalAttrs> {
                   ignore={this.attrs.discussion.id() || ''}
                   onSelect={(discussion: Discussion) => this.selectTargetDiscussion(discussion)}
                 />
-                <p className="helpText">{app.translator.trans('fof-move-posts.forum.modal.search_help')}</p>
+                <p className="helpText">
+                  {tr(
+                    'fof-move-posts.forum.modal.search_help',
+                    'Hedef tartışmayı başlığıyla (en az 3 karakter) veya tartışma ID numarasıyla arayabilirsiniz.'
+                  )}
+                </p>
               </div>
             )}
           </div>
@@ -288,7 +301,7 @@ export default class MovePostsModal extends FormModal<MovePostsModalAttrs> {
       return (
         <div className="MovePostsModal-status MovePostsModal-status--loading">
           <LoadingIndicator size="small" display="inline" />
-          <span>{app.translator.trans('fof-move-posts.forum.modal.checking_status')}</span>
+          <span>{tr('fof-move-posts.forum.modal.checking_status', 'Taşıma işlemi kontrol ediliyor...')}</span>
         </div>
       );
     }
@@ -344,7 +357,7 @@ export default class MovePostsModal extends FormModal<MovePostsModalAttrs> {
             {app.translator.trans('fof-move-posts.forum.modal.submit')}
           </Button>
           <Button className="Button" onclick={() => this.hide()} disabled={this.isLoading() === 'submit'}>
-            {app.translator.trans('fof-move-posts.forum.modal.cancel')}
+            {tr('fof-move-posts.forum.modal.cancel', 'İptal')}
           </Button>
         </div>
       </div>
