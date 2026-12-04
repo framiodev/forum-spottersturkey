@@ -2,16 +2,26 @@ import app from 'flarum/forum/app';
 import Button from 'flarum/common/components/Button';
 import FormModal from 'flarum/common/components/FormModal';
 import LinkButton from 'flarum/common/components/LinkButton';
-import DiscussionSearch from '../../../merge-discussions/forum/components/DiscussionSearch';
-import type Discussion from 'flarum/common/models/Discussion';
-import GlobalSearchState from 'flarum/forum/states/GlobalSearchState';
-import { type IInternalModalAttrs } from 'flarum/common/components/Modal';
-import FormGroup from 'flarum/common/components/FormGroup';
+import Icon from 'flarum/common/components/Icon';
+import LoadingIndicator from 'flarum/common/components/LoadingIndicator';
+import avatar from 'flarum/common/helpers/avatar';
+import username from 'flarum/common/helpers/username';
+import humanTime from 'flarum/common/helpers/humanTime';
+import classList from 'flarum/common/utils/classList';
+import SearchState from 'flarum/common/states/SearchState';
 import Stream from 'flarum/common/utils/Stream';
+import type Discussion from 'flarum/common/models/Discussion';
+import type Post from 'flarum/common/models/Post';
+import type User from 'flarum/common/models/User';
+import { type IInternalModalAttrs } from 'flarum/common/components/Modal';
+import type Mithril from 'mithril';
+import DiscussionSearch from '../../../merge-discussions/forum/components/DiscussionSearch';
 
 export interface MovePostsModalAttrs extends IInternalModalAttrs {
   discussion: Discussion;
   postIds: string[];
+  onRemovePost?: (postId: string) => void;
+  onMoved?: () => void;
 }
 
 export interface MovePostsResponse {
@@ -22,63 +32,319 @@ export interface MovePostsResponse {
   targetDiscussionId: string;
 }
 
+type MoveStatus = 'simple_move' | 'complex_move' | 'old_to_new_move' | null;
+
+function extractPostSnippet(post: Post, maxLength = 180): { text: string; imageCount: number } {
+  const html = post.contentHtml() || '';
+  if (!html) return { text: '', imageCount: 0 };
+
+  const container = document.createElement('div');
+  container.innerHTML = html;
+
+  const imageCount = container.querySelectorAll('img').length;
+  // Remove blockquotes so the preview focuses on the post's own content
+  container.querySelectorAll('blockquote').forEach((el) => el.remove());
+
+  const rawText = (container.textContent || '').replace(/\s+/g, ' ').trim();
+  const text = rawText.length > maxLength ? `${rawText.slice(0, maxLength).trim()}…` : rawText;
+
+  return { text, imageCount };
+}
+
 export default class MovePostsModal extends FormModal<MovePostsModalAttrs> {
-  isLoading: Stream<'check' | 'submit' | boolean> = Stream(false);
+  postIds: string[] = [];
+  isLoading: Stream<'check' | 'submit' | false> = Stream(false);
   newDiscussion: Stream<boolean> = Stream(false);
   newDiscussionTitle: Stream<string> = Stream('');
+  targetDiscussion: Discussion | null = null;
   targetDiscussionId: Stream<string> = Stream('');
-  search = new GlobalSearchState();
+  search!: SearchState;
+  checkStatus: MoveStatus = null;
+  checkError: string | null = null;
+
+  oninit(vnode: Mithril.Vnode<MovePostsModalAttrs, this>) {
+    super.oninit(vnode);
+
+    this.search = new SearchState();
+    this.postIds = [...this.attrs.postIds].sort((a, b) => {
+      const postA = app.store.getById<Post>('posts', a);
+      const postB = app.store.getById<Post>('posts', b);
+      const numA = postA?.number() ?? Number(a);
+      const numB = postB?.number() ?? Number(b);
+      return numA - numB;
+    });
+  }
 
   className() {
-    return 'MovePostsModal';
+    return 'MovePostsModal Modal--large';
   }
 
   title() {
     return app.translator.trans('fof-move-posts.forum.modal.title');
   }
 
+  selectTargetDiscussion(discussion: Discussion) {
+    this.targetDiscussion = discussion;
+    this.targetDiscussionId(discussion.id() || '');
+    this.search.clear();
+    this.checkStatus = null;
+    this.checkError = null;
+    this.alertAttrs = null;
+    m.redraw();
+
+    this.runCheck();
+  }
+
+  clearTargetDiscussion() {
+    this.targetDiscussion = null;
+    this.targetDiscussionId('');
+    this.checkStatus = null;
+    this.checkError = null;
+    this.alertAttrs = null;
+    m.redraw();
+  }
+
+  removePost(postId: string) {
+    this.postIds = this.postIds.filter((id) => id !== postId);
+    this.attrs.onRemovePost?.(postId);
+    this.checkStatus = null;
+    this.checkError = null;
+    m.redraw();
+
+    if (this.postIds.length > 0 && !this.newDiscussion() && this.targetDiscussion) {
+      this.runCheck();
+    }
+  }
+
+  setMode(isNew: boolean) {
+    if (this.newDiscussion() === isNew) return;
+    this.newDiscussion(isNew);
+    this.checkStatus = null;
+    this.checkError = null;
+    this.alertAttrs = null;
+    m.redraw();
+
+    if (!isNew && this.targetDiscussion && this.postIds.length > 0) {
+      this.runCheck();
+    }
+  }
+
+  renderSelectedPostsPreview() {
+    return (
+      <div className="MovePostsModal-section">
+        <div className="MovePostsModal-sectionHeader">
+          <span className="MovePostsModal-sectionTitle">
+            <Icon name="fas fa-list-ul" />{' '}
+            {app.translator.trans('fof-move-posts.forum.modal.selected_posts', { count: this.postIds.length })}
+          </span>
+          <span className="MovePostsModal-sourceBadge">
+            {app.translator.trans('fof-move-posts.forum.modal.source_discussion')}:{' '}
+            <strong>{this.attrs.discussion.title()}</strong>
+          </span>
+        </div>
+
+        {this.postIds.length === 0 ? (
+          <div className="MovePostsModal-empty">
+            {app.translator.trans('fof-move-posts.forum.modal.no_posts_selected')}
+          </div>
+        ) : (
+          <div className="MovePostsModal-postList">
+            {this.postIds.map((postId) => {
+              const post = app.store.getById<Post>('posts', postId);
+              const user = post?.user() as User | false | undefined;
+              const postNumber = post?.number();
+              const createdAt = post?.createdAt();
+              const { text, imageCount } = post ? extractPostSnippet(post) : { text: '', imageCount: 0 };
+
+              return (
+                <div className="MovePostsModal-postItem" key={postId}>
+                  <div className="MovePostsModal-postAvatar">
+                    {user ? avatar(user, { className: 'Avatar--small' }) : <span className="Avatar Avatar--small">?</span>}
+                  </div>
+                  <div className="MovePostsModal-postBody">
+                    <div className="MovePostsModal-postMeta">
+                      <span className="MovePostsModal-postAuthor">{user ? username(user) : `#${postId}`}</span>
+                      {postNumber ? <span className="MovePostsModal-postNumber">#{postNumber}</span> : null}
+                      {createdAt ? <span className="MovePostsModal-postTime">{humanTime(createdAt)}</span> : null}
+                      {imageCount > 0 ? (
+                        <span className="MovePostsModal-postMediaBadge">
+                          <Icon name="fas fa-image" /> {imageCount}
+                        </span>
+                      ) : null}
+                    </div>
+                    <div className="MovePostsModal-postSnippet">
+                      {text || (imageCount > 0 ? app.translator.trans('fof-move-posts.forum.modal.media_only_post') : `#${postId}`)}
+                    </div>
+                  </div>
+                  <Button
+                    className="Button Button--icon Button--link MovePostsModal-postRemove"
+                    icon="fas fa-times"
+                    title={app.translator.trans('fof-move-posts.forum.post.unmove')}
+                    onclick={() => this.removePost(postId)}
+                  />
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  renderDestinationSection() {
+    const isNew = this.newDiscussion();
+
+    return (
+      <div className="MovePostsModal-section">
+        <div className="MovePostsModal-modeTabs">
+          <button
+            type="button"
+            className={classList('MovePostsModal-modeTab', { active: !isNew })}
+            onclick={() => this.setMode(false)}
+          >
+            <Icon name="fas fa-folder-open" />{' '}
+            {app.translator.trans('fof-move-posts.forum.modal.destination')}
+          </button>
+          <button
+            type="button"
+            className={classList('MovePostsModal-modeTab', { active: isNew })}
+            onclick={() => this.setMode(true)}
+          >
+            <Icon name="fas fa-plus-circle" />{' '}
+            {app.translator.trans('fof-move-posts.forum.modal.new_discussion')}
+          </button>
+        </div>
+
+        {isNew ? (
+          <div className="Form-group MovePostsModal-newDiscussionGroup">
+            <label>{app.translator.trans('fof-move-posts.forum.modal.discussion_name')}</label>
+            <input
+              className="FormControl"
+              type="text"
+              bidi={this.newDiscussionTitle}
+              placeholder={app.translator.trans('fof-move-posts.forum.modal.discussion_name') as string}
+              required
+            />
+            <p className="helpText">{app.translator.trans('fof-move-posts.forum.modal.discussion_help')}</p>
+          </div>
+        ) : (
+          <div className="Form-group MovePostsModal-destinationGroup">
+            {this.targetDiscussion ? (
+              <div className="MovePostsModal-targetCard">
+                <div className="MovePostsModal-targetCardInfo">
+                  <div className="MovePostsModal-targetCardTitle">
+                    <span className="MovePostsModal-targetId">#{this.targetDiscussion.id()}</span>
+                    <span>{this.targetDiscussion.title()}</span>
+                  </div>
+                  <div className="MovePostsModal-targetCardMeta">
+                    <span>
+                      <Icon name="far fa-comment" /> {this.targetDiscussion.commentCount()}
+                    </span>
+                    {this.targetDiscussion.createdAt() ? (
+                      <span>
+                        <Icon name="far fa-clock" /> {humanTime(this.targetDiscussion.createdAt())}
+                      </span>
+                    ) : null}
+                    <a
+                      href={app.route.discussion(this.targetDiscussion)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="MovePostsModal-targetLink"
+                    >
+                      <Icon name="fas fa-external-link-alt" />
+                    </a>
+                  </div>
+                </div>
+                <Button
+                  className="Button Button--small"
+                  icon="fas fa-times"
+                  onclick={() => this.clearTargetDiscussion()}
+                >
+                  {app.translator.trans('fof-move-posts.forum.modal.change_target')}
+                </Button>
+              </div>
+            ) : (
+              <div className="MovePostsModal-searchWrapper">
+                <DiscussionSearch
+                  state={this.search}
+                  ignore={this.attrs.discussion.id() || ''}
+                  onSelect={(discussion: Discussion) => this.selectTargetDiscussion(discussion)}
+                />
+                <p className="helpText">{app.translator.trans('fof-move-posts.forum.modal.search_help')}</p>
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  renderStatusPreview() {
+    if (this.newDiscussion() || !this.targetDiscussion || this.postIds.length === 0) {
+      return null;
+    }
+
+    if (this.isLoading() === 'check') {
+      return (
+        <div className="MovePostsModal-status MovePostsModal-status--loading">
+          <LoadingIndicator size="small" display="inline" />
+          <span>{app.translator.trans('fof-move-posts.forum.modal.checking_status')}</span>
+        </div>
+      );
+    }
+
+    if (this.checkError) {
+      return (
+        <div className="MovePostsModal-status MovePostsModal-status--error">
+          <Icon name="fas fa-exclamation-circle" />
+          <span>{this.checkError}</span>
+        </div>
+      );
+    }
+
+    if (!this.checkStatus) return null;
+
+    const statusType =
+      this.checkStatus === 'simple_move'
+        ? 'success'
+        : this.checkStatus === 'complex_move'
+          ? 'warning'
+          : 'error';
+
+    const statusIcon =
+      this.checkStatus === 'simple_move'
+        ? 'fas fa-check-circle'
+        : this.checkStatus === 'complex_move'
+          ? 'fas fa-exclamation-triangle'
+          : 'fas fa-ban';
+
+    return (
+      <div className={`MovePostsModal-status MovePostsModal-status--${statusType}`}>
+        <Icon name={statusIcon} />
+        <span>{app.translator.trans(`fof-move-posts.forum.modal.status.${this.checkStatus}`)}</span>
+      </div>
+    );
+  }
+
   content() {
     return (
       <div className="Modal-body Form">
-        <FormGroup
-          label={app.translator.trans('fof-move-posts.forum.modal.selected_posts', { count: this.attrs.postIds.length })}
-          value={this.attrs.postIds.join(', ')}
-          readonly
-        />
-        <FormGroup label={app.translator.trans('fof-move-posts.forum.modal.new_discussion')} type="switch" stream={this.newDiscussion} />
-        {this.newDiscussion() ? (
-          <FormGroup
-            label={app.translator.trans('fof-move-posts.forum.modal.discussion_name')}
-            help={app.translator.trans('fof-move-posts.forum.modal.discussion_help')}
-            stream={this.newDiscussionTitle}
-            required
-          />
-        ) : (
-          <div className="Form-group">
-            <label for="destination">{app.translator.trans('fof-move-posts.forum.modal.destination')}</label>
-            <DiscussionSearch
-              state={this.search}
-              ignore={this.attrs.discussion.id()}
-              onSelect={(discussion: Discussion) => this.targetDiscussionId(discussion.id())}
-            />
-          </div>
-        )}
-        <div className="Form-group Form-controls">
+        {this.renderSelectedPostsPreview()}
+        {this.renderDestinationSection()}
+        {this.renderStatusPreview()}
+
+        <div className="Form-group Form-controls MovePostsModal-controls">
           <Button
             className="Button Button--primary"
             type="submit"
+            icon="fas fa-exchange-alt"
             loading={this.isLoading() === 'submit'}
             disabled={this.isLoading() === 'check' || !this.canSubmit()}
           >
             {app.translator.trans('fof-move-posts.forum.modal.submit')}
           </Button>
-          <Button
-            className="Button"
-            onclick={this.emulate.bind(this)}
-            loading={this.isLoading() === 'check'}
-            disabled={this.isLoading() === 'submit' || !this.canSubmit()}
-          >
-            {app.translator.trans('fof-move-posts.forum.modal.check')}
+          <Button className="Button" onclick={() => this.hide()} disabled={this.isLoading() === 'submit'}>
+            {app.translator.trans('fof-move-posts.forum.modal.cancel')}
           </Button>
         </div>
       </div>
@@ -86,18 +352,25 @@ export default class MovePostsModal extends FormModal<MovePostsModalAttrs> {
   }
 
   canSubmit(): boolean {
-    return (this.targetDiscussionId().length && !this.newDiscussion()) || (this.newDiscussionTitle().length && this.newDiscussion());
+    if (this.postIds.length === 0) return false;
+    if (this.checkStatus === 'old_to_new_move') return false;
+
+    if (this.newDiscussion()) {
+      return this.newDiscussionTitle().trim().length > 0;
+    }
+
+    return this.targetDiscussionId().length > 0;
   }
 
   data() {
     const data: Record<string, unknown> = {
       sourceDiscussionId: this.attrs.discussion.id(),
-      postIds: this.attrs.postIds,
+      postIds: this.postIds,
     };
 
     if (this.newDiscussion()) {
       data.newDiscussion = true;
-      data.newDiscussionTitle = this.newDiscussionTitle();
+      data.newDiscussionTitle = this.newDiscussionTitle().trim();
     } else {
       data.targetDiscussionId = this.targetDiscussionId();
     }
@@ -105,23 +378,15 @@ export default class MovePostsModal extends FormModal<MovePostsModalAttrs> {
     return data;
   }
 
-  emulate() {
+  runCheck() {
+    if (!this.targetDiscussionId() || this.postIds.length === 0) return;
+
     this.onsubmit(null, true).then((response: any) => {
-      switch (response.status) {
-        case 'old_to_new_move':
-          this.alertAttrs = { type: 'error', content: app.translator.trans('fof-move-posts.forum.modal.status.old_to_new_move') };
-          break;
+      if (!response) return;
 
-        case 'simple_move':
-          this.alertAttrs = { type: 'success', content: app.translator.trans('fof-move-posts.forum.modal.status.simple_move') };
-          break;
-
-        case 'complex_move':
-          this.alertAttrs = { type: 'warning', content: app.translator.trans('fof-move-posts.forum.modal.status.complex_move') };
-          break;
-
-        default:
-          break;
+      if (['simple_move', 'complex_move', 'old_to_new_move'].includes(response.status)) {
+        this.checkStatus = response.status as MoveStatus;
+        this.checkError = null;
       }
 
       m.redraw();
@@ -131,23 +396,26 @@ export default class MovePostsModal extends FormModal<MovePostsModalAttrs> {
   override async onsubmit(event: SubmitEvent | null, emulate: boolean = false) {
     event?.preventDefault();
 
+    if (this.postIds.length === 0) return;
+
     // Warn before moving the entire discussion into a new one
     if (
       !emulate &&
       this.newDiscussion() &&
-      this.attrs.discussion.commentCount() === this.attrs.postIds.length &&
+      this.attrs.discussion.commentCount() === this.postIds.length &&
       !confirm(app.translator.trans('fof-move-posts.forum.modal.confirm_move_all_to_new_discussion') as string)
     ) {
       return;
     }
 
     this.isLoading(emulate ? 'check' : 'submit');
+    m.redraw();
 
     const response = await app.request<MovePostsResponse>({
       method: 'POST',
       url: `${app.forum.attribute('baseUrl')}/api/posts/move${emulate ? '/check' : ''}`,
       body: { data: this.data() },
-      errorHandler: (e) => {
+      errorHandler: (e: any) => {
         this.isLoading(false);
         if (!e?.response?.errors?.[0]?.code) {
           throw e;
@@ -159,19 +427,27 @@ export default class MovePostsModal extends FormModal<MovePostsModalAttrs> {
           throw e;
         }
 
-        this.alertAttrs = {
-          type: 'error',
-          content: app.translator.trans(`fof-move-posts.forum.error.${errorCode}`),
-        };
+        const errorMessage = app.translator.trans(`fof-move-posts.forum.error.${errorCode}`);
+        if (emulate) {
+          this.checkError = String(errorMessage);
+        } else {
+          this.alertAttrs = {
+            type: 'error',
+            content: errorMessage,
+          };
+        }
 
         m.redraw();
       },
     });
     this.isLoading(false);
 
-    if (emulate) {
+    if (emulate || !response) {
+      m.redraw();
       return response;
     }
+
+    this.attrs.onMoved?.();
 
     const targetDiscussion =
       app.store.getById<Discussion>('discussions', response.targetDiscussionId) ??
@@ -182,7 +458,9 @@ export default class MovePostsModal extends FormModal<MovePostsModalAttrs> {
       app.translator.trans('fof-move-posts.forum.alerts.posts_moved_to', {
         count: response.postCount,
         target_discussion: (
-          <LinkButton href={app.route.discussion(targetDiscussion, response.firstMovedPostNumber)}>{targetDiscussion.title()}</LinkButton>
+          <LinkButton href={app.route.discussion(targetDiscussion, response.firstMovedPostNumber)}>
+            {targetDiscussion.title()}
+          </LinkButton>
         ),
       })
     );

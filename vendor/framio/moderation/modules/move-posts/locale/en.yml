@@ -16,23 +16,31 @@ fof-move-posts:
 
     discussion:
       move_posts: => fof-move-posts.ref.move_posts
+      clear_selection: Clear Selection
 
     error:
       move_old_post_to_newer_discussion: => fof-move-posts.ref.status.old_to_new_move
       move_posts_to_same_discussion: You cannot move posts to the same discussion.
 
     modal:
+      cancel: Cancel
+      change_target: Change
       check: Check Operation Type
-      destination: Destination Discussion
+      checking_status: Checking move compatibility...
+      destination: Move to Existing Discussion
       discussion_help: The tags of the source discussion will be used, and can be changed after creation.
       discussion_name: => core.forum.composer_discussion.title_placeholder
-      new_discussion: New Discussion
+      media_only_post: Media content
+      new_discussion: Create New Discussion
+      no_posts_selected: No posts selected.
+      search_help: Search for a target discussion by title (min 3 characters) or by discussion ID.
       selected_posts: "{count, plural, one {One Post Selected} other {{count} Posts Selected}}"
+      source_discussion: Source
       status:
         complex_move: Will be a complex move, posts will be pushed between posts, leading to old URL references of the target discussion's posts to change as well.
         old_to_new_move: => fof-move-posts.ref.status.old_to_new_move
         simple_move: Will be a simple move, posts will all be added at the end of the discussion.
-      submit: Proceed
+      submit: Move Posts
       title: => fof-move-posts.ref.move_posts
       confirm_move_all_to_new_discussion:  You are about to move all posts from this discussion into a new one. In most cases, it makes more sense to edit the existing discussion instead, for example by changing its title, tags, or other attributes. Do you want to continue?
 

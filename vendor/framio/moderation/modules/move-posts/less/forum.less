@@ -13,9 +13,393 @@
 
 .Post--moving {
   background: color-mix(in srgb, var(--primary-color) 9%, transparent);
+  border-radius: var(--border-radius);
 }
 
 .MovePosts-Notification-targetDiscussion {
   font-weight: bold;
   font-style: italic;
+}
+
+/* Floating bottom action bar on DiscussionPage */
+.MovePosts-FloatingBar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 20px;
+  z-index: 1000;
+  display: flex;
+  justify-content: center;
+  padding: 0 16px;
+  pointer-events: none;
+}
+
+.MovePosts-FloatingBar-inner {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  background: var(--body-bg);
+  border: 1px solid color-mix(in srgb, var(--primary-color) 35%, transparent);
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.18);
+  border-radius: calc(var(--border-radius) * 1.5);
+  padding: 10px 16px;
+  max-width: 640px;
+  width: 100%;
+}
+
+.MovePosts-FloatingBar-info {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 600;
+  color: var(--heading-color);
+}
+
+.MovePosts-FloatingBar-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 26px;
+  height: 26px;
+  padding: 0 8px;
+  border-radius: 999px;
+  background: var(--primary-color);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.MovePosts-FloatingBar-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* MovePostsModal */
+.MovePostsModal {
+  .Modal-body {
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+  }
+
+  .MovePostsModal-section {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .MovePostsModal-sectionHeader {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .MovePostsModal-sectionTitle {
+    font-weight: 700;
+    font-size: 14px;
+    color: var(--heading-color);
+  }
+
+  .MovePostsModal-sourceBadge {
+    font-size: 12px;
+    color: var(--muted-color);
+    max-width: 60%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .MovePostsModal-empty {
+    padding: 16px;
+    text-align: center;
+    color: var(--muted-color);
+    background: var(--control-bg);
+    border-radius: var(--border-radius);
+    font-size: 13px;
+  }
+
+  .MovePostsModal-postList {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    max-height: 240px;
+    overflow-y: auto;
+    padding-right: 4px;
+  }
+
+  .MovePostsModal-postItem {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 10px 12px;
+    background: var(--control-bg);
+    border-radius: var(--border-radius);
+    border: 1px solid color-mix(in srgb, var(--muted-color) 15%, transparent);
+  }
+
+  .MovePostsModal-postAvatar {
+    flex-shrink: 0;
+    margin-top: 2px;
+
+    .Avatar--small {
+      --size: 28px;
+      width: 28px;
+      height: 28px;
+      font-size: 12px;
+      line-height: 28px;
+    }
+  }
+
+  .MovePostsModal-postBody {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .MovePostsModal-postMeta {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+    font-size: 12px;
+    margin-bottom: 3px;
+  }
+
+  .MovePostsModal-postAuthor {
+    font-weight: 700;
+    color: var(--heading-color);
+  }
+
+  .MovePostsModal-postNumber {
+    font-weight: 600;
+    color: var(--primary-color);
+    background: color-mix(in srgb, var(--primary-color) 12%, transparent);
+    padding: 1px 6px;
+    border-radius: 4px;
+    font-size: 11px;
+  }
+
+  .MovePostsModal-postTime {
+    color: var(--muted-color);
+  }
+
+  .MovePostsModal-postMediaBadge {
+    color: var(--muted-color);
+    background: var(--body-bg);
+    padding: 1px 6px;
+    border-radius: 4px;
+    font-size: 11px;
+  }
+
+  .MovePostsModal-postSnippet {
+    font-size: 13px;
+    color: var(--text-color);
+    line-height: 1.45;
+    word-break: break-word;
+  }
+
+  .MovePostsModal-postRemove {
+    flex-shrink: 0;
+    color: var(--muted-color);
+
+    &:hover {
+      color: var(--alert-error-color, #d83e3e);
+    }
+  }
+
+  /* Destination Mode Tabs */
+  .MovePostsModal-modeTabs {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+
+  .MovePostsModal-modeTab {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 10px 14px;
+    border: 1px solid color-mix(in srgb, var(--muted-color) 25%, transparent);
+    border-radius: var(--border-radius);
+    background: var(--control-bg);
+    color: var(--text-color);
+    font-weight: 600;
+    font-size: 13px;
+    cursor: pointer;
+    transition: all 0.15s ease;
+
+    &:hover {
+      border-color: var(--primary-color);
+    }
+
+    &.active {
+      background: color-mix(in srgb, var(--primary-color) 12%, transparent);
+      border-color: var(--primary-color);
+      color: var(--primary-color);
+    }
+  }
+
+  .MovePostsModal-destinationGroup,
+  .MovePostsModal-newDiscussionGroup {
+    margin-bottom: 0;
+  }
+
+  .MovePostsModal-searchWrapper {
+    .MergeDiscussions-Search {
+      width: 100%;
+    }
+
+    .Search-input {
+      width: 100%;
+
+      .FormControl {
+        width: 100%;
+      }
+    }
+
+    .Search-results {
+      width: 100%;
+      max-height: 220px;
+      overflow-y: auto;
+    }
+  }
+
+  /* Selected Target Discussion Card */
+  .MovePostsModal-targetCard {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 12px 14px;
+    border-radius: var(--border-radius);
+    background: color-mix(in srgb, var(--primary-color) 8%, var(--control-bg));
+    border: 1px solid color-mix(in srgb, var(--primary-color) 40%, transparent);
+  }
+
+  .MovePostsModal-targetCardInfo {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .MovePostsModal-targetCardTitle {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-weight: 700;
+    font-size: 14px;
+    color: var(--heading-color);
+    margin-bottom: 4px;
+  }
+
+  .MovePostsModal-targetId {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--primary-color);
+    background: color-mix(in srgb, var(--primary-color) 14%, transparent);
+    padding: 1px 6px;
+    border-radius: 4px;
+    flex-shrink: 0;
+  }
+
+  .MovePostsModal-targetCardMeta {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    font-size: 12px;
+    color: var(--muted-color);
+  }
+
+  .MovePostsModal-targetLink {
+    color: var(--primary-color);
+  }
+
+  /* Move Status Preview Banner */
+  .MovePostsModal-status {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 10px 14px;
+    border-radius: var(--border-radius);
+    font-size: 13px;
+    line-height: 1.45;
+
+    i,
+    .icon {
+      margin-top: 2px;
+      flex-shrink: 0;
+    }
+
+    &--loading {
+      background: var(--control-bg);
+      color: var(--muted-color);
+      align-items: center;
+    }
+
+    &--success {
+      background: color-mix(in srgb, #2e9e5b 14%, transparent);
+      border: 1px solid color-mix(in srgb, #2e9e5b 35%, transparent);
+      color: var(--text-color);
+
+      i,
+      .icon {
+        color: #2e9e5b;
+      }
+    }
+
+    &--warning {
+      background: color-mix(in srgb, #d99b1e 15%, transparent);
+      border: 1px solid color-mix(in srgb, #d99b1e 40%, transparent);
+      color: var(--text-color);
+
+      i,
+      .icon {
+        color: #d99b1e;
+      }
+    }
+
+    &--error {
+      background: color-mix(in srgb, #d83e3e 14%, transparent);
+      border: 1px solid color-mix(in srgb, #d83e3e 40%, transparent);
+      color: var(--text-color);
+
+      i,
+      .icon {
+        color: #d83e3e;
+      }
+    }
+  }
+
+  .MovePostsModal-controls {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 0;
+  }
+}
+
+@media (max-width: 767px) {
+  .MovePosts-FloatingBar-inner {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+  }
+
+  .MovePosts-FloatingBar-actions {
+    justify-content: flex-end;
+  }
+
+  .MovePostsModal {
+    .MovePostsModal-modeTabs {
+      grid-template-columns: 1fr;
+    }
+
+    .MovePostsModal-sourceBadge {
+      max-width: 100%;
+    }
+  }
 }

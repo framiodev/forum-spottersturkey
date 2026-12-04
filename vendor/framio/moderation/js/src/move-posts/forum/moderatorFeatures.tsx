@@ -47,30 +47,96 @@ extend(CommentPost.prototype, 'headerItems', function (items) {
   }
 });
 
-extend(DiscussionPage.prototype, 'oncreate', () => {
-  selectedPosts.clear();
-});
+  extend(DiscussionPage.prototype, 'oncreate', () => {
+    selectedPosts.clear();
+  });
 
-extend(DiscussionPage.prototype, 'sidebarItems', function (items) {
-  if (selectedPosts.size > 0) {
-    items.add(
-      'movePosts',
-      <Button
-        icon="fas fa-exchange-alt"
-        className="Button MovePosts-Button"
-        onclick={() =>
-          app.modal.show(MovePostsModal, {
-            postIds: Array.from(selectedPosts),
-            discussion: this.discussion,
-          })
-        }
-      >
-        {app.translator.trans('fof-move-posts.forum.discussion.move_posts')}
-        <span className="Bubble MovePosts-Button-count">{selectedPosts.size}</span>
-      </Button>
+  const openMoveModal = (discussion: any) => {
+    if (!discussion || selectedPosts.size === 0) return;
+
+    app.modal.show(MovePostsModal, {
+      postIds: Array.from(selectedPosts),
+      discussion,
+      onRemovePost: (postId: string) => {
+        selectedPosts.delete(postId);
+        m.redraw();
+      },
+      onMoved: () => {
+        selectedPosts.clear();
+        m.redraw();
+      },
+    });
+  };
+
+  extend(DiscussionPage.prototype, 'sidebarItems', function (items) {
+    if (selectedPosts.size > 0) {
+      items.add(
+        'movePosts',
+        <Button
+          icon="fas fa-exchange-alt"
+          className="Button Button--primary MovePosts-Button"
+          onclick={() => openMoveModal(this.discussion)}
+        >
+          {app.translator.trans('fof-move-posts.forum.discussion.move_posts')}
+          <span className="Bubble MovePosts-Button-count">{selectedPosts.size}</span>
+        </Button>
+      );
+
+      items.add(
+        'clearMovePosts',
+        <Button
+          icon="fas fa-times"
+          className="Button MovePosts-ClearButton"
+          onclick={() => {
+            selectedPosts.clear();
+            m.redraw();
+          }}
+        >
+          {app.translator.trans('fof-move-posts.forum.discussion.clear_selection')}
+        </Button>
+      );
+    }
+  });
+
+  extend(DiscussionPage.prototype, 'view', function (vdom: any) {
+    if (selectedPosts.size === 0 || !this.discussion) return;
+
+    const bar = (
+      <div className="MovePosts-FloatingBar">
+        <div className="MovePosts-FloatingBar-inner">
+          <div className="MovePosts-FloatingBar-info">
+            <span className="MovePosts-FloatingBar-count">{selectedPosts.size}</span>
+            <span className="MovePosts-FloatingBar-label">
+              {app.translator.trans('fof-move-posts.forum.modal.selected_posts', { count: selectedPosts.size })}
+            </span>
+          </div>
+          <div className="MovePosts-FloatingBar-actions">
+            <Button
+              className="Button"
+              icon="fas fa-times"
+              onclick={() => {
+                selectedPosts.clear();
+                m.redraw();
+              }}
+            >
+              {app.translator.trans('fof-move-posts.forum.discussion.clear_selection')}
+            </Button>
+            <Button
+              className="Button Button--primary"
+              icon="fas fa-exchange-alt"
+              onclick={() => openMoveModal(this.discussion)}
+            >
+              {app.translator.trans('fof-move-posts.forum.discussion.move_posts')}
+            </Button>
+          </div>
+        </div>
+      </div>
     );
-  }
-});
+
+    if (vdom && Array.isArray(vdom.children)) {
+      vdom.children.push(bar);
+    }
+  });
 
 extend(PostControls, 'moderationControls', function (items, post) {
   if (post.contentType() !== 'comment') return;
