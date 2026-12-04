@@ -53,13 +53,30 @@ class AiCaptionService
             $sources = array_merge($sources, $forumArchive['sources']);
         }
 
-        // 1.1. İlk görseli bir kez indir (Gemini'ye tek çağrıda inline göndermek için)
+        // 1.1. İlk görseli bir kez indir (Gemini'ye inline göndermek için)
         $inlineImage = !empty($images) ? $this->loadImageAsBase64((string) reset($images)) : null;
 
-        // 1.2. Kapsamlı Web & Sektörel Kaynak Araştırması
-        // Amacımız hız değil, doğru ve kapsamlı veri: 'short' dışındaki tüm modlarda (veya plaka varsa) derin araştırma yapılır.
+        // API anahtarlarını erken hazırla (Aşama 1 Google Search bilgi toplama için de kullanılacak)
+        $geminiKeysRaw = $this->settings->get('framio-social-share.gemini_api_key', '');
+        $groqApiKey = trim($this->settings->get('framio-social-share.groq_api_key', ''));
+        $openRouterKey = trim($this->settings->get('framio-social-share.openrouter_api_key', ''));
+        $geminiKeys = array_filter(array_map('trim', preg_split('/[\r\n,]+/', $geminiKeysRaw)));
+
+        // 1.2. AŞAMA 1 — Doğrudan Google Search ile Plaka Bilgi Toplama (Google AI Bakışı mantığı)
+        // Ayrı bir araştırma çağrısı yaparak Gemini'nin şablon doldurmak yerine gerçekten Google'da
+        // Facebook (Güncel Ulaşım, Bus Spotter), Instagram, YouTube ve haber sitelerini taramasını sağlar.
         $isDeepMode = ($length !== 'short');
-        $enableGoogleSearch = ($length !== 'short') || !empty($plaka);
+        if ($isDeepMode && !empty($plaka) && !empty($geminiKeys)) {
+            $factSheet = $this->researchPlateWithGeminiSearch($geminiKeys, $plaka, $sirket, $model);
+            if (!empty($factSheet['text'])) {
+                $contextParts[] = "[Google Canlı Plaka & Filo Araştırması]:\n" . $factSheet['text'];
+            }
+            if (!empty($factSheet['sources'])) {
+                $sources = array_merge($sources, $factSheet['sources']);
+            }
+        }
+
+        // 1.3. Ek Web & Sosyal Medya Taraması (Tavily / DuckDuckGo: Facebook, Instagram, YouTube, Haber Siteleri)
         if ($isDeepMode && (!empty($plaka) || !empty($sirket))) {
             $webInvestigation = $this->performDeepTransitInvestigation($sirket, $plaka, $model, $cleanCity, $inlineImage);
             if (!empty($webInvestigation['text'])) {
@@ -77,17 +94,10 @@ class AiCaptionService
         $systemPrompt = $prompts['system'];
         $userPrompt = $prompts['user'];
 
-        // 3. Çoklu API Sağlayıcıları Havuzu (Sırayla dener, kota hatası alırsa bir sonrakine geçer)
-        $geminiKeysRaw = $this->settings->get('framio-social-share.gemini_api_key', '');
-        $groqApiKey = trim($this->settings->get('framio-social-share.groq_api_key', ''));
-        $openRouterKey = trim($this->settings->get('framio-social-share.openrouter_api_key', ''));
-
-        // Gemini API anahtarlarını ayıkla (virgülle veya yeni satırla ayrılmış olabilir)
-        $geminiKeys = array_filter(array_map('trim', preg_split('/[\r\n,]+/', $geminiKeysRaw)));
-
         $errors = [];
 
-        // 3.1. Gemini Anahtarlarını Sırayla Dene (Görsel varsa tek çağrıda inline + Google Search Grounding)
+        // 3.1. AŞAMA 2 — Gemini ile Sade, Bilgi Odaklı Metin Üretimi (Görsel inline + gerekirse Google Search)
+        $enableGoogleSearch = ($length !== 'short') || !empty($plaka);
         foreach ($geminiKeys as $key) {
             if (empty($key)) continue;
             try {
@@ -288,7 +298,80 @@ class AiCaptionService
     }
 
     /**
-     * Görsel Analizi (Vision) ve Çok Aşamalı Çapraz Sektörel Araştırma Yapar (Sadece Web Modu)
+     * AŞAMA 1: Gemini + Google Search Grounding ile doğrudan plaka bilgi fişi çıkarır (Google AI Bakışı mantığı).
+     * Facebook (Güncel Ulaşım, Bus Spotter), Instagram, YouTube ve sektörel haber sitelerini tarar.
+     */
+    protected function researchPlateWithGeminiSearch(array $geminiKeys, string $plaka, string $sirket, string $model): array
+    {
+        $cleanPlaka = preg_replace('/\s+/', ' ', trim($plaka));
+        if (empty($cleanPlaka)) {
+            return ['text' => '', 'sources' => []];
+        }
+
+        $researchPrompt = "Google'da \"{$cleanPlaka}\" plakasını (ayrıca \"{$cleanPlaka}\" {$sirket} {$model} şeklinde) ara.\n"
+            . "Özellikle Facebook (Güncel Ulaşım, Bus Spotter vb.), Instagram (busspotter_tr, guncelulasim, haberulasim, busarchivetr, spottersturkey, küçük spotter hesapları), YouTube ve ulaşım haber sitelerindeki (haberulasim.com, magazinulasim.com, ulasimplatformu.com) paylaşımları incele.\n\n"
+            . "Sadece Google aramasında GERÇEKTEN bulduğun somut bilgileri maddeler halinde, kısa ve düz Türkçe ile yaz:\n"
+            . "- Model yılı ve koltuk düzeni (örn: 2026 model, 2+1)\n"
+            . "- Çalıştığı firma ve varsa araç sahibi / bireysel işletmeci adı\n"
+            . "- Varsa önceki firma, devir veya sıfır teslimat geçmişi\n"
+            . "- Somut teknik/donanım ve renk detayları (örn: kamera sistemli/aynasız, dış renk, özel döşeme, jant)\n"
+            . "- Çalıştığı veya görüntülendiği hatlar / güzergâhlar (örn: İstanbul-Ürgüp hattı)\n\n"
+            . "ÖNEMLİ: Bulamadığın maddeyi ASLA uydurma, sadece doğrulanan maddeleri yaz. Hiçbir şey bulamazsan sadece 'KAYIT_YOK' yaz.";
+
+        foreach ($geminiKeys as $key) {
+            if (empty($key)) continue;
+            try {
+                $url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent?key=" . urlencode($key);
+                $payload = [
+                    'contents' => [
+                        [
+                            'role' => 'user',
+                            'parts' => [['text' => $researchPrompt]]
+                        ]
+                    ],
+                    'tools' => [['google_search' => new \stdClass()]],
+                    'generationConfig' => [
+                        'temperature' => 0.1,
+                        'maxOutputTokens' => 700,
+                    ]
+                ];
+
+                $response = $this->client->post($url, [
+                    'json' => $payload,
+                    'headers' => ['Content-Type' => 'application/json'],
+                    'timeout' => 25
+                ]);
+
+                $data = json_decode($response->getBody()->getContents(), true);
+                $text = trim((string) ($data['candidates'][0]['content']['parts'][0]['text'] ?? ''));
+
+                $sources = [];
+                $chunks = $data['candidates'][0]['groundingMetadata']['groundingChunks'] ?? [];
+                foreach ($chunks as $chunk) {
+                    $web = $chunk['web'] ?? null;
+                    if (!empty($web['uri'])) {
+                        $sources[] = [
+                            'title' => trim((string) ($web['title'] ?? parse_url($web['uri'], PHP_URL_HOST) ?? 'Web Kaynağı')),
+                            'url' => (string) $web['uri'],
+                            'type' => 'web'
+                        ];
+                    }
+                }
+
+                if (!empty($text) && !str_contains($text, 'KAYIT_YOK')) {
+                    return ['text' => $text, 'sources' => $sources];
+                }
+                return ['text' => '', 'sources' => $sources];
+            } catch (\Exception $e) {
+                $this->logger->warning('[Gemini Plate Research Failed] ' . $e->getMessage());
+            }
+        }
+
+        return ['text' => '', 'sources' => []];
+    }
+
+    /**
+     * Görsel Analizi (Vision) ve Çok Aşamalı Çapraz Sektörel Araştırma Yapar
      */
     protected function performDeepTransitInvestigation(string $sirket, string $plaka, string $model, string $city, ?array $inlineImage = null): array
     {
@@ -300,16 +383,15 @@ class AiCaptionService
             $visionInsights = $this->analyzeImageWithVision($inlineImage);
         }
 
-        // 2. Hedefli Türk Otobüs Spotter & Sektörel Haber Kaynakları Matrisi
+        // 2. Hedefli Türk Otobüs Spotter & Sosyal Medya + Haber Kaynakları Matrisi
         $compactPlaka = preg_replace('/\s+/', '', $cleanPlaka);
         $queries = [];
         if (!empty($cleanPlaka)) {
-            // Doğrudan spotter ve sektör kaynaklarında plaka araması
-            $queries[] = "\"{$cleanPlaka}\" (busspotter_tr OR guncelulasim OR haberulasim OR busarchivetr OR spottersturkey OR ulasimarsiv)";
+            $queries[] = "\"{$cleanPlaka}\" (site:facebook.com OR site:instagram.com OR site:youtube.com)";
+            $queries[] = "\"{$cleanPlaka}\" (busspotter_tr OR guncelulasim OR haberulasim OR \"Güncel Ulaşım\" OR \"Bus Spotter\")";
             $queries[] = "\"{$cleanPlaka}\" (site:haberulasim.com OR site:magazinulasim.com OR site:ulasimplatformu.com OR site:ulasimturkiye.com OR site:tasimacilar.com)";
-            $queries[] = "\"{$cleanPlaka}\" otobüs (eski OR yeni OR teslimat OR devir OR satıldı OR filo OR sıfır)";
             if (!empty($compactPlaka) && $compactPlaka !== $cleanPlaka) {
-                $queries[] = "\"{$compactPlaka}\" (busspotter_tr OR guncelulasim OR haberulasim OR otobüs)";
+                $queries[] = "\"{$compactPlaka}\" (site:instagram.com OR site:facebook.com OR site:youtube.com)";
             }
             if (!empty($sirket)) {
                 $queries[] = "\"{$cleanPlaka}\" \"{$sirket}\" {$model}";
@@ -317,13 +399,7 @@ class AiCaptionService
         }
 
         if (!empty($sirket) && !empty($model)) {
-            $queries[] = "\"{$sirket}\" \"{$model}\" (haberulasim OR guncelulasim OR magazinulasim OR teslimat OR filo OR yatırım)";
-            $queries[] = "\"{$sirket}\" \"{$model}\" site:haberulasim.com OR site:magazinulasim.com OR site:ulasimplatformu.com OR site:" . Brand::get()['site'];
-        }
-
-        // Vision'dan özel renk veya detay çıktıysa (örn: şampanya, siyah, özel kaplama) sorgulara ekle
-        if (!empty($visionInsights) && !empty($sirket) && !empty($model)) {
-            $queries[] = "\"{$sirket}\" {$visionInsights} {$model} filo teslimat";
+            $queries[] = "\"{$sirket}\" \"{$model}\" (haberulasim OR guncelulasim OR magazinulasim OR teslimat OR filo)";
         }
 
         // 3. Tavily AI Search (Varsa) ve DuckDuckGo ile Kapsamlı Arama Yap (Hız değil, veri derinliği öncelikli)
@@ -516,30 +592,25 @@ class AiCaptionService
         string $webContext = ''
     ): array {
         $lengthInstruction = match ($length) {
-            'short' => "UZUNLUK MODU (KISA): Yalnızca TEK, çok kısa ve vurucu bir spotter cümlesi yaz (en fazla 15-22 kelime). Gereksiz yan cümle kurma.",
-            'long' => "UZUNLUK MODU (UZUN): 2 kısa paragraf halinde (toplam 3-4 cümle, yaklaşık 60-85 kelime) detaylı, zengin bir arşiv metni yaz. İlk paragrafta araç, gövde/renk detayı ve firma bağlamını; ikinci paragrafta sahadaki çekim anını ve (varsa doğrulanmış) filo geçmişini aktar.",
-            'web', 'research' => "UZUNLUK MODU (DERİN ARŞİV & FİLO ARAŞTIRMASI): 2-3 bilgi dolu cümle (yaklaşık 50-75 kelime) yaz. Forum içi veya internet araştırmasından çıkan doğrulanmış plaka/devir/teslimat/renk geçmişi varsa bunu mutlaka öne çıkar.",
-            default => "UZUNLUK MODU (ORTA): 1 veya 2 akıcı, dengeli ve bilgi dolu spotter cümlesi yaz (yaklaşık 28-45 kelime).",
+            'short' => "UZUNLUK MODU (KISA): Sadece 1 kısa, düz ve net bilgi cümlesi yaz (en fazla 15-22 kelime).",
+            'long' => "UZUNLUK MODU (UZUN): 3-4 net bilgi cümlesi yaz (en fazla 55-75 kelime). Model yılı, araç sahibi/işletmeci, teknik donanım (aynasız/kamera sistemi, koltuk düzeni, renk) ve çalıştığı hat gibi doğrulanmış bilgileri tek tek, sade şekilde aktar.",
+            'web', 'research' => "UZUNLUK MODU (DERİN ARAŞTIRMA): Araştırmadan çıkan tüm doğrulanmış somut bilgileri (model yılı, koltuk düzeni, araç sahibi/bireysel işletmeci, önceki firma, teknik donanım, çalıştığı hat) 2-4 düz ve net cümle halinde aktar.",
+            default => "UZUNLUK MODU (ORTA): 2 kısa, düz ve bilgi dolu cümle yaz (yaklaşık 25-40 kelime).",
         };
 
-        $systemPrompt = "Sen Türkiye'nin en seçkin otobüs spotter ve ulaşım haber topluluklarının (@" . Brand::get()['handle'] . ", @busspotter_tr, @guncelulasim, @haberulasim, @ulasiminfo, @spottersturkey, @busarchivetr, @magazinulasim) editoryal kalitesiyle gönderi metni yazan kıdemli bir ulaşım arşiv editörüsün.\n\n"
-            . "ARAŞTIRMA VE BİLGİ DOĞRULUĞU KURALLARI (ÇOK KRİTİK):\n"
-            . "1. GOOGLE SEARCH / ARAŞTIRMA ÖNCELİĞİ: Eğer Google Arama aracın aktifse, yazmadan önce mutlaka '{$plaka}', '{$sirket}', '{$model}' bilgilerini özellikle haberulasim.com, guncelulasim, busspotter_tr, magazinulasim.com, ulasimplatformu.com, ulasimarsiv.com ve Instagram/YouTube spotter arşivlerinde ara. Aracın model yılı, önceki firması, sıfır teslimat/devir geçmişi, özel renk/paket (Black Edition, yeni kasa, makyajlı vb.) veya aktif çalıştığı hat bilgilerini doğrula.\n"
-            . "2. KESİNLİKLE BİLGİ UYDURMA (HALLUCINATION YASAKTIR): Yalnızca verilen bilgilerde, fotoğrafta gördüğün somut detaylarda veya arama/arşiv sonuçlarında geçen GERÇEK doğrulanmış bilgileri kullan.\n"
-            . "3. Eğer araca özel plaka/devir geçmişi kayıtlarda ÇIKMAMIŞSA, uydurma! Bunun yerine firmanın bu modeldeki filo varlığına, aracın fotoğrafta görünen belirgin tasarım/renk/kaplama/jant detayına, kasa/model özelliğine ve çekildiği şehirdeki sefer/hat atmosferine odaklanan doyurucu bir editör metni yaz.\n\n"
+        $systemPrompt = "Sen otobüs ve ulaşım arşivi (@" . Brand::get()['handle'] . ") için sade, net ve doğrudan bilgi veren gönderi metinleri yazan bir arşiv editörüsün.\n\n"
+            . "ÜSLUP KURALLARI (ÇOK ÖNEMLİ — SÜSLÜ/EDEBİ DİL YASAKTIR):\n"
+            . "1. DÜZ, SADE VE NET TÜRKÇE KULLAN: Masalsı, edebi, allayıp pullayan, abartılı bir dil KESİNLİKLE YASAKTIR.\n"
+            . "2. ŞU KLİŞE VE SÜSLÜ İFADELERİ ASLA KULLANMA: 'dikkat çeken', 'öne çıkan', 'göz kamaştıran', 'karakteristik', 'yoğun temposuyla', 'yolları arşınlayan', 'objektiflerimize yansıdı', 'arşivdeki yerini aldı', 'konforlu seyahat', 'üstün hizmet', 'modern tasarım'.\n"
+            . "3. SADECE SOMUT BİLGİ VER: Model yılı, koltuk düzeni (2+1 vb.), araç sahibi / bireysel işletmeci adı, önceki firma / devir geçmişi, teknik donanım (kamera sistemli/aynasız, dış renk, özel döşeme) ve çalıştığı hat bilgisi (örn: İstanbul-Ürgüp hattı) gibi doğrulanmış gerçekleri doğrudan yaz.\n"
+            . "4. BİLGİ UYDURMA (HALLUCINATION YASAKTIR): Verilen araştırma sonuçlarında veya fotoğrafta olmayan hiçbir bilgiyi (model yılı, sahip adı, eski firma, hat) uydurma. Ekstra bilgi yoksa lafı uzatıp süsleme, sadece eldeki gerçek bilgiyi sade şekilde yaz.\n"
+            . "5. 'Fotoğrafı ... çekti' yazma (altta 📸 künyesi var). 1. şahıs ('firmamız/filomuz') kullanma. Kaynak URL'lerini veya '[1]' gibi dipnotları metne koyma.\n\n"
             . $lengthInstruction . "\n\n"
-            . "ÜSLUP VE KALİTE STANDARTLARI (@busspotter_tr / @guncelulasim / @haberulasim TARZI):\n"
-            . "- BASMAKALIP VE ROBOTİK CÜMLELERDEN KAÇIN: Her metinde '...filosuna ait ... plakalı ..., ...'da objektiflerimize yansıyor.' kalıbını ezbere tekrarlama! Haberci, akıcı, merak uyandıran ve sektöre hakim bir dil kur.\n"
-            . "- DOĞRU ÖRNEK 1 (Geçmiş/Teslimat bilgisi varsa): '2024 yılı filo yatırımları kapsamında sıfır kilometre olarak teslim alınan 06 LVT 91 plakalı Mercedes-Benz Travego 16 SHD, Kâmil Koç - FlixBus iş birliğinin karakteristik turkuaz-siyah kaplamasıyla Ankara çıkışlı seferlerinde görev yapıyor. Şehirlerarası ana arterlerdeki yoğun temposuyla dikkat çeken araç, başkentte kaydedilen bu kareyle arşivdeki yerini aldı.'\n"
-            . "- DOĞRU ÖRNEK 2 (Geçmiş yoksa, görsel + filo bağlamı): 'Marmara ve Ege koridorundaki seferleriyle bilinen firmanın filosunda görev yapan metalik gri gövdeli Mercedes-Benz Tourismo 16 RHD, sade kurumsal giydirmesi ve güncel kasa hatlarıyla öne çıkıyor. 34 XXX 00 plakalı araç, İstanbul peron çıkışı sırasında saha çekimiyle belgelendi.'\n\n"
-            . "KESİNLİKLE UYULACAK DİĞER KURALLAR:\n"
-            . "1. Reklam/broşür övgüleri ('2+1 konforlu seyahat', 'üstün hizmet', 'güvenli yolculuk' vb.) KESİNLİKLE YASAKTIR.\n"
-            . "2. 'Fotoğrafı ... çekti' gibi ibareler metin içine YAZILMAZ (zaten alttaki 📸 künyesinde vardır).\n"
-            . "3. 'Firmamız / filomuz' gibi 1. şahıs dili değil, 3. şahıs bağımsız editör/spotter dili kullanılır.\n"
-            . "4. Kaynak URL'lerini veya '[1]' gibi dipnot numaralarını metnin içine YAZMA.\n\n"
+            . "ÖRNEK DOĞRU METİN (Sade ve bilgi odaklı):\n"
+            . "'Kâmil Koç bünyesinde hizmet veren Levent Öncüden'e ait 06 LVT 91 plakalı 2026 model Mercedes-Benz Travego 16 SHD (2+1), parlak mavi rengi ve kamera sistemli (aynasız) donanımıyla İstanbul–Ürgüp hattında çalışıyor. Araç Ankara'da görüntülendi.'\n\n"
             . "ÇIKTI FORMATI TAM OLARAK ŞU ŞABLONDA OLMALIDIR (Boşluklara ve emojilere harfiyen uy):\n\n"
             . "{Şirket} & {Model}\n\n"
-            . "{Yukarıdaki kalite standardına ve uzunluk moduna göre oluşturduğun özgün, bilgi dolu spotter haber metni}\n\n"
+            . "{Yukarıdaki sade, süssüz ve doğrudan bilgi veren metin}\n\n"
             . "{Eğer Trivia bilgisi verilmişse aynen buraya koy, yoksa bu satırı atla}\n\n"
             . Brand::get()['more_info'] . "\n\n"
             . "> {Şirket} | {Plaka}\n"
