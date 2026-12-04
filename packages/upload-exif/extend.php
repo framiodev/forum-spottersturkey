@@ -328,6 +328,7 @@ return [
         ->schedule(\Framio\UploadExif\Console\AutoCollectCommand::class, fn ($e) => $e->everyTenMinutes()->withoutOverlapping())
         ->command(\Framio\UploadExif\Console\FillDimensionsCommand::class)
         ->command(\Framio\UploadExif\Console\BackfillPhotoLocationsCommand::class)
+        ->schedule(\Framio\UploadExif\Console\BackfillPhotoLocationsCommand::class, fn ($e) => $e->dailyAt('04:30')->withoutOverlapping(), ['--remote'])
         ->command(\Framio\UploadExif\Console\VisionIndexCommand::class)
         ->command(\Framio\UploadExif\Console\AssistantRunCommand::class)
         // Planlı paylaşımlar dakikada bir (Flarum zamanlayıcısı: cron'da "php flarum schedule:run")
