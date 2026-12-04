@@ -2043,7 +2043,14 @@ export default class AttributeModal extends Modal {
     else if (modelVal) line2 = modelVal;
     if (line2) lines.push(`- **${line2}**`);
 
-    const locVal = this.location();
+    const rawLocVal = this.location();
+    if (this.attrs.session && rawLocVal && String(rawLocVal).trim()) {
+        this.attrs.session.locationName = String(rawLocVal).trim();
+    }
+    // Harita pini için tam metin ("AŞTİ - Ankara") korunur; Künye satırında sadece şehir ("Ankara") yazılır
+    const locVal = rawLocVal && String(rawLocVal).includes('-')
+        ? String(rawLocVal).split('-').pop().trim()
+        : (rawLocVal && String(rawLocVal).includes(',') ? String(rawLocVal).split(',').pop().trim() : rawLocVal);
     let yearVal = this.year();
     if (yearVal) yearVal = "'" + yearVal.toString().slice(-2);
 
