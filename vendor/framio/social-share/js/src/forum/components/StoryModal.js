@@ -1788,6 +1788,22 @@ export default class StoryModal extends Modal {
                     </div>
                 )}
 
+                {/* Forumda 24 Saatlik Hikaye Olarak Paylaş Butonu */}
+                {app.session.user && (
+                    <div style="display: flex; gap: 8px; flex-direction: column; margin-bottom: 8px;">
+                        <Button
+                            className="Button Button--primary Button--block"
+                            style="font-weight: 700; font-size: 14px; padding: 12px; border-radius: 8px; background: linear-gradient(135deg, #f59e0b, #ef4444, #d946ef); border: none; color: #fff;"
+                            loading={this.isForumStoryPublishing}
+                            disabled={!this.selectedImage || this.isForumStoryPublishing || this.isStoryPublishing}
+                            onclick={this.publishToForumStory.bind(this)}
+                        >
+                            <i className="fas fa-circle-play" style="margin-right: 8px;"></i>
+                            {this.isForumStoryPublishing ? "Forumda Paylaşılıyor..." : "Forumda Hikaye Paylaş (24 Saat)"}
+                        </Button>
+                    </div>
+                )}
+
                 {/* Standart İndirme Butonu (Forum Varsayılan Birincil Renk) */}
                 {(() => {
                     const currentBg = this.backgrounds.find(b => b.id === this.selectedBgId);
@@ -3556,6 +3572,56 @@ export default class StoryModal extends Modal {
     } finally {
         this.isStoryPublishing = false;
         this.storyPublishProgress = '';
+        m.redraw();
+    }
+  }
+
+  async publishToForumStory() {
+    if (!this.selectedImage || this.isForumStoryPublishing) return;
+    const canvas = document.getElementById("framio-story-canvas");
+    if (!canvas) {
+        app.alerts.show({ type: 'error' }, 'Tuval (Canvas) bulunamadı.');
+        return;
+    }
+
+    this.isForumStoryPublishing = true;
+    m.redraw();
+
+    try {
+        const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/webp', 0.9));
+        if (!blob) {
+            throw new Error('Görsel dışa aktarılamadı.');
+        }
+
+        const formData = new FormData();
+        formData.append('image', blob, 'story.webp');
+        if (this.customTitle && this.customTitle.trim()) {
+            formData.append('caption', this.customTitle.trim().slice(0, 280));
+        }
+        const post = this.attrs && this.attrs.post;
+        if (post && typeof post.id === 'function') {
+            formData.append('post_id', String(post.id()));
+        }
+
+        await app.request({
+            method: 'POST',
+            url: app.forum.attribute('apiUrl') + '/framio/stories',
+            body: formData,
+            serialize: (raw) => raw
+        });
+
+        app.alerts.show({ type: 'success' }, '🎉 Hikayen 24 saatliğine forumda paylaşıldı!');
+        const onPublished = this.attrs && this.attrs.onForumStoryPublished;
+        this.hide();
+        if (typeof onPublished === 'function') {
+            onPublished();
+        }
+    } catch (err) {
+        console.error('Forum story publish error:', err);
+        const msg = (err && err.response && (err.response.error || err.response.message)) || (err && err.message) || 'Hikaye paylaşılırken bir hata oluştu.';
+        app.alerts.show({ type: 'error' }, msg);
+    } finally {
+        this.isForumStoryPublishing = false;
         m.redraw();
     }
   }

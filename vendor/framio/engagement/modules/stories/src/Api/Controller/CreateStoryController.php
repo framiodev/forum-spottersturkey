@@ -62,15 +62,19 @@ class CreateStoryController implements RequestHandlerInterface
             return new JsonResponse(['error' => 'Görsel buluta yüklenemedi: ' . $e->getMessage()], 500);
         }
 
-        $story = new Story();
-        $story->user_id = $actor->id;
-        $story->post_id = $postId;
-        $story->discussion_id = $discussionId;
-        $story->image_url = $uploaded['url'];
-        $story->storage_object = $uploaded['object'];
-        $story->caption = $caption;
-        $story->expires_at = Carbon::now()->addHours(24);
-        $story->save();
+        try {
+            $story = new Story();
+            $story->user_id = $actor->id;
+            $story->post_id = $postId;
+            $story->discussion_id = $discussionId;
+            $story->image_url = $uploaded['url'];
+            $story->storage_object = $uploaded['object'];
+            $story->caption = $caption;
+            $story->expires_at = Carbon::now()->addHours(24);
+            $story->save();
+        } catch (\Throwable $e) {
+            return new JsonResponse(['error' => 'Hikaye veritabanına kaydedilemedi: ' . $e->getMessage()], 500);
+        }
 
         return new JsonResponse([
             'id' => $story->id,

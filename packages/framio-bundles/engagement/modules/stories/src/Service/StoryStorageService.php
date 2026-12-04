@@ -11,9 +11,21 @@ class StoryStorageService
 {
     public function __construct(
         protected Paths $paths,
-        protected UrlGenerator $url,
-        protected ?CloudStorage $cloudStorage = null
+        protected UrlGenerator $url
     ) {
+    }
+
+    protected function resolveCloudStorage(): ?CloudStorage
+    {
+        if (!class_exists(CloudStorage::class)) {
+            return null;
+        }
+        try {
+            $cs = resolve(CloudStorage::class);
+            return ($cs instanceof CloudStorage && $cs->isConfigured()) ? $cs : null;
+        } catch (\Throwable $e) {
+            return null;
+        }
     }
 
     /**
@@ -47,9 +59,10 @@ class StoryStorageService
         $stream->rewind();
         $contents = $stream->getContents();
 
-        if ($this->cloudStorage && $this->cloudStorage->isConfigured()) {
-            $objectName = trim($this->cloudStorage->folder(), '/') . '/stories/' . $yearMonth . '/' . $filename;
-            $bucket = $this->cloudStorage->bucket();
+        $cloudStorage = $this->resolveCloudStorage();
+        if ($cloudStorage) {
+            $objectName = trim($cloudStorage->folder(), '/') . '/stories/' . $yearMonth . '/' . $filename;
+            $bucket = $cloudStorage->bucket();
             $bucket->upload($contents, [
                 'name' => $objectName,
                 'metadata' => [
@@ -59,12 +72,12 @@ class StoryStorageService
             ]);
 
             return [
-                'url' => rtrim($this->cloudStorage->baseUrl(), '/') . '/' . $objectName,
+                'url' => rtrim($cloudStorage->baseUrl(), '/') . '/' . $objectName,
                 'object' => 'firebase:' . $objectName,
             ];
         }
 
-        // Yerel fallback (geliştirme ortamı için)
+        // Yerel fallback
         $relDir = 'assets/stories/' . $yearMonth;
         $absDir = $this->paths->public . DIRECTORY_SEPARATOR . str_replace('/', DIRECTORY_SEPARATOR, $relDir);
         if (!is_dir($absDir)) {
@@ -90,14 +103,14 @@ class StoryStorageService
 
         if (str_starts_with($storageObject, 'firebase:')) {
             $objectName = substr($storageObject, strlen('firebase:'));
-            if ($this->cloudStorage && $this->cloudStorage->isConfigured() && $objectName !== '') {
+            $cloudStorage = $this->resolveCloudStorage();
+            if ($cloudStorage && $objectName !== '') {
                 try {
-                    $object = $this->cloudStorage->bucket()->object($objectName);
+                    $object = $cloudStorage->bucket()->object($objectName);
                     if ($object->exists()) {
                         $object->delete();
                     }
                 } catch (\Throwable $e) {
-                    // Silme hatası ana akışı bozmasın
                 }
             }
             return;

@@ -32,6 +32,16 @@ export default class StoriesBar extends Component {
   }
 
   openStudio() {
+    if (window.FramioSocialStoryModal) {
+      app.modal.show(window.FramioSocialStoryModal, {
+        post: null,
+        images: [],
+        canGoBack: false,
+        forumStoryMode: true,
+        onForumStoryPublished: () => this.loadStories(),
+      });
+      return;
+    }
     app.modal.show(StoryStudioModal, {
       onPublished: () => this.loadStories(),
     });

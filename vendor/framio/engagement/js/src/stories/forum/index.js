@@ -49,6 +49,15 @@ app.initializers.add('framio-stories', () => {
         {
           icon: 'fas fa-circle-play',
           onclick: () => {
+            if (window.FramioSocialStoryModal) {
+              app.modal.show(window.FramioSocialStoryModal, {
+                post: post,
+                images: [imgUrl],
+                canGoBack: false,
+                forumStoryMode: true,
+              });
+              return;
+            }
             app.modal.show(StoryStudioModal, {
               initialPost: {
                 postId: post.id(),

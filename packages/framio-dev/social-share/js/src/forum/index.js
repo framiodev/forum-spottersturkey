@@ -7,6 +7,8 @@ import ShareModal from './components/ShareModal';
 import StoryModal from './components/StoryModal';
 
 app.initializers.add('framio-social-share', () => {
+  window.FramioSocialStoryModal = StoryModal;
+
   extend(PostControls, 'moderationControls', function (items, post) {
     if (!app.session.user) return;
 
@@ -30,8 +32,9 @@ app.initializers.add('framio-social-share', () => {
     const isSpecificStoryPublishUser = allowedStoryPublishUsers.includes(currentUsername) || allowedStoryPublishUsers.includes(currentUserId);
 
     // Grup İzni VEYA Spesifik Kullanıcı VEYA Admin
-    const canShare = isForumAdmin || user.hasPermission('framio-social-share.share-posts') || isSpecificShareUser;
-    const canStory = isForumAdmin || user.hasPermission('framio-social-share.create-stories') || user.hasPermission('framio-social-share.publish-stories') || isSpecificStoryUser || isSpecificStoryPublishUser;
+    const hasPerm = (perm) => typeof user.hasPermission === 'function' && user.hasPermission(perm);
+    const canShare = isForumAdmin || hasPerm('framio-social-share.share-posts') || isSpecificShareUser;
+    const canStory = isForumAdmin || hasPerm('framio-social-share.create-stories') || hasPerm('framio-social-share.publish-stories') || isSpecificStoryUser || isSpecificStoryPublishUser;
 
     if (!canShare && !canStory) return;
 
