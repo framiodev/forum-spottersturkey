@@ -253,7 +253,7 @@
   }
 
   // Gönder: tek birincil düğme, kısa yazı (Yayınla / Gönder / Kaydet)
-  .TextEditor-controls li.item-submit .Button {
+  .TextEditor-controls li.item-submit .Button:not(.spotter-upload-progress-btn) {
     // Yazı ::after ile geldiği için düğme içinde açıkça ortalanır (aksi halde etiket satırı alta kayıyordu)
     display: inline-flex;
     align-items: center;
@@ -279,6 +279,39 @@
         font-size: 14px;
         font-weight: 700;
         line-height: 1;
+      }
+    }
+  }
+
+  // Yükleme sürerken Gönder düğmesinin yerinde gösterilen ilerleme / iptal çubuğu
+  .TextEditor-controls li.item-submit .Button.spotter-upload-progress-btn {
+    display: inline-flex !important;
+    align-items: center;
+    justify-content: center !important;
+    height: 36px !important;
+    min-height: 36px !important;
+    padding: 0 14px !important;
+    border-radius: 18px !important;
+    gap: 6px;
+    font-size: 13px !important;
+    font-weight: 700;
+    line-height: 1;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+
+    .Button-icon {
+      display: inline-block !important;
+      margin: 0 !important;
+    }
+
+    .Button-label {
+      display: inline !important;
+      font-size: 13px !important;
+      line-height: 1;
+
+      &::after {
+        content: none !important;
+        display: none !important;
       }
     }
   }

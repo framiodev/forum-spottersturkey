@@ -42,46 +42,52 @@ export default class UploadButton extends Component {
     }, 80);
   }
 
-  view() {
-    if (this.loading) {
-      const gradient = `linear-gradient(to right, #d4edda ${this.progressPercent}%, #f0f0f0 ${this.progressPercent}%)`;
-      
-      return (
-        <button 
-          className="Button spotter-upload-button hasIcon" 
-          type="button" 
-          style={{ 
-            background: this.isHoveringCancel ? '#f8d7da' : gradient, 
-            color: this.isHoveringCancel ? '#721c24' : '#555', 
-            border: '1px solid #ddd', 
-            transition: 'none',
-            width: '170px',
-            minWidth: '170px',
-            flexShrink: 0,
-            justifyContent: 'center',
-            whiteSpace: 'nowrap',
-            fontVariantNumeric: 'tabular-nums'
-          }}
-          onmouseenter={() => this.isHoveringCancel = true}
-          onmouseleave={() => this.isHoveringCancel = false}
-          onclick={(e) => {
-             e.preventDefault();
-             e.stopPropagation();
-             if (this.session) this.cancelUploads(this.session, false);
-          }}
-        >
-            {this.isHoveringCancel ? <Icon name="fas fa-times" /> : <Icon name="fas fa-spinner fa-spin" />}
-            <span className="Button-label">
-                {this.isHoveringCancel ? ' İptal Et' : (this.progressPercent === 100 ? ' İşleniyor...' : ` Yükleniyor... %${this.progressPercent}`)}
-            </span>
-        </button>
-      );
-    }
+  renderSubmitProgress() {
+    const gradient = `linear-gradient(to right, #d4edda ${this.progressPercent}%, #f0f0f0 ${this.progressPercent}%)`;
 
+    return (
+      <button
+        className="Button spotter-upload-progress-btn hasIcon"
+        type="button"
+        style={{
+          background: this.isHoveringCancel ? '#f8d7da' : gradient,
+          color: this.isHoveringCancel ? '#721c24' : '#555',
+          border: '1px solid #ddd',
+          transition: 'none',
+          width: '170px',
+          minWidth: '170px',
+          flexShrink: 0,
+          justifyContent: 'center',
+          whiteSpace: 'nowrap',
+          fontVariantNumeric: 'tabular-nums',
+        }}
+        onmouseenter={() => {
+          this.isHoveringCancel = true;
+          m.redraw();
+        }}
+        onmouseleave={() => {
+          this.isHoveringCancel = false;
+          m.redraw();
+        }}
+        onclick={(e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          if (this.session) this.cancelUploads(this.session, false);
+        }}
+      >
+        {this.isHoveringCancel ? <Icon name="fas fa-times" /> : <Icon name="fas fa-spinner fa-spin" />}
+        <span className="Button-label">
+          {this.isHoveringCancel ? 'İptal Et' : (this.progressPercent === 100 ? 'İşleniyor...' : `Yükleniyor... %${this.progressPercent}`)}
+        </span>
+      </button>
+    );
+  }
+
+  view() {
     const buttonClasses = ['Button', 'spotter-upload-button', 'hasIcon', 'Button--link', 'Button--icon'].join(' ');
     return (
-      <Tooltip text="Fotoğraf Yükle"> 
-        <button className={buttonClasses} type="button" onclick={() => {
+      <Tooltip text={this.loading ? 'Yükleniyor...' : 'Fotoğraf Yükle'}> 
+        <button className={buttonClasses} type="button" disabled={this.loading} onclick={() => {
             if (this.loading) return;
             const input = this.element.querySelector('input');
             this.armPickerWait(input);

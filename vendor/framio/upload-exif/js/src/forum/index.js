@@ -170,6 +170,12 @@ app.initializers.add('framio/upload-exif', () => {
 
   // 2. EDİTÖR BUTONLARI
   setTimeout(() => { if (app.session && app.session.user) drive.folders(); }, 1500);
+  extend(TextEditor.prototype, 'controlItems', function(items) {
+    if (this._framioUploadBtn && this._framioUploadBtn.loading && items.has('submit')) {
+      items.replace('submit', this._framioUploadBtn.renderSubmitProgress());
+    }
+  });
+
   extend(TextEditor.prototype, 'toolbarItems', function(items) {
     items.add('framio-media-upload', <UploadButton editor={this} />, 102);
     if (app.session.user && hasArchiveSources()) {
