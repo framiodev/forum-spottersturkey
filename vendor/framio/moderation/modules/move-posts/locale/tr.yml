@@ -27,6 +27,7 @@ fof-move-posts:
       checking_status: 'Taşıma işlemi kontrol ediliyor...'
       copy_title: 'Gönderileri Kopyala'
       destination: 'Mevcut Tartışmaya Taşı'
+      destination_copy: 'Mevcut Tartışmaya Kopyala'
       discussion_help: 'Kaynak tartışmanın etiketleri kullanılacak olup oluşturulduktan sonra değiştirilebilir.'
       discussion_name: '=> core.forum.composer_discussion.title_placeholder'
       media_only_post: 'Medya içeriği'
@@ -50,14 +51,14 @@ fof-move-posts:
     notifications:
       post_moved_text: 'Bir veya birden fazla gönderiniz {targetDiscussionTitle} tartışmasına taşındı.'
     post:
-      unmove: 'Taşımaktan vazgeç'
-      move: 'Taşımak için seç'
-      moving: 'Gönderi Taşınıyor'
+      unmove: 'Seçimi kaldır'
+      move: 'Taşı / Kopyala için seç'
+      moving: 'Seçildi'
     post_stream:
       post_moved: '{count, plural, one {{username}, bir gönderiyi {target_discussion} tartışmasına taşıdı.} other {{username}, {count} gönderiyi {target_discussion} tartışmasına taşıdı.}}'
 
   ref:
-    move_posts: 'Gönderileri Taşı'
+    move_posts: 'Gönderi Taşı / Kopyala'
     status:
       old_to_new_move: 'Eski bir gönderi daha yeni bir tartışmaya taşınamaz.'
 

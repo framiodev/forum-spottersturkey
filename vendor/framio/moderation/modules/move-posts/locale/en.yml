@@ -31,6 +31,7 @@ fof-move-posts:
       checking_status: Checking move compatibility...
       copy_title: Copy Posts
       destination: Move to Existing Discussion
+      destination_copy: Copy to Existing Discussion
       discussion_help: The tags of the source discussion will be used, and can be changed after creation.
       discussion_name: => core.forum.composer_discussion.title_placeholder
       media_only_post: Media content
@@ -57,15 +58,15 @@ fof-move-posts:
       post_moved_text: One or more of your posts were moved to {targetDiscussionTitle}.
 
     post:
-      unmove: Unselect to move
-      move: Select to move
-      moving: Moving Post
+      unmove: Unselect
+      move: Select to move / copy
+      moving: Selected
 
     post_stream:
       post_moved: "{count, plural, one {{username} moved a post to {target_discussion}.} other {{username} moved {count} posts to {target_discussion}.}}"
 
   ref:
-    move_posts: Move Posts
+    move_posts: Move / Copy Posts
 
     status:
       old_to_new_move: Cannot move an old post to a newer discussion.

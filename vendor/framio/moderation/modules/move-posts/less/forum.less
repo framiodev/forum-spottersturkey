@@ -139,20 +139,90 @@
   .MovePostsModal-postList {
     display: flex;
     flex-direction: column;
-    gap: 8px;
-    max-height: 240px;
+    gap: 10px;
+    max-height: 360px;
     overflow-y: auto;
     padding-right: 4px;
+
+    &--multi {
+      .MovePostsModal-postPreview {
+        img {
+          max-height: 150px;
+        }
+      }
+    }
   }
 
-  .MovePostsModal-postItem {
+  .MovePostsModal-postCard {
     display: flex;
-    align-items: flex-start;
-    gap: 10px;
-    padding: 10px 12px;
+    flex-direction: column;
     background: var(--control-bg);
     border-radius: var(--border-radius);
-    border: 1px solid color-mix(in srgb, var(--muted-color) 15%, transparent);
+    border: 1px solid color-mix(in srgb, var(--muted-color) 18%, transparent);
+    overflow: hidden;
+  }
+
+  .MovePostsModal-postCardHeader {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 12px;
+    background: color-mix(in srgb, var(--body-bg) 50%, var(--control-bg));
+    border-bottom: 1px solid color-mix(in srgb, var(--muted-color) 12%, transparent);
+
+    .MovePostsModal-postCard.is-collapsed & {
+      border-bottom: none;
+    }
+  }
+
+  .MovePostsModal-postCardActions {
+    margin-left: auto;
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    flex-shrink: 0;
+  }
+
+  .MovePostsModal-postToggle {
+    color: var(--muted-color);
+  }
+
+  .MovePostsModal-postPreview {
+    padding: 12px 14px;
+    font-size: 13px;
+    line-height: 1.5;
+    color: var(--text-color);
+    background: var(--body-bg);
+    word-break: break-word;
+
+    p:last-child,
+    ul:last-child,
+    ol:last-child {
+      margin-bottom: 0;
+    }
+
+    img {
+      display: block;
+      max-width: 100%;
+      max-height: 220px;
+      width: auto;
+      height: auto;
+      border-radius: var(--border-radius);
+      margin-bottom: 8px;
+      object-fit: contain;
+    }
+
+    ul,
+    ol {
+      padding-left: 18px;
+      margin: 4px 0 8px;
+    }
+
+    blockquote {
+      font-size: 12px;
+      padding: 6px 10px;
+      margin: 6px 0;
+    }
   }
 
   .MovePostsModal-postAvatar {

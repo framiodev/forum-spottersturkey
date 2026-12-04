@@ -63,6 +63,7 @@ function extractPostSnippet(post: Post, maxLength = 180): { text: string; imageC
 
 export default class MovePostsModal extends FormModal<MovePostsModalAttrs> {
   postIds: string[] = [];
+  collapsedPosts: Set<string> = new Set();
   isLoading: Stream<'check' | 'submit' | false> = Stream(false);
   actionMode: Stream<ActionMode> = Stream('move');
   newDiscussion: Stream<boolean> = Stream(false);
@@ -91,9 +92,7 @@ export default class MovePostsModal extends FormModal<MovePostsModalAttrs> {
   }
 
   title() {
-    return this.actionMode() === 'copy'
-      ? tr('fof-move-posts.forum.modal.copy_title', 'Gönderileri Kopyala')
-      : app.translator.trans('fof-move-posts.forum.modal.title');
+    return tr('fof-move-posts.forum.modal.title', 'Gönderi Taşı / Kopyala');
   }
 
   setActionMode(mode: ActionMode) {
@@ -155,7 +154,18 @@ export default class MovePostsModal extends FormModal<MovePostsModalAttrs> {
     }
   }
 
+  togglePostCollapse(postId: string) {
+    if (this.collapsedPosts.has(postId)) {
+      this.collapsedPosts.delete(postId);
+    } else {
+      this.collapsedPosts.add(postId);
+    }
+    m.redraw();
+  }
+
   renderSelectedPostsPreview() {
+    const isMultiple = this.postIds.length > 1;
+
     return (
       <div className="MovePostsModal-section">
         <div className="MovePostsModal-sectionHeader">
@@ -174,20 +184,22 @@ export default class MovePostsModal extends FormModal<MovePostsModalAttrs> {
             {tr('fof-move-posts.forum.modal.no_posts_selected', 'Seçili gönderi kalmadı.')}
           </div>
         ) : (
-          <div className="MovePostsModal-postList">
+          <div className={classList('MovePostsModal-postList', { 'MovePostsModal-postList--multi': isMultiple })}>
             {this.postIds.map((postId) => {
               const post = app.store.getById<Post>('posts', postId);
               const user = post?.user() as User | false | undefined;
               const postNumber = post?.number();
               const createdAt = post?.createdAt();
-              const { text, imageCount } = post ? extractPostSnippet(post) : { text: '', imageCount: 0 };
+              const html = post?.contentHtml() || '';
+              const { imageCount } = post ? extractPostSnippet(post) : { text: '', imageCount: 0 };
+              const isCollapsed = isMultiple && this.collapsedPosts.has(postId);
 
               return (
-                <div className="MovePostsModal-postItem" key={postId}>
-                  <div className="MovePostsModal-postAvatar">
-                    {user ? <Avatar user={user} className="Avatar--small" /> : <span className="Avatar Avatar--small">?</span>}
-                  </div>
-                  <div className="MovePostsModal-postBody">
+                <div className={classList('MovePostsModal-postCard', { 'is-collapsed': isCollapsed })} key={postId}>
+                  <div className="MovePostsModal-postCardHeader">
+                    <div className="MovePostsModal-postAvatar">
+                      {user ? <Avatar user={user} className="Avatar--small" /> : <span className="Avatar Avatar--small">?</span>}
+                    </div>
                     <div className="MovePostsModal-postMeta">
                       <span className="MovePostsModal-postAuthor">{user ? username(user) : `#${postId}`}</span>
                       {postNumber ? <span className="MovePostsModal-postNumber">#{postNumber}</span> : null}
@@ -198,16 +210,27 @@ export default class MovePostsModal extends FormModal<MovePostsModalAttrs> {
                         </span>
                       ) : null}
                     </div>
-                    <div className="MovePostsModal-postSnippet">
-                      {text || (imageCount > 0 ? tr('fof-move-posts.forum.modal.media_only_post', 'Medya içeriği') : `#${postId}`)}
+                    <div className="MovePostsModal-postCardActions">
+                      {isMultiple ? (
+                        <Button
+                          className="Button Button--icon Button--link MovePostsModal-postToggle"
+                          icon={isCollapsed ? 'fas fa-chevron-down' : 'fas fa-chevron-up'}
+                          onclick={() => this.togglePostCollapse(postId)}
+                        />
+                      ) : null}
+                      <Button
+                        className="Button Button--icon Button--link MovePostsModal-postRemove"
+                        icon="fas fa-times"
+                        title={app.translator.trans('fof-move-posts.forum.post.unmove')}
+                        onclick={() => this.removePost(postId)}
+                      />
                     </div>
                   </div>
-                  <Button
-                    className="Button Button--icon Button--link MovePostsModal-postRemove"
-                    icon="fas fa-times"
-                    title={app.translator.trans('fof-move-posts.forum.post.unmove')}
-                    onclick={() => this.removePost(postId)}
-                  />
+                  {!isCollapsed ? (
+                    <div className="MovePostsModal-postPreview Post-body">
+                      {html ? m.trust(html) : <span className="MovePostsModal-postSnippet">#{postId}</span>}
+                    </div>
+                  ) : null}
                 </div>
               );
             })}
@@ -219,6 +242,7 @@ export default class MovePostsModal extends FormModal<MovePostsModalAttrs> {
 
   renderDestinationSection() {
     const isNew = this.newDiscussion();
+    const isCopy = this.actionMode() === 'copy';
 
     return (
       <div className="MovePostsModal-section">
@@ -229,7 +253,9 @@ export default class MovePostsModal extends FormModal<MovePostsModalAttrs> {
             onclick={() => this.setMode(false)}
           >
             <Icon name="fas fa-folder-open" />{' '}
-            {app.translator.trans('fof-move-posts.forum.modal.destination')}
+            {isCopy
+              ? tr('fof-move-posts.forum.modal.destination_copy', 'Mevcut Tartışmaya Kopyala')
+              : app.translator.trans('fof-move-posts.forum.modal.destination')}
           </button>
           <button
             type="button"
