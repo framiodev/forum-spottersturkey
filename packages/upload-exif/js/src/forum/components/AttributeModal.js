@@ -588,6 +588,7 @@ export default class AttributeModal extends Modal {
               if ((ai.location || ai.location_guess) && !this.location()) {
                   const loc = ai.location || ai.location_guess;
                   this.location(loc);
+                  this.aiFilledLocation = true;
                   if (!this.city()) this.city(ai.city || loc);
                   filledCount++;
               }
@@ -1517,7 +1518,39 @@ export default class AttributeModal extends Modal {
                         <div style={{ display: 'flex', gap: '15px', marginBottom: '20px' }}>
                             <div className="Form-group" style={{ flex: 1 }}>
                                 <label>Çekim Yeri</label>
-                                <input className="FormControl" value={this.location()} oninput={e => this.location(e.target.value)} />
+                                <div style={{ position: 'relative' }}>
+                                    <input
+                                        className="FormControl"
+                                        style={{ paddingRight: '38px' }}
+                                        value={this.location()}
+                                        oninput={e => { this.aiFilledLocation = false; this.location(e.target.value); }}
+                                        onclick={() => {
+                                            if (this.aiFilledLocation && this.location()) {
+                                                this.aiFilledLocation = false;
+                                                this.openCustomizeModal('location');
+                                            }
+                                        }}
+                                    />
+                                    <button
+                                        type="button"
+                                        onclick={(e) => { e.preventDefault(); e.stopPropagation(); this.openCustomizeModal('location'); }}
+                                        title={this.customGps() ? 'Haritada Konum İşaretli (Düzenle)' : 'Haritada Konum Seç'}
+                                        style={{
+                                            position: 'absolute',
+                                            right: '6px',
+                                            top: '50%',
+                                            transform: 'translateY(-50%)',
+                                            border: 'none',
+                                            background: 'transparent',
+                                            cursor: 'pointer',
+                                            padding: '4px 6px',
+                                            color: this.customGps() ? '#059669' : '#1456D6',
+                                            fontSize: '15px',
+                                        }}
+                                    >
+                                        <i className="fas fa-map-marked-alt" />
+                                    </button>
+                                </div>
                             </div>
                             <div className="Form-group" style={{ flex: 1 }}>
                                 <label>Yıl</label>
@@ -1593,7 +1626,39 @@ export default class AttributeModal extends Modal {
                         <div style={{ display: 'flex', gap: '15px', marginBottom: '20px' }}>
                             <div className="Form-group" style={{ flex: 1 }}>
                                 <label>Çekim Yeri</label>
-                                <input className="FormControl" value={this.location()} oninput={e => this.location(e.target.value)} />
+                                <div style={{ position: 'relative' }}>
+                                    <input
+                                        className="FormControl"
+                                        style={{ paddingRight: '38px' }}
+                                        value={this.location()}
+                                        oninput={e => { this.aiFilledLocation = false; this.location(e.target.value); }}
+                                        onclick={() => {
+                                            if (this.aiFilledLocation && this.location()) {
+                                                this.aiFilledLocation = false;
+                                                this.openCustomizeModal('location');
+                                            }
+                                        }}
+                                    />
+                                    <button
+                                        type="button"
+                                        onclick={(e) => { e.preventDefault(); e.stopPropagation(); this.openCustomizeModal('location'); }}
+                                        title={this.customGps() ? 'Haritada Konum İşaretli (Düzenle)' : 'Haritada Konum Seç'}
+                                        style={{
+                                            position: 'absolute',
+                                            right: '6px',
+                                            top: '50%',
+                                            transform: 'translateY(-50%)',
+                                            border: 'none',
+                                            background: 'transparent',
+                                            cursor: 'pointer',
+                                            padding: '4px 6px',
+                                            color: this.customGps() ? '#059669' : '#1456D6',
+                                            fontSize: '15px',
+                                        }}
+                                    >
+                                        <i className="fas fa-map-marked-alt" />
+                                    </button>
+                                </div>
                             </div>
                             <div className="Form-group" style={{ flex: 1 }}>
                                 <label>Yıl</label>
@@ -1759,7 +1824,8 @@ export default class AttributeModal extends Modal {
 
 
   openCustomizeModal(e) {
-      if (e) e.preventDefault();
+      if (e && typeof e.preventDefault === 'function') e.preventDefault();
+      const initialTab = typeof e === 'string' ? e : 'music';
       this.isConfirmed = true; // ModalManager AttributeModal'ı unmount ettiğinde onay uyarısı çıkmasını engelle
       
       const rawData = this.getRawData();
@@ -1805,6 +1871,7 @@ export default class AttributeModal extends Modal {
       ).trim();
 
       app.modal.show(CustomizePostModal, {
+          initialTab: typeof initialTab === 'string' ? initialTab : 'music',
           music: this.customMusic(),
           gps: this.customGps(),
           initialLocationText: kunyeLocation,

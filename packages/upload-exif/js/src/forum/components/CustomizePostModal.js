@@ -7,7 +7,7 @@ export default class CustomizePostModal extends Modal {
   oninit(vnode) {
     super.oninit(vnode);
 
-    this.activeTab = "music"; // "music" | "location"
+    this.activeTab = this.attrs.initialTab || "music"; // "music" | "location"
 
     // Mevcut veya seçili veriler
     this.selectedMusic = this.attrs.music ? { ...this.attrs.music } : null;
@@ -38,6 +38,8 @@ export default class CustomizePostModal extends Modal {
     this.initialLocationText = (this.attrs.initialLocationText || "").trim();
     this.mapSearchQuery = this.initialLocationText;
     this.isGeocoding = false;
+    this.geocodeTimer = null;
+    this.recentLocations = this.loadRecentLocations();
     this.mapElement = null;
 
     // Başlangıç koordinatları
@@ -400,11 +402,53 @@ export default class CustomizePostModal extends Modal {
     m.redraw();
   }
 
+  loadRecentLocations() {
+    try {
+      const raw = localStorage.getItem("framio_recent_map_locations");
+      const list = raw ? JSON.parse(raw) : [];
+      return Array.isArray(list) ? list.slice(0, 5) : [];
+    } catch (e) {
+      return [];
+    }
+  }
+
+  saveRecentLocation(label, lat, lon) {
+    try {
+      const cleanLabel = (label || `${lat}, ${lon}`).trim();
+      const list = this.loadRecentLocations().filter(
+        (x) => Math.abs(Number(x.lat) - lat) > 0.0005 || Math.abs(Number(x.lon) - lon) > 0.0005
+      );
+      list.unshift({ label: cleanLabel.slice(0, 40), lat, lon });
+      const next = list.slice(0, 5);
+      localStorage.setItem("framio_recent_map_locations", JSON.stringify(next));
+      this.recentLocations = next;
+    } catch (e) {}
+  }
+
+  selectRecentLocation(item) {
+    if (!item) return;
+    const lat = Number(item.lat);
+    const lon = Number(item.lon);
+    this.mapSearchQuery = item.label || "";
+    this.setCoordinates(lat, lon, "manual");
+    if (this.mapInstance) {
+      this.mapInstance.flyTo({ center: [lon, lat], zoom: 14, duration: 500 });
+      this.placeOrMoveMarker(lat, lon);
+    }
+  }
+
   confirmSettings() {
     this.stopPreview();
     if (this.selectedMusic) {
       this.selectedMusic.start_offset = this.startOffset;
       this.selectedMusic.clip_duration = this.clipDuration;
+    }
+    if (this.selectedGps && this.selectedGps.lat && this.selectedGps.lon) {
+      this.saveRecentLocation(
+        this.mapSearchQuery || this.initialLocationText,
+        this.selectedGps.lat,
+        this.selectedGps.lon
+      );
     }
     if (this.attrs.onconfirm) {
       this.attrs.onconfirm({
@@ -654,14 +698,49 @@ export default class CustomizePostModal extends Modal {
             )}
           </div>
 
-          {/* Yer Arama */}
+          {/* Son Kullanılan Konumlar (Tek Tıkla Seç) */}
+          {this.recentLocations && this.recentLocations.length > 0 && (
+            <div style={{ display: "flex", flexWrap: "wrap", gap: "6px", marginBottom: "8px", alignItems: "center" }}>
+              <span style={{ fontSize: "11.5px", color: "#677386", fontWeight: 600 }}>Son konumlar:</span>
+              {this.recentLocations.map((item, idx) => (
+                <button
+                  key={idx}
+                  type="button"
+                  onclick={() => this.selectRecentLocation(item)}
+                  style={{
+                    border: "1px solid #d8e0ec",
+                    background: "#f4f7fb",
+                    color: "#0F1623",
+                    borderRadius: "999px",
+                    padding: "3px 10px",
+                    fontSize: "11.5px",
+                    fontWeight: 600,
+                    cursor: "pointer",
+                  }}
+                >
+                  <i className="fas fa-map-pin" style={{ color: "#1456D6", marginRight: "4px" }} />
+                  {item.label}
+                </button>
+              ))}
+            </div>
+          )}
+
+          {/* Yer Arama (Yazdıkça Canlı Geocode) */}
           <form className="Customize-map-search" onsubmit={this.searchLocationOnMap.bind(this)}>
             <input
               type="text"
               className="FormControl Customize-input"
               placeholder="Şehir, ilçe, otogar veya cadde adı arayın..."
               value={this.mapSearchQuery}
-              oninput={(e) => (this.mapSearchQuery = e.target.value)}
+              oninput={(e) => {
+                this.mapSearchQuery = e.target.value;
+                clearTimeout(this.geocodeTimer);
+                if (this.mapSearchQuery.trim().length >= 3) {
+                  this.geocodeTimer = setTimeout(() => {
+                    this.geocodeAndPin(this.mapSearchQuery, "manual", true);
+                  }, 450);
+                }
+              }}
             />
             <Button
               type="submit"
