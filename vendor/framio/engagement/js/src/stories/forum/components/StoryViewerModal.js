@@ -196,7 +196,6 @@ export default class StoryViewerModal extends Modal {
     return (
       <button
         type="button"
-        key={'side-' + g.user.id}
         className="FramioStoryStage-sideCard"
         onclick={(e) => {
           e.stopPropagation();
@@ -287,7 +286,6 @@ export default class StoryViewerModal extends Modal {
             }}
           >
             <img
-              key={story.id}
               src={story.imageUrl}
               alt={story.caption || ''}
               className={'FramioStoryViewer-img ' + (this.imageLoaded ? 'is-loaded' : '')}
