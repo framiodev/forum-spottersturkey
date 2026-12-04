@@ -16,15 +16,21 @@ function extractFirstImageFromPost(post) {
   return match ? match[1] : null;
 }
 
-function isHomePage() {
-  const path = (m.route.get() || '/').split('?')[0];
-  return path === '/' || path === '';
-}
-
-function isFeedPage() {
-  const routeName = app.current && app.current.get ? app.current.get('routeName') : '';
-  const path = (m.route.get() || '').split('?')[0];
-  return routeName === 'index' || routeName === 'following' || path === '/all' || path.startsWith('/all/');
+function isFeedOrExplorePage() {
+  const routeName = (app.current && app.current.get ? app.current.get('routeName') : '') || '';
+  const path = (m.route.get() || '').split('?')[0].toLowerCase();
+  if (path === '/' || path === '') return false;
+  return (
+    routeName === 'index' ||
+    routeName === 'following' ||
+    routeName.includes('explore') ||
+    path === '/all' ||
+    path.startsWith('/all/') ||
+    path === '/explore' ||
+    path.startsWith('/explore/') ||
+    path === '/kesfet' ||
+    path.startsWith('/kesfet/')
+  );
 }
 
 function attachAvatarRing(vdom, user) {
@@ -64,21 +70,12 @@ app.initializers.add('framio-stories', () => {
   // Uygulama açılışında aktif hikayeleri yükle (avatar halkaları ve şerit için)
   setTimeout(() => storiesState.load(), 150);
 
-  // 1. Ana Sayfada "Son Gönderilen Mesajlar" (priority 20) ile kategori etiketleri (priority 10) arasında hikaye varsa göster
-  //    Akış (/all) sayfasında da en üstte göster
+  // 1. Akış (/all) ve Keşfet (/explore, /kesfet) sayfalarının en üstünde şık hikaye şeridini göster
   extend(PageStructure.prototype, 'mainItems', function (items) {
-    if (isHomePage()) {
-      items.add(
-        'framioStoriesHomeBar',
-        <div className="container">
-          <StoriesBar hideIfEmpty={true} />
-        </div>,
-        15
-      );
-    } else if (isFeedPage()) {
+    if (isFeedOrExplorePage()) {
       items.add(
         'framioStoriesFeedBar',
-        <div className="container">
+        <div className="container FramioStoriesBar-container">
           <StoriesBar hideIfEmpty={false} />
         </div>,
         15
