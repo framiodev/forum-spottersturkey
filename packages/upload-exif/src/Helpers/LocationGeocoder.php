@@ -187,14 +187,22 @@ class LocationGeocoder
             return self::$runtimeCache[$norm];
         }
 
-        // 1. Tam eşleşme
+        // 1. Tam eşleşme (kullanıcı sadece "İstanbul", "AŞTİ", "Kadıköy" vb. yazdıysa anında 0ms dön)
         if (isset(self::$builtInPlaces[$norm])) {
             [$lat, $lon] = self::$builtInPlaces[$norm];
             return self::$runtimeCache[$norm] = ['lat' => $lat, 'lon' => $lon, 'matched' => $norm];
         }
 
-        // 2. Parçalı eşleşme (ör: "İstanbul / Kadıköy", "Ankara - AŞTİ", "İzmir Otogar")
-        // Önce daha uzun/spesifik anahtarları dene (ör: "kadikoy" > "istanbul")
+        // 2. Metin tek bir il adından daha detaylıysa (ör. "Hoşdere - İstanbul", "Sincan / Ankara")
+        // önce Nominatim ile tam semt/ilçe koordinatını bul; bulamazsa şehir merkezine düş.
+        if ($allowRemote) {
+            $remote = self::queryNominatim($raw);
+            if ($remote !== null) {
+                return self::$runtimeCache[$norm] = $remote;
+            }
+        }
+
+        // 3. Parçalı eşleşme fallback (Nominatim kapalıysa veya sonuç dönmezse şehir/merkez koordinatı)
         $keys = array_keys(self::$builtInPlaces);
         usort($keys, fn ($a, $b) => strlen($b) <=> strlen($a));
 
@@ -206,13 +214,17 @@ class LocationGeocoder
             }
         }
 
-        // 3. Uzak Nominatim fallback
-        if (!$allowRemote) {
-            return self::$runtimeCache[$norm] = null;
-        }
+        return self::$runtimeCache[$norm] = null;
+    }
 
+    protected static function queryNominatim(string $query): ?array
+    {
         try {
-            $url = 'https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=tr&q=' . rawurlencode($raw);
+            $clean = trim(preg_replace('/\s*[\-\/|,•]+\s*/u', ', ', trim($query, " \t\n\r\0\x0B*•-|_")));
+            if ($clean === '') {
+                return null;
+            }
+            $url = 'https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=tr&q=' . rawurlencode($clean);
             $ctx = stream_context_create([
                 'http' => [
                     'method' => 'GET',
@@ -224,18 +236,18 @@ class LocationGeocoder
             if ($resp) {
                 $json = json_decode($resp, true);
                 if (is_array($json) && !empty($json[0]['lat']) && !empty($json[0]['lon'])) {
-                    return self::$runtimeCache[$norm] = [
+                    return [
                         'lat' => round((float) $json[0]['lat'], 6),
                         'lon' => round((float) $json[0]['lon'], 6),
-                        'matched' => (string) ($json[0]['display_name'] ?? $raw),
+                        'matched' => (string) ($json[0]['display_name'] ?? $clean),
                     ];
                 }
             }
         } catch (\Throwable $e) {
-            // Ağ hatasında sessizce null dön
+            // Ağ hatasında sessizce fallback'e düş
         }
 
-        return self::$runtimeCache[$norm] = null;
+        return null;
     }
 
     /**
