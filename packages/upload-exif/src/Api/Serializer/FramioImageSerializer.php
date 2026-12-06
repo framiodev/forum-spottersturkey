@@ -12,7 +12,7 @@ class FramioImageSerializer extends AbstractSerializer
     protected function getDefaultAttributes($model)
     {
         $actor = $this->request ? $this->request->getAttribute('actor') : null;
-        $canSeeOriginal = $actor && ($actor->isAdmin() || (int)$actor->id === (int)$model->user_id);
+        $canSeeOriginal = \Framio\UploadExif\Helpers\OriginalAccess::canView($actor);
 
         $music = null;
         if (!empty($model->music_data)) {

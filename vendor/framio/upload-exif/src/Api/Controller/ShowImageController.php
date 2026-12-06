@@ -8,6 +8,7 @@ use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 use Laminas\Diactoros\Response\JsonResponse;
 use Framio\UploadExif\Database\FramioImage;
+use Framio\UploadExif\Helpers\OriginalAccess;
 use Illuminate\Support\Arr;
 
 class ShowImageController implements RequestHandlerInterface
@@ -23,8 +24,8 @@ class ShowImageController implements RequestHandlerInterface
         $actor = RequestUtil::getActor($request);
         $data = $image->toArray();
 
-        // Orijinal dosya güvenlik kontrolü: Yalnızca admin veya görselin sahibi görebilir
-        $canSeeOriginal = $actor && ($actor->isAdmin() || (int)$actor->id === (int)$image->user_id);
+        // Orijinal dosya güvenlik kontrolü: Yalnızca site yöneticileri ve ayarlarda izin verilen kullanıcı/gruplar görebilir
+        $canSeeOriginal = OriginalAccess::canView($actor);
         if (!$canSeeOriginal) {
             unset($data['original_path']);
         }

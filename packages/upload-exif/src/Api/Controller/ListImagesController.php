@@ -62,11 +62,10 @@ class ListImagesController implements RequestHandlerInterface
 
         $results = $query->limit($limit)->offset($offset)->get();
 
-        // Orijinal dosya gizleme kontrolü
-        $canSeeOriginal = $actor->isAdmin();
-        $results = $results->map(function ($row) use ($canSeeOriginal, $actor) {
-            $isOwner = $actor->id && ((int)$actor->id === (int)$row->user_id);
-            if (!$canSeeOriginal && !$isOwner) {
+        // Orijinal dosya gizleme kontrolü: Yalnızca site yöneticileri ve izin verilen kullanıcı/gruplar
+        $canSeeOriginal = \Framio\UploadExif\Helpers\OriginalAccess::canView($actor);
+        $results = $results->map(function ($row) use ($canSeeOriginal) {
+            if (!$canSeeOriginal) {
                 unset($row->original_path);
             }
             $row->url = $row->path;

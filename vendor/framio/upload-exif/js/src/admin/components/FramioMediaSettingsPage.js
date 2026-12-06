@@ -180,6 +180,12 @@ export default class FramioMediaSettingsPage extends ExtensionPage {
     this.limitAll = 14;
     this.searchQueryAll = '';
 
+    // === Orijinal Butonu Erişim Yetkileri (Kullanıcı Arama State) ===
+    this.origUserQuery = '';
+    this.origUserResults = [];
+    this.origUserSearching = false;
+    this._origUserTimer = null;
+
     this.loadGlobalWatermarks();
     this.loadCategorySchemas();
     this.loadForumTags();
@@ -187,6 +193,91 @@ export default class FramioMediaSettingsPage extends ExtensionPage {
     this.loadCityList();
     this.loadImagesAll();
     this.loadOriginalsAll();
+  }
+
+  getAllowedOriginalGroups() {
+    try {
+      const raw = this.setting('framio-upload-exif.original_allowed_groups', '[]')();
+      const arr = typeof raw === 'string' ? JSON.parse(raw || '[]') : raw;
+      return Array.isArray(arr) ? arr.map((id) => parseInt(id, 10)).filter((id) => !isNaN(id) && id > 0) : [];
+    } catch (e) {
+      return [];
+    }
+  }
+
+  toggleAllowedOriginalGroup(groupId) {
+    const id = parseInt(groupId, 10);
+    if (!id) return;
+    const current = this.getAllowedOriginalGroups();
+    const next = current.includes(id) ? current.filter((x) => x !== id) : [...current, id];
+    this.setting('framio-upload-exif.original_allowed_groups', '[]')(JSON.stringify(next));
+    m.redraw();
+  }
+
+  getAllowedOriginalUsers() {
+    try {
+      const raw = this.setting('framio-upload-exif.original_allowed_users', '[]')();
+      const arr = typeof raw === 'string' ? JSON.parse(raw || '[]') : raw;
+      return Array.isArray(arr) ? arr : [];
+    } catch (e) {
+      return [];
+    }
+  }
+
+  addAllowedOriginalUser(user) {
+    if (!user || !user.id) return;
+    const current = this.getAllowedOriginalUsers();
+    const id = parseInt(user.id, 10);
+    if (current.some((u) => parseInt(u.id, 10) === id)) return;
+    const next = [...current, {
+      id,
+      username: user.username || '',
+      displayName: user.displayName || user.username || ('#' + id),
+    }];
+    this.setting('framio-upload-exif.original_allowed_users', '[]')(JSON.stringify(next));
+    this.origUserQuery = '';
+    this.origUserResults = [];
+    m.redraw();
+  }
+
+  removeAllowedOriginalUser(userId) {
+    const id = parseInt(userId, 10);
+    const next = this.getAllowedOriginalUsers().filter((u) => parseInt(u.id, 10) !== id);
+    this.setting('framio-upload-exif.original_allowed_users', '[]')(JSON.stringify(next));
+    m.redraw();
+  }
+
+  searchOriginalUsers(query) {
+    this.origUserQuery = query;
+    clearTimeout(this._origUserTimer);
+    const q = (query || '').trim();
+    if (q.length < 2) {
+      this.origUserResults = [];
+      this.origUserSearching = false;
+      m.redraw();
+      return;
+    }
+    this.origUserSearching = true;
+    m.redraw();
+    this._origUserTimer = setTimeout(() => {
+      app.request({
+        method: 'GET',
+        url: app.forum.attribute('apiUrl') + '/users',
+        params: { 'filter[q]': q, 'page[limit]': 8 },
+      }).then((res) => {
+        const list = (res && Array.isArray(res.data)) ? res.data : [];
+        this.origUserResults = list.map((item) => ({
+          id: parseInt(item.id, 10),
+          username: (item.attributes && item.attributes.username) || '',
+          displayName: (item.attributes && (item.attributes.displayName || item.attributes.username)) || ('#' + item.id),
+        }));
+      }).catch(() => {
+        this.origUserResults = [];
+      }).finally(() => {
+        this.origUserSearching = false;
+        m.redraw();
+      });
+    }, 250);
   }
 
   loadGlobalWatermarks() {
@@ -2234,6 +2325,148 @@ export default class FramioMediaSettingsPage extends ExtensionPage {
             <Switch state={this.setting('framio-upload-exif.keep_original', true)()} onchange={this.setting('framio-upload-exif.keep_original', true)}>
               Evet (Hem web için optimize edilmiş, hem de orijinal çözünürlüklü kopya Cloud'da saklanır)
             </Switch>
+          </div>
+
+          {/* Orijinal Butonu Erişim Yetkileri */}
+          <div className="Form-group" style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '10px', padding: '16px' }}>
+            <label style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '6px', color: '#0f172a', fontWeight: '700' }}>
+              <i className="fas fa-shield-alt" style={{ color: '#1e88e5' }}></i>
+              "Orijinal" Butonu & İmzasız Görsel Erişim Yetkileri
+            </label>
+            <p className="helpText" style={{ marginTop: 0, marginBottom: '14px' }}>
+              <strong>Site Yöneticileri (Admin)</strong> her zaman erişebilir. Diğer tüm üyeler (fotoğrafın kendi sahibi dahil) "Orijinal" butonunu <strong>göremez</strong>. Ek olarak izin vermek istediğiniz kullanıcı gruplarını ve spesifik kullanıcıları aşağıdan ayrı ayrı seçebilirsiniz.
+            </p>
+
+            {/* 1. Kullanıcı Grupları */}
+            <div style={{ marginBottom: '16px' }}>
+              <div style={{ fontSize: '12px', fontWeight: '700', color: '#334155', marginBottom: '8px', textTransform: 'uppercase', letterSpacing: '0.03em' }}>
+                İzinli Kullanıcı Grupları
+              </div>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
+                <span style={{
+                  display: 'inline-flex', alignItems: 'center', gap: '6px',
+                  padding: '6px 12px', borderRadius: '999px', fontSize: '12px', fontWeight: '600',
+                  background: '#dbeafe', color: '#1d4ed8', border: '1px solid #93c5fd', opacity: 0.9
+                }} title="Site yöneticileri her zaman erişebilir">
+                  <i className="fas fa-lock"></i> Yöneticiler (Her zaman açık)
+                </span>
+                {(app.store.all('groups') || [])
+                  .filter((g) => {
+                    const gid = String(g.id());
+                    return gid !== '1' && gid !== '2'; // 1: Admin (her zaman açık), 2: Guest (izin verilmez)
+                  })
+                  .map((g) => {
+                    const gid = parseInt(g.id(), 10);
+                    const selected = this.getAllowedOriginalGroups().includes(gid);
+                    return (
+                      <label key={gid} style={{
+                        display: 'inline-flex', alignItems: 'center', gap: '6px',
+                        padding: '6px 12px', borderRadius: '999px', fontSize: '12px', fontWeight: '600',
+                        cursor: 'pointer', userSelect: 'none',
+                        background: selected ? '#dcfce7' : '#ffffff',
+                        color: selected ? '#166534' : '#475569',
+                        border: selected ? '1px solid #86efac' : '1px solid #cbd5e1'
+                      }}>
+                        <input
+                          type="checkbox"
+                          checked={selected}
+                          onchange={() => this.toggleAllowedOriginalGroup(gid)}
+                          style={{ margin: 0 }}
+                        />
+                        {g.icon() ? <i className={g.icon()}></i> : null}
+                        <span>{g.namePlural ? g.namePlural() : g.nameSingular()}</span>
+                      </label>
+                    );
+                  })}
+              </div>
+            </div>
+
+            {/* 2. Spesifik Kullanıcılar */}
+            <div>
+              <div style={{ fontSize: '12px', fontWeight: '700', color: '#334155', marginBottom: '8px', textTransform: 'uppercase', letterSpacing: '0.03em' }}>
+                İzinli Spesifik Kullanıcılar
+              </div>
+
+              {/* Seçili kullanıcı çipleri */}
+              {this.getAllowedOriginalUsers().length > 0 ? (
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', marginBottom: '10px' }}>
+                  {this.getAllowedOriginalUsers().map((u) => (
+                    <span key={u.id} style={{
+                      display: 'inline-flex', alignItems: 'center', gap: '6px',
+                      padding: '5px 10px', borderRadius: '999px', fontSize: '12px', fontWeight: '600',
+                      background: '#e0f2fe', color: '#0369a1', border: '1px solid #7dd3fc'
+                    }}>
+                      <i className="fas fa-user"></i>
+                      <span>{u.displayName || u.username}</span>
+                      {u.username ? <span style={{ opacity: 0.7 }}>@{u.username}</span> : null}
+                      <button
+                        type="button"
+                        onclick={() => this.removeAllowedOriginalUser(u.id)}
+                        title="Yetkiyi kaldır"
+                        style={{
+                          background: 'none', border: 'none', color: '#0369a1',
+                          cursor: 'pointer', padding: '0 2px', fontSize: '13px', lineHeight: 1
+                        }}
+                      >
+                        &times;
+                      </button>
+                    </span>
+                  ))}
+                </div>
+              ) : (
+                <div style={{ fontSize: '12px', color: '#64748b', marginBottom: '10px' }}>
+                  Henüz spesifik bir kullanıcı eklenmedi.
+                </div>
+              )}
+
+              {/* Kullanıcı arama kutusu */}
+              <div style={{ position: 'relative', maxWidth: '380px' }}>
+                <input
+                  type="text"
+                  className="FormControl"
+                  placeholder="Kullanıcı adı ara ve ekle (en az 2 harf)..."
+                  value={this.origUserQuery}
+                  oninput={(e) => this.searchOriginalUsers(e.target.value)}
+                />
+                {this.origUserSearching && (
+                  <div style={{ fontSize: '12px', color: '#64748b', marginTop: '4px' }}>
+                    <i className="fas fa-spinner fa-spin"></i> Aranıyor...
+                  </div>
+                )}
+                {!this.origUserSearching && this.origUserResults.length > 0 && (
+                  <div style={{
+                    position: 'absolute', left: 0, right: 0, top: '100%', zIndex: 20,
+                    background: '#ffffff', border: '1px solid #cbd5e1', borderRadius: '8px',
+                    boxShadow: '0 8px 24px rgba(15, 23, 42, 0.12)', marginTop: '4px', overflow: 'hidden'
+                  }}>
+                    {this.origUserResults.map((u) => {
+                      const alreadyAdded = this.getAllowedOriginalUsers().some((x) => parseInt(x.id, 10) === u.id);
+                      return (
+                        <button
+                          key={u.id}
+                          type="button"
+                          disabled={alreadyAdded}
+                          onclick={() => this.addAllowedOriginalUser(u)}
+                          style={{
+                            width: '100%', textAlign: 'left', padding: '8px 12px',
+                            background: alreadyAdded ? '#f1f5f9' : '#ffffff',
+                            border: 'none', borderBottom: '1px solid #f1f5f9',
+                            cursor: alreadyAdded ? 'default' : 'pointer',
+                            display: 'flex', justifyContent: 'space-between', alignItems: 'center',
+                            fontSize: '13px', color: alreadyAdded ? '#94a3b8' : '#0f172a'
+                          }}
+                        >
+                          <span><strong>{u.displayName}</strong> <span style={{ color: '#64748b' }}>@{u.username}</span></span>
+                          <span style={{ fontSize: '11px', fontWeight: '600', color: alreadyAdded ? '#94a3b8' : '#1e88e5' }}>
+                            {alreadyAdded ? 'Eklendi' : '+ Ekle'}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            </div>
           </div>
           <div className="Form-group">
             <label>Carousel (Slayt) Modu</label>

@@ -278,7 +278,7 @@ class UploadImageController implements RequestHandlerInterface
                 'id' => $imageModel->id,
                 'url' => $imageModel->path,
                 'thumb_url' => $imageModel->thumb_path,
-                'original_url' => ($actor->isAdmin() || (int)$actor->id === (int)$ownerId) ? $imageModel->original_path : null,
+                'original_url' => \Framio\UploadExif\Helpers\OriginalAccess::canView($actor, $this->settings) ? $imageModel->original_path : null,
                 'bbcode' => $bbcode,
                 'music_data' => $imageModel->music_data ? json_decode($imageModel->music_data, true) : null,
                 'exif_data' => $cleanExif,
