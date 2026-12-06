@@ -103,6 +103,7 @@ class ComposerStaticInit417710af39aba32d197b1c10253f7cab
         ),
         'S' =>
         array (
+            'Symfony\\Polyfill\\Time\\' => 22,
             'Symfony\\Polyfill\\Php86\\' => 23,
             'Symfony\\Polyfill\\Php85\\' => 23,
             'Symfony\\Polyfill\\Php84\\' => 23,
@@ -217,6 +218,8 @@ class ComposerStaticInit417710af39aba32d197b1c10253f7cab
         'J' =>
         array (
             'JsonSchema\\' => 11,
+            'Jose\\Unsecured\\' => 15,
+            'Jose\\Rsa15\\' => 11,
             'Jose\\Component\\' => 15,
             'Jenssegers\\Agent\\' => 17,
             'Jaybizzle\\CrawlerDetect\\' => 24,
@@ -314,6 +317,7 @@ class ComposerStaticInit417710af39aba32d197b1c10253f7cab
             'Framio\\LegacyApiCompat\\' => 23,
             'Framio\\General\\' => 15,
             'Framio\\Engagement\\WhoRead\\' => 26,
+            'Framio\\Engagement\\Stories\\' => 26,
             'Framio\\Engagement\\ShareSocial\\' => 30,
             'Framio\\Engagement\\Reactions\\' => 28,
             'Framio\\Engagement\\Polls\\' => 24,
@@ -481,6 +485,10 @@ class ComposerStaticInit417710af39aba32d197b1c10253f7cab
         'Termwind\\' =>
         array (
             0 => __DIR__ . '/..' . '/nunomaduro/termwind/src',
+        ),
+        'Symfony\\Polyfill\\Time\\' =>
+        array (
+            0 => __DIR__ . '/..' . '/symfony/polyfill-time',
         ),
         'Symfony\\Polyfill\\Php86\\' =>
         array (
@@ -862,6 +870,14 @@ class ComposerStaticInit417710af39aba32d197b1c10253f7cab
         array (
             0 => __DIR__ . '/..' . '/justinrainbow/json-schema/src/JsonSchema',
         ),
+        'Jose\\Unsecured\\' =>
+        array (
+            0 => __DIR__ . '/..' . '/web-token/jwt-unsecured',
+        ),
+        'Jose\\Rsa15\\' =>
+        array (
+            0 => __DIR__ . '/..' . '/web-token/jwt-rsa15',
+        ),
         'Jose\\Component\\' =>
         array (
             0 => __DIR__ . '/..' . '/web-token/jwt-library',
@@ -1205,6 +1221,10 @@ class ComposerStaticInit417710af39aba32d197b1c10253f7cab
         'Framio\\Engagement\\WhoRead\\' =>
         array (
             0 => __DIR__ . '/..' . '/framio/engagement/modules/who-read/src',
+        ),
+        'Framio\\Engagement\\Stories\\' =>
+        array (
+            0 => __DIR__ . '/..' . '/framio/engagement/modules/stories/src',
         ),
         'Framio\\Engagement\\ShareSocial\\' =>
         array (
@@ -1595,14 +1615,23 @@ class ComposerStaticInit417710af39aba32d197b1c10253f7cab
         'Nette\\Schema\\Context' => __DIR__ . '/..' . '/nette/schema/src/Schema/Context.php',
         'Nette\\Schema\\DynamicParameter' => __DIR__ . '/..' . '/nette/schema/src/Schema/DynamicParameter.php',
         'Nette\\Schema\\Elements\\AnyOf' => __DIR__ . '/..' . '/nette/schema/src/Schema/Elements/AnyOf.php',
+        'Nette\\Schema\\Elements\\ArrayType' => __DIR__ . '/..' . '/nette/schema/src/Schema/Elements/ArrayType.php',
         'Nette\\Schema\\Elements\\Base' => __DIR__ . '/..' . '/nette/schema/src/Schema/Elements/Base.php',
+        'Nette\\Schema\\Elements\\EnumType' => __DIR__ . '/..' . '/nette/schema/src/Schema/Elements/EnumType.php',
+        'Nette\\Schema\\Elements\\NumberType' => __DIR__ . '/..' . '/nette/schema/src/Schema/Elements/NumberType.php',
+        'Nette\\Schema\\Elements\\StringType' => __DIR__ . '/..' . '/nette/schema/src/Schema/Elements/StringType.php',
         'Nette\\Schema\\Elements\\Structure' => __DIR__ . '/..' . '/nette/schema/src/Schema/Elements/Structure.php',
+        'Nette\\Schema\\Elements\\TupleType' => __DIR__ . '/..' . '/nette/schema/src/Schema/Elements/TupleType.php',
         'Nette\\Schema\\Elements\\Type' => __DIR__ . '/..' . '/nette/schema/src/Schema/Elements/Type.php',
         'Nette\\Schema\\Expect' => __DIR__ . '/..' . '/nette/schema/src/Schema/Expect.php',
         'Nette\\Schema\\Helpers' => __DIR__ . '/..' . '/nette/schema/src/Schema/Helpers.php',
+        'Nette\\Schema\\JsonSchema' => __DIR__ . '/..' . '/nette/schema/src/Schema/JsonSchema.php',
+        'Nette\\Schema\\Kind' => __DIR__ . '/..' . '/nette/schema/src/Schema/enums.php',
+        'Nette\\Schema\\MergeMode' => __DIR__ . '/..' . '/nette/schema/src/Schema/enums.php',
         'Nette\\Schema\\Message' => __DIR__ . '/..' . '/nette/schema/src/Schema/Message.php',
         'Nette\\Schema\\Processor' => __DIR__ . '/..' . '/nette/schema/src/Schema/Processor.php',
         'Nette\\Schema\\Schema' => __DIR__ . '/..' . '/nette/schema/src/Schema/Schema.php',
+        'Nette\\Schema\\TypeExpression' => __DIR__ . '/..' . '/nette/schema/src/Schema/TypeExpression.php',
         'Nette\\Schema\\ValidationException' => __DIR__ . '/..' . '/nette/schema/src/Schema/ValidationException.php',
         'Nette\\ShouldNotHappenException' => __DIR__ . '/..' . '/nette/utils/src/exceptions.php',
         'Nette\\SmartObject' => __DIR__ . '/..' . '/nette/utils/src/SmartObject.php',
@@ -1658,6 +1687,8 @@ class ComposerStaticInit417710af39aba32d197b1c10253f7cab
         'SQLite3Exception' => __DIR__ . '/..' . '/symfony/polyfill-php83/Resources/stubs/SQLite3Exception.php',
         'SortDirection' => __DIR__ . '/..' . '/symfony/polyfill-php86/Resources/stubs/SortDirection.php',
         'Stringable' => __DIR__ . '/..' . '/marc-mabe/php-enum/stubs/Stringable.php',
+        'Time\\Duration' => __DIR__ . '/..' . '/symfony/polyfill-time/Resources/stubs/Time/Duration.php',
+        'Time\\TimeException' => __DIR__ . '/..' . '/symfony/polyfill-time/Resources/stubs/Time/TimeException.php',
         'UnhandledMatchError' => __DIR__ . '/..' . '/symfony/polyfill-php80/Resources/stubs/UnhandledMatchError.php',
         'ValueError' => __DIR__ . '/..' . '/symfony/polyfill-php80/Resources/stubs/ValueError.php',
         'lessc' => __DIR__ . '/..' . '/wikimedia/less.php/lessc.inc.php',

@@ -67,12 +67,8 @@ abstract class Migration
     {
         return [
             'up' => function (Builder $schema) use ($tableName, $columnDefinitions) {
-                $schema->table($tableName, function (Blueprint $table) use ($schema, $tableName, $columnDefinitions) {
+                $schema->table($tableName, function (Blueprint $table) use ($columnDefinitions) {
                     foreach ($columnDefinitions as $columnName => $options) {
-                        if ($schema->hasColumn($tableName, $columnName)) {
-                            continue;
-                        }
-
                         $type = array_shift($options);
                         $table->addColumn($type, $columnName, $options);
                     }
@@ -106,10 +102,6 @@ abstract class Migration
         return [
             'up' => function (Builder $schema) use ($tableName, $columnNames) {
                 foreach ($columnNames as $from => $to) {
-                    if (! $schema->hasColumn($tableName, $from) || $schema->hasColumn($tableName, $to)) {
-                        continue;
-                    }
-
                     $schema->table($tableName, function (Blueprint $table) use ($from, $to) {
                         $table->renameColumn($from, $to);
                     });

@@ -420,7 +420,9 @@ class FilesystemAdapter implements CloudFilesystemContract
      */
     protected function fallbackName($name)
     {
-        return str_replace('%', '', Str::ascii($name));
+        $fallback = str_replace('%', '', Str::ascii($name));
+
+        return $fallback !== '' ? $fallback : str_repeat('_', mb_strlen($name));
     }
 
     /**
@@ -671,13 +673,18 @@ class FilesystemAdapter implements CloudFilesystemContract
     /**
      * Copy a file to another disk.
      *
-     * @param  string|\Illuminate\Contracts\Filesystem\Filesystem  $disk
+     * @param  \UnitEnum|string|\Illuminate\Contracts\Filesystem\Filesystem  $disk
      * @param  string  $from
      * @param  string|null  $to
+     * @param  mixed  $options
      * @return bool
      */
-    public function copyToDisk($disk, $from, $to = null)
+    public function copyToDisk($disk, $from, $to = null, $options = [])
     {
+        $options = is_string($options)
+            ? ['visibility' => $options]
+            : (array) $options;
+
         $destination = $disk instanceof FilesystemContract
             ? $disk
             : Container::getInstance()->make(FilesystemFactory::class)->disk($disk);
@@ -693,7 +700,7 @@ class FilesystemAdapter implements CloudFilesystemContract
         }
 
         try {
-            return $destination->writeStream($to ?? $from, $stream);
+            return $destination->writeStream($to ?? $from, $stream, $options);
         } finally {
             if (is_resource($stream)) {
                 fclose($stream);
@@ -704,14 +711,15 @@ class FilesystemAdapter implements CloudFilesystemContract
     /**
      * Move a file to another disk.
      *
-     * @param  string|\Illuminate\Contracts\Filesystem\Filesystem  $disk
+     * @param  \UnitEnum|string|\Illuminate\Contracts\Filesystem\Filesystem  $disk
      * @param  string  $from
      * @param  string|null  $to
+     * @param  mixed  $options
      * @return bool
      */
-    public function moveToDisk($disk, $from, $to = null)
+    public function moveToDisk($disk, $from, $to = null, $options = [])
     {
-        return $this->copyToDisk($disk, $from, $to) && $this->delete($from);
+        return $this->copyToDisk($disk, $from, $to, $options) && $this->delete($from);
     }
 
     /**

@@ -2,6 +2,158 @@ CHANGELOG
 =========
 
 
+2.0.8 (2026-11-24)
+------------------
+
+**Added support for new extensions**:
+
+* [`clarkwinkelmann/flarum-ext-popular-discussion-badge`](https://github.com/clarkwinkelmann/flarum-ext-popular-discussion-badge) (100% complete)
+* [`clarkwinkelmann/flarum-ext-who-read`](https://github.com/clarkwinkelmann/flarum-ext-who-read) (96% complete)
+* [`huseyinfiliz/discussion-ban`](https://github.com/huseyinfiliz/discussion-ban) (100% complete)
+
+
+**Updated translations for extensions**:
+
+* [`flarum/sticky`](https://github.com/flarum/sticky) (1 changed, 100% complete)
+* [`fof/merge-discussions`](https://github.com/FriendsOfFlarum/merge-discussions) (3 added, 96% complete)
+* [`fof/reactions`](https://github.com/FriendsOfFlarum/reactions) (7 added, 100% complete)
+* [`fof/rich-text`](https://github.com/FriendsOfFlarum/rich-text) (2 changed, 100% complete)
+* [`huseyinfiliz/stickiest`](https://github.com/huseyinfiliz/stickiest) (3 added, 1 changed, 76% complete)
+* [`michaelbelgium/flarum-discussion-views`](https://github.com/MichaelBelgium/flarum-discussion-views) (1 added, 100% complete)
+
+
+All changes: [2.0.7...2.0.8](https://github.com/flarum-lang/turkish/compare/2.0.7...2.0.8).
+
+
+2.0.7 (2026-11-16)
+------------------
+
+**General changes**:
+
+* Updated Flarum core translations (64 added).
+
+
+**Added support for new extensions**:
+
+* [`ernestdefoe/kindred`](https://github.com/ernestdefoe/kindred) (100% complete)
+* [`flarum/deck`](https://github.com/flarum/deck) (100% complete)
+* [`huseyinfiliz/author-moderation`](https://github.com/huseyinfiliz/author-moderation) (100% complete)
+* [`huseyinfiliz/rewind`](https://github.com/huseyinfiliz/rewind) (100% complete)
+* [`huseyinfiliz/simple-dark-mode`](https://github.com/huseyinfiliz/simple-dark-mode) (100% complete)
+* [`linkrobins/auto-verify`](https://github.com/linkrobins/auto-verify) (100% complete)
+* [`ramon/guest-cta`](https://github.com/ram0ng1/guest-cta) (100% complete)
+
+
+**Updated translations for extensions**:
+
+* [`acpl/mobile-tab`](https://github.com/android-com-pl/mobile-tab) (21 added, 1 changed, 100% complete)
+* [`flarum/akismet`](https://github.com/flarum/akismet) (1 added, 100% complete)
+* [`flarum/approval`](https://github.com/flarum/approval) (2 added, 100% complete)
+* [`flarum/emoji`](https://github.com/flarum/emoji) (1 changed, 100% complete)
+* [`flarum/lock`](https://github.com/flarum/lock) (2 added, 100% complete)
+* [`flarum/messages`](https://github.com/flarum/messages) (18 added, 2 changed, 100% complete)
+* [`flarum/pusher`](https://github.com/flarum/pusher) (6 added, 100% complete)
+* [`flarum/realtime`](https://github.com/flarum/realtime) (11 added, 1 changed, 100% complete)
+* [`flarum/sticky`](https://github.com/flarum/sticky) (3 added, 100% complete)
+* [`flarum/tags`](https://github.com/flarum/tags) (13 added, 100% complete)
+* [`huseyinfiliz/private-profile`](https://github.com/huseyinfiliz/private-profile) (56 added, 100% complete)
+* [`huseyinfiliz/traderfeedback`](https://github.com/huseyinfiliz/traderfeedback) (36 added, 1 changed, 100% complete)
+
+
+All changes: [2.0.6...2.0.7](https://github.com/flarum-lang/turkish/compare/2.0.6...2.0.7).
+
+
+2.0.6 (2026-11-15)
+------------------
+
+**General changes**:
+
+* Updated Flarum core translations (5 added).
+* Updated Day.js translations.
+
+
+**Added support for new extensions**:
+
+* [`ernestdefoe/hashtags`](https://github.com/ernestdefoe/hashtags) (100% complete)
+
+
+All changes: [2.0.5...2.0.6](https://github.com/flarum-lang/turkish/compare/2.0.5...2.0.6).
+
+
+2.0.5 (2026-11-07)
+------------------
+
+**Added support for new extensions**:
+
+* [`ernestdefoe/cross-references`](https://github.com/ernestdefoe/cross-references) (100% complete)
+* [`ernestdefoe/google-fonts`](https://github.com/ernestdefoe/google-fonts) (44% complete)
+* [`huseyinfiliz/bump`](https://github.com/huseyinfiliz/bump) (100% complete)
+* [`huseyinfiliz/custom-profile-page`](https://github.com/huseyinfiliz/custom-profile-page) (100% complete)
+* [`huseyinfiliz/pickem`](https://github.com/huseyinfiliz/pickem) (100% complete)
+* [`huseyinfiliz/private-profile`](https://github.com/huseyinfiliz/private-profile) (3% complete)
+
+
+**Updated translations for extensions**:
+
+* [`fof/upgrade-advisor`](https://github.com/FriendsOfFlarum/upgrade-advisor) (8 added, 42% complete)
+
+
+All changes: [2.0.4...2.0.5](https://github.com/flarum-lang/turkish/compare/2.0.4...2.0.5).
+
+
+2.0.4 (2026-10-26)
+------------------
+
+**General changes**:
+
+* Updated Flarum core translations (6 added).
+
+
+**Added support for new extensions**:
+
+* [`clarkwinkelmann/flarum-ext-likes-received`](https://github.com/clarkwinkelmann/flarum-ext-likes-received) (100% complete)
+* [`fof/discussion-language`](https://github.com/FriendsOfFlarum/discussion-language) (59% complete)
+* [`fof/mason`](https://github.com/FriendsOfFlarum/mason) (65% complete)
+* [`huoxin/auto-follow-discussion`](https://github.com/huoxin233/flarum-ext-auto-follow-discussion) (100% complete)
+* [`ianm/gravatar`](https://github.com/imorland/gravatar) (100% complete)
+* [`tpokorra/flarum-ext-post-notification`](https://github.com/tpokorra/flarum-ext-post-notification) (100% complete)
+
+
+**Updated translations for extensions**:
+
+* [`acpl/flarum-lscache`](https://github.com/android-com-pl/flarum-lscache) (1 changed, 66% complete)
+* [`datitisev/flarum-backup`](https://flarum.org/extension/datitisev/flarum-backup) (5 added, 100% complete)
+* [`flarum/gdpr`](https://github.com/flarum/gdpr) (3 added, 100% complete)
+* [`fof/badges`](https://github.com/FriendsOfFlarum/badges) (26 added, 100% complete)
+* [`fof/bookmarks`](https://github.com/FriendsOfFlarum/bookmarks) (1 added, 100% complete)
+* [`fof/drafts`](https://github.com/FriendsOfFlarum/drafts) (2 added, 1 changed, 100% complete)
+* [`fof/linguist`](https://github.com/FriendsOfFlarum/linguist) (2 added, 2 changed, 100% complete)
+* [`fof/links`](https://github.com/FriendsOfFlarum/links) (1 changed, 43% complete)
+* [`fof/oauth`](https://github.com/FriendsOfFlarum/oauth) (2 added, 1 changed, 92% complete)
+* [`fof/polls`](https://github.com/FriendsOfFlarum/polls) (13 added, 100% complete)
+* [`fof/seo`](https://github.com/FriendsOfFlarum/seo) (1 changed, 100% complete)
+* [`huoxin/filter-rule-manager`](https://github.com/huoxin233/flarum-ext-filter-rule-manager) (16 added, 1 changed, 100% complete)
+* [`huseyinfiliz/awards`](https://github.com/huseyinfiliz/awards) (4 added, 100% complete)
+* [`walsgit/flarum-discussion-cards`](https://github.com/WalsGit/flarum-discussion-cards) (5 added, 100% complete)
+
+
+All changes: [2.0.3...2.0.4](https://github.com/flarum-lang/turkish/compare/2.0.3...2.0.4).
+
+
+2.0.3 (2026-10-18)
+------------------
+
+**Added support for new extensions**:
+
+* [`clarkwinkelmann/flarum-ext-prominent-post-numbers`](https://github.com/clarkwinkelmann/flarum-ext-prominent-post-numbers) (100% complete)
+* [`clarkwinkelmann/flarum-ext-selective-mediaembed`](https://github.com/clarkwinkelmann/flarum-ext-selective-mediaembed) (80% complete)
+* [`fof/upgrade-advisor`](https://github.com/FriendsOfFlarum/upgrade-advisor) (33% complete)
+* [`huseyinfiliz/traderfeedback`](https://github.com/huseyinfiliz/traderfeedback) (88% complete)
+
+
+All changes: [2.0.2...2.0.3](https://github.com/flarum-lang/turkish/compare/2.0.2...2.0.3).
+
+
 2.0.2 (2026-09-27)
 ------------------
 
