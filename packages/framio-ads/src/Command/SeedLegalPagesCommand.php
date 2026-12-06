@@ -21,11 +21,11 @@ class SeedLegalPagesCommand extends AbstractCommand
             ->setDescription('AdSense uyumlu yasal sayfaları (Gizlilik, Koşullar, Hakkımızda, İletişim) framio/content pages tablosuna ekler ve footer linklerini bağlar.');
     }
 
-    protected function fire(): void
+    protected function fire(): int
     {
         if (!class_exists(Page::class)) {
             $this->error('Framio\\Content\\Pages\\Page sınıfı bulunamadı. framio/content eklentisinin kurulu olduğundan emin olun.');
-            return;
+            return self::FAILURE;
         }
 
         $forumTitle = trim((string) $this->settings->get('forum_title', 'Forum'));
@@ -140,5 +140,7 @@ MD,
         }
 
         $this->info('Footer linkleri otomatik olarak güncellendi.');
+
+        return self::SUCCESS;
     }
 }
