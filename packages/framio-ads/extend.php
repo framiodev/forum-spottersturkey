@@ -22,9 +22,6 @@ $extenders = [
         ->js(__DIR__ . '/js/dist/admin.js')
         ->css(__DIR__ . '/less/admin.less'),
 
-    (new Extend\Routes('forum'))
-        ->get('/ads.txt', 'framio.ads.ads_txt', AdsTxtController::class),
-
     (new Extend\ApiResource(ForumResource::class))
         ->fields(fn () => [
             Schema\Boolean::make('framioAdsCanHide')

@@ -220,7 +220,7 @@
             "type": "path",
             "url": "packages/framio-ads",
             "options": {
-                "symlink": true
+                "symlink": false
             }
         },
         {
