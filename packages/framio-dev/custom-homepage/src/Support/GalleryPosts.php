@@ -268,7 +268,7 @@ class GalleryPosts
                     'createdAt' => $post->created_at?->toIso8601String(),
                     'editedAt' => $post->edited_at?->toIso8601String(),
                     'renderFailed' => false,
-                    'isApproved' => true,
+                    'isApproved' => (bool) ($post->is_approved ?? true),
                     'autoCollections' => $collectionsBySource[(int) $post->id] ?? [],
                     'likesCount' => (int) ($likeCounts[$post->id] ?? 0),
                 ],
