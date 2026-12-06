@@ -2,7 +2,7 @@ import app from 'flarum/admin/app';
 import AdsSettingsPage from './components/AdsSettingsPage';
 
 app.initializers.add('framio-ads', () => {
-  app.extensionData
+  (app.registry || app.extensionData)
     .for('framio-ads')
     .registerPage(AdsSettingsPage)
     .registerPermission(
