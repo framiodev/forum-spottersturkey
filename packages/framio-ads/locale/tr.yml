@@ -10,7 +10,7 @@ framio-ads:
       publisher_id_placeholder: ca-pub-8204341863643665
       guests_only: Sadece Misafirlere Göster
       guests_only_help: Aktif edilirse giriş yapmış forum üyeleri reklam görmez.
-      show_label: "Reklam" Etiketi Göster
+      show_label: '"Reklam" Etiketi Göster'
       excluded_tags: Hariç Tutulan Etiketler (Slug)
       excluded_tags_help: Reklam gösterilmeyecek etiket slug'larını virgülle ayırın (örn. duyurular, kurallar).
       discussion_list_interval: Tartışma Listesi Reklam Sıklığı
