@@ -1,0 +1,24 @@
+framio-ads:
+  admin:
+    permissions:
+      hide_ads: Reklamları görme (Reklamsız deneyim)
+    settings:
+      title: Framio Ads — Reklam ve AdSense Yönetimi
+      enabled: Reklamları Aktifleştir
+      enabled_help: Kapatıldığında reklam scripti ve slotlar gizlenir; ancak AdSense doğrulama meta etiketi ve ads.txt çalışmaya devam eder.
+      publisher_id: Google AdSense Yayıncı Kimliği (Publisher ID)
+      publisher_id_placeholder: ca-pub-8204341863643665
+      guests_only: Sadece Misafirlere Göster
+      guests_only_help: Aktif edilirse giriş yapmış forum üyeleri reklam görmez.
+      show_label: "Reklam" Etiketi Göster
+      excluded_tags: Hariç Tutulan Etiketler (Slug)
+      excluded_tags_help: Reklam gösterilmeyecek etiket slug'larını virgülle ayırın (örn. duyurular, kurallar).
+      discussion_list_interval: Tartışma Listesi Reklam Sıklığı
+      post_stream_interval: Konu İçi Gönderi Reklam Sıklığı
+      ads_txt: ads.txt İçeriği
+      ads_txt_help: Boş bırakılırsa Publisher ID üzerinden otomatik Google AdSense satırı üretilir. /ads.txt adresinden sunulur.
+      slots_heading: Reklam Yerleşim Alanları (Slotlar)
+      save_button: Ayarları Kaydet
+      saved_toast: Reklam ayarları kaydedildi.
+  forum:
+    ad_label: Reklam

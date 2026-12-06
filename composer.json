@@ -43,6 +43,7 @@
         "flarum/tags": "^2.0",
         "framio-dev/post-comments": "*@dev",
         "framio-dev/social-newsletter": "*@dev",
+        "framio/ads": "*@dev",
         "framio/blog": "*@dev",
         "framio/community": "*@dev",
         "framio/content": "*@dev",
@@ -211,6 +212,13 @@
         {
             "type": "path",
             "url": "packages/framio-bundles/package-manager",
+            "options": {
+                "symlink": true
+            }
+        },
+        {
+            "type": "path",
+            "url": "packages/framio-ads",
             "options": {
                 "symlink": true
             }

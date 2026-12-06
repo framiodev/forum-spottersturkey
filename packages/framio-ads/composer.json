@@ -1,0 +1,31 @@
+{
+    "name": "framio/ads",
+    "description": "Google AdSense ve özel sponsorluk reklamları için Flarum 2.0 uyumlu, SPA destekli reklam yönetim eklentisi.",
+    "type": "flarum-extension",
+    "license": "MIT",
+    "authors": [
+        {
+            "name": "Framio",
+            "homepage": "https://ulasimarsiv.com"
+        }
+    ],
+    "require": {
+        "flarum/core": "^2.0"
+    },
+    "extra": {
+        "flarum-extension": {
+            "title": "Framio Ads (AdSense & Sponsorluk)",
+            "category": "feature",
+            "icon": {
+                "name": "fas fa-ad",
+                "backgroundColor": "#0f9d58",
+                "color": "#ffffff"
+            }
+        }
+    },
+    "autoload": {
+        "psr-4": {
+            "Framio\\Ads\\": "src/"
+        }
+    }
+}

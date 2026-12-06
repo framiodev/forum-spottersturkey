@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "24cbde8107cd0bbccf92491977523b00",
+    "content-hash": "6202e71d6ca3f12f98a31cb51b3a49ed",
     "packages": [
         {
             "name": "asispts/http-accept",
@@ -3867,7 +3867,7 @@
         },
         {
             "name": "framio-dev/post-comments",
-            "version": "dev-upgrade/flarum-2.0.2",
+            "version": "dev-main",
             "dist": {
                 "type": "path",
                 "url": "packages/framio-dev/post-comments",
@@ -3901,7 +3901,7 @@
         },
         {
             "name": "framio-dev/social-newsletter",
-            "version": "dev-upgrade/flarum-2.0.2",
+            "version": "dev-main",
             "dist": {
                 "type": "path",
                 "url": "packages/framio-dev/social-newsletter",
@@ -3928,6 +3928,49 @@
                 }
             },
             "description": "Framio Social Newsletter Extension",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "framio/ads",
+            "version": "dev-main",
+            "dist": {
+                "type": "path",
+                "url": "packages/framio-ads",
+                "reference": "3907f713d3618480c1b07a7c41a272a1d06879d6"
+            },
+            "require": {
+                "flarum/core": "^2.0"
+            },
+            "type": "flarum-extension",
+            "extra": {
+                "flarum-extension": {
+                    "title": "Framio Ads (AdSense & Sponsorluk)",
+                    "category": "feature",
+                    "icon": {
+                        "name": "fas fa-ad",
+                        "backgroundColor": "#0f9d58",
+                        "color": "#ffffff"
+                    }
+                }
+            },
+            "autoload": {
+                "psr-4": {
+                    "Framio\\Ads\\": "src/"
+                }
+            },
+            "license": [
+                "MIT"
+            ],
+            "authors": [
+                {
+                    "name": "Framio",
+                    "homepage": "https://ulasimarsiv.com"
+                }
+            ],
+            "description": "Google AdSense ve özel sponsorluk reklamları için Flarum 2.0 uyumlu, SPA destekli reklam yönetim eklentisi.",
             "transport-options": {
                 "symlink": true,
                 "relative": true
@@ -4096,7 +4139,7 @@
         },
         {
             "name": "framio/custom-homepage",
-            "version": "dev-upgrade/flarum-2.0.2",
+            "version": "dev-main",
             "dist": {
                 "type": "path",
                 "url": "packages/framio-dev/custom-homepage",
@@ -4135,7 +4178,7 @@
         },
         {
             "name": "framio/direct-messenger",
-            "version": "dev-upgrade/flarum-2.0.2",
+            "version": "dev-main",
             "dist": {
                 "type": "path",
                 "url": "packages/framio/direct-messenger",
@@ -4270,7 +4313,7 @@
         },
         {
             "name": "framio/header-menu",
-            "version": "dev-upgrade/flarum-2.0.2",
+            "version": "dev-main",
             "dist": {
                 "type": "path",
                 "url": "packages/framio/header-menu",
@@ -4299,7 +4342,7 @@
         },
         {
             "name": "framio/legacy-api-compat",
-            "version": "dev-upgrade/flarum-2.0.2",
+            "version": "dev-main",
             "dist": {
                 "type": "path",
                 "url": "packages/framio/legacy-api-compat",
@@ -4676,7 +4719,7 @@
         },
         {
             "name": "framio/social-share",
-            "version": "dev-upgrade/flarum-2.0.2",
+            "version": "dev-main",
             "dist": {
                 "type": "path",
                 "url": "packages/framio-dev/social-share",
@@ -15639,6 +15682,7 @@
     "stability-flags": {
         "framio-dev/post-comments": 20,
         "framio-dev/social-newsletter": 20,
+        "framio/ads": 20,
         "framio/blog": 20,
         "framio/community": 20,
         "framio/content": 20,

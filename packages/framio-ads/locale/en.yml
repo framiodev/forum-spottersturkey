@@ -1,0 +1,24 @@
+framio-ads:
+  admin:
+    permissions:
+      hide_ads: Hide advertisements (Ad-free experience)
+    settings:
+      title: Framio Ads — AdSense & Sponsorship Manager
+      enabled: Enable Advertisements
+      enabled_help: When disabled, ad scripts and slots are hidden, while AdSense verification meta tag and ads.txt remain active.
+      publisher_id: Google AdSense Publisher ID
+      publisher_id_placeholder: ca-pub-8204341863643665
+      guests_only: Show to Guests Only
+      guests_only_help: Logged-in forum members will not see advertisements.
+      show_label: Show "Advertisement" Label
+      excluded_tags: Excluded Tag Slugs
+      excluded_tags_help: Comma-separated tag slugs where ads should not be rendered.
+      discussion_list_interval: Discussion List Ad Interval
+      post_stream_interval: Post Stream Ad Interval
+      ads_txt: ads.txt Content
+      ads_txt_help: Leave blank to auto-generate the Google AdSense line from your Publisher ID. Served at /ads.txt.
+      slots_heading: Ad Placement Slots
+      save_button: Save Settings
+      saved_toast: Ad settings saved.
+  forum:
+    ad_label: Advertisement
