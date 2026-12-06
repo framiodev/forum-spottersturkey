@@ -1,9 +1,5 @@
 import app from 'flarum/forum/app';
 import { extend } from 'flarum/common/extend';
-import IndexPage from 'flarum/forum/components/IndexPage';
-import DiscussionList from 'flarum/forum/components/DiscussionList';
-import DiscussionPage from 'flarum/forum/components/DiscussionPage';
-import PostStream from 'flarum/forum/components/PostStream';
 import AdSlot from './components/AdSlot';
 import FooterBar from './components/FooterBar';
 import { canShowAds, getSlotConfig } from './utils/adHelpers';
@@ -32,7 +28,7 @@ app.initializers.add('framio-ads', () => {
   };
 
   // 1. Tartışma Listesi (/all) — Üst Alan
-  extend(IndexPage.prototype, 'viewItems', function (items) {
+  extend('flarum/forum/components/IndexPage', 'viewItems', function (items) {
     if (!canShowAds() || !getSlotConfig('discussion_list_top')) return;
     items.add(
       'framio-ad-discussion-list-top',
@@ -42,7 +38,7 @@ app.initializers.add('framio-ads', () => {
   });
 
   // 2. Tartışma Listesi (/all) — Liste İçi (Her N Tartışmada Bir)
-  extend(DiscussionList.prototype, 'view', function (vdom) {
+  extend('flarum/forum/components/DiscussionList', 'view', function (vdom) {
     if (!canShowAds() || !getSlotConfig('discussion_list_infeed')) return;
     if (!vdom || !Array.isArray(vdom.children)) return;
 
@@ -72,7 +68,7 @@ app.initializers.add('framio-ads', () => {
   });
 
   // 3. Konu İçi (/d/*) — İlk Gönderi (OP) Altı & Gönderiler Arası
-  extend(PostStream.prototype, 'view', function (vdom) {
+  extend('flarum/forum/components/PostStream', 'view', function (vdom) {
     const discussion = this.attrs && this.attrs.discussion ? this.attrs.discussion : null;
     if (!canShowAds(discussion)) return;
 
@@ -128,7 +124,7 @@ app.initializers.add('framio-ads', () => {
   });
 
   // 4. Konu İçi (/d/*) — Sağ Scrubber Altı
-  extend(DiscussionPage.prototype, 'sidebarItems', function (items) {
+  extend('flarum/forum/components/DiscussionPage', 'sidebarItems', function (items) {
     const discussion = this.discussion || null;
     if (!canShowAds(discussion) || !getSlotConfig('discussion_sidebar')) return;
 
