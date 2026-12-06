@@ -1,9 +1,7 @@
 name: Deploy to Guzel Hosting (FTP)
 
 on:
-  push:
-    branches:
-      - main
+  workflow_dispatch:
 
 jobs:
   web-deploy:
