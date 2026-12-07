@@ -396,6 +396,7 @@ export default class CustomizePostModal extends Modal {
         const cleanCity = String(rawCity).replace(/\s+İli$/i, "").trim();
         if (cleanCity) {
           this.resolvedCity = cleanCity;
+          this.mapSearchQuery = cleanCity;
           m.redraw();
         }
       })
@@ -468,8 +469,11 @@ export default class CustomizePostModal extends Modal {
   saveRecentLocation(label, lat, lon) {
     try {
       const cleanLabel = (label || `${lat}, ${lon}`).trim();
+      const normLabel = cleanLabel.toLocaleLowerCase("tr");
       const list = this.loadRecentLocations().filter(
-        (x) => Math.abs(Number(x.lat) - lat) > 0.0005 || Math.abs(Number(x.lon) - lon) > 0.0005
+        (x) =>
+          String(x.label || "").trim().toLocaleLowerCase("tr") !== normLabel &&
+          (Math.abs(Number(x.lat) - lat) > 0.002 || Math.abs(Number(x.lon) - lon) > 0.002)
       );
       list.unshift({ label: cleanLabel.slice(0, 40), lat, lon });
       const next = list.slice(0, 5);
