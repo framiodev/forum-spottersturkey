@@ -11,6 +11,7 @@ use Flarum\Post\Event\Posted;
 use Flarum\Settings\SettingsRepositoryInterface;
 use Flarum\Tags\Tag;
 use Flarum\User\User;
+use Framio\NetworkCrosspost\Services\SmartDiscussionResolver;
 use Framio\NetworkCrosspost\Services\WatermarkProcessor;
 use Illuminate\Contracts\Events\Dispatcher;
 use Illuminate\Database\ConnectionInterface;
@@ -126,6 +127,7 @@ class InboundCrosspostController implements RequestHandlerInterface
         // 5. Yazar Belirleme
         $targetUserId = (int) Arr::get($body, 'target_user_id', 0);
         $targetUsername = trim((string) Arr::get($body, 'target_username', ''));
+        $requireExactUser = (bool) Arr::get($body, 'require_exact_user', false);
 
         $user = null;
         if ($targetUserId > 0) {
@@ -136,6 +138,14 @@ class InboundCrosspostController implements RequestHandlerInterface
         }
         if (!$user && !empty($authorUsername)) {
             $user = User::where('username', $authorUsername)->first();
+        }
+
+        if (!$user && $requireExactUser) {
+            return new JsonResponse([
+                'success' => false,
+                'skipped' => true,
+                'error' => 'Aynı kullanıcı adına sahip üyelik hedef forumda bulunamadı.'
+            ], 200);
         }
 
         if (!$user) {
@@ -369,7 +379,109 @@ class InboundCrosspostController implements RequestHandlerInterface
             }
         }
 
+        // 7a. Manuel eşleşme yoksa: Dinamik Yıl (Güncel/Arşiv) + Marka/Model + AI Firma Sınıfı ile otonom tartışma bul
+        if (!$discussion && (bool) Arr::get($body, 'auto_match_discussion', true)) {
+            try {
+                $resolver = new SmartDiscussionResolver($this->settings);
+                $discussion = $resolver->resolve($title, $bodyContent, $attachments);
+            } catch (\Throwable $e) {
+                $discussion = null;
+            }
+        }
+
         $isNewDiscussion = false;
+
+        // 7b. Planlı Paylaşım veya Eşleşmeyen Konu için Taslak (Draft) Kaydı
+        $delayHours = max(0, min(168, (int) Arr::get($body, 'delay_hours', 0)));
+        $scheduledForRaw = trim((string) Arr::get($body, 'scheduled_for', ''));
+        $saveAsDraft = (bool) Arr::get($body, 'save_as_draft', false);
+        $draftIfUnmatched = (bool) Arr::get($body, 'draft_if_unmatched', false);
+
+        $scheduledAt = null;
+        if ($delayHours > 0) {
+            $scheduledAt = Carbon::now()->addHours($delayHours);
+        } elseif ($scheduledForRaw !== '') {
+            try {
+                $parsed = Carbon::parse($scheduledForRaw);
+                if ($parsed->isFuture()) {
+                    $maxAt = Carbon::now()->addHours(168);
+                    $scheduledAt = $parsed->greaterThan($maxAt) ? $maxAt : $parsed;
+                }
+            } catch (\Throwable $e) {
+                $scheduledAt = null;
+            }
+        }
+
+        $shouldSaveAsDraft = $saveAsDraft
+            || ($scheduledAt !== null)
+            || ($draftIfUnmatched && !$discussion);
+
+        if ($shouldSaveAsDraft && class_exists(\Framio\Content\Drafts\Draft::class)) {
+            // Eşleşme yoksa zamanlanmamış normal taslak olarak kaydedilir (kullanıcı hedef konuyu/etiketi seçsin)
+            $effectiveScheduledAt = $discussion ? $scheduledAt : null;
+
+            $relationships = [];
+            if ($discussion) {
+                $relationships['discussion'] = [
+                    'data' => [
+                        'type' => 'discussions',
+                        'id' => (string) $discussion->id,
+                    ],
+                ];
+            } else {
+                $tagToSync = null;
+                if (!empty($targetTagSlug) && class_exists(Tag::class)) {
+                    $tagToSync = Tag::where('slug', $targetTagSlug)->first();
+                }
+                if (!$tagToSync && class_exists(Tag::class)) {
+                    $defaultTagId = (int) $this->settings->get('framio-network-crosspost.default_tag_id', 0);
+                    if ($defaultTagId > 0) {
+                        $tagToSync = Tag::find($defaultTagId);
+                    }
+                }
+                if ($tagToSync) {
+                    $relationships['tags'] = [
+                        'data' => [
+                            ['type' => 'tags', 'id' => (string) $tagToSync->id],
+                        ],
+                    ];
+                }
+            }
+
+            $draft = new \Framio\Content\Drafts\Draft();
+            $draft->user_id = $user->id;
+            $draft->title = $discussion
+                ? $discussion->title
+                : (!empty($title) ? $title : 'Aktarılan İçerik');
+            $draft->content = $bodyContent;
+            $draft->relationships = $relationships;
+            $draft->scheduled_for = $effectiveScheduledAt;
+            $draft->ip_address = '127.0.0.1';
+            $draft->updated_at = Carbon::now();
+            $draft->extra = [
+                'crosspost_source_platform' => $sourcePlatform,
+                'crosspost_source_url' => !empty($sourcePostUrl) ? $sourcePostUrl : $sourceUrl,
+                'crosspost_source_author' => !empty($authorName) ? $authorName : ($authorUsername ?: 'Misafir'),
+                'crosspost_sync_key' => $syncKey,
+            ];
+            $draft->save();
+
+            $draftsUrl = rtrim($this->url->to('forum')->base(), '/') . '/drafts';
+            $msg = $effectiveScheduledAt
+                ? 'Gönderi zamanlanmış taslak olarak planlandı (' . $effectiveScheduledAt->format('d.m.Y H:i') . ').'
+                : ($discussion
+                    ? 'Gönderi hedef sitede taslak olarak kaydedildi.'
+                    : 'Eşleşen tartışma bulunamadığı için hedef siteye taslak olarak kaydedildi.');
+
+            return new JsonResponse([
+                'success' => true,
+                'is_draft' => true,
+                'draft_id' => $draft->id,
+                'scheduled_for' => $effectiveScheduledAt ? $effectiveScheduledAt->toIso8601String() : null,
+                'message' => $msg,
+                'url' => $draftsUrl,
+            ], 201);
+        }
 
         if (!$discussion) {
             // Yeni Konu Başlat

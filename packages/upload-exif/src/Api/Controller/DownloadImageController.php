@@ -33,11 +33,21 @@ class DownloadImageController implements RequestHandlerInterface
 
     public function handle(ServerRequestInterface $request): ResponseInterface
     {
-        $id = Arr::get($request->getQueryParams(), 'id');
+        $queryParams = $request->getQueryParams();
+        $id = Arr::get($queryParams, 'id');
         $image = FramioImage::findOrFail($id);
 
+        // İmza düzenleme için ?original=1 istendiğinde yalnızca görsel sahibi veya yöneticiye imzasız orijinali dön
+        $rawSourcePath = (string) $image->path;
+        if (!empty($queryParams['original']) && !empty($image->original_path)) {
+            $actor = \Flarum\Http\RequestUtil::getActor($request);
+            if ($actor && !$actor->isGuest() && ($actor->isAdmin() || (int) $image->user_id === (int) $actor->id)) {
+                $rawSourcePath = (string) $image->original_path;
+            }
+        }
+
         // Eski kayıtlarda adres ham boşluk/Türkçe karakter içerebilir; yol parçaları güvenli biçimde kodlanır
-        $imageUrl = preg_replace_callback('~(?<=/)[^/?#]+~', fn ($m) => rawurlencode(rawurldecode($m[0])), preg_replace('/\?.*$/', '', (string) $image->path));
+        $imageUrl = preg_replace_callback('~(?<=/)[^/?#]+~', fn ($m) => rawurlencode(rawurldecode($m[0])), preg_replace('/\?.*$/', '', $rawSourcePath));
         $rawFilename = $image->filename ?: ('ulasim_' . $image->id . '.jpg');
         $baseName = pathinfo($rawFilename, PATHINFO_FILENAME);
         $cleanBaseName = preg_replace('/[^a-zA-Z0-9._-]/', '_', $baseName);

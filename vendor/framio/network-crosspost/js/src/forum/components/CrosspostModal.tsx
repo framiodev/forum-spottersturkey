@@ -81,6 +81,8 @@ export default class CrosspostModal extends Modal<CrosspostModalAttrs> {
   currentStep: 1 | 2 | 3 = 1;
   /** Eşleşen tartışma varsa sade onay ekranı */
   quickConfirm: boolean = false;
+  delayHours: number = 0;
+  draftIfUnmatched: boolean = false;
   loading: boolean = true;
   submitting: boolean = false;
   nodes: NetworkNode[] = [];
@@ -411,6 +413,8 @@ export default class CrosspostModal extends Modal<CrosspostModalAttrs> {
     if (p.custom_title) this.customTitle = p.custom_title;
     if (p.custom_description) this.customDescription = p.custom_description;
     if (p.watermark_mode) this.watermarkMode = p.watermark_mode;
+    if (typeof p.delay_hours === 'number') this.delayHours = Math.max(0, Math.min(168, p.delay_hours));
+    if (typeof p.draft_if_unmatched === 'boolean') this.draftIfUnmatched = p.draft_if_unmatched;
     this.selectedWatermarkId = p.watermark_id || null;
     this.excludedImageUrls = {};
     (p.excluded_image_indexes || []).forEach((i: number) => {
@@ -711,6 +715,67 @@ export default class CrosspostModal extends Modal<CrosspostModalAttrs> {
     );
   }
 
+  renderSchedulePicker(): Mithril.Children {
+    const presets = [
+      { value: 0, label: 'Hemen paylaş' },
+      { value: 6, label: '6 saat sonra' },
+      { value: 12, label: '12 saat sonra' },
+      { value: 24, label: '24 saat (1 gün) sonra' },
+      { value: 48, label: '48 saat (2 gün) sonra' },
+      { value: 72, label: '72 saat (3 gün) sonra' },
+      { value: 120, label: '5 gün sonra' },
+      { value: 168, label: '1 hafta (7 gün) sonra' },
+    ];
+    const isPreset = presets.some((p) => p.value === this.delayHours);
+    return (
+      <div style="margin-top: 12px; padding: 10px 12px; border: 1px solid var(--control-bg); border-radius: 8px; background: var(--body-bg);">
+        <div style="font-weight: 600; font-size: 13px; margin-bottom: 6px; display: flex; align-items: center; gap: 6px;">
+          <Icon name="fas fa-clock" />
+          <span>Paylaşım Zamanlaması (1 haftaya kadar)</span>
+        </div>
+        <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
+          <select
+            className="FormControl"
+            style="width: auto; min-width: 190px;"
+            value={isPreset ? String(this.delayHours) : 'custom'}
+            onchange={(e: Event) => {
+              const v = (e.target as HTMLSelectElement).value;
+              if (v !== 'custom') this.delayHours = Number(v);
+            }}
+          >
+            {presets.map((p) => (
+              <option value={String(p.value)}>{p.label}</option>
+            ))}
+            <option value="custom">Özel süre (saat)</option>
+          </select>
+          <input
+            type="number"
+            className="FormControl"
+            style="width: 80px;"
+            min={0}
+            max={168}
+            value={this.delayHours}
+            oninput={(e: InputEvent) => {
+              const v = parseInt((e.target as HTMLInputElement).value, 10);
+              this.delayHours = Number.isFinite(v) ? Math.max(0, Math.min(168, v)) : 0;
+            }}
+          />
+          <span style="font-size: 12px; color: var(--muted-color);">saat (maks. 168)</span>
+        </div>
+        <label style="display: inline-flex; align-items: center; gap: 6px; margin-top: 8px; font-size: 12px; cursor: pointer;">
+          <input
+            type="checkbox"
+            checked={this.draftIfUnmatched}
+            onchange={(e: Event) => {
+              this.draftIfUnmatched = (e.target as HTMLInputElement).checked;
+            }}
+          />
+          <span>Tartışma eşleşmemişse paylaşmak yerine hedef siteye Taslak olarak gönder</span>
+        </label>
+      </div>
+    );
+  }
+
   renderQuickConfirm(): Mithril.Children {
     const mapped = this.nodes.filter((n) => n.mapped && n.mapped.url);
     const others = this.nodes.filter((n) => !(n.mapped && n.mapped.url));
@@ -755,6 +820,7 @@ export default class CrosspostModal extends Modal<CrosspostModalAttrs> {
             {others.map((n) => n.name).join(', ')} için eşleşme yok; oraya da aktarmak için "Farklı Yer Seç"i kullanın.
           </div>
         )}
+        {this.renderSchedulePicker()}
         <div className="CrosspostModal-actions">
           <Button type="button" className="Button" onclick={() => { this.quickConfirm = false; this.currentStep = 1; }}>
             <Icon name="fas fa-sliders-h" />
@@ -1912,6 +1978,8 @@ export default class CrosspostModal extends Modal<CrosspostModalAttrs> {
       custom_watermark: this.customWatermarkBase64,
       target_usernames: this.targetUsernames,
       target_user_ids: targetUserIds,
+      delay_hours: Math.max(0, Math.min(168, Math.round(Number(this.delayHours) || 0))),
+      draft_if_unmatched: this.draftIfUnmatched,
     };
 
     // Seçilen ve sıralanan görseller

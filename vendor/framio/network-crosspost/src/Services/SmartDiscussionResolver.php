@@ -1,0 +1,286 @@
+<?php
+
+namespace Framio\NetworkCrosspost\Services;
+
+use Flarum\Discussion\Discussion;
+use Flarum\Settings\SettingsRepositoryInterface;
+use GuzzleHttp\Client;
+use Illuminate\Support\Arr;
+
+/**
+ * Hedef sitede manuel tartışma eşleşmesi (discussion_map) yoksa,
+ * gönderinin yılına (dinamik Güncel/Arşiv kuralı), marka/model bilgisine ve
+ * künyedeki firma adına (AI ile Şehirlerarası / Turizm / Servis sınıflandırması)
+ * göre hedef sitedeki en uygun tartışmayı otonom olarak bulur.
+ */
+class SmartDiscussionResolver
+{
+    private const KNOWN_BRANDS = [
+        'mercedes-benz', 'mercedes', 'temsa', 'setra', 'neoplan', 'man',
+        'otokar', 'bmc', 'iveco', 'ford', 'isuzu', 'karsan', 'scania',
+        'volvo', 'van hool', 'vanhool', 'irizar', 'güleryüz', 'guleryuz',
+        'akıa', 'akia', 'bozankaya', 'yutong', 'king long', 'higer', 'magirus',
+    ];
+
+    public function __construct(
+        protected SettingsRepositoryInterface $settings
+    ) {
+    }
+
+    /**
+     * @param string $sourceTitle  Kaynak tartışma başlığı
+     * @param string $bodyContent  Gönderi metni (künye dahil)
+     * @param array  $attachments  Ekler (EXIF verisi içerebilir)
+     */
+    public function resolve(string $sourceTitle, string $bodyContent, array $attachments = []): ?Discussion
+    {
+        $photoYear = $this->extractYear($bodyContent, $attachments);
+        $currentYear = (int) date('Y');
+        // Dinamik kural: bu yıl ve bir önceki yıl = Güncel; en az 2 yıl öncesi = Arşiv
+        $isArchive = $photoYear !== null && $photoYear <= ($currentYear - 2);
+
+        $company = $this->extractCompany($bodyContent);
+        [$brand, $model] = $this->extractBrandAndModel($sourceTitle, $bodyContent);
+
+        if ($brand === '' && $model === '') {
+            return null;
+        }
+
+        // Firma adından araç türünü (sehirlerarasi | turizm | servis) AI veya anahtar kelimeyle belirle
+        $busCategory = $company !== '' ? $this->classifyCompanyCategory($company) : null;
+
+        // Hedef sitedeki aday tartışmaları çek
+        $searchTerm = $brand !== '' ? $brand : $model;
+        $candidates = Discussion::query()
+            ->with('tags')
+            ->where('title', 'LIKE', '%' . $searchTerm . '%')
+            ->limit(60)
+            ->get();
+
+        if ($candidates->isEmpty() && $model !== '' && $model !== $searchTerm) {
+            $candidates = Discussion::query()
+                ->with('tags')
+                ->where('title', 'LIKE', '%' . $model . '%')
+                ->limit(60)
+                ->get();
+        }
+
+        if ($candidates->isEmpty()) {
+            return null;
+        }
+
+        $bestDiscussion = null;
+        $bestScore = 0;
+
+        foreach ($candidates as $cand) {
+            $score = $this->scoreCandidate($cand, $brand, $model, $isArchive, $busCategory);
+            if ($score > $bestScore) {
+                $bestScore = $score;
+                $bestDiscussion = $cand;
+            }
+        }
+
+        // Yeterli güven eşiği yoksa yanlış konuya atmak yerine null dön (taslak olarak kaydedilsin)
+        return $bestScore >= 50 ? $bestDiscussion : null;
+    }
+
+    protected function scoreCandidate(
+        Discussion $cand,
+        string $brand,
+        string $model,
+        bool $isArchive,
+        ?string $busCategory
+    ): int {
+        $titleNorm = $this->normalize($cand->title);
+        $tagText = '';
+        if ($cand->relationLoaded('tags') && $cand->tags) {
+            foreach ($cand->tags as $tag) {
+                $tagText .= ' ' . $this->normalize((string) $tag->name) . ' ' . $this->normalize((string) $tag->slug);
+            }
+        }
+
+        $candIsArchive = str_contains($tagText, 'arsiv') || str_contains($titleNorm, 'arsiv');
+        $score = 0;
+
+        // 1. Güncel / Arşiv uyumu (çok kritik)
+        if ($candIsArchive === $isArchive) {
+            $score += 35;
+        } else {
+            $score -= 40;
+        }
+
+        // 2. Marka & Model uyumu
+        $brandNorm = $this->normalize($brand);
+        $modelNorm = $this->normalize($model);
+
+        if ($brandNorm !== '' && str_contains($titleNorm, $brandNorm)) {
+            $score += 25;
+        }
+        if ($modelNorm !== '' && str_contains($titleNorm, $modelNorm)) {
+            $score += 30;
+        } elseif ($isArchive && $brandNorm !== '' && str_contains($titleNorm, $brandNorm)) {
+            // Ulaşım Arşiv'de arşiv başlıkları sadece marka bazlı olabiliyor
+            $score += 15;
+        }
+
+        // 3. Şehirlerarası / Turizm / Servis kategori uyumu (Ulaşım Arşiv yapısı)
+        if ($busCategory !== null && $tagText !== '') {
+            $hasCategoryTags = str_contains($tagText, 'sehirlerarasi')
+                || str_contains($tagText, 'turizm')
+                || str_contains($tagText, 'servis');
+
+            if ($hasCategoryTags) {
+                if (str_contains($tagText, $busCategory)) {
+                    $score += 25;
+                } else {
+                    $score -= 20;
+                }
+            }
+        }
+
+        return $score;
+    }
+
+    /** Künye veya EXIF verisinden 4 haneli çekim yılını çıkarır (örn. "Bolu / '23" -> 2023) */
+    public function extractYear(string $body, array $attachments = []): ?int
+    {
+        $currentYear = (int) date('Y');
+
+        // 1. Künyede "'23", "/ '23", "/ 2023" formatları
+        if (preg_match('/\/\s*[\'’]?(\d{2})\b/u', $body, $m)) {
+            $yy = (int) $m[1];
+            $year = $yy <= ($currentYear % 100) + 1 ? (2000 + $yy) : (1900 + $yy);
+            if ($year >= 1950 && $year <= $currentYear + 1) {
+                return $year;
+            }
+        }
+        if (preg_match('/(?:\/|Yıl|Tarih)\s*[:\-]?\s*((?:19|20)\d{2})\b/iu', $body, $m)) {
+            $year = (int) $m[1];
+            if ($year >= 1950 && $year <= $currentYear + 1) {
+                return $year;
+            }
+        }
+
+        // 2. EXIF DateTimeOriginal
+        foreach ($attachments as $att) {
+            $exif = Arr::get($att, 'exif_data');
+            if (is_string($exif)) {
+                $exif = json_decode($exif, true);
+            }
+            if (is_array($exif)) {
+                $dt = (string) (Arr::get($exif, 'DateTimeOriginal') ?: Arr::get($exif, 'date') ?: '');
+                if (preg_match('/\b((?:19|20)\d{2})\b/', $dt, $m)) {
+                    return (int) $m[1];
+                }
+            }
+        }
+
+        return null;
+    }
+
+    /** Künyedeki ilk satırdan firma adını çıkarır (örn. "• Diyarbakır Barış | 21 AAK 309" -> "Diyarbakır Barış") */
+    public function extractCompany(string $body): string
+    {
+        if (preg_match('/(?:^|\n)\s*[•\-\*]\s*([^|\r\n]{2,60})\s*\|/u', $body, $m)) {
+            return trim(preg_replace('/[*_`]/', '', $m[1]));
+        }
+        return '';
+    }
+
+    /** Kaynak başlık veya künyeden [marka, model] çıkarır */
+    public function extractBrandAndModel(string $sourceTitle, string $body): array
+    {
+        $text = $sourceTitle;
+        // Künyenin 2. maddesi genelde "Marka Model" olur (örn. "• TEMSA Safir")
+        if (preg_match_all('/(?:^|\n)\s*[•\-\*]\s*([^\r\n]+)/u', $body, $matches) && count($matches[1]) >= 2) {
+            $line2 = trim(preg_replace('/[*_`]/', '', $matches[1][1]));
+            if ($line2 !== '' && !str_contains($line2, '/')) {
+                $text = $line2 . ' ' . $sourceTitle;
+            }
+        }
+
+        $norm = $this->normalize($text);
+        $foundBrand = '';
+        foreach (self::KNOWN_BRANDS as $b) {
+            $bNorm = $this->normalize($b);
+            if (str_contains($norm, $bNorm)) {
+                $foundBrand = $b;
+                break;
+            }
+        }
+
+        $model = '';
+        if ($foundBrand !== '') {
+            $after = preg_replace('/^.*?' . preg_quote($foundBrand, '/') . '\s*/iu', '', $text, 1);
+            $after = preg_split('/[\/|\-–,(\r\n]/u', trim((string) $after))[0] ?? '';
+            $words = preg_split('/\s+/', trim($after));
+            $model = trim(implode(' ', array_slice($words, 0, 2)));
+        }
+
+        return [$foundBrand, $model];
+    }
+
+    /**
+     * Firma adını site ayarlarındaki AI API (Gemini) ile sınıflandırır:
+     * 'sehirlerarasi' | 'turizm' | 'servis'
+     */
+    public function classifyCompanyCategory(string $company): ?string
+    {
+        $norm = $this->normalize($company);
+
+        // 1. Önce sitenin tanımlı AI API'sini dene (Gemini)
+        $apiKey = trim((string) $this->settings->get('framio-upload-exif.ai_api_key', ''));
+        $provider = trim((string) $this->settings->get('framio-upload-exif.ai_provider', 'gemini'));
+
+        if ($apiKey !== '' && ($provider === 'gemini' || $provider === '' || $provider === 'default')) {
+            try {
+                $client = new Client(['timeout' => 8.0, 'connect_timeout' => 4.0, 'http_errors' => false, 'verify' => false]);
+                $prompt = "Türkiye'deki şu otobüs/ulaşım firmasının ana faaliyet alanı nedir? Firma: \"{$company}\". "
+                    . "Sadece şu 3 kelimeden tek birini yaz, başka hiçbir şey yazma: sehirlerarasi, turizm, servis";
+
+                $resp = $client->post(
+                    'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=' . urlencode($apiKey),
+                    [
+                        'json' => [
+                            'contents' => [['parts' => [['text' => $prompt]]]],
+                            'generationConfig' => ['temperature' => 0, 'maxOutputTokens' => 16],
+                        ],
+                    ]
+                );
+
+                if ($resp->getStatusCode() === 200) {
+                    $data = json_decode((string) $resp->getBody(), true);
+                    $ans = $this->normalize((string) Arr::get($data, 'candidates.0.content.parts.0.text', ''));
+                    if (str_contains($ans, 'sehirlerarasi')) return 'sehirlerarasi';
+                    if (str_contains($ans, 'servis')) return 'servis';
+                    if (str_contains($ans, 'turizm')) return 'turizm';
+                }
+            } catch (\Throwable $e) {
+                // AI erişilemezse yerel anahtar kelime yedeğine düş
+            }
+        }
+
+        // 2. Yerel anahtar kelime yedeği
+        if (str_contains($norm, 'servis') || str_contains($norm, 'personel') || str_contains($norm, 'okul') || str_contains($norm, 'tasimacilik')) {
+            return 'servis';
+        }
+        if (str_contains($norm, 'seyahat') || str_contains($norm, 'ekspres') || str_contains($norm, 'metro') || str_contains($norm, 'kamil koc') || str_contains($norm, 'pamukkale') || str_contains($norm, 'ulusoy') || str_contains($norm, 'varan') || str_contains($norm, 'nilufer') || str_contains($norm, 'baris') || str_contains($norm, 'diyarbakir') || str_contains($norm, 'van golu') || str_contains($norm, 'best van')) {
+            return 'sehirlerarasi';
+        }
+        if (str_contains($norm, 'turizm') || str_contains($norm, 'tur') || str_contains($norm, 'travel')) {
+            return 'turizm';
+        }
+
+        return null;
+    }
+
+    protected function normalize(string $text): string
+    {
+        $map = [
+            'Ç' => 'c', 'ç' => 'c', 'Ğ' => 'g', 'ğ' => 'g',
+            'İ' => 'i', 'I' => 'i', 'ı' => 'i', 'Ö' => 'o', 'ö' => 'o',
+            'Ş' => 's', 'ş' => 's', 'Ü' => 'u', 'ü' => 'u',
+        ];
+        return strtolower(strtr(trim($text), $map));
+    }
+}

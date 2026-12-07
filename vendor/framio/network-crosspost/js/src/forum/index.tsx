@@ -6,6 +6,7 @@ import PostControls from 'flarum/forum/utils/PostControls';
 import Button from 'flarum/common/components/Button';
 import CrosspostBadge from './components/CrosspostBadge';
 import CrosspostModal from './components/CrosspostModal';
+import CrosspostSettingsSection from './components/CrosspostSettingsSection';
 
 app.initializers.add('framio-network-crosspost', () => {
   // Gönderi altına intisap / kaynak rozeti ekleme
@@ -34,7 +35,12 @@ app.initializers.add('framio-network-crosspost', () => {
     if (!actor) return;
 
     // Yönetici veya yetkili kullanıcılar için butonu göster
-    if (actor.isAdmin() || actor.hasPermission('discussion.crosspost')) {
+    const canCrosspost =
+      actor.isAdmin() ||
+      (typeof (actor as any).hasPermission === 'function' && (actor as any).hasPermission('discussion.crosspost')) ||
+      Boolean(actor.attribute('canCrosspost'));
+
+    if (canCrosspost) {
       items.add(
         'crosspost-network',
         <Button
@@ -58,7 +64,12 @@ app.initializers.add('framio-network-crosspost', () => {
     // Sadece yorum/içerik mesajlarında göster
     if (post.contentType && post.contentType() !== 'comment') return;
 
-    if (actor.isAdmin() || actor.hasPermission('discussion.crosspost')) {
+    const canCrosspost =
+      actor.isAdmin() ||
+      (typeof (actor as any).hasPermission === 'function' && (actor as any).hasPermission('discussion.crosspost')) ||
+      Boolean(actor.attribute('canCrosspost'));
+
+    if (canCrosspost) {
       items.add(
         'crosspost-post',
         <Button
@@ -70,6 +81,30 @@ app.initializers.add('framio-network-crosspost', () => {
           Mesajı Ağa Aktar
         </Button>,
         10
+      );
+    }
+  });
+
+  // 3. Kullanıcı Ayarları sayfasına "Otonom Ortak Paylaşım" tercihlerini ekleme
+  extend('flarum/forum/components/SettingsPage', 'settingsItems', function (items: any) {
+    const actor = app.session.user;
+    if (!actor) return;
+
+    const canCrosspost =
+      actor.isAdmin() ||
+      (typeof (actor as any).hasPermission === 'function' && (actor as any).hasPermission('discussion.crosspost')) ||
+      Boolean(actor.attribute('canCrosspost'));
+
+    if (canCrosspost) {
+      items.add(
+        'framio-crosspost-auto',
+        <div className="Form-group Settings-crosspost" style={{ marginTop: '16px', paddingTop: '16px', borderTop: '1px solid var(--control-bg)' }}>
+          <h4 style={{ marginBottom: '10px', display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <i className="fas fa-network-wired"></i> Ortak Paylaşım (Otonom Planlama)
+          </h4>
+          <CrosspostSettingsSection />
+        </div>,
+        -10
       );
     }
   });
