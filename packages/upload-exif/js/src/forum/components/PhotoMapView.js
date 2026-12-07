@@ -12,128 +12,293 @@ function esc(s) {
   }[c]));
 }
 
+const VEHICLE_CHIPS = [
+  { key: '', label: 'Tümü', icon: 'fas fa-globe' },
+  { key: 'bus', label: 'Otobüs', icon: 'fas fa-bus' },
+  { key: 'truck', label: 'Kamyon/TIR', icon: 'fas fa-truck' },
+  { key: 'train', label: 'Tren', icon: 'fas fa-train' },
+  { key: 'plane', label: 'Uçak', icon: 'fas fa-plane' },
+  { key: 'ship', label: 'Vapur', icon: 'fas fa-ship' },
+];
+
+const DATE_CHIPS = [
+  { days: 0, label: 'Tümü' },
+  { days: 7, label: 'Son 7 Gün' },
+  { days: 30, label: 'Bu Ay' },
+];
+
 /**
- * 2D / 3D Fotoğraf Haritası bileşeni (MapLibre GL JS + OpenFreeMap Liberty).
- * - Performans: Görünür alan (bbox) sorgusu + yerleşik GeoJSON kümeleme (clustering)
- * - Hem Kullanıcı Profili (username/userId filtresi) hem Keşfet sayfası (tüm site) için çalışır.
+ * 2D / 3D / Uydu / Isı Haritası Fotoğraf Haritası bileşeni (MapLibre GL JS + OpenFreeMap Liberty).
+ * - Hızlı araç türü ve tarih filtre çipleri
+ * - GPS "Yakınımdaki Çekimler" butonu
+ * - Yoğunluk (Heatmap) modu
+ * - Şehir & fotoğraf istatistik şeridi
+ * - Tam ekran modu + alt kaydırılabilir fotoğraf şeridi
  */
 export default class PhotoMapView extends Component {
   oninit(vnode) {
     super.oninit(vnode);
     this.map = null;
     this.popup = null;
+    this.containerEl = null;
     this.is3D = Boolean(this.attrs.default3D);
     this.isSatellite = false;
+    this.isHeatmap = false;
+    this.isFullscreen = false;
+    this.showStrip = true;
+    this.locating = false;
     this.loading = true;
     this.error = null;
     this.total = 0;
+    this.stats = null;
+    this.features = [];
     this.searchQuery = '';
+    this.vehicleFilter = '';
+    this.daysFilter = 0;
     this.fetchTimer = null;
     this.lastBboxKey = '';
     this.hasFittedInitial = false;
   }
 
   view() {
-    const height = this.attrs.height || '540px';
+    const height = this.isFullscreen ? '100vh' : (this.attrs.height || '540px');
     const placeholder = this.attrs.username
       ? 'Konum veya başlık ara…'
       : 'Şehir, konum, fotoğrafçı veya araç ara…';
 
+    const chipStyle = (active, activeColor = '#1456D6') => ({
+      border: active ? `1px solid ${activeColor}` : '1px solid rgba(15,22,35,0.14)',
+      background: active ? activeColor : 'rgba(255,255,255,0.94)',
+      color: active ? '#fff' : '#1f2937',
+      borderRadius: '999px',
+      padding: '4px 10px',
+      fontSize: '11.5px',
+      fontWeight: 600,
+      cursor: 'pointer',
+      whiteSpace: 'nowrap',
+      boxShadow: '0 2px 8px rgba(15,22,35,0.08)',
+    });
+
+    const btnStyle = (active, activeColor = '#1456D6') => ({
+      background: active ? activeColor : 'rgba(255,255,255,0.95)',
+      color: active ? '#fff' : '#0F1623',
+      border: '1px solid rgba(15,22,35,0.12)',
+      borderRadius: '10px',
+      padding: '6px 10px',
+      fontSize: '12px',
+      fontWeight: 700,
+      cursor: 'pointer',
+      boxShadow: '0 4px 14px rgba(15,22,35,0.12)',
+      whiteSpace: 'nowrap',
+    });
+
     return (
-      <div className="FramioPhotoMap" style={{ position: 'relative', width: '100%', height, borderRadius: '14px', overflow: 'hidden', border: '1px solid var(--control-bg, #e2e7f0)', background: 'var(--body-bg, #f4f6fa)' }}>
-        <div
-          className="FramioPhotoMap-canvas"
-          style={{ width: '100%', height: '100%' }}
-          oncreate={(v) => this.initMap(v.dom)}
-        />
-
-        {/* Üst Araç Çubuğu: Arama + Sayaç */}
-        <div className="FramioPhotoMap-topbar" style={{ position: 'absolute', top: '12px', left: '12px', right: '12px', display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center', pointerEvents: 'none', zIndex: 5 }}>
-          <form
-            onsubmit={(e) => {
-              e.preventDefault();
-              this.fetchPoints(true);
-            }}
-            style={{ pointerEvents: 'auto', display: 'flex', alignItems: 'center', background: 'rgba(255,255,255,0.95)', border: '1px solid rgba(15,22,35,0.12)', borderRadius: '10px', padding: '4px 10px', boxShadow: '0 4px 16px rgba(15,22,35,0.12)', maxWidth: '300px', width: '100%' }}
-          >
-            <i className="fas fa-search" style={{ color: '#677386', marginRight: '8px', fontSize: '13px' }} />
-            <input
-              type="text"
-              value={this.searchQuery}
-              placeholder={placeholder}
-              oninput={(e) => {
-                this.searchQuery = e.target.value;
-                clearTimeout(this.fetchTimer);
-                this.fetchTimer = setTimeout(() => this.fetchPoints(true), 350);
-              }}
-              style={{ border: 'none', outline: 'none', background: 'transparent', fontSize: '13px', color: '#0F1623', width: '100%' }}
-            />
-            {this.searchQuery && (
-              <button
-                type="button"
-                onclick={() => {
-                  this.searchQuery = '';
-                  this.fetchPoints(true);
-                }}
-                style={{ border: 'none', background: 'transparent', color: '#677386', cursor: 'pointer', padding: '0 2px' }}
-              >
-                <i className="fas fa-times" />
-              </button>
+      <div className="FramioPhotoMap-wrapper">
+        {/* İstatistik Şeridi (Profil ve Keşfet) */}
+        {this.stats && (this.stats.total_photos > 0 || this.stats.cities_count > 0) && (
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px', alignItems: 'center', marginBottom: '8px', fontSize: '12.5px', color: 'var(--muted-color, #556070)' }}>
+            <span>
+              <i className="fas fa-city" style={{ color: '#1456D6', marginRight: '5px' }} />
+              <strong>{this.stats.cities_count}</strong> farklı bölge
+            </span>
+            <span>·</span>
+            <span>
+              <i className="fas fa-images" style={{ color: '#059669', marginRight: '5px' }} />
+              <strong>{this.stats.total_photos}</strong> fotoğraf
+            </span>
+            {this.stats.top_city && (
+              <span>
+                · <i className="fas fa-trophy" style={{ color: '#D97706', marginRight: '4px' }} />
+                En çok: <strong>{this.stats.top_city.name}</strong> ({this.stats.top_city.count})
+              </span>
             )}
-          </form>
-
-          <div style={{ pointerEvents: 'auto', background: 'rgba(255,255,255,0.95)', color: '#0F1623', border: '1px solid rgba(15,22,35,0.12)', borderRadius: '10px', padding: '6px 12px', fontSize: '12.5px', fontWeight: 600, boxShadow: '0 4px 16px rgba(15,22,35,0.12)' }}>
-            <i className="fas fa-camera" style={{ color: '#1456D6', marginRight: '6px' }} />
-            {this.loading ? 'Yükleniyor…' : `${this.total} fotoğraf`}
-          </div>
-
-          <div style={{ pointerEvents: 'auto', marginLeft: 'auto', display: 'flex', gap: '6px' }}>
-            <button
-              type="button"
-              onclick={() => this.toggleSatellite()}
-              style={{
-                background: this.isSatellite ? '#059669' : 'rgba(255,255,255,0.95)',
-                color: this.isSatellite ? '#fff' : '#0F1623',
-                border: '1px solid rgba(15,22,35,0.12)',
-                borderRadius: '10px',
-                padding: '6px 12px',
-                fontSize: '12.5px',
-                fontWeight: 700,
-                cursor: 'pointer',
-                boxShadow: '0 4px 16px rgba(15,22,35,0.12)',
-              }}
-              title="Uydu / Harita görünümü"
-            >
-              <i className="fas fa-satellite" style={{ marginRight: '5px' }} />
-              {this.isSatellite ? 'Uydu Açık' : 'Uydu'}
-            </button>
-            <button
-              type="button"
-              onclick={() => this.toggle3D()}
-              style={{
-                background: this.is3D ? '#1456D6' : 'rgba(255,255,255,0.95)',
-                color: this.is3D ? '#fff' : '#0F1623',
-                border: '1px solid rgba(15,22,35,0.12)',
-                borderRadius: '10px',
-                padding: '6px 12px',
-                fontSize: '12.5px',
-                fontWeight: 700,
-                cursor: 'pointer',
-                boxShadow: '0 4px 16px rgba(15,22,35,0.12)',
-              }}
-              title="2D / 3D görünüm geçişi"
-            >
-              <i className="fas fa-cube" style={{ marginRight: '5px' }} />
-              {this.is3D ? '3D Açık' : '2D'}
-            </button>
-          </div>
-        </div>
-
-        {this.error && (
-          <div style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'rgba(15,22,35,0.7)', color: '#fff', padding: '20px', textAlign: 'center', zIndex: 10 }}>
-            {this.error}
           </div>
         )}
+
+        <div
+          className="FramioPhotoMap"
+          oncreate={(v) => { this.containerEl = v.dom; }}
+          style={{
+            position: this.isFullscreen ? 'fixed' : 'relative',
+            inset: this.isFullscreen ? 0 : 'auto',
+            zIndex: this.isFullscreen ? 9999 : 'auto',
+            width: '100%',
+            height,
+            borderRadius: this.isFullscreen ? 0 : '14px',
+            overflow: 'hidden',
+            border: this.isFullscreen ? 'none' : '1px solid var(--control-bg, #e2e7f0)',
+            background: 'var(--body-bg, #f4f6fa)',
+          }}
+        >
+          <div
+            className="FramioPhotoMap-canvas"
+            style={{ width: '100%', height: '100%' }}
+            oncreate={(v) => this.initMap(v.dom)}
+          />
+
+          {/* Üst Araç Çubuğu: Arama + Sayaç + Mod Butonları */}
+          <div className="FramioPhotoMap-topbar" style={{ position: 'absolute', top: '10px', left: '10px', right: '10px', display: 'flex', flexDirection: 'column', gap: '7px', pointerEvents: 'none', zIndex: 5 }}>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '7px', alignItems: 'center' }}>
+              <form
+                onsubmit={(e) => {
+                  e.preventDefault();
+                  this.fetchPoints(true);
+                }}
+                style={{ pointerEvents: 'auto', display: 'flex', alignItems: 'center', background: 'rgba(255,255,255,0.95)', border: '1px solid rgba(15,22,35,0.12)', borderRadius: '10px', padding: '4px 10px', boxShadow: '0 4px 14px rgba(15,22,35,0.12)', maxWidth: '270px', width: '100%' }}
+              >
+                <i className="fas fa-search" style={{ color: '#677386', marginRight: '8px', fontSize: '13px' }} />
+                <input
+                  type="text"
+                  value={this.searchQuery}
+                  placeholder={placeholder}
+                  oninput={(e) => {
+                    this.searchQuery = e.target.value;
+                    clearTimeout(this.fetchTimer);
+                    this.fetchTimer = setTimeout(() => this.fetchPoints(true), 350);
+                  }}
+                  style={{ border: 'none', outline: 'none', background: 'transparent', fontSize: '13px', color: '#0F1623', width: '100%' }}
+                />
+                {this.searchQuery && (
+                  <button
+                    type="button"
+                    onclick={() => {
+                      this.searchQuery = '';
+                      this.fetchPoints(true);
+                    }}
+                    style={{ border: 'none', background: 'transparent', color: '#677386', cursor: 'pointer', padding: '0 2px' }}
+                  >
+                    <i className="fas fa-times" />
+                  </button>
+                )}
+              </form>
+
+              <div style={{ pointerEvents: 'auto', background: 'rgba(255,255,255,0.95)', color: '#0F1623', border: '1px solid rgba(15,22,35,0.12)', borderRadius: '10px', padding: '6px 10px', fontSize: '12px', fontWeight: 600, boxShadow: '0 4px 14px rgba(15,22,35,0.12)' }}>
+                <i className="fas fa-camera" style={{ color: '#1456D6', marginRight: '5px' }} />
+                {this.loading ? 'Yükleniyor…' : `${this.total} nokta`}
+              </div>
+
+              <div style={{ pointerEvents: 'auto', marginLeft: 'auto', display: 'flex', gap: '5px', flexWrap: 'wrap' }}>
+                <button
+                  type="button"
+                  onclick={() => this.locateMe()}
+                  style={btnStyle(this.locating, '#0284C7')}
+                  title="Yakınımdaki çekimlere git"
+                >
+                  <i className={this.locating ? 'fas fa-spinner fa-spin' : 'fas fa-crosshairs'} />
+                </button>
+                <button
+                  type="button"
+                  onclick={() => this.toggleHeatmap()}
+                  style={btnStyle(this.isHeatmap, '#E11D48')}
+                  title="Yoğunluk (Isı Haritası)"
+                >
+                  <i className="fas fa-fire" style={{ marginRight: '4px' }} />
+                  Isı
+                </button>
+                <button
+                  type="button"
+                  onclick={() => this.toggleSatellite()}
+                  style={btnStyle(this.isSatellite, '#059669')}
+                  title="Uydu / Harita görünümü"
+                >
+                  <i className="fas fa-satellite" style={{ marginRight: '4px' }} />
+                  Uydu
+                </button>
+                <button
+                  type="button"
+                  onclick={() => this.toggle3D()}
+                  style={btnStyle(this.is3D, '#1456D6')}
+                  title="2D / 3D görünüm geçişi"
+                >
+                  <i className="fas fa-cube" style={{ marginRight: '4px' }} />
+                  {this.is3D ? '3D' : '2D'}
+                </button>
+                <button
+                  type="button"
+                  onclick={() => this.toggleFullscreen()}
+                  style={btnStyle(this.isFullscreen, '#111827')}
+                  title={this.isFullscreen ? 'Tam ekrandan çık' : 'Tam ekran'}
+                >
+                  <i className={this.isFullscreen ? 'fas fa-compress' : 'fas fa-expand'} />
+                </button>
+              </div>
+            </div>
+
+            {/* Hızlı Araç Türü ve Tarih Filtre Çipleri */}
+            <div style={{ pointerEvents: 'auto', display: 'flex', gap: '5px', overflowX: 'auto', paddingBottom: '2px', scrollbarWidth: 'none' }}>
+              {VEHICLE_CHIPS.map((c) => (
+                <button
+                  key={'v-' + c.key}
+                  type="button"
+                  onclick={() => {
+                    this.vehicleFilter = c.key;
+                    this.fetchPoints(true);
+                  }}
+                  style={chipStyle(this.vehicleFilter === c.key, '#1456D6')}
+                >
+                  <i className={c.icon} style={{ marginRight: '4px' }} />
+                  {c.label}
+                </button>
+              ))}
+              <span style={{ width: '1px', background: 'rgba(15,22,35,0.2)', margin: '2px 2px', flexShrink: 0 }} />
+              {DATE_CHIPS.map((d) => (
+                <button
+                  key={'d-' + d.days}
+                  type="button"
+                  onclick={() => {
+                    this.daysFilter = d.days;
+                    this.fetchPoints(true);
+                  }}
+                  style={chipStyle(this.daysFilter === d.days, '#059669')}
+                >
+                  {d.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Alt Kaydırılabilir Fotoğraf Şeridi */}
+          {this.features.length > 0 && (
+            <div style={{ position: 'absolute', left: '10px', right: '52px', bottom: '10px', zIndex: 5, pointerEvents: 'none' }}>
+              <div style={{ display: 'flex', justifyContent: 'flex-start', marginBottom: '4px' }}>
+                <button
+                  type="button"
+                  onclick={() => { this.showStrip = !this.showStrip; m.redraw(); }}
+                  style={{ pointerEvents: 'auto', border: '1px solid rgba(15,22,35,0.15)', background: 'rgba(255,255,255,0.92)', color: '#0F1623', borderRadius: '8px', padding: '2px 8px', fontSize: '11px', fontWeight: 700, cursor: 'pointer' }}
+                >
+                  <i className={this.showStrip ? 'fas fa-chevron-down' : 'fas fa-chevron-up'} style={{ marginRight: '4px' }} />
+                  {this.showStrip ? 'Şeridi Gizle' : `Bölgedeki Fotoğraflar (${this.features.length})`}
+                </button>
+              </div>
+              {this.showStrip && (
+                <div style={{ pointerEvents: 'auto', display: 'flex', gap: '8px', overflowX: 'auto', padding: '6px', background: 'rgba(15,22,35,0.72)', backdropFilter: 'blur(8px)', borderRadius: '10px', scrollbarWidth: 'thin' }}>
+                  {this.features.slice(0, 25).map((f) => {
+                    const p = f.properties || {};
+                    return (
+                      <div
+                        key={p.id}
+                        onclick={() => this.focusFeature(f)}
+                        style={{ flex: '0 0 auto', width: '116px', cursor: 'pointer', borderRadius: '8px', overflow: 'hidden', background: '#fff', boxShadow: '0 2px 8px rgba(0,0,0,0.25)' }}
+                        title={p.title || p.location_name || ''}
+                      >
+                        <img src={p.thumb || p.url} style={{ width: '100%', height: '64px', objectFit: 'cover', display: 'block' }} loading="lazy" />
+                        <div style={{ padding: '4px 6px', fontSize: '10.5px', fontWeight: 600, color: '#0F1623', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                          {p.location_name || p.title || p.display_name}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          )}
+
+          {this.error && (
+            <div style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'rgba(15,22,35,0.7)', color: '#fff', padding: '20px', textAlign: 'center', zIndex: 10 }}>
+              {this.error}
+            </div>
+          )}
+        </div>
       </div>
     );
   }
@@ -146,8 +311,114 @@ export default class PhotoMapView extends Component {
 
   toggleSatellite() {
     this.isSatellite = !this.isSatellite;
-    setSatelliteLayer(this.map, this.isSatellite, 'framio-clusters');
+    setSatelliteLayer(this.map, this.isSatellite, 'framio-heatmap');
     m.redraw();
+  }
+
+  toggleHeatmap() {
+    this.isHeatmap = !this.isHeatmap;
+    if (this.map) {
+      try {
+        if (this.map.getLayer('framio-heatmap')) {
+          this.map.setLayoutProperty('framio-heatmap', 'visibility', this.isHeatmap ? 'visible' : 'none');
+        }
+        ['framio-clusters', 'framio-cluster-count', 'framio-unclustered-point'].forEach((id) => {
+          if (this.map.getLayer(id)) {
+            this.map.setLayoutProperty(id, 'visibility', this.isHeatmap ? 'none' : 'visible');
+          }
+        });
+      } catch (e) {}
+    }
+    m.redraw();
+  }
+
+  toggleFullscreen() {
+    this.isFullscreen = !this.isFullscreen;
+    m.redraw();
+    setTimeout(() => {
+      if (this.map) this.map.resize();
+    }, 120);
+  }
+
+  locateMe() {
+    if (!navigator.geolocation) {
+      app.alerts.show({ type: 'error' }, 'Tarayıcınız konum servisini desteklemiyor.');
+      return;
+    }
+    this.locating = true;
+    m.redraw();
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        this.locating = false;
+        if (this.map) {
+          this.map.flyTo({
+            center: [pos.coords.longitude, pos.coords.latitude],
+            zoom: 12.5,
+            duration: 700,
+          });
+        }
+        m.redraw();
+      },
+      () => {
+        this.locating = false;
+        app.alerts.show({ type: 'error' }, 'Konum alınamadı. Lütfen konum iznini kontrol edin.');
+        m.redraw();
+      },
+      { enableHighAccuracy: false, timeout: 8000 }
+    );
+  }
+
+  focusFeature(feature) {
+    if (!this.map || !feature || !feature.geometry) return;
+    const coords = feature.geometry.coordinates;
+    this.map.flyTo({ center: coords, zoom: Math.max(this.map.getZoom(), 14), duration: 600 });
+    this.openFeaturePopup(feature);
+  }
+
+  openFeaturePopup(feature) {
+    const coords = feature.geometry.coordinates.slice();
+    const p = feature.properties || {};
+
+    if (this.popup) this.popup.remove();
+
+    const profileUrl = p.username
+      ? `${app.forum.attribute('baseUrl')}/u/${encodeURIComponent(p.username)}`
+      : '#';
+
+    const avatarHtml = p.avatar
+      ? `<img src="${esc(p.avatar)}" style="width:22px;height:22px;border-radius:50%;object-fit:cover;margin-right:6px;" />`
+      : '';
+
+    const targetUrl = p.post_url || p.url || p.thumb;
+    const countBadge = Number(p.photo_count) > 1
+      ? `<span style="position:absolute;top:6px;right:6px;background:rgba(15,22,35,0.82);color:#fff;font-size:11px;font-weight:700;padding:2px 7px;border-radius:6px;"><i class="fas fa-images"></i> ${Number(p.photo_count)}</span>`
+      : '';
+    const html = `
+      <div style="width:230px;font-family:inherit;color:#0F1623;">
+        <a href="${esc(targetUrl)}" style="position:relative;display:block;border-radius:8px;overflow:hidden;margin-bottom:8px;background:#111;">
+          <img src="${esc(p.thumb || p.url)}" style="width:100%;height:135px;object-fit:cover;display:block;" loading="lazy" />
+          ${countBadge}
+        </a>
+        ${p.location_name ? `<div style="font-size:12px;font-weight:700;color:#1456D6;margin-bottom:4px;"><i class="fas fa-map-marker-alt"></i> ${esc(p.location_name)}</div>` : ''}
+        ${p.title ? `<div style="font-size:12.5px;font-weight:600;margin-bottom:6px;line-height:1.3;">${esc(p.title)}</div>` : ''}
+        <div style="display:flex;align-items:center;justify-content:space-between;font-size:12px;color:#556070;border-top:1px solid #eef1f6;padding-top:6px;">
+          <a href="${profileUrl}" style="display:flex;align-items:center;text-decoration:none;color:#0F1623;font-weight:600;">
+            ${avatarHtml}<span>${esc(p.display_name || p.username || 'Üye')}</span>
+          </a>
+          <a href="${esc(targetUrl)}" style="color:#1456D6;font-weight:600;text-decoration:none;">Gönderiye Git &rarr;</a>
+        </div>
+        <div style="margin-top:6px;padding-top:5px;border-top:1px dashed #eef1f6;display:flex;justify-content:flex-end;">
+          <a href="https://www.mapillary.com/app/?lat=${encodeURIComponent(p.lat)}&lng=${encodeURIComponent(p.lon)}&z=17" target="_blank" rel="noopener" style="font-size:11.5px;color:#059669;font-weight:600;text-decoration:none;">
+            <i class="fas fa-street-view"></i> Sokak Görünümü (Mapillary)
+          </a>
+        </div>
+      </div>
+    `;
+
+    this.popup = new window.maplibregl.Popup({ offset: 14, maxWidth: '260px' })
+      .setLngLat(coords)
+      .setHTML(html)
+      .addTo(this.map);
   }
 
   initMap(container) {
@@ -159,7 +430,7 @@ export default class PhotoMapView extends Component {
           this.map = new maplibregl.Map({
             container,
             style: OPENFREEMAP_STYLE,
-            center: [35.2433, 38.9637], // Türkiye merkezi
+            center: [35.2433, 38.9637],
             zoom: 5.4,
             pitch: this.is3D ? 55 : 0,
             bearing: this.is3D ? -17 : 0,
@@ -206,7 +477,6 @@ export default class PhotoMapView extends Component {
       const c = document.createElement('canvas');
       c.width = c.height = s;
       const g = c.getContext('2d');
-      // Dış beyaz halka + renkli rozet
       g.fillStyle = '#ffffff';
       g.beginPath();
       g.arc(32, 32, 28, 0, Math.PI * 2);
@@ -226,7 +496,6 @@ export default class PhotoMapView extends Component {
 
     const icons = {
       'icon-bus': makeIcon('#1456D6', (g) => {
-        // Otobüs ön/yan silueti
         g.beginPath();
         g.roundRect(19, 18, 26, 24, 5);
         g.stroke();
@@ -239,7 +508,6 @@ export default class PhotoMapView extends Component {
         g.fillRect(38, 42, 4, 4);
       }),
       'icon-truck': makeIcon('#D97706', (g) => {
-        // Kamyon / TIR silueti
         g.fillRect(15, 22, 20, 15);
         g.beginPath();
         g.moveTo(35, 26);
@@ -258,7 +526,6 @@ export default class PhotoMapView extends Component {
         g.fill();
       }),
       'icon-train': makeIcon('#059669', (g) => {
-        // Tren / Tramvay
         g.beginPath();
         g.roundRect(21, 17, 22, 24, 6);
         g.stroke();
@@ -271,7 +538,6 @@ export default class PhotoMapView extends Component {
         g.stroke();
       }),
       'icon-plane': makeIcon('#0284C7', (g) => {
-        // Uçak
         g.beginPath();
         g.moveTo(32, 16);
         g.lineTo(36, 28);
@@ -293,7 +559,6 @@ export default class PhotoMapView extends Component {
         g.fill();
       }),
       'icon-ship': makeIcon('#0D9488', (g) => {
-        // Vapur / Gemi
         g.fillRect(24, 20, 16, 8);
         g.beginPath();
         g.moveTo(16, 30);
@@ -304,7 +569,6 @@ export default class PhotoMapView extends Component {
         g.fill();
       }),
       'icon-camera': makeIcon('#E11D48', (g) => {
-        // Genel fotoğraf makinesi
         g.beginPath();
         g.roundRect(17, 23, 30, 20, 4);
         g.fill();
@@ -336,6 +600,35 @@ export default class PhotoMapView extends Component {
       clusterRadius: 48,
     });
 
+    this.map.addSource('framio-photos-raw', {
+      type: 'geojson',
+      data: { type: 'FeatureCollection', features: [] },
+    });
+
+    // Isı Haritası (Heatmap) katmanı
+    this.map.addLayer({
+      id: 'framio-heatmap',
+      type: 'heatmap',
+      source: 'framio-photos-raw',
+      layout: { visibility: this.isHeatmap ? 'visible' : 'none' },
+      paint: {
+        'heatmap-weight': ['coalesce', ['get', 'photo_count'], 1],
+        'heatmap-intensity': ['interpolate', ['linear'], ['zoom'], 4, 1, 13, 3],
+        'heatmap-radius': ['interpolate', ['linear'], ['zoom'], 4, 18, 12, 32],
+        'heatmap-opacity': 0.85,
+        'heatmap-color': [
+          'interpolate',
+          ['linear'],
+          ['heatmap-density'],
+          0, 'rgba(37,99,235,0)',
+          0.2, 'rgba(59,130,246,0.55)',
+          0.45, 'rgba(16,185,129,0.75)',
+          0.7, 'rgba(245,158,11,0.88)',
+          1, 'rgba(225,29,72,0.95)',
+        ],
+      },
+    });
+
     // Küme daireleri
     this.map.addLayer({
       id: 'framio-clusters',
@@ -343,22 +636,14 @@ export default class PhotoMapView extends Component {
       source: 'framio-photos',
       filter: ['has', 'point_count'],
       paint: {
-        'circle-color': [
-          'step',
-          ['get', 'point_count'],
-          '#2563EB',
-          15,
-          '#1D4ED8',
-          50,
-          '#0F3BA8',
-        ],
+        'circle-color': ['step', ['get', 'point_count'], '#2563EB', 15, '#1D4ED8', 50, '#0F3BA8'],
         'circle-radius': ['step', ['get', 'point_count'], 18, 15, 23, 50, 29],
         'circle-stroke-width': 2.5,
         'circle-stroke-color': '#ffffff',
       },
     });
 
-    // Küme sayıları (OpenFreeMap Liberty fontu ile uyumlu)
+    // Küme sayıları
     this.map.addLayer({
       id: 'framio-cluster-count',
       type: 'symbol',
@@ -388,7 +673,6 @@ export default class PhotoMapView extends Component {
       },
     });
 
-    // Kümeye (mavi daire veya sayıya) tıklayınca bölgeye otomatik yakınlaş
     const handleClusterClick = (e) => {
       const features = this.map.queryRenderedFeatures(e.point, { layers: ['framio-clusters', 'framio-cluster-count'] });
       if (!features.length) return;
@@ -401,74 +685,23 @@ export default class PhotoMapView extends Component {
       Promise.resolve(source.getClusterExpansionZoom(clusterId))
         .then((zoom) => {
           const targetZoom = Math.min(Math.max((Number(zoom) || this.map.getZoom() + 2) + 0.5, this.map.getZoom() + 2), 17);
-          this.map.easeTo({
-            center: coords,
-            zoom: targetZoom,
-            duration: 500,
-          });
+          this.map.easeTo({ center: coords, zoom: targetZoom, duration: 500 });
         })
         .catch(() => {
-          this.map.easeTo({
-            center: coords,
-            zoom: Math.min(this.map.getZoom() + 2.5, 16),
-            duration: 500,
-          });
+          this.map.easeTo({ center: coords, zoom: Math.min(this.map.getZoom() + 2.5, 16), duration: 500 });
         });
     };
 
     this.map.on('click', 'framio-clusters', handleClusterClick);
     this.map.on('click', 'framio-cluster-count', handleClusterClick);
 
-    // Tekil pine tıklayınca fotoğraf kartını aç
     this.map.on('click', 'framio-unclustered-point', (e) => {
       const feature = e.features && e.features[0];
       if (!feature) return;
-      const coords = feature.geometry.coordinates.slice();
-      const p = feature.properties || {};
-
-      if (this.popup) this.popup.remove();
-
-      const profileUrl = p.username
-        ? `${app.forum.attribute('baseUrl')}/u/${encodeURIComponent(p.username)}`
-        : '#';
-
-      const avatarHtml = p.avatar
-        ? `<img src="${esc(p.avatar)}" style="width:22px;height:22px;border-radius:50%;object-fit:cover;margin-right:6px;" />`
-        : '';
-
-      const targetUrl = p.post_url || p.url || p.thumb;
-      const countBadge = Number(p.photo_count) > 1
-        ? `<span style="position:absolute;top:6px;right:6px;background:rgba(15,22,35,0.82);color:#fff;font-size:11px;font-weight:700;padding:2px 7px;border-radius:6px;"><i class="fas fa-images"></i> ${Number(p.photo_count)}</span>`
-        : '';
-      const html = `
-        <div style="width:230px;font-family:inherit;color:#0F1623;">
-          <a href="${esc(targetUrl)}" style="position:relative;display:block;border-radius:8px;overflow:hidden;margin-bottom:8px;background:#111;">
-            <img src="${esc(p.thumb || p.url)}" style="width:100%;height:135px;object-fit:cover;display:block;" loading="lazy" />
-            ${countBadge}
-          </a>
-          ${p.location_name ? `<div style="font-size:12px;font-weight:700;color:#1456D6;margin-bottom:4px;"><i class="fas fa-map-marker-alt"></i> ${esc(p.location_name)}</div>` : ''}
-          ${p.title ? `<div style="font-size:12.5px;font-weight:600;margin-bottom:6px;line-height:1.3;">${esc(p.title)}</div>` : ''}
-          <div style="display:flex;align-items:center;justify-content:space-between;font-size:12px;color:#556070;border-top:1px solid #eef1f6;padding-top:6px;">
-            <a href="${profileUrl}" style="display:flex;align-items:center;text-decoration:none;color:#0F1623;font-weight:600;">
-              ${avatarHtml}<span>${esc(p.display_name || p.username || 'Üye')}</span>
-            </a>
-            <a href="${esc(targetUrl)}" style="color:#1456D6;font-weight:600;text-decoration:none;">Gönderiye Git &rarr;</a>
-          </div>
-          <div style="margin-top:6px;padding-top:5px;border-top:1px dashed #eef1f6;display:flex;justify-content:flex-end;">
-            <a href="https://www.mapillary.com/app/?lat=${encodeURIComponent(p.lat)}&lng=${encodeURIComponent(p.lon)}&z=17" target="_blank" rel="noopener" style="font-size:11.5px;color:#059669;font-weight:600;text-decoration:none;">
-              <i class="fas fa-street-view"></i> Sokak Görünümü (Mapillary)
-            </a>
-          </div>
-        </div>
-      `;
-
-      this.popup = new window.maplibregl.Popup({ offset: 14, maxWidth: '260px' })
-        .setLngLat(coords)
-        .setHTML(html)
-        .addTo(this.map);
+      this.openFeaturePopup(feature);
     });
 
-    ['framio-clusters', 'framio-unclustered-point'].forEach((layer) => {
+    ['framio-clusters', 'framio-cluster-count', 'framio-unclustered-point'].forEach((layer) => {
       this.map.on('mouseenter', layer, () => {
         this.map.getCanvas().style.cursor = 'pointer';
       });
@@ -485,14 +718,15 @@ export default class PhotoMapView extends Component {
     if (this.attrs.username) params.username = this.attrs.username;
     if (this.attrs.userId) params.user_id = this.attrs.userId;
     if (q) params.q = q;
+    if (this.vehicleFilter) params.vehicle_type = this.vehicleFilter;
+    if (this.daysFilter > 0) params.days = this.daysFilter;
 
-    // Arama yapıldığında tüm haritada ara ve sonuçlara odaklan; arama yokken bbox kullan
     if (this.hasFittedInitial && !q) {
       const b = this.map.getBounds();
       const bbox = [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()]
         .map((n) => n.toFixed(4))
         .join(',');
-      const key = `${bbox}|${q}|${params.username || ''}`;
+      const key = `${bbox}|${q}|${params.username || ''}|${this.vehicleFilter}|${this.daysFilter}`;
       if (!force && key === this.lastBboxKey) return;
       this.lastBboxKey = key;
       params.bbox = bbox;
@@ -508,12 +742,17 @@ export default class PhotoMapView extends Component {
         params,
       })
       .then((res) => {
-        const src = this.map && this.map.getSource('framio-photos');
         const features = (res && res.features) || [];
+        this.features = features;
         this.total = res && typeof res.total === 'number' ? res.total : features.length;
-        if (src) {
-          src.setData({ type: 'FeatureCollection', features });
+        if (res && res.stats) {
+          this.stats = res.stats;
         }
+        const fc = { type: 'FeatureCollection', features };
+        const src = this.map && this.map.getSource('framio-photos');
+        const rawSrc = this.map && this.map.getSource('framio-photos-raw');
+        if (src) src.setData(fc);
+        if (rawSrc) rawSrc.setData(fc);
 
         if ((!this.hasFittedInitial && this.attrs.username) || (force && q)) {
           if (features.length === 1) {

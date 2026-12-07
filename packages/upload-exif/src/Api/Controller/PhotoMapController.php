@@ -49,11 +49,17 @@ class PhotoMapController implements RequestHandlerInterface
         $userId = (int) Arr::get($params, 'user_id', 0);
         $q = trim((string) Arr::get($params, 'q', ''));
         $bbox = trim((string) Arr::get($params, 'bbox', ''));
+        $days = max(0, (int) Arr::get($params, 'days', 0));
+        $vehicleFilter = trim((string) Arr::get($params, 'vehicle_type', ''));
 
         $query = $this->db->table('framio_media_images as m')
             ->leftJoin('users as u', 'u.id', '=', 'm.user_id')
             ->whereNotNull('m.latitude')
             ->whereNotNull('m.longitude');
+
+        if ($days > 0) {
+            $query->where('m.created_at', '>=', date('Y-m-d H:i:s', time() - ($days * 86400)));
+        }
 
         if ($userId > 0) {
             $query->where('m.user_id', $userId);
@@ -197,11 +203,28 @@ class PhotoMapController implements RequestHandlerInterface
 
         $features = [];
         $coordCounts = [];
+        $cityCounts = [];
+        $totalPhotos = 0;
 
         foreach ($groupedByPost as $entry) {
             $row = $entry['row'];
             $info = $entry['info'];
             $photoCount = $entry['photo_count'];
+
+            $displayTitle = (string) ($row->title ?: ($info ? $info['discussion_title'] : ''));
+            $vehicleType = $this->detectVehicleType($displayTitle . ' ' . ($row->description ?? '') . ' ' . ($row->location_name ?? ''));
+            if ($vehicleFilter !== '' && $vehicleType !== $vehicleFilter) {
+                continue;
+            }
+
+            $totalPhotos += $photoCount;
+            $locRaw = trim((string) ($row->location_name ?: ''));
+            if ($locRaw !== '') {
+                $cityKey = strpos($locRaw, '-') !== false ? trim(substr($locRaw, strrpos($locRaw, '-') + 1)) : $locRaw;
+                if ($cityKey !== '') {
+                    $cityCounts[$cityKey] = ($cityCounts[$cityKey] ?? 0) + $photoCount;
+                }
+            }
 
             $lat = (float) $row->latitude;
             $lon = (float) $row->longitude;
@@ -226,8 +249,6 @@ class PhotoMapController implements RequestHandlerInterface
 
             $imgId = (int) $row->id;
             $postUrl = $info ? $info['post_url'] : ($row->username ? $baseUrl . '/u/' . rawurlencode((string) $row->username) . '/uploads' : (string) $row->path);
-            $displayTitle = (string) ($row->title ?: ($info ? $info['discussion_title'] : ''));
-            $vehicleType = $this->detectVehicleType($displayTitle . ' ' . ($row->description ?? '') . ' ' . ($row->location_name ?? ''));
 
             $features[] = [
                 'type' => 'Feature',
@@ -256,9 +277,18 @@ class PhotoMapController implements RequestHandlerInterface
             ];
         }
 
+        arsort($cityCounts);
+        $topCityName = key($cityCounts);
+        $topCity = $topCityName ? ['name' => $topCityName, 'count' => $cityCounts[$topCityName]] : null;
+
         return new JsonResponse([
             'type' => 'FeatureCollection',
             'total' => count($features),
+            'stats' => [
+                'cities_count' => count($cityCounts),
+                'total_photos' => $totalPhotos,
+                'top_city' => $topCity,
+            ],
             'features' => $features,
         ]);
     }
