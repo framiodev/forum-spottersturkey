@@ -242,6 +242,15 @@ export default class AttributeModal extends Modal {
     this.customGps = Stream(initial.customGps || null);
     // Birden Çok modunda müzik/konum: 'all' tüm gönderiye, 'photo' her fotoğrafa ayrı
     this.customScope = Stream(initial.customScope === 'photo' ? 'photo' : 'all');
+    // Son kullanılan konum (1 tıkla doldurma için)
+    this.lastUsedLocation = null;
+    try {
+        const rawRec = localStorage.getItem('framio_recent_map_locations');
+        const recList = rawRec ? JSON.parse(rawRec) : [];
+        if (Array.isArray(recList) && recList.length > 0 && recList[0].lat && recList[0].lon) {
+            this.lastUsedLocation = recList[0];
+        }
+    } catch (e) {}
 
     // ŞEHİRİÇİ ULAŞIM ALANLARI
     this.city = Stream(initial.city || '');
@@ -331,6 +340,14 @@ export default class AttributeModal extends Modal {
         return v;
     };
     this.aiMessage = Stream('');
+    if (this.attrs.fromCustomize && Array.isArray(this.attrs.cachedTaxonomy) && this.attrs.cachedTaxonomy.length > 0) {
+        this.taxonomy = this.attrs.cachedTaxonomy;
+        this.isLoadingTaxonomy = false;
+        this.updateModels(this.brand());
+    }
+    if (this.attrs.fromCustomize && initial.dynamicFields && typeof initial.dynamicFields === 'object') {
+        this.dynamicFields = { ...initial.dynamicFields };
+    }
     if (!this.editMode && !this.attrs.fromCustomize && app.forum.attribute('framio-upload-exif.ai_enabled') !== '0' && this.files.length > 0) {
         this.autoAnalyzeWithAi();
     }
@@ -1517,7 +1534,14 @@ export default class AttributeModal extends Modal {
                         {/* SATIR 4: Çekim Yeri ve Yıl */}
                         <div style={{ display: 'flex', gap: '15px', marginBottom: '20px' }}>
                             <div className="Form-group" style={{ flex: 1 }}>
-                                <label>Çekim Yeri</label>
+                                <label style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '6px' }}>
+                                    <span>Çekim Yeri</span>
+                                    {this.customGps() && this.customGps().source === 'exif' && (
+                                        <span style={{ fontSize: '10.5px', fontWeight: 700, color: '#059669', background: '#ecfdf5', padding: '1px 6px', borderRadius: '999px' }}>
+                                            <i className="fas fa-satellite-dish" style={{ marginRight: '3px' }} />GPS'ten alındı
+                                        </span>
+                                    )}
+                                </label>
                                 <div style={{ position: 'relative' }}>
                                     <input
                                         className="FormControl"
@@ -1551,6 +1575,68 @@ export default class AttributeModal extends Modal {
                                         <i className="fas fa-map-marked-alt" />
                                     </button>
                                 </div>
+                                {this.lastUsedLocation && !this.customGps() && (
+                                    <div style={{ marginTop: '5px' }}>
+                                        <button
+                                            type="button"
+                                            onclick={() => {
+                                                const loc = this.lastUsedLocation;
+                                                this.location(loc.label);
+                                                this.customGps({ lat: Number(loc.lat), lon: Number(loc.lon), source: 'manual' });
+                                                m.redraw();
+                                            }}
+                                            style={{
+                                                border: '1px solid #d8e0ec',
+                                                background: '#f4f7fb',
+                                                color: '#0F1623',
+                                                borderRadius: '999px',
+                                                padding: '2px 9px',
+                                                fontSize: '11px',
+                                                fontWeight: 600,
+                                                cursor: 'pointer',
+                                            }}
+                                            title="Son kullandığınız konumu tek tıkla uygula"
+                                        >
+                                            <i className="fas fa-map-pin" style={{ color: '#1456D6', marginRight: '4px' }} />
+                                            Son: {this.lastUsedLocation.label}
+                                        </button>
+                                    </div>
+                                )}
+                                {this.isMulti() && this.customGps() && (
+                                    <div style={{ marginTop: '5px' }}>
+                                        <button
+                                            type="button"
+                                            onclick={() => {
+                                                const gps = this.customGps();
+                                                const loc = this.location();
+                                                if (Array.isArray(this.photoData)) {
+                                                    this.photoData.forEach((p) => {
+                                                        if (p) {
+                                                            p.customGps = gps ? { ...gps } : null;
+                                                            if (loc) p.location = loc;
+                                                        }
+                                                    });
+                                                }
+                                                this.customScope('all');
+                                                app.alerts.show({ type: 'success' }, 'Konum tüm fotoğraflara uygulandı.');
+                                                m.redraw();
+                                            }}
+                                            style={{
+                                                border: '1px solid #bbf7d0',
+                                                background: '#f0fdf4',
+                                                color: '#15803d',
+                                                borderRadius: '999px',
+                                                padding: '2px 9px',
+                                                fontSize: '11px',
+                                                fontWeight: 600,
+                                                cursor: 'pointer',
+                                            }}
+                                        >
+                                            <i className="fas fa-check-double" style={{ marginRight: '4px' }} />
+                                            Tüm fotoğraflara uygula
+                                        </button>
+                                    </div>
+                                )}
                             </div>
                             <div className="Form-group" style={{ flex: 1 }}>
                                 <label>Yıl</label>
@@ -1625,7 +1711,14 @@ export default class AttributeModal extends Modal {
                         {/* SATIR 3: Çekim Yeri ve Yıl */}
                         <div style={{ display: 'flex', gap: '15px', marginBottom: '20px' }}>
                             <div className="Form-group" style={{ flex: 1 }}>
-                                <label>Çekim Yeri</label>
+                                <label style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '6px' }}>
+                                    <span>Çekim Yeri</span>
+                                    {this.customGps() && this.customGps().source === 'exif' && (
+                                        <span style={{ fontSize: '10.5px', fontWeight: 700, color: '#059669', background: '#ecfdf5', padding: '1px 6px', borderRadius: '999px' }}>
+                                            <i className="fas fa-satellite-dish" style={{ marginRight: '3px' }} />GPS'ten alındı
+                                        </span>
+                                    )}
+                                </label>
                                 <div style={{ position: 'relative' }}>
                                     <input
                                         className="FormControl"
@@ -1659,6 +1752,68 @@ export default class AttributeModal extends Modal {
                                         <i className="fas fa-map-marked-alt" />
                                     </button>
                                 </div>
+                                {this.lastUsedLocation && !this.customGps() && (
+                                    <div style={{ marginTop: '5px' }}>
+                                        <button
+                                            type="button"
+                                            onclick={() => {
+                                                const loc = this.lastUsedLocation;
+                                                this.location(loc.label);
+                                                this.customGps({ lat: Number(loc.lat), lon: Number(loc.lon), source: 'manual' });
+                                                m.redraw();
+                                            }}
+                                            style={{
+                                                border: '1px solid #d8e0ec',
+                                                background: '#f4f7fb',
+                                                color: '#0F1623',
+                                                borderRadius: '999px',
+                                                padding: '2px 9px',
+                                                fontSize: '11px',
+                                                fontWeight: 600,
+                                                cursor: 'pointer',
+                                            }}
+                                            title="Son kullandığınız konumu tek tıkla uygula"
+                                        >
+                                            <i className="fas fa-map-pin" style={{ color: '#1456D6', marginRight: '4px' }} />
+                                            Son: {this.lastUsedLocation.label}
+                                        </button>
+                                    </div>
+                                )}
+                                {this.isMulti() && this.customGps() && (
+                                    <div style={{ marginTop: '5px' }}>
+                                        <button
+                                            type="button"
+                                            onclick={() => {
+                                                const gps = this.customGps();
+                                                const loc = this.location();
+                                                if (Array.isArray(this.photoData)) {
+                                                    this.photoData.forEach((p) => {
+                                                        if (p) {
+                                                            p.customGps = gps ? { ...gps } : null;
+                                                            if (loc) p.location = loc;
+                                                        }
+                                                    });
+                                                }
+                                                this.customScope('all');
+                                                app.alerts.show({ type: 'success' }, 'Konum tüm fotoğraflara uygulandı.');
+                                                m.redraw();
+                                            }}
+                                            style={{
+                                                border: '1px solid #bbf7d0',
+                                                background: '#f0fdf4',
+                                                color: '#15803d',
+                                                borderRadius: '999px',
+                                                padding: '2px 9px',
+                                                fontSize: '11px',
+                                                fontWeight: 600,
+                                                cursor: 'pointer',
+                                            }}
+                                        >
+                                            <i className="fas fa-check-double" style={{ marginRight: '4px' }} />
+                                            Tüm fotoğraflara uygula
+                                        </button>
+                                    </div>
+                                )}
                             </div>
                             <div className="Form-group" style={{ flex: 1 }}>
                                 <label>Yıl</label>
@@ -1853,9 +2008,11 @@ export default class AttributeModal extends Modal {
                   if (customData.city) rawData.photoData[rawData.photoIndex].location = customData.city;
               }
           }
-          app.modal.show(AttributeModal, {
+      const cachedTaxonomy = Array.isArray(this.taxonomy) ? this.taxonomy : [];
+      app.modal.show(AttributeModal, {
               initialValues: rawData,
               fromCustomize: true,
+              cachedTaxonomy: cachedTaxonomy,
               files: files,
               session: session,
               editMode: this.editMode,
@@ -2032,6 +2189,7 @@ export default class AttributeModal extends Modal {
       };
       // Dinamik alanları da ekle
       if (this.dynamicFields) {
+          base.dynamicFields = { ...this.dynamicFields };
           Object.keys(this.dynamicFields).forEach(key => {
               if (!base[key]) base[key] = this.dynamicFields[key];
           });

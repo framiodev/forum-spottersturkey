@@ -35,6 +35,7 @@ export default class CustomizePostModal extends Modal {
     this.mapMarker = null;
     this.is3D = false;
     this.isSatellite = false;
+    this.locating = false;
     this.initialLocationText = (this.attrs.initialLocationText || "").trim();
     this.mapSearchQuery = this.initialLocationText;
     this.isGeocoding = false;
@@ -278,6 +279,34 @@ export default class CustomizePostModal extends Modal {
     this.isSatellite = !this.isSatellite;
     setSatelliteLayer(this.mapInstance, this.isSatellite);
     m.redraw();
+  }
+
+  locateMe() {
+    if (!navigator.geolocation) {
+      app.alerts.show({ type: "error" }, "Tarayıcınız konum servisini desteklemiyor.");
+      return;
+    }
+    this.locating = true;
+    m.redraw();
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        this.locating = false;
+        const lat = pos.coords.latitude;
+        const lon = pos.coords.longitude;
+        this.setCoordinates(lat, lon, "manual");
+        if (this.mapInstance) {
+          this.mapInstance.flyTo({ center: [lon, lat], zoom: 15, duration: 600 });
+          this.placeOrMoveMarker(lat, lon);
+        }
+        m.redraw();
+      },
+      () => {
+        this.locating = false;
+        app.alerts.show({ type: "error" }, "Konum alınamadı. Lütfen konum iznini kontrol edin.");
+        m.redraw();
+      },
+      { enableHighAccuracy: true, timeout: 8000 }
+    );
   }
 
   placeOrMoveMarker(lat, lon) {
@@ -780,6 +809,24 @@ export default class CustomizePostModal extends Modal {
           {/* Harita Konteyneri (2D/3D + Uydu) */}
           <div style={{ position: "relative" }}>
             <div style={{ position: "absolute", top: "10px", right: "10px", zIndex: 5, display: "flex", gap: "6px" }}>
+              <button
+                type="button"
+                onclick={() => this.locateMe()}
+                title="Konumuma Git (GPS)"
+                style={{
+                  background: this.locating ? "#0284C7" : "rgba(255,255,255,0.95)",
+                  color: this.locating ? "#fff" : "#0F1623",
+                  border: "1px solid rgba(15,22,35,0.15)",
+                  borderRadius: "8px",
+                  padding: "5px 9px",
+                  fontSize: "12px",
+                  fontWeight: 700,
+                  cursor: "pointer",
+                  boxShadow: "0 3px 10px rgba(15,22,35,0.15)",
+                }}
+              >
+                <i className={this.locating ? "fas fa-spinner fa-spin" : "fas fa-crosshairs"} />
+              </button>
               <button
                 type="button"
                 onclick={() => this.toggleSatellite()}
