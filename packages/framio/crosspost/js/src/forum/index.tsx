@@ -3,9 +3,12 @@ import { extend } from 'flarum/common/extend';
 import CommentPost from 'flarum/forum/components/CommentPost';
 import DiscussionControls from 'flarum/forum/utils/DiscussionControls';
 import PostControls from 'flarum/forum/utils/PostControls';
+import SettingsPage from 'flarum/forum/components/SettingsPage';
+import FieldSet from 'flarum/common/components/FieldSet';
 import Button from 'flarum/common/components/Button';
 import CrosspostBadge from './components/CrosspostBadge';
 import CrosspostModal from './components/CrosspostModal';
+import CrosspostSettingsSection from './components/CrosspostSettingsSection';
 
 app.initializers.add('framio-network-crosspost', () => {
   // Gönderi altına intisap / kaynak rozeti ekleme
@@ -34,7 +37,12 @@ app.initializers.add('framio-network-crosspost', () => {
     if (!actor) return;
 
     // Yönetici veya yetkili kullanıcılar için butonu göster
-    if (actor.isAdmin() || actor.hasPermission('discussion.crosspost')) {
+    const canCrosspost =
+      actor.isAdmin() ||
+      (typeof (actor as any).hasPermission === 'function' && (actor as any).hasPermission('discussion.crosspost')) ||
+      Boolean(actor.attribute('canCrosspost'));
+
+    if (canCrosspost) {
       items.add(
         'crosspost-network',
         <Button
@@ -58,7 +66,12 @@ app.initializers.add('framio-network-crosspost', () => {
     // Sadece yorum/içerik mesajlarında göster
     if (post.contentType && post.contentType() !== 'comment') return;
 
-    if (actor.isAdmin() || actor.hasPermission('discussion.crosspost')) {
+    const canCrosspost =
+      actor.isAdmin() ||
+      (typeof (actor as any).hasPermission === 'function' && (actor as any).hasPermission('discussion.crosspost')) ||
+      Boolean(actor.attribute('canCrosspost'));
+
+    if (canCrosspost) {
       items.add(
         'crosspost-post',
         <Button
@@ -70,6 +83,27 @@ app.initializers.add('framio-network-crosspost', () => {
           Mesajı Ağa Aktar
         </Button>,
         10
+      );
+    }
+  });
+
+  // 3. Kullanıcı Ayarları sayfasına "Otonom Ortak Paylaşım" tercihlerini ekleme
+  extend(SettingsPage.prototype, 'settingsItems', function (items) {
+    const actor = app.session.user;
+    if (!actor) return;
+
+    const canCrosspost =
+      actor.isAdmin() ||
+      (typeof (actor as any).hasPermission === 'function' && (actor as any).hasPermission('discussion.crosspost')) ||
+      Boolean(actor.attribute('canCrosspost'));
+
+    if (canCrosspost) {
+      items.add(
+        'framio-crosspost-auto',
+        <FieldSet className="Settings-crosspost" label="Ortak Paylaşım (Otonom Planlama)">
+          <CrosspostSettingsSection />
+        </FieldSet>,
+        -10
       );
     }
   });

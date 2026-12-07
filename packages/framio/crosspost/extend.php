@@ -7,6 +7,7 @@ use Flarum\Api\Resource\PostResource;
 use Flarum\Api\Schema;
 use Flarum\Discussion\Discussion;
 use Flarum\Extend;
+use Flarum\Post\Event\Posted;
 use Flarum\Post\Post;
 use Framio\NetworkCrosspost\Access\DiscussionPolicy;
 use Framio\NetworkCrosspost\Api\Controller\InboundCrosspostController;
@@ -15,6 +16,7 @@ use Framio\NetworkCrosspost\Api\Controller\ListWatermarksController;
 use Framio\NetworkCrosspost\Api\Controller\OutboundCrosspostController;
 use Framio\NetworkCrosspost\Api\Controller\TargetDataController;
 use Framio\NetworkCrosspost\Api\Controller\TestConnectionController;
+use Framio\NetworkCrosspost\Listener\AutoCrosspostListener;
 
 return [
     (new Extend\Frontend('forum'))
@@ -41,6 +43,27 @@ return [
 
     (new Extend\Policy())
         ->modelPolicy(Discussion::class, DiscussionPolicy::class),
+
+    (new Extend\Event())
+        ->listen(Posted::class, AutoCrosspostListener::class),
+
+    (new Extend\User())
+        ->registerPreference('crosspostAutoEnabled', 'boolval', false)
+        ->registerPreference('crosspostAutoNodes', function ($value) {
+            if (is_array($value)) {
+                return array_values(array_map('strval', $value));
+            }
+            if (is_string($value)) {
+                $decoded = json_decode($value, true);
+                return is_array($decoded) ? array_values(array_map('strval', $decoded)) : [];
+            }
+            return [];
+        }, [])
+        ->registerPreference('crosspostAutoDelayHours', function ($value) {
+            return max(0, min(168, (int) $value));
+        }, 24)
+        ->registerPreference('crosspostAutoDraftIfUnmatched', 'boolval', true)
+        ->registerPreference('crosspostAutoWatermarkMode', 'strval', 'keep_source'),
 
     (new Extend\ApiResource(DiscussionResource::class))
         ->fields(fn () => [

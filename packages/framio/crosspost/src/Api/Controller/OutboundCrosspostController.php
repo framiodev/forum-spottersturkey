@@ -52,6 +52,11 @@ class OutboundCrosspostController implements RequestHandlerInterface
         $orderedImageIds = array_map('intval', (array) Arr::get($body, 'ordered_image_ids', []));
         $excludedIds = array_map('intval', (array) Arr::get($body, 'excluded_image_ids', []));
         $excludedUrls = array_filter(array_map('strval', (array) Arr::get($body, 'excluded_image_urls', [])));
+        $delayHours = max(0, min(168, (int) Arr::get($body, 'delay_hours', 0)));
+        $scheduledFor = trim((string) Arr::get($body, 'scheduled_for', ''));
+        $saveAsDraft = (bool) Arr::get($body, 'save_as_draft', false);
+        $draftIfUnmatched = (bool) Arr::get($body, 'draft_if_unmatched', false);
+        $requireExactUser = (bool) Arr::get($body, 'require_exact_user', false);
 
         if (empty($selectedNodes)) {
             return new JsonResponse([
@@ -350,7 +355,12 @@ class OutboundCrosspostController implements RequestHandlerInterface
                     'username' => !empty($nodeTargetUsername) ? $nodeTargetUsername : ($authorUser?->username),
                 ],
                 'target_tag_slug' => $nodeTagSlug,
-                'target_discussion_url' => $nodeTargetDiscussion
+                'target_discussion_url' => $nodeTargetDiscussion,
+                'delay_hours' => $delayHours,
+                'scheduled_for' => $scheduledFor,
+                'save_as_draft' => $saveAsDraft,
+                'draft_if_unmatched' => $draftIfUnmatched,
+                'require_exact_user' => $requireExactUser,
             ];
 
             try {
@@ -370,6 +380,8 @@ class OutboundCrosspostController implements RequestHandlerInterface
                         'node' => $nodeName,
                         'success' => true,
                         'duplicate' => Arr::get($respBody, 'duplicate', false),
+                        'is_draft' => Arr::get($respBody, 'is_draft', false),
+                        'scheduled_for' => Arr::get($respBody, 'scheduled_for', null),
                         'url' => Arr::get($respBody, 'url', ''),
                         'message' => Arr::get($respBody, 'message', 'Başarıyla aktarıldı.')
                     ];
@@ -377,6 +389,7 @@ class OutboundCrosspostController implements RequestHandlerInterface
                     $results[] = [
                         'node' => $nodeName,
                         'success' => false,
+                        'skipped' => Arr::get($respBody, 'skipped', false),
                         'error' => Arr::get($respBody, 'error', 'Sunucudan ' . $statusCode . ' durum kodu alındı.')
                     ];
                 }

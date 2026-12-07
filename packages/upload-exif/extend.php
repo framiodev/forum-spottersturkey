@@ -63,6 +63,7 @@ return [
         ->delete('/framio-media/image/{id}', 'framio.media.delete', DeleteImageController::class)
         ->patch('/framio-media/image/{id}', 'framio.media.update', EditImageController::class)
         ->patch('/framio-media/image/{id}/custom-data', 'framio.media.update.custom_data', EditCustomDataController::class)
+        ->post('/framio-media/image/{id}/rewatermark', 'framio.media.rewatermark', \Framio\UploadExif\Api\Controller\RewatermarkImageController::class)
         ->get('/framio-media/map', 'framio.media.map', \Framio\UploadExif\Api\Controller\PhotoMapController::class)
         ->get('/framio-media/geocode', 'framio.media.geocode', \Framio\UploadExif\Api\Controller\PhotoMapController::class)
 
@@ -186,10 +187,6 @@ return [
         ->serializeToForum('framioLiveEnabled', 'framio-upload-exif.live_enabled', fn ($v) => $v !== '0', true)
         ->serializeToForum('framioLiveInterval', 'framio-upload-exif.live_interval', 'intval', 30)
         ->serializeToForum('framioEraGuardEnabled', 'framio-upload-exif.era_guard_enabled', fn ($v) => $v !== '0', true)
-        ->serializeToForum('framioPhotoEditor', 'framio-upload-exif.photo_editor', 'strval', 'studio')
-        ->serializeToForum('framioAiEditEnabled', 'framio-upload-exif.ai_image_edit_enabled', fn ($v) => $v !== '0', true)
-        ->serializeToForum('framioAiEditProvider', 'framio-upload-exif.ai_image_provider', 'strval', 'gemini')
-        ->serializeToForum('framioTopazEnabled', 'framio-upload-exif.topaz_api_key', fn ($v) => trim((string) $v) !== '', false)
         ->serializeToForum('framioPhotoEditor', 'framio-upload-exif.photo_editor', 'strval', 'photopea')
         ->serializeToForum('framioAiEditEnabled', 'framio-upload-exif.ai_image_edit_enabled', fn ($v) => $v !== '0', true)
         ->serializeToForum('framioAiEditProvider', 'framio-upload-exif.ai_image_provider', 'strval', 'gemini')
@@ -316,11 +313,34 @@ return [
             } catch (\Throwable $e) {
                 resolve('log')->warning('[upload-exif] Alt metni güncellenemedi: ' . $e->getMessage());
             }
+        })
+        // Gönderi silindiğinde başka gönderide kullanılmayan görselleri profil galerisinden de kaldır
+        ->listen(\Flarum\Post\Event\Deleted::class, function (\Flarum\Post\Event\Deleted $event) {
+            try {
+                $raw = (string) ($event->post->getRawOriginal('content') ?? '');
+                if ($raw === '') return;
+                if (preg_match_all('/framio-image[^>]*\bid=["\']?(\d+)/i', $raw, $m) && !empty($m[1])) {
+                    $ids = array_values(array_unique(array_map('intval', $m[1])));
+                    foreach ($ids as $imgId) {
+                        $stillUsed = \Flarum\Post\Post::where('id', '!=', $event->post->id)
+                            ->whereNull('hidden_at')
+                            ->where('content', 'like', '%framio-image%')
+                            ->where('content', 'like', '%id="' . $imgId . '"%')
+                            ->exists();
+                        if (!$stillUsed) {
+                            \Framio\UploadExif\Database\FramioImage::where('id', $imgId)->delete();
+                        }
+                    }
+                }
+            } catch (\Throwable $e) {
+                resolve('log')->warning('[upload-exif] Silinen gönderi görseli temizlenemedi: ' . $e->getMessage());
+            }
         }),
 
     (new Extend\Console())
         // Yeni görsellerin küçültülmüş boyutları ziyaretçiden önce üretilir
         ->command(\Framio\UploadExif\Console\WarmSizesCommand::class)
+        ->command(\Framio\UploadExif\Console\EmbedXmpCommand::class)
         ->schedule(\Framio\UploadExif\Console\WarmSizesCommand::class, fn ($e) => $e->everyTenMinutes()->withoutOverlapping())
         // Otomatik koleksiyon başlıkları: yeni fotoğraflı gönderiler
         ->command(\Framio\UploadExif\Console\SyncAltCommand::class)

@@ -13,6 +13,7 @@ import UserPhotoMapPage from './components/UserPhotoMapPage';
 import PhotoMapView from './components/PhotoMapView';
 import SpotterImageManager from './components/SpotterImageManager';
 import CustomizePostModal from './components/CustomizePostModal';
+import EditWatermarkModal from './components/EditWatermarkModal';
 import { getQuickShareComposerClass } from './components/QuickShareComposer';
 import Switch from 'flarum/common/components/Switch';
 import SettingsPage from 'flarum/forum/components/SettingsPage';
@@ -617,6 +618,43 @@ app.initializers.add('framio/upload-exif', () => {
         Gönderiyi Özelleştir
       </Button>,
       -50
+    );
+
+    items.add(
+      'framio-media-edit-watermark',
+      <Button
+        icon="fas fa-stamp"
+        onclick={(e) => {
+          if (e) {
+            e.preventDefault();
+            e.stopPropagation();
+          }
+
+          const postEl = document.querySelector(`.Post[data-id="${post.id()}"]`);
+          let imageIds = [];
+          if (postEl) {
+            const containers = postEl.querySelectorAll('.framio-image-container, .ulasimarsiv-image-container, .spotter-image-container');
+            imageIds = Array.from(containers)
+              .map(el => el.getAttribute('data-id'))
+              .filter(Boolean);
+          }
+
+          if (imageIds.length === 0) {
+            const regex = /(?:framio-image-container|ulasimarsiv-image-container|spotter-image-container)[^>]*data-id="(\d+)"/g;
+            let match;
+            while ((match = regex.exec(contentHtml)) !== null) {
+              imageIds.push(match[1]);
+            }
+          }
+
+          if (imageIds.length === 0) return;
+
+          app.modal.show(EditWatermarkModal, { post, imageIds });
+        }}
+      >
+        İmza Düzenle
+      </Button>,
+      -49
     );
   });
 
