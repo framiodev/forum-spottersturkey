@@ -361,6 +361,7 @@ class OutboundCrosspostController implements RequestHandlerInterface
                 'save_as_draft' => $saveAsDraft,
                 'draft_if_unmatched' => $draftIfUnmatched,
                 'require_exact_user' => $requireExactUser,
+                'auto_match_discussion' => (bool) Arr::get($body, 'auto_match_discussion', true),
             ];
 
             try {

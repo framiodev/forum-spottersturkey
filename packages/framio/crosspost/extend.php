@@ -44,9 +44,6 @@ return [
     (new Extend\Policy())
         ->modelPolicy(Discussion::class, DiscussionPolicy::class),
 
-    (new Extend\Event())
-        ->listen(Posted::class, AutoCrosspostListener::class),
-
     (new Extend\User())
         ->registerPreference('crosspostAutoEnabled', 'boolval', false)
         ->registerPreference('crosspostAutoNodes', function ($value) {
