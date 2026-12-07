@@ -49,7 +49,7 @@ class SeoHealthController implements RequestHandlerInterface
         // Adres sayıları pahalıdır (tüm gönderiler taranır): 10 dk önbelleklenir
         $counts = $this->cache->remember('framio-seo.health.counts', 600, function () {
             $cmd = resolve(BackfillIndexCommand::class);
-            $pages = $cmd->pageUrls();
+            $pages = $cmd->pageUrls(true);
             $discussions = count(array_filter($pages, fn ($u) => !preg_match('~/d/[^/]+/\d+$~', $u)));
             try {
                 $hubs = count($cmd->hubUrls());
@@ -80,8 +80,8 @@ class SeoHealthController implements RequestHandlerInterface
                 'indexnow' => $this->seo->bool('enable_indexnow'),
                 'indexing_api' => $this->seo->bool('enable_indexing_api'),
                 'service_account' => file_exists(storage_path('service_account.json')),
-                'backfill_cursor' => min($cursor, $counts['pages']),
-                'backfill_total' => $counts['pages'],
+                'backfill_cursor' => min($cursor, $counts['pages'] + $counts['hubs']),
+                'backfill_total' => $counts['pages'] + $counts['hubs'],
             ],
             'sitemaps' => $counts + [
                 'post_pages_enabled' => $this->seo->bool('enable_post_pages'),

@@ -127,17 +127,31 @@ class HubContent
         }
         $document->head[] = '<script type="application/ld+json">' . json_encode($schema, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG) . '</script>';
 
-        // JS'siz içerik
-        $html = '<div class="container"><p><a href="' . $e($base . '/arac') . '">Araçlar</a> › ' . $e($data['typeLabel']) . '</p>'
-            . '<h1>' . $e($data['title']) . '</h1><p>' . $e($description) . '</p><ul>';
+        // JS'siz zengin içerik (Google Web, Görseller ve AI Özetleri için yapısal özet + figure/figcaption)
+        $photoCount = (int) ($data['photos'] ?? $data['total']);
+        $postCount = (int) ($data['total'] ?? 0);
+        $relatedNames = array_slice(array_filter(array_column($data['related'] ?? [], 'name')), 0, 6);
+        $summaryText = $data['name'] . ' (' . $data['typeLabel'] . ') arşiv sayfasında toplam ' . $photoCount . ' adet yüksek çözünürlüklü ulaşım fotoğrafı ve ' . $postCount . ' gönderi yer almaktadır.';
+        if ($relatedNames) {
+            $summaryText .= ' Bu kategoride öne çıkan ilişkili başlıklar: ' . implode(', ', $relatedNames) . '.';
+        }
+        $summaryText .= ' Tüm fotoğraflar künye, plaka, firma, hat ve çekim konumu bilgileriyle ' . $site . ' topluluğu tarafından arşivlenmiştir.';
+
+        $html = '<div class="container"><nav aria-label="Breadcrumb"><p><a href="' . $e($base . '/arac') . '">Araçlar</a> › ' . $e($data['typeLabel']) . ' › ' . $e($data['name']) . '</p></nav>'
+            . '<h1>' . $e($data['title']) . '</h1>'
+            . '<p>' . $e($summaryText) . '</p><ul>';
+        $isFirstImg = true;
         foreach ($data['items'] as $it) {
             // Mesajdaki bütün fotoğraflar gerçek görsel olarak (yalnızca ilki değil): görsel aramada her biri bulunur
             $imgs = array_values(array_unique(array_filter(array_column($it['photos'] ?? [], 'url')) ?: array_filter([$it['image']])));
-            $html .= '<li><a href="' . $e($it['url']) . '">';
+            $caption = $it['alt'] ?: $it['title'];
+            $html .= '<li><figure><a href="' . $e($it['url']) . '">';
             foreach ($imgs as $src) {
-                $html .= '<img src="' . $e($src) . '" alt="' . $e($it['alt'] ?: $it['title']) . '" loading="lazy">';
+                $loadAttr = $isFirstImg ? 'fetchpriority="high" decoding="async"' : 'loading="lazy" decoding="async"';
+                $isFirstImg = false;
+                $html .= '<img src="' . $e($src) . '" alt="' . $e($caption) . '" ' . $loadAttr . '>';
             }
-            $html .= ($imgs ? '<br>' : '') . $e($it['title']) . '</a> — ' . $e($it['discussion']) . '</li>';
+            $html .= '</a><figcaption><a href="' . $e($it['url']) . '">' . $e($it['title']) . '</a> — ' . $e($it['discussion']) . '</figcaption></figure></li>';
         }
         $html .= '</ul>';
         if ($data['page'] > 1) {

@@ -225,6 +225,7 @@ export default class SeoAdminPage extends ExtensionPage {
             this.data.searches.searches = res.searches || [];
             this.data.searches.top_keywords = res.top_keywords || [];
             this.data.searches.niche_keywords = res.niche_keywords || [];
+            this.data.searches.entity_keywords = res.entity_keywords || [];
             this.data.searches.stats = res.stats || {};
             this.data.searches.loading = false;
             m.redraw();
@@ -670,6 +671,7 @@ export default class SeoAdminPage extends ExtensionPage {
         const searches = this.data.searches.searches || [];
         const topKeywords = this.data.searches.top_keywords || [];
         const niche = this.data.searches.niche_keywords || [];
+        const entityKeywords = this.data.searches.entity_keywords || [];
         const stats = this.data.searches.stats || {};
 
         return m('div', [
@@ -729,6 +731,31 @@ export default class SeoAdminPage extends ExtensionPage {
                     )
                 ])
             ]),
+
+            // Künye & Hub Anahtar Kelime Fırsatları
+            entityKeywords.length > 0 ? m('div.SeoCard', { style: 'background:#fff; padding:20px; border-radius:10px; border:1px solid #e0e4e8; margin-bottom:20px;' }, [
+                m('h4', { style: 'margin-top:0; color:#8e44ad; display:flex; align-items:center; gap:8px;' }, [
+                    m('i.fas.fa-bullseye'), ' 🎯 Künye Anahtar Kelimeleri & İndeksleme Fırsatları (Marka / Model / Firma / Şehir)'
+                ]),
+                m('table', { style: 'width:100%; border-collapse:collapse;' }, [
+                    m('thead', m('tr', [
+                        m('th', { style: 'text-align:left; border-bottom:2px solid #eee; padding-bottom:8px; font-size:12px;' }, 'Anahtar Kelime'),
+                        m('th', { style: 'text-align:left; border-bottom:2px solid #eee; padding-bottom:8px; font-size:12px;' }, 'Tür'),
+                        m('th', { style: 'text-align:right; border-bottom:2px solid #eee; padding-bottom:8px; font-size:12px;' }, 'Gönderi'),
+                        m('th', { style: 'text-align:right; border-bottom:2px solid #eee; padding-bottom:8px; font-size:12px;' }, 'SEO Durumu')
+                    ])),
+                    m('tbody', entityKeywords.map(ek => m('tr', [
+                        m('td', { style: 'padding:8px 0; border-bottom:1px solid #f5f6f7; font-weight:600;' },
+                            m('a', { href: ek.url, target: '_blank', rel: 'noopener', style: 'color:#2c3e50; text-decoration:none;' }, ek.term)
+                        ),
+                        m('td', { style: 'padding:8px 0; border-bottom:1px solid #f5f6f7; font-size:12px; color:#7f8fa6;' }, ek.type),
+                        m('td', { style: 'padding:8px 0; border-bottom:1px solid #f5f6f7; text-align:right; font-weight:bold; color:#2980b9;' }, ek.posts),
+                        m('td', { style: 'padding:8px 0; border-bottom:1px solid #f5f6f7; text-align:right;' },
+                            m('span', { style: ek.posts >= 3 ? 'color:#27ae60; font-size:11px; font-weight:bold;' : 'color:#e67e22; font-size:11px; font-weight:bold;' }, ek.status)
+                        )
+                    ])))
+                ])
+            ]) : null,
 
             // Son Yapılan Aramalar Tablosu
             m('div.SeoCard', { style: 'background:#fff; padding:20px; border-radius:10px; border:1px solid #e0e4e8;' }, [

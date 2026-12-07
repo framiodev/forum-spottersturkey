@@ -92,12 +92,16 @@ class SearchAnalyticsController implements RequestHandlerInterface
 
         $nicheKeywords = [];
         $i = 0;
+        $maxFreq = !empty($wordCounts) ? max($wordCounts) : 1;
         foreach ($wordCounts as $w => $c) {
-            if ($i++ >= 12) break;
+            if ($i++ >= 16) break;
             $nicheKeywords[] = [
-                'term' => mb_convert_case($w, MB_CASE_TITLE, "UTF-8"),
+                'tag' => mb_convert_case($w, MB_CASE_TITLE, 'UTF-8'),
+                'term' => mb_convert_case($w, MB_CASE_TITLE, 'UTF-8'),
+                'count' => $c,
                 'frequency' => $c,
-                'relevance' => 'Yüksek Potansiyel'
+                'weight' => max(1, (int) round(($c / max(1, $maxFreq)) * 4)),
+                'relevance' => 'Yüksek Potansiyel',
             ];
         }
 
@@ -129,11 +133,57 @@ class SearchAnalyticsController implements RequestHandlerInterface
             }
         }
 
+        // D. Künye Varlıklarından (Marka/Model/Firma/Plaka) SEO Anahtar Kelime Fırsatları
+        $entityKeywords = [];
+        try {
+            $entityIndex = resolve(\Framio\SeoPack\Support\EntityIndex::class);
+            foreach (['brand' => 'Marka', 'model' => 'Model', 'company' => 'Firma', 'city' => 'Şehir'] as $type => $label) {
+                foreach (array_slice($entityIndex->listing($type, null, 10), 0, 10) as $row) {
+                    $posts = (int) ($row->posts ?? 0);
+                    $entityKeywords[] = [
+                        'term' => (string) $row->name,
+                        'type' => $label,
+                        'posts' => $posts,
+                        'url' => $entityIndex->url($row->type, $row->slug),
+                        'status' => $posts >= 3 ? 'İndekslenebilir (Güçlü)' : 'Fırsat (+' . max(1, 3 - $posts) . ' fotoğraf ekleyin)',
+                    ];
+                }
+            }
+        } catch (\Throwable $e) {
+        }
+
+        $topKeywords = $topForumSearches->map(fn ($s) => [
+            'keyword' => $s->query,
+            'count' => (int) $s->count,
+        ])->values()->all();
+
+        $recentSearches = SeoSearch::where('source', 'forum')
+            ->orderBy('last_searched_at', 'desc')
+            ->limit(100)
+            ->get()
+            ->map(fn ($s) => [
+                'query' => $s->query,
+                'count' => (int) $s->count,
+                'results_count' => (int) $s->results_count,
+                'last_searched_at' => $s->last_searched_at ? (string) $s->last_searched_at : null,
+            ])->values()->all();
+
+        $stats = [
+            'total_searches' => (int) SeoSearch::sum('count'),
+            'unique_queries' => (int) SeoSearch::count(),
+            'last_7_days' => (int) SeoSearch::where('last_searched_at', '>=', Carbon::now()->subDays(7))->sum('count'),
+            'zero_results' => (int) SeoSearch::where('results_count', 0)->count(),
+        ];
+
         return new JsonResponse([
+            'searches' => $recentSearches,
+            'top_keywords' => $topKeywords,
+            'stats' => $stats,
             'forum_searches' => $topForumSearches,
             'niche_keywords' => $nicheKeywords,
             'suggested_ideas' => $suggestedNicheIdeas,
-            'total_searches_recorded' => SeoSearch::sum('count')
+            'entity_keywords' => $entityKeywords,
+            'total_searches_recorded' => $stats['total_searches'],
         ]);
     }
 }

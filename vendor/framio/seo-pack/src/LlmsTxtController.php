@@ -37,6 +37,17 @@ class LlmsTxtController implements RequestHandlerInterface
         if ($this->seo->bool('enable_hubs')) {
             $lines[] = '## Araç derlemeleri';
             $lines[] = '- [Tüm araçlar: marka, model, firma, plaka, şehir, çekim yeri](' . $base . '/arac): her fotoğraf künyesiyle (firma, plaka, marka/model, çekim yeri ve yılı)';
+            try {
+                $entityIndex = resolve(\Framio\SeoPack\Support\EntityIndex::class);
+                foreach (['brand' => 'Öne çıkan markalar', 'company' => 'Öne çıkan firmalar', 'model' => 'Öne çıkan modeller'] as $type => $heading) {
+                    $top = array_slice($entityIndex->listing($type, null, 12), 0, 12);
+                    if ($top) {
+                        $links = array_map(fn ($r) => '[' . $r->name . '](' . $entityIndex->url($r->type, $r->slug) . ')', $top);
+                        $lines[] = '- **' . $heading . ':** ' . implode(', ', $links);
+                    }
+                }
+            } catch (\Throwable $e) {
+            }
             $lines[] = '';
         }
         if ($items = $this->latest->get(20)) {
@@ -45,7 +56,9 @@ class LlmsTxtController implements RequestHandlerInterface
             $lines[] = '';
         }
         $lines[] = '## Diğer';
-        $lines[] = '- [Site haritası](' . $base . '/sitemap_index.xml)';
+        $lines[] = '- [Site haritası dizini](' . $base . '/sitemap_index.xml)';
+        $lines[] = '- [Görsel site haritası](' . $base . '/sitemap-images.xml)';
+        $lines[] = '- [Araç derlemeleri site haritası](' . $base . '/sitemap-hubs.xml)';
         $lines[] = '- [Son paylaşımlar akışı](' . $base . '/feed.xml)';
         if ($license = $this->seo->get('license_url')) $lines[] = '- [Fotoğraf kullanım koşulları](' . $license . ')';
 

@@ -316,11 +316,34 @@ return [
             } catch (\Throwable $e) {
                 resolve('log')->warning('[upload-exif] Alt metni güncellenemedi: ' . $e->getMessage());
             }
+        })
+        // Gönderi silindiğinde başka gönderide kullanılmayan görselleri profil galerisinden de kaldır
+        ->listen(\Flarum\Post\Event\Deleted::class, function (\Flarum\Post\Event\Deleted $event) {
+            try {
+                $raw = (string) ($event->post->getRawOriginal('content') ?? '');
+                if ($raw === '') return;
+                if (preg_match_all('/framio-image[^>]*\bid=["\']?(\d+)/i', $raw, $m) && !empty($m[1])) {
+                    $ids = array_values(array_unique(array_map('intval', $m[1])));
+                    foreach ($ids as $imgId) {
+                        $stillUsed = \Flarum\Post\Post::where('id', '!=', $event->post->id)
+                            ->whereNull('hidden_at')
+                            ->where('content', 'like', '%framio-image%')
+                            ->where('content', 'like', '%id="' . $imgId . '"%')
+                            ->exists();
+                        if (!$stillUsed) {
+                            \Framio\UploadExif\Database\FramioImage::where('id', $imgId)->delete();
+                        }
+                    }
+                }
+            } catch (\Throwable $e) {
+                resolve('log')->warning('[upload-exif] Silinen gönderi görseli temizlenemedi: ' . $e->getMessage());
+            }
         }),
 
     (new Extend\Console())
         // Yeni görsellerin küçültülmüş boyutları ziyaretçiden önce üretilir
         ->command(\Framio\UploadExif\Console\WarmSizesCommand::class)
+        ->command(\Framio\UploadExif\Console\EmbedXmpCommand::class)
         ->schedule(\Framio\UploadExif\Console\WarmSizesCommand::class, fn ($e) => $e->everyTenMinutes()->withoutOverlapping())
         // Otomatik koleksiyon başlıkları: yeni fotoğraflı gönderiler
         ->command(\Framio\UploadExif\Console\SyncAltCommand::class)

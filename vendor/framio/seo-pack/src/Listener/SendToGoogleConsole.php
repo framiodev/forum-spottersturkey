@@ -37,7 +37,10 @@ class SendToGoogleConsole
             return;
         }
 
-        $this->markSent($post, $this->send($this->seo->discussionUrl($post->discussion, (int) $post->number)));
+        $postSent = $this->send($this->seo->discussionUrl($post->discussion, (int) $post->number));
+        // Ana tartışma sayfasını da bildir ki Googlebot konu sayfasını yeniden tarasın
+        $discSent = $this->send($this->seo->discussionUrl($post->discussion));
+        $this->markSent($post, $postSent || $discSent);
     }
 
     public function whenPostRevised(Revised $event): void

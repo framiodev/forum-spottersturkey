@@ -65,6 +65,9 @@ class DebugLogController implements RequestHandlerInterface
 
     private function index(ServerRequestInterface $request): ResponseInterface
     {
+        // Çözülen veya kaynak dosyası/şeması güncellenen eski hataları otomatik temizle
+        $this->log->pruneFixed();
+
         $q = $request->getQueryParams();
         $t = DebugLog::TABLE;
         $base = $this->db->table($t);
@@ -116,10 +119,10 @@ class DebugLogController implements RequestHandlerInterface
             case 'import':
                 return new JsonResponse(['imported' => $this->log->importLogFiles()]);
             case 'resolve':
-                $this->db->table($t)->where('id', (int) Arr::get($body, 'id'))->update(['resolved' => true]);
+                $this->db->table($t)->where('id', (int) Arr::get($body, 'id'))->delete();
                 break;
             case 'resolve_source':
-                $this->db->table($t)->where('source', (string) Arr::get($body, 'source'))->update(['resolved' => true]);
+                $this->db->table($t)->where('source', (string) Arr::get($body, 'source'))->delete();
                 break;
             case 'clear_resolved':
                 $this->db->table($t)->where('resolved', true)->delete();

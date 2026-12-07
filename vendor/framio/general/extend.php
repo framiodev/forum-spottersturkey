@@ -6,6 +6,7 @@ use Framio\General\Api\Controller\RecordMetricController;
 use Framio\General\Middleware\PageSpeedMiddleware;
 
 require_once dirname(__DIR__).'/common/ModuleManager.php';
+require_once __DIR__.'/src/Cron/PcntlPolyfill.php';
 use Framio\Common\ModuleManager;
 
 $isSpeedCache = ModuleManager::isEnabled('speed_cache');
