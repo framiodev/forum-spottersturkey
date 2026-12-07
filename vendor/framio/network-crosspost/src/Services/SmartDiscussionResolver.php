@@ -69,6 +69,13 @@ class SmartDiscussionResolver
             return null;
         }
 
+        // 0. KESİN FİLTRE: Güncel gönderi ASLA "Arşiv İçerikleri"ne gitmez; Arşiv gönderisi sadece Arşiv'e gider
+        $filtered = $candidates->filter(fn (Discussion $c) => $this->isArchiveDiscussion($c, $brand, $model) === $isArchive)->values();
+        if ($filtered->isEmpty()) {
+            return null;
+        }
+        $candidates = $filtered;
+
         // 1. Önce sitenin AI API'si (Gemini) ile aday tartışmalar arasından kesin eşleşme seçmeyi dene
         $aiMatch = $this->pickCandidateWithAi($candidates, $sourceTitle, $bodyContent, $photoYear, $isArchive, $company, $busCategory);
         if ($aiMatch !== null) {
@@ -162,6 +169,23 @@ class SmartDiscussionResolver
         }
 
         return null;
+    }
+
+    protected function isArchiveDiscussion(Discussion $cand, string $brand, string $model): bool
+    {
+        $titleNorm = $this->normalize($cand->title);
+        $tagText = '';
+        if ($cand->relationLoaded('tags') && $cand->tags) {
+            foreach ($cand->tags as $tag) {
+                $tagText .= ' ' . $this->normalize((string) $tag->name) . ' ' . $this->normalize((string) $tag->slug);
+                if ($tag->parent) {
+                    $tagText .= ' ' . $this->normalize((string) $tag->parent->name) . ' ' . $this->normalize((string) $tag->parent->slug);
+                }
+            }
+        }
+        $brandNorm = $this->normalize($brand);
+        $isBrandOnlyTitle = $brandNorm !== '' && $model !== '' && ($titleNorm === $brandNorm || trim(str_replace($brandNorm, '', $titleNorm)) === '');
+        return str_contains($tagText, 'arsiv') || str_contains($titleNorm, 'arsiv') || $isBrandOnlyTitle;
     }
 
     protected function scoreCandidate(

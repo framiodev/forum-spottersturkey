@@ -269,6 +269,8 @@ class WatermarkProcessor
             $finalThumbUrl = $out['dynamic']
                 ? $finalMainUrl . '?w=' . $out['thumb_width']
                 : $put($tempThumb, $safeThumbName, 'thumb_' . $downloadName);
+            // Orijinal (imzasız) kopyayı da hedef sitenin kendi Firebase hesabına aktar
+            $finalOriginalUrl = $put($tempOriginal, 'orig_' . $safeMainName, 'orig_' . $downloadName);
 
             // Temizlik
             @unlink($tempOriginal);
@@ -279,7 +281,7 @@ class WatermarkProcessor
             return [
                 'path' => $finalMainUrl,
                 'thumb_path' => $finalThumbUrl,
-                'original_path' => Arr::get($attachment, 'original_path', $finalMainUrl),
+                'original_path' => $finalOriginalUrl,
                 'filename' => $downloadName,
                 'mime_type' => $mime,
                 'width' => $width,

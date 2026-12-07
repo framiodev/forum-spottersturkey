@@ -106,9 +106,10 @@ class RewatermarkImageController implements RequestHandlerInterface
             } elseif ($watermarkMode === 'target_site') {
                 $ownerUsername = $image->user ? $image->user->username : $actor->username;
                 $wmPath = $this->resolveWatermarkFile($watermarkId, $ownerUsername);
-                if ($wmPath && is_file($wmPath)) {
-                    $this->applyWatermarkFile($manager, $img, $wmPath);
+                if (!$wmPath || !is_file($wmPath)) {
+                    return new JsonResponse(['error' => 'Seçilen imza dosyası sunucuda bulunamadı (' . $watermarkId . ').'], 422);
                 }
+                $this->applyWatermarkFile($manager, $img, $wmPath);
             }
             // watermarkMode === 'none' -> imzasız olarak kaydedilir
 
@@ -279,6 +280,15 @@ class RewatermarkImageController implements RequestHandlerInterface
                 }
                 if (is_file($p . '.png')) {
                     return $p . '.png';
+                }
+            }
+
+            // 3. Alt klasörlerde dosya adıyla ara (global/, templates/, vb.)
+            $baseFile = basename($safeId);
+            if ($baseFile !== '') {
+                $found = glob($baseDir . '/*/' . $baseFile) ?: glob($baseDir . '/*/' . $baseFile . '.png') ?: [];
+                if (!empty($found) && is_file($found[0])) {
+                    return $found[0];
                 }
             }
         }
