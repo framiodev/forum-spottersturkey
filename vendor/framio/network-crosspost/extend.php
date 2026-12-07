@@ -63,7 +63,8 @@ return [
             return max(0, min(168, (int) $value));
         }, 24)
         ->registerPreference('crosspostAutoDraftIfUnmatched', 'boolval', true)
-        ->registerPreference('crosspostAutoWatermarkMode', 'strval', 'keep_source'),
+        ->registerPreference('crosspostAutoWatermarkMode', 'strval', 'keep_source')
+        ->registerPreference('crosspostPromptTargetWm', 'boolval', true),
 
     (new Extend\ApiResource(DiscussionResource::class))
         ->fields(fn () => [
@@ -107,5 +108,6 @@ return [
         ->serializeToForum('framioCrosspostWmAllowNoWatermark', 'framio-network-crosspost.wm_allow_no_watermark', 'boolval', false)
         ->serializeToForum('framioCrosspostWmAllowCustomUpload', 'framio-network-crosspost.wm_allow_custom_upload', 'boolval', false)
         ->serializeToForum('framioCrosspostWmDefaultMode', 'framio-network-crosspost.wm_default_mode', 'strval', 'keep_source')
-        ->serializeToForum('framioCrosspostAllowAdminSelectUser', 'framio-network-crosspost.allow_admin_select_user', 'boolval', true),
+        ->serializeToForum('framioCrosspostAllowAdminSelectUser', 'framio-network-crosspost.allow_admin_select_user', 'boolval', true)
+        ->serializeToForum('framioCrosspostPromptTargetWmModal', 'framio-network-crosspost.prompt_target_watermark_modal', 'boolval', true),
 ];

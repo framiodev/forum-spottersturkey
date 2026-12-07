@@ -425,6 +425,14 @@ export default class CrosspostSettingsPage extends ExtensionPage {
         modeValue: 'target_site',
       },
       {
+        key: 'prompt_target_watermark_modal',
+        settingKey: 'framio-network-crosspost.prompt_target_watermark_modal',
+        icon: 'fas fa-clone',
+        label: 'Hedef sitede birden fazla imza varsa yükleme sırasında hedef imza penceresini aç',
+        help: 'Otonom Ortak Paylaşım açıkken hedef sitede 1\'den fazla imza seçeneği varsa (örn. Spotters Turkey) yükleme sırasında hedef imza seçimi otomatik açılır; tek imza varsa (örn. Ulaşım Arşiv) açılmaz.',
+        modeValue: '',
+      },
+      {
         key: 'wm_allow_no_watermark',
         settingKey: 'framio-network-crosspost.wm_allow_no_watermark',
         icon: 'fas fa-ban',

@@ -69,6 +69,13 @@ class SmartDiscussionResolver
             return null;
         }
 
+        // 1. Önce sitenin AI API'si (Gemini) ile aday tartışmalar arasından kesin eşleşme seçmeyi dene
+        $aiMatch = $this->pickCandidateWithAi($candidates, $sourceTitle, $bodyContent, $photoYear, $isArchive, $company, $busCategory);
+        if ($aiMatch !== null) {
+            return $aiMatch;
+        }
+
+        // 2. AI erişilemezse veya emin değilse puanlama motoruyla karar ver
         $bestDiscussion = null;
         $bestScore = 0;
 
@@ -82,6 +89,79 @@ class SmartDiscussionResolver
 
         // Yeterli güven eşiği yoksa yanlış konuya atmak yerine null dön (taslak olarak kaydedilsin)
         return $bestScore >= 50 ? $bestDiscussion : null;
+    }
+
+    protected function pickCandidateWithAi(
+        $candidates,
+        string $sourceTitle,
+        string $bodyContent,
+        ?int $photoYear,
+        bool $isArchive,
+        string $company,
+        ?string $busCategory
+    ): ?Discussion {
+        $apiKey = trim((string) $this->settings->get('framio-upload-exif.ai_api_key', ''));
+        $provider = trim((string) $this->settings->get('framio-upload-exif.ai_provider', 'gemini'));
+        if ($apiKey === '' || ($provider !== 'gemini' && $provider !== '' && $provider !== 'default')) {
+            return null;
+        }
+
+        $lines = [];
+        $byId = [];
+        foreach ($candidates->take(25) as $cand) {
+            $byId[(int) $cand->id] = $cand;
+            $tagNames = [];
+            if ($cand->relationLoaded('tags') && $cand->tags) {
+                foreach ($cand->tags as $t) {
+                    $tagNames[] = $t->name;
+                }
+            }
+            $lines[] = sprintf('ID=%d | Başlık: %s | Etiketler: %s', $cand->id, $cand->title, implode(', ', $tagNames));
+        }
+
+        $eraText = $isArchive ? 'ARŞİV (en az 2 yıl öncesi)' : 'GÜNCEL (bu yıl veya geçen yıl)';
+        $catText = $busCategory ?: 'bilinmiyor';
+        $excerpt = mb_substr(preg_replace('/\[[^\]]+\]/', '', $bodyContent), 0, 300);
+
+        $prompt = "Bir ulaşım/otobüs forumunda aşağıdaki gönderinin paylaşılacağı en doğru tartışma ID'sini seç.\n"
+            . "Kaynak Başlık: {$sourceTitle}\n"
+            . "Firma: " . ($company ?: 'bilinmiyor') . " (Tahmini Kategori: {$catText})\n"
+            . "Fotoğraf Yılı: " . ($photoYear ?: 'bilinmiyor') . " -> Dönem Kuralı: {$eraText}\n"
+            . "İçerik Özeti: {$excerpt}\n\n"
+            . "Aday Tartışmalar:\n" . implode("\n", $lines) . "\n\n"
+            . "Kurallar:\n"
+            . "- Dönem ARŞİV ise mutlaka Arşiv etiketli/başlıklı konuyu seç.\n"
+            . "- Dönem GÜNCEL ise Arşiv OLMAYAN güncel konuyu seç.\n"
+            . "- Etiketlerde Şehirlerarası / Turizm / Servis ayrımı varsa firmanın türüne uygun olanı seç.\n"
+            . "- Hiçbir aday uygun değilse sadece 0 yaz.\n"
+            . "Sadece seçtiğin tartışmanın sayısal ID'sini yaz, başka hiçbir şey yazma.";
+
+        try {
+            $client = new Client(['timeout' => 10.0, 'connect_timeout' => 4.0, 'http_errors' => false, 'verify' => false]);
+            $resp = $client->post(
+                'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=' . urlencode($apiKey),
+                [
+                    'json' => [
+                        'contents' => [['parts' => [['text' => $prompt]]]],
+                        'generationConfig' => ['temperature' => 0, 'maxOutputTokens' => 16],
+                    ],
+                ]
+            );
+            if ($resp->getStatusCode() === 200) {
+                $data = json_decode((string) $resp->getBody(), true);
+                $txt = trim((string) Arr::get($data, 'candidates.0.content.parts.0.text', ''));
+                if (preg_match('/\b(\d+)\b/', $txt, $m)) {
+                    $pickedId = (int) $m[1];
+                    if ($pickedId > 0 && isset($byId[$pickedId])) {
+                        return $byId[$pickedId];
+                    }
+                }
+            }
+        } catch (\Throwable $e) {
+            return null;
+        }
+
+        return null;
     }
 
     protected function scoreCandidate(

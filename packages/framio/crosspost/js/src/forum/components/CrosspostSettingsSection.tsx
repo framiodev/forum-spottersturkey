@@ -33,6 +33,7 @@ export default class CrosspostSettingsSection extends Component {
   selectedNodes: string[] = [];
   delayHours: number = 24;
   draftIfUnmatched: boolean = true;
+  promptTargetWm: boolean = true;
 
   oninit(vnode: Mithril.Vnode) {
     super.oninit(vnode);
@@ -48,6 +49,9 @@ export default class CrosspostSettingsSection extends Component {
       this.delayHours = Number.isFinite(savedDelay) ? Math.max(0, Math.min(168, savedDelay)) : 24;
       this.draftIfUnmatched = prefs.crosspostAutoDraftIfUnmatched !== undefined
         ? Boolean(prefs.crosspostAutoDraftIfUnmatched)
+        : true;
+      this.promptTargetWm = prefs.crosspostPromptTargetWm !== undefined
+        ? Boolean(prefs.crosspostPromptTargetWm)
         : true;
     }
 
@@ -92,6 +96,7 @@ export default class CrosspostSettingsSection extends Component {
         crosspostAutoNodes: this.selectedNodes,
         crosspostAutoDelayHours: clampedDelay,
         crosspostAutoDraftIfUnmatched: this.draftIfUnmatched,
+        crosspostPromptTargetWm: this.promptTargetWm,
       })
       .then(() => {
         this.saving = false;
@@ -201,6 +206,22 @@ export default class CrosspostSettingsSection extends Component {
                 Tartışma diğer sitede eşleşmemişse paylaşmak yerine Taslak olarak gönder
               </Switch>
             </div>
+
+            {app.forum.attribute('framioCrosspostPromptTargetWmModal') !== false && (
+              <div className="Form-group">
+                <Switch
+                  state={this.promptTargetWm}
+                  onchange={(val: boolean) => {
+                    this.promptTargetWm = val;
+                  }}
+                >
+                  Hedef sitede birden fazla imza varsa yükleme sırasında hedef imza seçimini aç
+                </Switch>
+                <p className="helpText" style={{ marginTop: '4px' }}>
+                  Hedef sitede tek imza varsa (ör. Ulaşım Arşiv) ek pencere açılmaz; birden fazla imza varsa (ör. Spotters Turkey) yüklerken imza seçimi sunulur.
+                </p>
+              </div>
+            )}
           </div>
         )}
 

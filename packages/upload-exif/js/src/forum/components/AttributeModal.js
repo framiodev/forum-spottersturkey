@@ -111,19 +111,34 @@ function bestMatch(text, options) {
 }
 
 /** Framio AI için görseli en fazla 768 px JPEG'e küçültür (başarısızsa özgün dosya) */
+// Hızlı ve doğruluk kipi aynı küçültülmüş görseli paylaşır (dosya başına bir kez çözülür)
+const shrunk = new WeakMap();
 function shrinkForAi(file, max = 768) {
   if (!file || !window.createImageBitmap || !/^image\//.test(file.type || 'image/')) return Promise.resolve(file);
-  return createImageBitmap(file)
+  if (shrunk.has(file)) return shrunk.get(file);
+  // Tam çözünürlükte çözmek yerine tarayıcı arka planda doğrudan küçük boyutta çözer (telefonda çok daha hafif)
+  const p = createImageBitmap(file, { resizeWidth: max, resizeQuality: 'low' })
     .then((bmp) => {
       const scale = Math.min(1, max / Math.max(bmp.width, bmp.height));
+      const w = Math.max(1, Math.round(bmp.width * scale));
+      const h = Math.max(1, Math.round(bmp.height * scale));
+      // OffscreenCanvas: JPEG kodlaması ana iş parçacığını kilitlemez (telefonda pencere gecikmez)
+      if (typeof OffscreenCanvas === 'function') {
+        const oc = new OffscreenCanvas(w, h);
+        oc.getContext('2d').drawImage(bmp, 0, 0, w, h);
+        if (bmp.close) bmp.close();
+        return oc.convertToBlob({ type: 'image/jpeg', quality: 0.82 }).catch(() => file);
+      }
       const canvas = document.createElement('canvas');
-      canvas.width = Math.round(bmp.width * scale);
-      canvas.height = Math.round(bmp.height * scale);
-      canvas.getContext('2d').drawImage(bmp, 0, 0, canvas.width, canvas.height);
+      canvas.width = w;
+      canvas.height = h;
+      canvas.getContext('2d').drawImage(bmp, 0, 0, w, h);
       if (bmp.close) bmp.close();
       return new Promise((resolve) => canvas.toBlob((b) => resolve(b || file), 'image/jpeg', 0.82));
     })
     .catch(() => file);
+  shrunk.set(file, p);
+  return p;
 }
 
 /**
@@ -373,6 +388,31 @@ export default class AttributeModal extends Modal {
               if (!res.can_crosspost || !(res.nodes || []).length) return;
               this.crosspostNodes = res.nodes;
               m.redraw();
+
+              // Otonom Ortak Paylaşım açık + admin & kullanıcı ayarı aktifse ve hedef sitede >1 imza varsa hedef imza penceresini otomatik aç
+              const prefs = (app.session.user && app.session.user.preferences && app.session.user.preferences()) || {};
+              const adminPrompt = app.forum.attribute('framioCrosspostPromptTargetWmModal') !== false;
+              const userPrompt = prefs.crosspostPromptTargetWm !== false;
+              const autoNodes = Array.isArray(prefs.crosspostAutoNodes) ? prefs.crosspostAutoNodes.map(String) : [];
+              if (prefs.crosspostAutoEnabled && adminPrompt && userPrompt && autoNodes.length && !this.crosspostActive() && !this._autoWmPrompted) {
+                  this._autoWmPrompted = true;
+                  Promise.all(
+                      autoNodes.map((nid) =>
+                          app.request({
+                              method: 'GET',
+                              url: app.forum.attribute('apiUrl') + '/framio/crosspost/target-data?action=watermarks&node_id=' + encodeURIComponent(nid),
+                          }).catch(() => null)
+                      )
+                  ).then((wmResponses) => {
+                      const hasMultiWm = wmResponses.some((w) => {
+                          const list = (w && (w.watermarks || w.templates)) || [];
+                          return Array.isArray(list) && list.length > 1;
+                      });
+                      if (hasMultiWm && !this.crosspostActive()) {
+                          this.openCrosspost();
+                      }
+                  });
+              }
           })
           .catch(() => {});
   }
@@ -2351,7 +2391,7 @@ export default class AttributeModal extends Modal {
     // Birden Çok Açıklama: fotoğraf sırasıyla künye dizisi; Tek: tek künye metni
     const resultText = this.isMulti() ? this.buildPerPhotoTexts(true) : this.wrapKunye(this.prepareData(), true);
     const customData = this.customPayload();
-    if (window.__framioActiveQuickShare && typeof window.__framioActiveQuickShare.onKunyeConfirmed === 'function') {
+    if (!this.editMode && window.__framioActiveQuickShare && typeof window.__framioActiveQuickShare.onKunyeConfirmed === 'function') {
       window.__framioActiveQuickShare.onKunyeConfirmed({
         brand: String((this.brand && this.brand()) || '').trim(),
         model: String((this.model && this.model()) || '').trim(),

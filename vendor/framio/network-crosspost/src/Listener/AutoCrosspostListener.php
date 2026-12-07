@@ -85,6 +85,7 @@ class AutoCrosspostListener
             'delay_hours' => $delayHours,
             'draft_if_unmatched' => $draftIfUnmatched,
             'require_exact_user' => true,
+            'auto_match_discussion' => true,
         ];
 
         try {
@@ -92,10 +93,24 @@ class AutoCrosspostListener
                 ->withAttribute('actor', $actor)
                 ->withParsedBody($payload);
 
-            $this->outboundController->handle($syntheticRequest);
+            $response = $this->outboundController->handle($syntheticRequest);
+            $logLine = sprintf(
+                "[%s] post=%d user=%s nodes=%s status=%d body=%s\n",
+                date('Y-m-d H:i:s'),
+                $post->id,
+                $actor->username,
+                implode(',', $selectedNodes),
+                $response->getStatusCode(),
+                substr((string) $response->getBody(), 0, 500)
+            );
+            @file_put_contents(storage_path('logs/crosspost-auto.log'), $logLine, FILE_APPEND);
         } catch (\Throwable $e) {
             // Otonom aktarım hatası kullanıcının asıl paylaşımını asla etkilemesin
-            error_log('Framio AutoCrosspost error: ' . $e->getMessage());
+            @file_put_contents(
+                storage_path('logs/crosspost-auto.log'),
+                sprintf("[%s] post=%d ERROR: %s\n", date('Y-m-d H:i:s'), $post->id, $e->getMessage()),
+                FILE_APPEND
+            );
         }
     }
 }
