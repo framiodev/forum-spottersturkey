@@ -3,7 +3,6 @@ import { extend } from 'flarum/common/extend';
 import CommentPost from 'flarum/forum/components/CommentPost';
 import DiscussionControls from 'flarum/forum/utils/DiscussionControls';
 import PostControls from 'flarum/forum/utils/PostControls';
-import FieldSet from 'flarum/common/components/FieldSet';
 import Button from 'flarum/common/components/Button';
 import CrosspostBadge from './components/CrosspostBadge';
 import CrosspostModal from './components/CrosspostModal';
@@ -99,9 +98,12 @@ app.initializers.add('framio-network-crosspost', () => {
     if (canCrosspost) {
       items.add(
         'framio-crosspost-auto',
-        <FieldSet className="Settings-crosspost" label="Ortak Paylaşım (Otonom Planlama)">
+        <div className="Form-group Settings-crosspost" style={{ marginTop: '16px', paddingTop: '16px', borderTop: '1px solid var(--control-bg)' }}>
+          <h4 style={{ marginBottom: '10px', display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <i className="fas fa-network-wired"></i> Ortak Paylaşım (Otonom Planlama)
+          </h4>
           <CrosspostSettingsSection />
-        </FieldSet>,
+        </div>,
         -10
       );
     }
