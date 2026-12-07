@@ -13,7 +13,7 @@ import UserPhotoMapPage from './components/UserPhotoMapPage';
 import PhotoMapView from './components/PhotoMapView';
 import SpotterImageManager from './components/SpotterImageManager';
 import CustomizePostModal from './components/CustomizePostModal';
-import EditWatermarkModal from './components/EditWatermarkModal';
+import WatermarkModal from './components/WatermarkModal';
 import { getQuickShareComposerClass } from './components/QuickShareComposer';
 import Switch from 'flarum/common/components/Switch';
 import SettingsPage from 'flarum/forum/components/SettingsPage';
@@ -649,7 +649,86 @@ app.initializers.add('framio/upload-exif', () => {
 
           if (imageIds.length === 0) return;
 
-          app.modal.show(EditWatermarkModal, { post, imageIds });
+          const apiUrl = app.forum.attribute('apiUrl');
+          const loadingAlert = app.alerts.show({ type: 'info' }, 'Orijinal görseller imza düzenleyici için hazırlanıyor...');
+
+          Promise.all(
+            imageIds.map(async (id) => {
+              const meta = await app.request({ method: 'GET', url: apiUrl + '/framio-media/image/' + id }).catch(() => null);
+              const downloadUrl = apiUrl + '/framio-media/download/' + id + '?original=1';
+              let blob = null;
+              try {
+                const resp = await fetch(downloadUrl, { credentials: 'same-origin' });
+                if (resp.ok) blob = await resp.blob();
+              } catch (_) {}
+              if (!blob && meta && (meta.original_path || meta.path)) {
+                try {
+                  const resp2 = await fetch(meta.original_path || meta.path);
+                  if (resp2.ok) blob = await resp2.blob();
+                } catch (_) {}
+              }
+              if (!blob) return null;
+              const name = (meta && meta.filename) || `photo_${id}.jpg`;
+              const file = new File([blob], name, { type: blob.type || 'image/jpeg' });
+              file.__framioImageId = id;
+              return file;
+            })
+          ).then((loaded) => {
+            app.alerts.dismiss(loadingAlert);
+            const files = loaded.filter(Boolean);
+            if (!files.length) {
+              app.alerts.show({ type: 'error' }, 'Görsellerin orijinal kopyası yüklenemedi.');
+              return;
+            }
+
+            app.modal.show(WatermarkModal, {
+              files,
+              onconfirm: (result) => {
+                const selections = (result && result.selections) || [];
+                const outFiles = (result && result.files) || files;
+                const savingAlert = app.alerts.show({ type: 'info' }, 'Yeni imzalar uygulanıyor ve eski kopyalar temizleniyor...');
+
+                Promise.all(
+                  outFiles.map((f, idx) => {
+                    const imgId = f.__framioImageId;
+                    if (!imgId) return Promise.resolve(null);
+                    const sel = selections[idx] || 'none';
+                    return app.request({
+                      method: 'POST',
+                      url: apiUrl + '/framio-media/image/' + imgId + '/rewatermark',
+                      body: {
+                        post_id: post.id(),
+                        watermark_mode: sel === 'none' ? 'none' : 'target_site',
+                        watermark_id: sel === 'none' ? '' : sel,
+                      },
+                    }).then((res) => {
+                      if (res && res.success) {
+                        const newUrl = res.thumb_path || res.path;
+                        if (newUrl) {
+                          document.querySelectorAll(`[data-id="${imgId}"] img`).forEach((imgEl) => {
+                            imgEl.setAttribute('src', newUrl);
+                          });
+                        }
+                      }
+                      return res;
+                    });
+                  })
+                ).then((results) => {
+                  app.alerts.dismiss(savingAlert);
+                  const okCount = results.filter((r) => r && r.success).length;
+                  if (okCount > 0) {
+                    app.alerts.show({ type: 'success' }, `${okCount} görselin imzası güncellendi ve eski imzalı kopyalar silindi.`);
+                  } else {
+                    app.alerts.show({ type: 'error' }, 'İmza güncellenemedi.');
+                  }
+                  m.redraw();
+                }).catch((err) => {
+                  app.alerts.dismiss(savingAlert);
+                  app.alerts.show({ type: 'error' }, (err && err.message) || 'İmza güncellenirken hata oluştu.');
+                });
+              },
+            });
+          });
         }}
       >
         İmza Düzenle

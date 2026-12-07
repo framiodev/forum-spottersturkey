@@ -11,6 +11,7 @@ use Flarum\Post\Event\Posted;
 use Flarum\Settings\SettingsRepositoryInterface;
 use Flarum\Tags\Tag;
 use Flarum\User\User;
+use Framio\NetworkCrosspost\Services\SmartDiscussionResolver;
 use Framio\NetworkCrosspost\Services\WatermarkProcessor;
 use Illuminate\Contracts\Events\Dispatcher;
 use Illuminate\Database\ConnectionInterface;
@@ -375,6 +376,16 @@ class InboundCrosspostController implements RequestHandlerInterface
                 $discussion = Discussion::find((int) $targetDiscussionUrlOrSlug);
             } else {
                 $discussion = Discussion::where('slug', $targetDiscussionUrlOrSlug)->first();
+            }
+        }
+
+        // 7a. Manuel eşleşme yoksa: Dinamik Yıl (Güncel/Arşiv) + Marka/Model + AI Firma Sınıfı ile otonom tartışma bul
+        if (!$discussion && (bool) Arr::get($body, 'auto_match_discussion', true)) {
+            try {
+                $resolver = new SmartDiscussionResolver($this->settings);
+                $discussion = $resolver->resolve($title, $bodyContent, $attachments);
+            } catch (\Throwable $e) {
+                $discussion = null;
             }
         }
 

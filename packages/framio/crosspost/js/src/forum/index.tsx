@@ -3,7 +3,6 @@ import { extend } from 'flarum/common/extend';
 import CommentPost from 'flarum/forum/components/CommentPost';
 import DiscussionControls from 'flarum/forum/utils/DiscussionControls';
 import PostControls from 'flarum/forum/utils/PostControls';
-import SettingsPage from 'flarum/forum/components/SettingsPage';
 import FieldSet from 'flarum/common/components/FieldSet';
 import Button from 'flarum/common/components/Button';
 import CrosspostBadge from './components/CrosspostBadge';
@@ -88,7 +87,7 @@ app.initializers.add('framio-network-crosspost', () => {
   });
 
   // 3. Kullanıcı Ayarları sayfasına "Otonom Ortak Paylaşım" tercihlerini ekleme
-  extend(SettingsPage.prototype, 'settingsItems', function (items) {
+  extend('flarum/forum/components/SettingsPage', 'settingsItems', function (items: any) {
     const actor = app.session.user;
     if (!actor) return;
 
