@@ -331,7 +331,7 @@ export default class AttributeModal extends Modal {
         return v;
     };
     this.aiMessage = Stream('');
-    if (!this.editMode && app.forum.attribute('framio-upload-exif.ai_enabled') !== '0' && this.files.length > 0) {
+    if (!this.editMode && !this.attrs.fromCustomize && app.forum.attribute('framio-upload-exif.ai_enabled') !== '0' && this.files.length > 0) {
         this.autoAnalyzeWithAi();
     }
 
@@ -1126,7 +1126,7 @@ export default class AttributeModal extends Modal {
               });
           }
 
-          if (!this.brand() || (!this.editMode && !brands.includes(this.brand()))) {
+          if (!this.brand() || (!this.editMode && !this.attrs.fromCustomize && !brands.includes(this.brand()))) {
               this.brand(brands[0]);
               // Kendiliğinden seçildi: yapay zeka markayı değiştirebilir
               this.isDefaultBrand = true;
@@ -1855,6 +1855,7 @@ export default class AttributeModal extends Modal {
           }
           app.modal.show(AttributeModal, {
               initialValues: rawData,
+              fromCustomize: true,
               files: files,
               session: session,
               editMode: this.editMode,

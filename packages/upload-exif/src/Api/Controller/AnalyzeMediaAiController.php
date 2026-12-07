@@ -399,7 +399,7 @@ class AnalyzeMediaAiController implements RequestHandlerInterface
         }
         if (!$loc && $nearest) {
             // En az %95: daha düşük bir eşik kaydedilmiş olsa bile uygulanmaz
-            $placeThreshold = max(0.95, (float) ($this->settings->get('framio-upload-exif.ai_location_threshold') ?: 0.95));
+            $placeThreshold = max(0.90, (float) ($this->settings->get('framio-upload-exif.ai_location_threshold') ?: 0.90));
             foreach ($nearest as $n) {
                 if ($n['score'] < $placeThreshold) break;
                 if ($s = $this->location->entitiesLocation([$n['post_id']], $n['image_url'])) {
@@ -576,7 +576,7 @@ class AnalyzeMediaAiController implements RequestHandlerInterface
     protected function dropGuessedLocation(array $data): array
     {
         $low = fn ($s) => mb_strtolower(str_replace(['I', 'İ'], ['ı', 'i'], trim((string) $s)), 'UTF-8');
-        if (strtolower((string) ($data['location_confidence'] ?? '')) === 'high') return $data;
+        if (in_array(strtolower((string) ($data['location_confidence'] ?? '')), ['high', 'medium'], true)) return $data;
         foreach (['location', 'location_guess', 'city'] as $k) {
             if (empty($data[$k])) continue;
             $loc = $low($data[$k]);
