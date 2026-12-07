@@ -69,7 +69,9 @@ function apply(record, type) {
   const target = type === 'posts' ? { post_id: record.id() } : { discussion_id: record.id() };
   const delayHours = Math.max(0, Math.min(168, Number(prefs.crosspostAutoDelayHours) || 0));
   const draftIfUnmatched = prefs.crosspostAutoDraftIfUnmatched !== false;
-  const watermarkMode = prefs.crosspostAutoWatermarkMode || app.forum.attribute('framioCrosspostWmDefaultMode') || 'keep_source';
+  const watermarkMode = prefs.crosspostAutoWatermarkMode && prefs.crosspostAutoWatermarkMode !== 'keep_source'
+    ? prefs.crosspostAutoWatermarkMode
+    : 'target_site';
 
   sendOutbound(
     {

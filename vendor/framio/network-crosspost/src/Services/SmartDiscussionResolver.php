@@ -176,31 +176,39 @@ class SmartDiscussionResolver
         if ($cand->relationLoaded('tags') && $cand->tags) {
             foreach ($cand->tags as $tag) {
                 $tagText .= ' ' . $this->normalize((string) $tag->name) . ' ' . $this->normalize((string) $tag->slug);
+                if ($tag->parent) {
+                    $tagText .= ' ' . $this->normalize((string) $tag->parent->name) . ' ' . $this->normalize((string) $tag->parent->slug);
+                }
             }
         }
 
-        $candIsArchive = str_contains($tagText, 'arsiv') || str_contains($titleNorm, 'arsiv');
+        // Ulaşım Arşiv'de yalnızca marka adından oluşan başlıklar (örn. "TEMSA", "Setra") Arşiv başlığıdır
+        $brandNorm = $this->normalize($brand);
+        $modelNorm = $this->normalize($model);
+        $isBrandOnlyTitle = $brandNorm !== '' && ($titleNorm === $brandNorm || trim(str_replace($brandNorm, '', $titleNorm)) === '');
+
+        $candIsArchive = str_contains($tagText, 'arsiv') || str_contains($titleNorm, 'arsiv') || $isBrandOnlyTitle;
         $score = 0;
 
         // 1. Güncel / Arşiv uyumu (çok kritik)
         if ($candIsArchive === $isArchive) {
-            $score += 35;
+            $score += 40;
         } else {
-            $score -= 40;
+            $score -= 60;
         }
 
         // 2. Marka & Model uyumu
-        $brandNorm = $this->normalize($brand);
-        $modelNorm = $this->normalize($model);
-
         if ($brandNorm !== '' && str_contains($titleNorm, $brandNorm)) {
             $score += 25;
         }
         if ($modelNorm !== '' && str_contains($titleNorm, $modelNorm)) {
-            $score += 30;
+            $score += 45;
+        } elseif (!$isArchive && $modelNorm !== '') {
+            // Güncel gönderide model adı eşleşmiyorsa (örn. "TEMSA Maraton" yerine sadece "TEMSA") ağır ceza ver
+            $score -= 50;
         } elseif ($isArchive && $brandNorm !== '' && str_contains($titleNorm, $brandNorm)) {
-            // Ulaşım Arşiv'de arşiv başlıkları sadece marka bazlı olabiliyor
-            $score += 15;
+            // Arşiv gönderisinde marka bazlı başlık idealdir
+            $score += 20;
         }
 
         // 3. Şehirlerarası / Turizm / Servis kategori uyumu (Ulaşım Arşiv yapısı)
