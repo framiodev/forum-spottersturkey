@@ -58,9 +58,11 @@ class BulkSyncController implements RequestHandlerInterface
             return new JsonResponse(['posts' => [], 'error' => 'Görsel tablosu bulunamadı.']);
         }
 
+        // Yalnızca imzalı path'ten FARKLI gerçek bir imzasız original_path'i olan görselleri al
         $origImageIds = $this->db->table($imageTable)
             ->whereNotNull('original_path')
             ->where('original_path', '!=', '')
+            ->whereColumn('original_path', '!=', 'path')
             ->pluck('id')
             ->map(fn ($id) => (int) $id)
             ->all();
@@ -88,21 +90,19 @@ class BulkSyncController implements RequestHandlerInterface
 
         $items = [];
         foreach ($query->cursor() as $post) {
-            if (count($items) >= $limit) {
-                break;
-            }
             $content = (string) $post->content;
             if (!preg_match_all('/\[(?:framio-image|ulasimarsiv-image|spotter-image)[^\]]*\bid=[\'"]?(\d+)[\'"]?[^\]]*\]/i', $content, $m)) {
                 continue;
             }
-            $hasOrig = false;
+            // Gönderideki TÜM görsellerin gerçek imzasız orijinali olmalı (biri bile imzalıysa çift imza olmasın)
+            $allHaveOrig = true;
             foreach ($m[1] as $imgId) {
-                if (isset($origSet[(int) $imgId])) {
-                    $hasOrig = true;
+                if (!isset($origSet[(int) $imgId])) {
+                    $allHaveOrig = false;
                     break;
                 }
             }
-            if ($hasOrig && $post->user && $post->discussion) {
+            if ($allHaveOrig && $post->user && $post->discussion) {
                 $items[] = [
                     'post_id' => $post->id,
                     'discussion_id' => $post->discussion->id,
@@ -113,7 +113,26 @@ class BulkSyncController implements RequestHandlerInterface
             }
         }
 
-        return new JsonResponse(['posts' => $items]);
+        // Çeşitlilik için rastgele karıştır ve aynı tartışmadan (aynı marka/model) üst üste gelmesini engelle
+        shuffle($items);
+        $diversified = [];
+        $pool = $items;
+        $lastDiscId = null;
+        while (!empty($pool) && count($diversified) < $limit) {
+            $pickedIdx = 0;
+            foreach ($pool as $idx => $cand) {
+                if ($cand['discussion_id'] !== $lastDiscId) {
+                    $pickedIdx = $idx;
+                    break;
+                }
+            }
+            $chosen = $pool[$pickedIdx];
+            array_splice($pool, $pickedIdx, 1);
+            $diversified[] = $chosen;
+            $lastDiscId = $chosen['discussion_id'];
+        }
+
+        return new JsonResponse(['posts' => $diversified]);
     }
 
     protected function sendSingle(array $body): ResponseInterface
