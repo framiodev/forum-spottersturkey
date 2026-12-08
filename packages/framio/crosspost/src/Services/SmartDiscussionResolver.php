@@ -41,13 +41,14 @@ class SmartDiscussionResolver
 
         $company = $this->extractCompany($bodyContent);
         [$brand, $model] = $this->extractBrandAndModel($sourceTitle, $bodyContent);
+        $vehicleGroup = $this->detectVehicleGroup($sourceTitle, $bodyContent, $brand, $model);
 
         if ($brand === '' && $model === '') {
             return null;
         }
 
-        // Firma adından araç türünü (sehirlerarasi | turizm | servis) AI veya anahtar kelimeyle belirle
-        $busCategory = $company !== '' ? $this->classifyCompanyCategory($company) : null;
+        // Firma adından araç türünü (sehirlerarasi | turizm | servis) AI veya anahtar kelimeyle belirle (sadece otobüslerde)
+        $busCategory = ($vehicleGroup !== 'truck' && $company !== '') ? $this->classifyCompanyCategory($company) : null;
 
         // 0a. Güncel gönderide önce hedef sitenin kendi "Marka-Model -> Tartışma" tablosuna (framio_media_taxonomies) bak
         if (!$isArchive) {
@@ -83,6 +84,17 @@ class SmartDiscussionResolver
         $filtered = $candidates->filter(fn (Discussion $c) => $this->isArchiveDiscussion($c, $brand, $model) === $isArchive)->values();
         if ($filtered->isEmpty()) {
             return null;
+        }
+
+        // 0b. Otobüs vs Çekici/TIR/Kamyon ayrımı (özellikle Mercedes-Benz / MAN gibi ortak markalar için)
+        if ($vehicleGroup !== null) {
+            $groupFiltered = $filtered->filter(function (Discussion $c) use ($vehicleGroup) {
+                $candGroup = $this->candidateVehicleGroup($c);
+                return $candGroup === null || $candGroup === $vehicleGroup;
+            })->values();
+            if ($groupFiltered->isNotEmpty()) {
+                $filtered = $groupFiltered;
+            }
         }
         $candidates = $filtered;
 
@@ -178,6 +190,54 @@ class SmartDiscussionResolver
             return null;
         }
 
+        return null;
+    }
+
+    protected function detectVehicleGroup(string $sourceTitle, string $body, string $brand, string $model): ?string
+    {
+        $norm = $this->normalize($sourceTitle . ' ' . $body . ' ' . $brand . ' ' . $model);
+
+        $truckKeywords = [
+            'actros', 'axor', 'arocs', 'atego', 'tgx', 'tgs', 'tga', 'f-max', 'fmax',
+            'cargo', 'stralis', 's-way', 'sway', 'hi-way', 'xf', 'xg', 'cf', 'fh16', 'fh ',
+            'fm ', 'scania r', 'scania s', 'scania g', 'scania p', 'cekici', 'kamyon', 'tir ',
+        ];
+        foreach ($truckKeywords as $kw) {
+            if (str_contains($norm, $kw)) {
+                return 'truck';
+            }
+        }
+
+        $busKeywords = [
+            'travego', 'tourismo', 'intouro', 'conecto', 'citaro', 'safir', 'maraton',
+            'prestij', 'avenue', 'setra', 'neoplan', 'cityliner', 'starliner', 'skyliner',
+            'tourliner', 'lions coach', 'lion\'s coach', 'fortuna', 'sultan', 'doruk',
+            'kent', 'procity', 'novociti', 'atak', 'jest', 'otobus',
+        ];
+        foreach ($busKeywords as $kw) {
+            if (str_contains($norm, $kw)) {
+                return 'bus';
+            }
+        }
+
+        return null;
+    }
+
+    protected function candidateVehicleGroup(Discussion $cand): ?string
+    {
+        $tagText = $this->normalize($cand->title);
+        if ($cand->relationLoaded('tags') && $cand->tags) {
+            foreach ($cand->tags as $tag) {
+                $tagText .= ' ' . $this->normalize((string) $tag->name) . ' ' . $this->normalize((string) $tag->slug);
+                if ($tag->parent) {
+                    $tagText .= ' ' . $this->normalize((string) $tag->parent->name) . ' ' . $this->normalize((string) $tag->parent->slug);
+                }
+            }
+        }
+        $hasTruck = str_contains($tagText, 'cekici') || str_contains($tagText, 'kamyon') || str_contains($tagText, 'tir');
+        $hasBus = str_contains($tagText, 'otobus');
+        if ($hasTruck && !$hasBus) return 'truck';
+        if ($hasBus && !$hasTruck) return 'bus';
         return null;
     }
 
