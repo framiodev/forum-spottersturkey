@@ -106,5 +106,5 @@ return [
         ->serializeToForum('framioCrosspostWmAllowCustomUpload', 'framio-network-crosspost.wm_allow_custom_upload', 'boolval', false)
         ->serializeToForum('framioCrosspostWmDefaultMode', 'framio-network-crosspost.wm_default_mode', 'strval', 'keep_source')
         ->serializeToForum('framioCrosspostAllowAdminSelectUser', 'framio-network-crosspost.allow_admin_select_user', 'boolval', true)
-        ->serializeToForum('framioCrosspostPromptTargetWmModal', 'framio-network-crosspost.prompt_target_watermark_modal', 'boolval', true),
+        ->serializeToForum('framioCrosspostPromptTargetWmModal', 'framio-network-crosspost.prompt_target_watermark_modal', fn ($v) => $v === null || $v === '' ? true : (bool) $v, true),
 ];
