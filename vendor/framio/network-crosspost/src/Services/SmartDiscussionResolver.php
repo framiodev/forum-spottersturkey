@@ -452,10 +452,10 @@ class SmartDiscussionResolver
     public function extractBrandAndModel(string $sourceTitle, string $body): array
     {
         $text = $sourceTitle;
-        // Künyenin 2. maddesi genelde "Marka Model" olur (örn. "• TEMSA Safir")
+        // Künyenin 2. maddesi genelde "Marka Model" olur (örn. "• Setra S 516 HD/2"); yalnızca şehir/yıl satırını ("Ankara / '21") atla
         if (preg_match_all('/(?:^|\n)\s*[•\-\*]\s*([^\r\n]+)/u', $body, $matches) && count($matches[1]) >= 2) {
             $line2 = trim(preg_replace('/[*_`]/', '', $matches[1][1]));
-            if ($line2 !== '' && !str_contains($line2, '/')) {
+            if ($line2 !== '' && !preg_match('/\/\s*[\'’]?\d{2,4}\b/', $line2)) {
                 $text = $line2 . ' ' . $sourceTitle;
             }
         }
