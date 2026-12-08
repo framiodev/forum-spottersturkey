@@ -26,7 +26,20 @@ export default class CrosspostSettingsPage extends ExtensionPage {
   nodes: NetworkNodeItem[] = [];
   testStatuses: Record<string, { loading?: boolean; success?: boolean; message?: string }> = {};
   copiedSecret: boolean = false;
-  activeTab: 'general' | 'nodes' | 'mapping' | 'watermark' = 'general';
+  activeTab: 'general' | 'nodes' | 'mapping' | 'watermark' | 'bulk' = 'general';
+
+  // Toplu Aktarım durumu
+  bulkNodeId: string = '';
+  bulkUsername: string = '';
+  bulkLimit: number = 100;
+  bulkSpreadHours: number = 0;
+  bulkDraftIfUnmatched: boolean = true;
+  bulkScanning: boolean = false;
+  bulkRunning: boolean = false;
+  bulkStopRequested: boolean = false;
+  bulkCandidates: Array<{ post_id: number; discussion_id: number; discussion_title: string; username: string; created_at: string }> = [];
+  bulkProcessed: number = 0;
+  bulkLogs: Array<{ post_id: number; username: string; status: string; message: string }> = [];
 
   oninit(vnode: Mithril.Vnode) {
     super.oninit(vnode);
@@ -168,6 +181,14 @@ export default class CrosspostSettingsPage extends ExtensionPage {
               <Icon name="fas fa-stamp" />
               <span>{app.translator.trans('framio-network-crosspost.admin.wm_tab_title')}</span>
             </button>
+            <button
+              type="button"
+              className={`CrosspostAdmin-tab ${this.activeTab === 'bulk' ? 'is-active' : ''}`}
+              onclick={() => { this.activeTab = 'bulk'; if (!this.bulkNodeId && this.nodes.length) this.bulkNodeId = this.nodes[0].id; }}
+            >
+              <Icon name="fas fa-sync-alt" />
+              <span>Toplu Aktarım</span>
+            </button>
           </div>
 
           {/* Sekmeler */}
@@ -175,11 +196,219 @@ export default class CrosspostSettingsPage extends ExtensionPage {
           {this.activeTab === 'nodes' && this.renderNodesTab()}
           {this.activeTab === 'mapping' && this.renderMappingTab()}
           {this.activeTab === 'watermark' && this.renderWatermarkTab()}
+          {this.activeTab === 'bulk' && this.renderBulkTab()}
 
           <div className="Form-group" style="margin-top: 24px;">
             {this.submitButton()}
           </div>
         </div>
+      </div>
+    );
+  }
+
+  scanBulkCandidates() {
+    this.bulkScanning = true;
+    this.bulkCandidates = [];
+    this.bulkLogs = [];
+    this.bulkProcessed = 0;
+    m.redraw();
+
+    app.request<{ posts: any[]; error?: string }>({
+      method: 'POST',
+      url: app.forum.attribute('apiUrl') + '/framio/crosspost/bulk-sync',
+      body: {
+        action: 'scan',
+        username: this.bulkUsername.trim(),
+        limit: this.bulkLimit,
+      },
+    }).then((res) => {
+      this.bulkScanning = false;
+      this.bulkCandidates = (res && res.posts) || [];
+      if (res && res.error) {
+        app.alerts.show({ type: 'error' }, res.error);
+      } else {
+        app.alerts.show({ type: 'success' }, `${this.bulkCandidates.length} adet orijinali bulunan gönderi bulundu.`);
+      }
+      m.redraw();
+    }).catch((err) => {
+      this.bulkScanning = false;
+      app.alerts.show({ type: 'error' }, (err && err.message) || 'Tarama sırasında hata oluştu.');
+      m.redraw();
+    });
+  }
+
+  async runBulkSync() {
+    const nodeId = this.bulkNodeId || (this.nodes[0] && this.nodes[0].id) || '';
+    if (!nodeId || !this.bulkCandidates.length) return;
+
+    this.bulkRunning = true;
+    this.bulkStopRequested = false;
+    this.bulkProcessed = 0;
+    this.bulkLogs = [];
+    m.redraw();
+
+    const total = this.bulkCandidates.length;
+    for (let i = 0; i < total; i++) {
+      if (this.bulkStopRequested) break;
+      const item = this.bulkCandidates[i];
+      const delayHours = this.bulkSpreadHours > 0 && total > 1
+        ? Math.round((i / (total - 1)) * this.bulkSpreadHours)
+        : 0;
+
+      try {
+        const res: any = await app.request({
+          method: 'POST',
+          url: app.forum.attribute('apiUrl') + '/framio/crosspost/bulk-sync',
+          body: {
+            action: 'send',
+            post_id: item.post_id,
+            node_id: nodeId,
+            delay_hours: delayHours,
+            draft_if_unmatched: this.bulkDraftIfUnmatched,
+          },
+        });
+        let status = 'HATA';
+        let message = (res && (res.message || res.error)) || 'Bilinmeyen yanıt';
+        if (res && res.success) {
+          status = res.duplicate ? 'MEVCUT' : (res.is_draft ? 'TASLAK' : 'OK');
+        } else if (res && res.skipped) {
+          status = 'ATLANDI';
+        }
+        this.bulkLogs.unshift({ post_id: item.post_id, username: item.username, status, message });
+      } catch (e: any) {
+        this.bulkLogs.unshift({ post_id: item.post_id, username: item.username, status: 'HATA', message: (e && e.message) || 'İstek başarısız' });
+      }
+      this.bulkProcessed = i + 1;
+      m.redraw();
+    }
+
+    this.bulkRunning = false;
+    app.alerts.show({ type: 'success' }, `Toplu aktarım tamamlandı (${this.bulkProcessed} / ${total}).`);
+    m.redraw();
+  }
+
+  renderBulkTab(): Mithril.Children {
+    const enabledNodes = this.nodes.filter((n) => n.enabled !== false);
+    const total = this.bulkCandidates.length;
+    const pct = total > 0 ? Math.round((this.bulkProcessed / total) * 100) : 0;
+
+    return (
+      <div className="CrosspostAdmin-section">
+        <h3>Toplu Aktarım (Orijinali Bulunan Gönderiler)</h3>
+        <p className="helpText">
+          Bulutta imzasız orijinali (<code>original_path</code>) bulunan mevcut gönderileri tek seferde hedef foruma aktarır.
+          Hedef sitenin kendi imzasını basar, EXIF yılı + marka-model eşleştirmesiyle doğru Güncel/Arşiv konusuna gönderir; eşleşme yoksa Taslak olarak bırakır.
+        </p>
+
+        <div className="Form-group">
+          <label>Hedef Ağ Forumu</label>
+          <select
+            className="FormControl"
+            value={this.bulkNodeId || (enabledNodes[0] && enabledNodes[0].id) || ''}
+            onchange={(e: Event) => { this.bulkNodeId = (e.target as HTMLSelectElement).value; }}
+          >
+            {enabledNodes.map((n) => (
+              <option value={n.id}>{n.name} ({n.url})</option>
+            ))}
+          </select>
+        </div>
+
+        <div style="display: grid; grid-template-columns: 1fr 120px 160px; gap: 12px; margin-bottom: 14px;">
+          <div className="Form-group" style="margin: 0;">
+            <label>Kullanıcı Adı Filtresi (Opsiyonel)</label>
+            <input
+              type="text"
+              className="FormControl"
+              placeholder="Boş = tüm üyeler"
+              value={this.bulkUsername}
+              oninput={(e: InputEvent) => { this.bulkUsername = (e.target as HTMLInputElement).value; }}
+            />
+          </div>
+          <div className="Form-group" style="margin: 0;">
+            <label>Maks. Gönderi</label>
+            <input
+              type="number"
+              className="FormControl"
+              min={1}
+              max={500}
+              value={this.bulkLimit}
+              oninput={(e: InputEvent) => { this.bulkLimit = Math.max(1, Math.min(500, parseInt((e.target as HTMLInputElement).value, 10) || 100)); }}
+            />
+          </div>
+          <div className="Form-group" style="margin: 0;">
+            <label>Yayma Süresi (Saat)</label>
+            <input
+              type="number"
+              className="FormControl"
+              min={0}
+              max={168}
+              value={this.bulkSpreadHours}
+              oninput={(e: InputEvent) => { this.bulkSpreadHours = Math.max(0, Math.min(168, parseInt((e.target as HTMLInputElement).value, 10) || 0)); }}
+            />
+          </div>
+        </div>
+
+        <div className="Form-group">
+          <label style="display: inline-flex; align-items: center; gap: 8px; cursor: pointer;">
+            <input
+              type="checkbox"
+              checked={this.bulkDraftIfUnmatched}
+              onchange={(e: Event) => { this.bulkDraftIfUnmatched = (e.target as HTMLInputElement).checked; }}
+            />
+            <span>Eşleşen tartışma bulunamazsa hedef sitede Taslak olarak kaydet</span>
+          </label>
+        </div>
+
+        <div style="display: flex; gap: 10px; align-items: center; margin-bottom: 16px;">
+          <Button
+            type="button"
+            className="Button"
+            loading={this.bulkScanning}
+            disabled={this.bulkScanning || this.bulkRunning}
+            onclick={() => this.scanBulkCandidates()}
+          >
+            <Icon name="fas fa-search" /> Aday Gönderileri Tara
+          </Button>
+          {total > 0 && !this.bulkRunning && (
+            <Button
+              type="button"
+              className="Button Button--primary"
+              onclick={() => this.runBulkSync()}
+            >
+              <Icon name="fas fa-play" /> {total} Gönderiyi Aktarmaya Başla
+            </Button>
+          )}
+          {this.bulkRunning && (
+            <Button
+              type="button"
+              className="Button Button--danger"
+              onclick={() => { this.bulkStopRequested = true; }}
+            >
+              <Icon name="fas fa-stop" /> Durdur
+            </Button>
+          )}
+        </div>
+
+        {(this.bulkRunning || this.bulkProcessed > 0) && (
+          <div style="margin-bottom: 14px;">
+            <div style="font-size: 12px; font-weight: 600; margin-bottom: 4px;">
+              İlerleme: {this.bulkProcessed} / {total} (%{pct})
+            </div>
+            <div style="height: 8px; background: #e2e8f0; border-radius: 999px; overflow: hidden;">
+              <div style={`height: 100%; width: ${pct}%; background: var(--primary-color); transition: width .2s;`} />
+            </div>
+          </div>
+        )}
+
+        {this.bulkLogs.length > 0 && (
+          <div style="max-height: 260px; overflow-y: auto; border: 1px solid #e2e8f0; border-radius: 8px; padding: 8px; font-size: 12px; background: #0f172a; color: #e2e8f0;">
+            {this.bulkLogs.map((log) => (
+              <div style="padding: 3px 0; border-bottom: 1px solid rgba(255,255,255,0.06);">
+                <strong>[{log.status}]</strong> Post #{log.post_id} (@{log.username}) — {log.message}
+              </div>
+            ))}
+          </div>
+        )}
       </div>
     );
   }

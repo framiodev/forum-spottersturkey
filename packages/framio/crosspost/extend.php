@@ -10,6 +10,7 @@ use Flarum\Extend;
 use Flarum\Post\Event\Posted;
 use Flarum\Post\Post;
 use Framio\NetworkCrosspost\Access\DiscussionPolicy;
+use Framio\NetworkCrosspost\Api\Controller\BulkSyncController;
 use Framio\NetworkCrosspost\Api\Controller\InboundCrosspostController;
 use Framio\NetworkCrosspost\Api\Controller\ListNodesController;
 use Framio\NetworkCrosspost\Api\Controller\ListWatermarksController;
@@ -36,7 +37,8 @@ return [
         ->get('/framio/crosspost/nodes', 'framio.crosspost.nodes', ListNodesController::class)
         ->get('/framio/crosspost/watermarks', 'framio.crosspost.watermarks', ListWatermarksController::class)
         ->get('/framio/crosspost/target-data', 'framio.crosspost.target-data', TargetDataController::class)
-        ->post('/framio/crosspost/test-node', 'framio.crosspost.test-node', TestConnectionController::class),
+        ->post('/framio/crosspost/test-node', 'framio.crosspost.test-node', TestConnectionController::class)
+        ->post('/framio/crosspost/bulk-sync', 'framio.crosspost.bulk-sync', BulkSyncController::class),
 
     (new Extend\Csrf())
         ->exemptRoute('framio.crosspost.inbound')
