@@ -69,15 +69,21 @@ class SocialImagePreparer
         $manager = new ImageManager(extension_loaded('imagick') ? new \Intervention\Image\Drivers\Imagick\Driver() : new \Intervention\Image\Drivers\Gd\Driver());
 
         $watermark = $rec ? $this->watermarkPath($rec) : null;
+        $img = null;
         if ($rec && $watermark && !empty($rec->original_path)) {
-            // İmzasız orijinal (tam boyut) + o fotoğrafa eklenmiş imza
-            $img = $manager->read($this->fetch($rec->original_path));
-            $wm = $manager->read($watermark);
-            $wm->scale(width: $img->width()); // tam genişlik (büyütme dahil)
-            $img->place($wm, 'bottom');
-            unset($wm);
-        } else {
-            // İmza kaydı olmayan eski fotoğraf: sunucudaki imzalı tam boy
+            // İmzasız orijinal (kaynak veya yerel Firebase'deki orig_) + bu sitenin imzası
+            try {
+                $img = $manager->read($this->fetch($rec->original_path));
+                $wm = $manager->read($watermark);
+                $wm->scale(width: $img->width()); // tam genişlik (büyütme dahil)
+                $img->place($wm, 'bottom');
+                unset($wm);
+            } catch (\Throwable $e) {
+                $img = null; // Kaynak sitedeki orig_ erişilemezse yerel imzalı kopyaya düş
+            }
+        }
+        if ($img === null) {
+            // İmza kaydı olmayan eski fotoğraf veya orig_ erişilemezse: sunucudaki imzalı tam boy
             $img = $manager->read($this->fetch($rec && !empty($rec->path) ? preg_replace('/\?.*$/', '', $rec->path) : $base));
         }
 

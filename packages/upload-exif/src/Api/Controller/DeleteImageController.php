@@ -71,7 +71,14 @@ class DeleteImageController implements RequestHandlerInterface
             if (!$cloud->isConfigured()) return;
             $bucket = $cloud->bucket();
 
+            $ownBase = rtrim($cloud->baseUrl(), '/') . '/';
+            $ownGcs = 'https://storage.googleapis.com/' . $cloud->bucketName() . '/';
+
             foreach (array_unique(array_filter($urls)) as $url) {
+                // Başka sitenin Firebase alan adında barınan ortak orig_ dosyasına asla dokunma
+                if (!str_starts_with($url, $ownBase) && !str_starts_with($url, $ownGcs)) {
+                    continue;
+                }
                 $name = $cloud->objectName($url);
                 if (!$name) continue;
                 $object = $bucket->object($name);
