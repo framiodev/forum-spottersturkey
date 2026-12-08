@@ -16,6 +16,7 @@ use Framio\NetworkCrosspost\Api\Controller\ListWatermarksController;
 use Framio\NetworkCrosspost\Api\Controller\OutboundCrosspostController;
 use Framio\NetworkCrosspost\Api\Controller\TargetDataController;
 use Framio\NetworkCrosspost\Api\Controller\TestConnectionController;
+use Framio\NetworkCrosspost\Console\BulkSyncCommand;
 use Framio\NetworkCrosspost\Listener\AutoCrosspostListener;
 
 return [
@@ -43,6 +44,9 @@ return [
 
     (new Extend\Policy())
         ->modelPolicy(Discussion::class, DiscussionPolicy::class),
+
+    (new Extend\Console())
+        ->command(BulkSyncCommand::class),
 
     (new Extend\User())
         ->registerPreference('crosspostAutoEnabled', 'boolval', false)
