@@ -52,6 +52,28 @@ class DownloadImageController implements RequestHandlerInterface
         $baseName = pathinfo($rawFilename, PATHINFO_FILENAME);
         $cleanBaseName = preg_replace('/[^a-zA-Z0-9._-]/', '_', $baseName);
 
+        // İmza düzenleme önizlemesi (?original=1&preview=1): 15MB orijinali indirmeden ve EXIF/XMP/re-encode yapmadan doğrudan hızlıca dön
+        if (!empty($queryParams['preview'])) {
+            $previewUrl = $imageUrl . (str_contains($imageUrl, '?') ? '&' : '?') . 'w=1400';
+            $ctx = stream_context_create([
+                'http' => ['timeout' => 15],
+                'ssl' => ['verify_peer' => false, 'verify_peer_name' => false],
+            ]);
+            $fastBytes = @file_get_contents($previewUrl, false, $ctx);
+            if (!$fastBytes || strlen($fastBytes) < 500) {
+                $fastBytes = @file_get_contents($imageUrl, false, $ctx);
+            }
+            if (!$fastBytes) {
+                return (new Response())->withStatus(404);
+            }
+            $stream = new Stream('php://temp', 'wb+');
+            $stream->write($fastBytes);
+            $stream->rewind();
+            return (new Response($stream, 200))
+                ->withHeader('Content-Type', str_ends_with(strtolower($imageUrl), '.webp') ? 'image/webp' : 'image/jpeg')
+                ->withHeader('Cache-Control', 'private, max-age=300');
+        }
+
         // Fetch raw image content
         $content = @file_get_contents($imageUrl);
         if (!$content && function_exists('curl_init')) {

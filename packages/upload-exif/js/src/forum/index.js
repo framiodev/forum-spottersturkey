@@ -656,19 +656,10 @@ app.initializers.add('framio/upload-exif', () => {
             imageIds.map(async (id) => {
               const meta = await app.request({ method: 'GET', url: apiUrl + '/framio-media/image/' + id }).catch(() => null);
               let blob = null;
-              // Önce doğrudan bulut CDN'den original_path çek (PHP proxy'den çok daha hızlı)
-              if (meta && meta.original_path) {
-                try {
-                  const respDirect = await fetch(meta.original_path);
-                  if (respDirect.ok) blob = await respDirect.blob();
-                } catch (_) {}
-              }
-              if (!blob) {
-                try {
-                  const resp = await fetch(apiUrl + '/framio-media/download/' + id + '?original=1', { credentials: 'same-origin' });
-                  if (resp.ok) blob = await resp.blob();
-                } catch (_) {}
-              }
+              try {
+                const resp = await fetch(apiUrl + '/framio-media/download/' + id + '?original=1&preview=1', { credentials: 'same-origin' });
+                if (resp.ok) blob = await resp.blob();
+              } catch (_) {}
               if (!blob) return null;
               const name = (meta && meta.filename) || `photo_${id}.jpg`;
               const file = new File([blob], name, { type: blob.type || 'image/jpeg' });
