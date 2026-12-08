@@ -50,12 +50,10 @@ class SmartDiscussionResolver
         // Firma adından araç türünü (sehirlerarasi | turizm | servis) AI veya anahtar kelimeyle belirle (sadece otobüslerde)
         $busCategory = ($vehicleGroup !== 'truck' && $company !== '') ? $this->classifyCompanyCategory($company) : null;
 
-        // 0a. Güncel gönderide önce hedef sitenin kendi "Marka-Model -> Tartışma" tablosuna (framio_media_taxonomies) bak
-        if (!$isArchive) {
-            $taxMatch = $this->resolveFromMediaTaxonomy($brand, $model, $busCategory);
-            if ($taxMatch !== null) {
-                return $taxMatch;
-            }
+        // 0a. Önce hedef sitenin kendi "Marka-Model -> Tartışma" tablosuna (framio_media_taxonomies) bak (hem Güncel hem Arşiv için)
+        $taxMatch = $this->resolveFromMediaTaxonomy($brand, $model, $busCategory, $isArchive);
+        if ($taxMatch !== null) {
+            return $taxMatch;
         }
 
         // Hedef sitedeki aday tartışmaları çek (hem marka hem model adıyla birlikte ara; çünkü bazı sitelerde marka etikette, model başlıkta olur)
@@ -305,6 +303,18 @@ class SmartDiscussionResolver
             $score += 20;
         }
 
+        // 2b. Seri numarası uyumu (örn. "S 516" -> 500 serisi, "S 415" -> 400 serisi; 500 serisi ASLA 400'e gitmez)
+        if ($modelNorm !== '' && preg_match('/\b([1-9])\d{2}\b/', $modelNorm, $sm)) {
+            $expectedSeries = $sm[1] . '00';
+            if (preg_match('/\b([1-9]00)\b/', $titleNorm, $tm)) {
+                if ($tm[1] === $expectedSeries) {
+                    $score += 55;
+                } else {
+                    $score -= 90;
+                }
+            }
+        }
+
         // 3. Şehirlerarası / Turizm / Servis kategori uyumu (Ulaşım Arşiv yapısı)
         if ($busCategory !== null && $tagText !== '') {
             $hasCategoryTags = str_contains($tagText, 'sehirlerarasi')
@@ -327,7 +337,7 @@ class SmartDiscussionResolver
      * Hedef sitedeki framio_media_taxonomies (tartışmaya özel marka-model eşleştirmesi)
      * tablosundan discussion_id eşleşmesini doğrudan bulur.
      */
-    protected function resolveFromMediaTaxonomy(string $brand, string $model, ?string $busCategory): ?Discussion
+    protected function resolveFromMediaTaxonomy(string $brand, string $model, ?string $busCategory, bool $isArchive): ?Discussion
     {
         if (!class_exists(\Framio\UploadExif\Database\MediaTaxonomy::class)) {
             return null;
@@ -340,7 +350,7 @@ class SmartDiscussionResolver
 
             $brandNorm = $this->normalize($brand);
             $modelNorm = $this->normalize($model);
-            $bestId = 0;
+            $bestDisc = null;
             $bestScore = 0;
 
             foreach ($rows as $row) {
@@ -359,17 +369,17 @@ class SmartDiscussionResolver
                     $score += 20;
                 }
 
-                if ($score > $bestScore) {
-                    $bestScore = $score;
-                    $bestId = (int) $row->discussion_id;
+                if ($score >= 50 && $score > $bestScore) {
+                    $disc = Discussion::with('tags.parent')->find((int) $row->discussion_id);
+                    if ($disc && $this->isArchiveDiscussion($disc, $brand, $model) === $isArchive) {
+                        $bestScore = $score;
+                        $bestDisc = $disc;
+                    }
                 }
             }
 
-            if ($bestScore >= 50 && $bestId > 0) {
-                $disc = Discussion::with('tags.parent')->find($bestId);
-                if ($disc && !$this->isArchiveDiscussion($disc, $brand, $model)) {
-                    return $disc;
-                }
+            if ($bestDisc !== null) {
+                return $bestDisc;
             }
         } catch (\Throwable $e) {
         }
