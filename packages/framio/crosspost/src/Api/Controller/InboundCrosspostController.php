@@ -124,6 +124,34 @@ class InboundCrosspostController implements RequestHandlerInterface
             }
         }
 
+        // 4b. Aynı orijinal görsel (original_path) bu sitede zaten kayıtlıysa mükerrer / geri aktarım olarak engelle
+        $incomingAttachments = (array) Arr::get($body, 'attachments', []);
+        $incomingOrigUrls = array_values(array_unique(array_filter(array_map(
+            fn ($a) => trim((string) Arr::get($a, 'original_path', '')),
+            $incomingAttachments
+        ))));
+        if (!empty($incomingOrigUrls)) {
+            try {
+                $schema = $this->db->getSchemaBuilder();
+                $imgTbl = $schema->hasTable('framio_media_images')
+                    ? 'framio_media_images'
+                    : ($schema->hasTable('spotter_images') ? 'spotter_images' : null);
+                if ($imgTbl) {
+                    $alreadyHere = $this->db->table($imgTbl)
+                        ->whereIn('original_path', $incomingOrigUrls)
+                        ->exists();
+                    if ($alreadyHere) {
+                        return new JsonResponse([
+                            'success' => true,
+                            'duplicate' => true,
+                            'message' => 'Bu gönderideki orijinal görsel bu forumda zaten mevcut (mükerrer/geri aktarım engellendi).',
+                        ], 200);
+                    }
+                }
+            } catch (\Throwable $e) {
+            }
+        }
+
         // 5. Yazar Belirleme
         $targetUserId = (int) Arr::get($body, 'target_user_id', 0);
         $targetUsername = trim((string) Arr::get($body, 'target_username', ''));

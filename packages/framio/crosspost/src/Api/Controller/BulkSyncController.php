@@ -58,8 +58,9 @@ class BulkSyncController implements RequestHandlerInterface
             return new JsonResponse(['posts' => [], 'error' => 'Görsel tablosu bulunamadı.']);
         }
 
-        // Yalnızca bulutta gerçek imzasız orijinali (/orig_, -orijinal., _orijinal., /original) bulunan görselleri al
-        $origImageIds = $this->db->table($imageTable)
+        // Yalnızca bulutta BU SİTENİN kendi Firebase'inde gerçek imzasız orijinali bulunan görselleri al
+        // (Karşı siteden gelen görsellerin original_path'i karşı sitenin alan adındadır -> geri taşınmasını kesin önler)
+        $origQuery = $this->db->table($imageTable)
             ->whereNotNull('original_path')
             ->where('original_path', '!=', '')
             ->whereColumn('original_path', '!=', 'path')
@@ -68,7 +69,24 @@ class BulkSyncController implements RequestHandlerInterface
                   ->orWhere('original_path', 'LIKE', '%-orijinal.%')
                   ->orWhere('original_path', 'LIKE', '%_orijinal.%')
                   ->orWhere('original_path', 'LIKE', '%/original%');
-            })
+            });
+
+        if (class_exists(\Framio\UploadExif\Storage\CloudStorage::class)) {
+            try {
+                $cloud = resolve(\Framio\UploadExif\Storage\CloudStorage::class);
+                if ($cloud->isConfigured()) {
+                    $ownBase = rtrim($cloud->baseUrl(), '/') . '/';
+                    $ownGcs = 'https://storage.googleapis.com/' . $cloud->bucketName() . '/';
+                    $origQuery->where(function ($q) use ($ownBase, $ownGcs) {
+                        $q->where('original_path', 'LIKE', $ownBase . '%')
+                          ->orWhere('original_path', 'LIKE', $ownGcs . '%');
+                    });
+                }
+            } catch (\Throwable $e) {
+            }
+        }
+
+        $origImageIds = $origQuery
             ->pluck('id')
             ->map(fn ($id) => (int) $id)
             ->all();
