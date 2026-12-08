@@ -311,6 +311,33 @@ class WatermarkProcessor
             return null;
         }
 
+        // 0. Upload & EXIF şablon ayarlarından (framio-upload-exif.watermark_templates) çöz
+        try {
+            $rawTpls = resolve(\Flarum\Settings\SettingsRepositoryInterface::class)->get('framio-upload-exif.watermark_templates', '[]');
+            $tpls = json_decode((string) $rawTpls, true);
+            if (is_array($tpls) && !empty($tpls)) {
+                if (!empty($wmId)) {
+                    foreach ($tpls as $t) {
+                        if ((string) Arr::get($t, 'id', '') === $wmId || (string) Arr::get($t, 'file', '') === $wmId) {
+                            $f = ltrim((string) Arr::get($t, 'file', ''), '/');
+                            foreach ([$baseDir . '/global/' . $f, $baseDir . '/' . $f] as $p) {
+                                if ($f !== '' && is_file($p)) return $p;
+                            }
+                        }
+                    }
+                } else {
+                    // Otonom modda belirli wmId yoksa sitenin ilk tanımlı şablonunu kullan
+                    foreach ($tpls as $t) {
+                        $f = ltrim((string) Arr::get($t, 'file', ''), '/');
+                        foreach ([$baseDir . '/global/' . $f, $baseDir . '/' . $f] as $p) {
+                            if ($f !== '' && is_file($p)) return $p;
+                        }
+                    }
+                }
+            }
+        } catch (\Throwable $e) {
+        }
+
         if (!empty($wmId)) {
             $directPath = $baseDir . '/' . ltrim($wmId, '/');
             if (file_exists($directPath)) {
@@ -318,6 +345,14 @@ class WatermarkProcessor
             }
             if (file_exists($directPath . '.png')) {
                 return $directPath . '.png';
+            }
+        }
+
+        // global/ klasöründe ara (PNG veya WebP)
+        if (is_dir($baseDir . '/global')) {
+            $globalFiles = glob($baseDir . '/global/*.{png,webp}', GLOB_BRACE);
+            if (!empty($globalFiles)) {
+                return $globalFiles[0];
             }
         }
 

@@ -49,21 +49,23 @@ class SmartDiscussionResolver
         // Firma adından araç türünü (sehirlerarasi | turizm | servis) AI veya anahtar kelimeyle belirle
         $busCategory = $company !== '' ? $this->classifyCompanyCategory($company) : null;
 
-        // Hedef sitedeki aday tartışmaları çek
-        $searchTerm = $brand !== '' ? $brand : $model;
+        // Hedef sitedeki aday tartışmaları çek (hem marka hem model adıyla birlikte ara; çünkü bazı sitelerde marka etikette, model başlıkta olur)
         $candidates = Discussion::query()
-            ->with('tags')
-            ->where('title', 'LIKE', '%' . $searchTerm . '%')
-            ->limit(60)
+            ->with('tags.parent')
+            ->where(function ($q) use ($brand, $model) {
+                if ($brand !== '') {
+                    $q->orWhere('title', 'LIKE', '%' . $brand . '%');
+                }
+                if ($model !== '') {
+                    $q->orWhere('title', 'LIKE', '%' . $model . '%');
+                    $firstWord = explode(' ', $model)[0] ?? '';
+                    if (strlen($firstWord) >= 3 && $firstWord !== $model) {
+                        $q->orWhere('title', 'LIKE', '%' . $firstWord . '%');
+                    }
+                }
+            })
+            ->limit(80)
             ->get();
-
-        if ($candidates->isEmpty() && $model !== '' && $model !== $searchTerm) {
-            $candidates = Discussion::query()
-                ->with('tags')
-                ->where('title', 'LIKE', '%' . $model . '%')
-                ->limit(60)
-                ->get();
-        }
 
         if ($candidates->isEmpty()) {
             return null;
