@@ -1218,6 +1218,86 @@ export default class CrosspostModal extends Modal<CrosspostModalAttrs> {
   }
 
   /** Normal yüklemedeki gibi: her görsel için imzasız önizleme ve yönüne uygun imzalar */
+  openNativeTargetWatermarkModal(node: NetworkNode, all: any[], images: ExtractedImage[]) {
+    let WatermarkModal: any = null;
+    try {
+      const mod = (window as any).flarum?.reg?.get('framio-upload-exif', 'forum/components/WatermarkModal');
+      WatermarkModal = mod && (mod.default || mod);
+    } catch (_) {}
+    if (!WatermarkModal) {
+      app.alerts.show({ type: 'error' }, 'İmza modalı yüklenemedi.');
+      return;
+    }
+
+    const apiUrl = app.forum.attribute('apiUrl');
+    const loadingAlert = app.alerts.show({ type: 'info' }, 'Hedef site imza önizleyicisi açılıyor...');
+
+    Promise.all(
+      images.map(async (img, idx) => {
+        let blob: Blob | null = null;
+        if (img.id) {
+          try {
+            const resp = await fetch(`${apiUrl}/framio-media/download/${img.id}?original=1&preview=1`, { credentials: 'same-origin' });
+            if (resp.ok) blob = await resp.blob();
+          } catch (_) {}
+        }
+        if (!blob && img.url) {
+          try {
+            const resp2 = await fetch(img.url);
+            if (resp2.ok) blob = await resp2.blob();
+          } catch (_) {}
+        }
+        if (!blob) return null;
+        const file: any = new File([blob], `photo_${img.id || idx}.jpg`, { type: blob.type || 'image/jpeg' });
+        file.__crosspostUrl = img.url;
+        return file;
+      })
+    ).then((loaded) => {
+      app.alerts.dismiss(loadingAlert);
+      const files = loaded.filter(Boolean);
+      if (!files.length) {
+        app.alerts.show({ type: 'error' }, 'Görsel önizlemeleri yüklenemedi.');
+        return;
+      }
+
+      const targetWatermarks = all.map((w: any) => ({
+        ...w,
+        id: w.id || w.filename || w.file || w.name,
+        filename: w.filename || w.file || w.id,
+        name: w.name || w.label || w.filename || w.id,
+        url: w.url || w.preview_url || '',
+        type: w.type || w.orientation || 'landscape',
+      }));
+
+      app.modal.show(
+        WatermarkModal,
+        {
+          files,
+          customTitle: `Hedef Site İmza Seçimi — ${node.name}`,
+          customWatermarks: targetWatermarks,
+          onconfirm: (res: any) => {
+            const selections = (res && res.selections) || [];
+            const outFiles = (res && res.files) || files;
+            outFiles.forEach((f: any, i: number) => {
+              const sel = selections[i];
+              if (f.__crosspostUrl && sel && sel !== 'none') {
+                this.wmPerImage[f.__crosspostUrl] = sel;
+                if (!this.selectedWatermarkId) this.selectedWatermarkId = sel;
+              }
+            });
+            if (selections.length && selections.every((s: string) => s === 'none')) {
+              this.watermarkMode = 'no_watermark';
+            } else {
+              this.watermarkMode = 'target_site';
+            }
+            m.redraw();
+          },
+        },
+        true
+      );
+    });
+  }
+
   renderWatermarkPicker(node: NetworkNode | undefined): Mithril.Children {
     if (!node) return null;
     if (this.targetWatermarks[node.id] === undefined && !this.loadingWatermarks[node.id]) {
@@ -1231,6 +1311,18 @@ export default class CrosspostModal extends Modal<CrosspostModalAttrs> {
     const images = this.extractedImages.filter((img) => !this.isImageExcluded(img));
     return (
       <div className="CrosspostWmPerImage" onclick={(e: Event) => e.stopPropagation()}>
+        {all.length > 1 && images.length > 0 && (
+          <div style="margin-bottom: 10px; display: flex; justify-content: flex-end;">
+            <Button
+              type="button"
+              className="Button Button--primary"
+              onclick={() => this.openNativeTargetWatermarkModal(node, all, images)}
+            >
+              <Icon name="fas fa-stamp" />
+              <span>Hedef Sitenin İmza Modalında Seç</span>
+            </Button>
+          </div>
+        )}
         {/* Yükleme ekranındaki gibi: tek büyük önizleme, altında fotoğraf şeridi */}
         {(() => {
           const idx = Math.min(this.activeWmIndex, images.length - 1);
