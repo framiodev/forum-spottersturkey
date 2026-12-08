@@ -94,6 +94,21 @@ class SmartDiscussionResolver
                 $filtered = $groupFiltered;
             }
         }
+        // 0c. Seri numarası KESİN FİLTRESİ (örn. "S 516" -> 500 serisi; 400/300 serisi adaylardan tamamen elenir)
+        $modelNorm = $this->normalize($model);
+        if ($modelNorm !== '' && preg_match('/\b([1-9])\d{2}\b/', $modelNorm, $sm)) {
+            $expectedSeries = $sm[1] . '00';
+            $seriesFiltered = $filtered->filter(function (Discussion $c) use ($expectedSeries) {
+                $t = $this->normalize($c->title);
+                if (preg_match('/\b([1-9]00)\b/', $t, $tm)) {
+                    return $tm[1] === $expectedSeries;
+                }
+                return true;
+            })->values();
+            if ($seriesFiltered->isNotEmpty()) {
+                $filtered = $seriesFiltered;
+            }
+        }
         $candidates = $filtered;
 
         // 1. Önce sitenin AI API'si (Gemini) ile aday tartışmalar arasından kesin eşleşme seçmeyi dene
