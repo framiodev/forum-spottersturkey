@@ -58,11 +58,12 @@ class BulkSyncController implements RequestHandlerInterface
             return new JsonResponse(['posts' => [], 'error' => 'Görsel tablosu bulunamadı.']);
         }
 
-        // Yalnızca imzalı path'ten FARKLI gerçek bir imzasız original_path'i olan görselleri al
+        // Yalnızca bulutta gerçek imzasız /orig_ dosyası bulunan görselleri al
         $origImageIds = $this->db->table($imageTable)
             ->whereNotNull('original_path')
             ->where('original_path', '!=', '')
             ->whereColumn('original_path', '!=', 'path')
+            ->where('original_path', 'LIKE', '%/orig_%')
             ->pluck('id')
             ->map(fn ($id) => (int) $id)
             ->all();
