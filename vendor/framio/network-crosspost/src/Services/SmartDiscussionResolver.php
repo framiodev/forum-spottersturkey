@@ -49,6 +49,14 @@ class SmartDiscussionResolver
         // Firma adından araç türünü (sehirlerarasi | turizm | servis) AI veya anahtar kelimeyle belirle
         $busCategory = $company !== '' ? $this->classifyCompanyCategory($company) : null;
 
+        // 0a. Güncel gönderide önce hedef sitenin kendi "Marka-Model -> Tartışma" tablosuna (framio_media_taxonomies) bak
+        if (!$isArchive) {
+            $taxMatch = $this->resolveFromMediaTaxonomy($brand, $model, $busCategory);
+            if ($taxMatch !== null) {
+                return $taxMatch;
+            }
+        }
+
         // Hedef sitedeki aday tartışmaları çek (hem marka hem model adıyla birlikte ara; çünkü bazı sitelerde marka etikette, model başlıkta olur)
         $candidates = Discussion::query()
             ->with('tags.parent')
@@ -255,12 +263,80 @@ class SmartDiscussionResolver
         return $score;
     }
 
-    /** Künye veya EXIF verisinden 4 haneli çekim yılını çıkarır (örn. "Bolu / '23" -> 2023) */
+    /**
+     * Hedef sitedeki framio_media_taxonomies (tartışmaya özel marka-model eşleştirmesi)
+     * tablosundan discussion_id eşleşmesini doğrudan bulur.
+     */
+    protected function resolveFromMediaTaxonomy(string $brand, string $model, ?string $busCategory): ?Discussion
+    {
+        if (!class_exists(\Framio\UploadExif\Database\MediaTaxonomy::class)) {
+            return null;
+        }
+        try {
+            $rows = \Framio\UploadExif\Database\MediaTaxonomy::query()
+                ->whereNotNull('discussion_id')
+                ->where('discussion_id', '>', 0)
+                ->get();
+
+            $brandNorm = $this->normalize($brand);
+            $modelNorm = $this->normalize($model);
+            $bestId = 0;
+            $bestScore = 0;
+
+            foreach ($rows as $row) {
+                $rb = $this->normalize((string) $row->brand);
+                $rm = $this->normalize((string) $row->model);
+                $rc = $this->normalize((string) ($row->category . ' ' . $row->tag_slug));
+
+                $score = 0;
+                if ($brandNorm !== '' && $rb !== '' && (str_contains($rb, $brandNorm) || str_contains($brandNorm, $rb))) {
+                    $score += 30;
+                }
+                if ($modelNorm !== '' && $rm !== '' && (str_contains($rm, $modelNorm) || str_contains($modelNorm, $rm))) {
+                    $score += 50;
+                }
+                if ($busCategory !== null && $rc !== '' && str_contains($rc, $busCategory)) {
+                    $score += 20;
+                }
+
+                if ($score > $bestScore) {
+                    $bestScore = $score;
+                    $bestId = (int) $row->discussion_id;
+                }
+            }
+
+            if ($bestScore >= 50 && $bestId > 0) {
+                $disc = Discussion::with('tags.parent')->find($bestId);
+                if ($disc && !$this->isArchiveDiscussion($disc, $brand, $model)) {
+                    return $disc;
+                }
+            }
+        } catch (\Throwable $e) {
+        }
+
+        return null;
+    }
+
+    /** EXIF verisi (öncelikli) veya künye metninden 4 haneli çekim yılını çıkarır */
     public function extractYear(string $body, array $attachments = []): ?int
     {
         $currentYear = (int) date('Y');
 
-        // 1. Künyede "'23", "/ '23", "/ 2023" formatları
+        // 1. ÖNCELİK: EXIF DateTimeOriginal
+        foreach ($attachments as $att) {
+            $exif = Arr::get($att, 'exif_data');
+            if (is_string($exif)) {
+                $exif = json_decode($exif, true);
+            }
+            if (is_array($exif)) {
+                $dt = (string) (Arr::get($exif, 'DateTimeOriginal') ?: Arr::get($exif, 'date') ?: '');
+                if (preg_match('/\b((?:19|20)\d{2})\b/', $dt, $m)) {
+                    return (int) $m[1];
+                }
+            }
+        }
+
+        // 2. YEDEK: Künyede "'23", "/ '23", "/ 2023" formatları
         if (preg_match('/\/\s*[\'’]?(\d{2})\b/u', $body, $m)) {
             $yy = (int) $m[1];
             $year = $yy <= ($currentYear % 100) + 1 ? (2000 + $yy) : (1900 + $yy);
@@ -272,20 +348,6 @@ class SmartDiscussionResolver
             $year = (int) $m[1];
             if ($year >= 1950 && $year <= $currentYear + 1) {
                 return $year;
-            }
-        }
-
-        // 2. EXIF DateTimeOriginal
-        foreach ($attachments as $att) {
-            $exif = Arr::get($att, 'exif_data');
-            if (is_string($exif)) {
-                $exif = json_decode($exif, true);
-            }
-            if (is_array($exif)) {
-                $dt = (string) (Arr::get($exif, 'DateTimeOriginal') ?: Arr::get($exif, 'date') ?: '');
-                if (preg_match('/\b((?:19|20)\d{2})\b/', $dt, $m)) {
-                    return (int) $m[1];
-                }
             }
         }
 
