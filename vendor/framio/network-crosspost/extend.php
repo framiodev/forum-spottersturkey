@@ -2,8 +2,10 @@
 
 namespace Framio\NetworkCrosspost;
 
+use Flarum\Api\Context;
 use Flarum\Api\Resource\DiscussionResource;
 use Flarum\Api\Resource\PostResource;
+use Flarum\Api\Resource\UserResource;
 use Flarum\Api\Schema;
 use Flarum\Discussion\Discussion;
 use Flarum\Extend;
@@ -102,6 +104,12 @@ return [
             Schema\Str::make('crosspostSourceAuthor')
                 ->property('crosspost_source_author')
                 ->nullable(),
+        ]),
+
+    (new Extend\ApiResource(UserResource::class))
+        ->fields(fn () => [
+            Schema\Boolean::make('canCrosspost')
+                ->get(fn ($user, Context $context) => $context->getActor()->isAdmin() || $context->getActor()->hasPermission('discussion.crosspost')),
         ]),
 
     (new Extend\Settings())
