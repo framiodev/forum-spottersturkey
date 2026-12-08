@@ -282,7 +282,70 @@ export default class UploadButton extends Component {
 
     app.modal.show(WatermarkModal, {
         files: fileList,
-        onconfirm: (result) => this.startUpload(result.files || fileList, result)
+        onconfirm: (result) => this.maybePromptTargetWatermark(result.files || fileList, result)
+    });
+  }
+
+  /**
+   * Otonom Ortak Paylaşım açıksa ve hedef sitede >1 imza varsa (örn. Spotters Turkey),
+   * kaynak sitenin imza modalından hemen sonra hedef sitenin kendi imza modalını birebir açar.
+   */
+  maybePromptTargetWatermark(files, sourceResult) {
+    window.__framioAutoTargetWmSelections = null;
+    const user = app.session && app.session.user;
+    const prefs = (user && user.preferences && user.preferences()) || {};
+    const adminPrompt = app.forum.attribute('framioCrosspostPromptTargetWmModal') !== false;
+    const userPrompt = prefs.crosspostPromptTargetWm !== false;
+    const autoNodes = Array.isArray(prefs.crosspostAutoNodes) ? prefs.crosspostAutoNodes.map(String).filter(Boolean) : [];
+
+    if (!user || !window.flarum || !flarum.extensions || !flarum.extensions['framio-network-crosspost'] || !prefs.crosspostAutoEnabled || !adminPrompt || !userPrompt || !autoNodes.length) {
+        this.startUpload(files, sourceResult);
+        return;
+    }
+
+    const apiUrl = app.forum.attribute('apiUrl');
+    Promise.all(
+        autoNodes.map((nid) =>
+            app.request({
+                method: 'GET',
+                url: apiUrl + '/framio/crosspost/target-data?action=watermarks&node_id=' + encodeURIComponent(nid),
+            }).then((res) => ({ nodeId: nid, res })).catch(() => null)
+        )
+    ).then((responses) => {
+        const multi = (responses || []).find((item) => {
+            const list = item && item.res && (item.res.watermarks || item.res.templates);
+            return Array.isArray(list) && list.length > 1;
+        });
+
+        if (!multi) {
+            this.startUpload(files, sourceResult);
+            return;
+        }
+
+        const rawList = multi.res.watermarks || multi.res.templates || [];
+        const targetWatermarks = rawList.map((w) => ({
+            ...w,
+            id: w.id || w.filename || w.file || w.name,
+            filename: w.filename || w.file || w.id,
+            name: w.name || w.label || w.filename || w.id,
+            url: w.url || w.preview_url || '',
+            type: w.type || w.orientation || 'landscape',
+        }));
+
+        // Kaynak modal kapandıktan hemen sonra hedef site imza modalını aç
+        setTimeout(() => {
+            app.modal.show(WatermarkModal, {
+                files,
+                customTitle: 'Hedef Site İmza Seçimi',
+                customWatermarks: targetWatermarks,
+                onconfirm: (targetRes) => {
+                    window.__framioAutoTargetWmSelections = (targetRes && targetRes.selections) || [];
+                    this.startUpload(files, sourceResult);
+                },
+            });
+        }, 120);
+    }).catch(() => {
+        this.startUpload(files, sourceResult);
     });
   }
 

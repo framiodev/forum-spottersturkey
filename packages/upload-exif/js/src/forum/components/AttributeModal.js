@@ -388,31 +388,6 @@ export default class AttributeModal extends Modal {
               if (!res.can_crosspost || !(res.nodes || []).length) return;
               this.crosspostNodes = res.nodes;
               m.redraw();
-
-              // Otonom Ortak Paylaşım açık + admin & kullanıcı ayarı aktifse ve hedef sitede >1 imza varsa hedef imza penceresini otomatik aç
-              const prefs = (app.session.user && app.session.user.preferences && app.session.user.preferences()) || {};
-              const adminPrompt = app.forum.attribute('framioCrosspostPromptTargetWmModal') !== false;
-              const userPrompt = prefs.crosspostPromptTargetWm !== false;
-              const autoNodes = Array.isArray(prefs.crosspostAutoNodes) ? prefs.crosspostAutoNodes.map(String) : [];
-              if (prefs.crosspostAutoEnabled && adminPrompt && userPrompt && autoNodes.length && !this.crosspostActive() && !this._autoWmPrompted) {
-                  this._autoWmPrompted = true;
-                  Promise.all(
-                      autoNodes.map((nid) =>
-                          app.request({
-                              method: 'GET',
-                              url: app.forum.attribute('apiUrl') + '/framio/crosspost/target-data?action=watermarks&node_id=' + encodeURIComponent(nid),
-                          }).catch(() => null)
-                      )
-                  ).then((wmResponses) => {
-                      const hasMultiWm = wmResponses.some((w) => {
-                          const list = (w && (w.watermarks || w.templates)) || [];
-                          return Array.isArray(list) && list.length > 1;
-                      });
-                      if (hasMultiWm && !this.crosspostActive()) {
-                          this.openCrosspost();
-                      }
-                  });
-              }
           })
           .catch(() => {});
   }

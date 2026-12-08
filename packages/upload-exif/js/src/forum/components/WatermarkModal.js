@@ -839,7 +839,10 @@ export default class WatermarkModal extends Modal {
   }
 
   className() { return 'WatermarkModal Modal--large'; }
-  title() { return `İmza Seçimi (${this.activeIndex + 1} / ${this.files.length})`; }
+  title() {
+    const base = this.attrs.customTitle || 'İmza Seçimi';
+    return `${base} (${this.activeIndex + 1} / ${this.files.length})`;
+  }
 
   content() {
     const isAdmin = app.session.user && app.session.user.isAdmin();
@@ -933,7 +936,9 @@ export default class WatermarkModal extends Modal {
                                 position: 'relative', 
                                 display: 'inline-block', 
                                 maxWidth: '100%', 
-                                cursor: 'zoom-in'
+                                cursor: 'zoom-in',
+                                overflow: 'hidden',
+                                borderRadius: '12px'
                             }}
                             onclick={() => { this.isZoomed(true); m.redraw(); }}
                             title="Tam ekranda incelemek için tıklayın"
@@ -944,7 +949,7 @@ export default class WatermarkModal extends Modal {
                                 <img
                                     className={this.slideDirection()}
                                     src={watermarkUrl}
-                                    style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '100%', pointerEvents: 'none', opacity: this.wmLoadedSrc === watermarkUrl ? 1 : 0, transition: 'opacity .25s' }}
+                                    style={{ position: 'absolute', bottom: 0, left: 0, width: '100%', height: 'auto', maxHeight: 'none', boxShadow: 'none', borderRadius: 0, pointerEvents: 'none', opacity: this.wmLoadedSrc === watermarkUrl ? 1 : 0, transition: 'opacity .25s' }}
                                     onload={() => { this.wmLoadedSrc = watermarkUrl; m.redraw(); }}
                                     onerror={(e) => { e.target.style.display = 'none'; this.wmLoadedSrc = watermarkUrl; m.redraw(); }}
                                 />
@@ -974,7 +979,7 @@ export default class WatermarkModal extends Modal {
                         <i className="fas fa-trash"></i>
                     </button>
 
-                    {((app.forum && app.forum.attribute('framioPhotoEditor')) || 'studio') !== 'disabled' && (
+                    {((app.forum && app.forum.attribute('framioPhotoEditor')) || 'photopea') !== 'disabled' && (
                         <button
                             className="Button"
                             type="button"
@@ -1065,10 +1070,10 @@ export default class WatermarkModal extends Modal {
                     }}
                     onclick={(e) => { e.stopPropagation(); this.isZoomed(false); m.redraw(); }}
                 >
-                    <div style={{ position: 'relative', display: 'inline-block', maxWidth: '95vw', maxHeight: '95vh' }}>
+                    <div style={{ position: 'relative', display: 'inline-block', maxWidth: '95vw', maxHeight: '95vh', overflow: 'hidden', borderRadius: '8px' }}>
                         <img className={this.slideDirection()} src={this.previewUrl()} style={{ maxWidth: '95vw', maxHeight: '95vh', objectFit: 'contain', display: 'block', borderRadius: '8px', boxShadow: '0 10px 40px rgba(0,0,0,0.5)' }} />
                         {currentSelectionId !== 'none' && watermarkUrl && (
-                            <img className={this.slideDirection()} src={watermarkUrl} style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '100%', pointerEvents: 'none' }} onerror={(e) => { e.target.style.display = 'none'; }} />
+                            <img className={this.slideDirection()} src={watermarkUrl} style={{ position: 'absolute', bottom: 0, left: 0, width: '100%', height: 'auto', maxHeight: 'none', pointerEvents: 'none' }} onerror={(e) => { e.target.style.display = 'none'; }} />
                         )}
                     </div>
                     
@@ -1445,6 +1450,25 @@ export default class WatermarkModal extends Modal {
             m.redraw();
         }
     }, 12000);
+    if (Array.isArray(this.attrs.customWatermarks) && this.attrs.customWatermarks.length > 0) {
+        clearTimeout(this.loadTimer);
+        this.loadFailed = false;
+        this.watermarkMode('templates');
+        this.allowPersonalUpload = false;
+        const list = this.attrs.customWatermarks;
+        this.watermarksList = list;
+        this.watermarkMap = {};
+        list.forEach(wm => {
+            const id = wm.id || wm.filename || wm.name;
+            this.watermarkMap[id] = wm;
+        });
+        this.loadingOptions = false;
+        this.normalizeSelection(this.activeIndex);
+        this.autoSelectAll();
+        m.redraw();
+        return Promise.resolve();
+    }
+
     return app.request({
         method: 'GET',
         url: app.forum.attribute('apiUrl') + '/framio-media/watermarks',

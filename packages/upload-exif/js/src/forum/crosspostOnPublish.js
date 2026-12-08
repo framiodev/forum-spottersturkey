@@ -73,11 +73,18 @@ function apply(record, type) {
     ? prefs.crosspostAutoWatermarkMode
     : 'target_site';
 
+  // Eğer yükleme sırasında hedef site imza modalından seçim yapıldıysa onu uygula
+  const targetSelections = Array.isArray(window.__framioAutoTargetWmSelections) ? window.__framioAutoTargetWmSelections : null;
+  window.__framioAutoTargetWmSelections = null;
+  const chosenWmId = targetSelections && targetSelections.length && targetSelections[0] !== 'none' ? targetSelections[0] : null;
+  const effectiveWmMode = targetSelections && targetSelections.length && targetSelections.every((s) => s === 'none') ? 'no_watermark' : watermarkMode;
+
   sendOutbound(
     {
       ...target,
       target_nodes: autoNodes,
-      watermark_mode: watermarkMode,
+      watermark_mode: effectiveWmMode,
+      watermark_id: chosenWmId,
       delay_hours: delayHours,
       draft_if_unmatched: draftIfUnmatched,
       require_exact_user: true,
