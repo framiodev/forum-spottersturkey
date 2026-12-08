@@ -142,22 +142,28 @@ class BulkSyncController implements RequestHandlerInterface
             'auto_match_discussion' => true,
         ];
 
-        $req = (new ServerRequest())
-            ->withAttribute('actor', $post->user)
-            ->withParsedBody($payload);
+        try {
+            $req = RequestUtil::withActor(new ServerRequest(), $post->user)
+                ->withParsedBody($payload);
 
-        $resp = $this->outboundController->handle($req);
-        $data = json_decode((string) $resp->getBody(), true);
-        $res = Arr::get($data, 'results.0', []);
+            $resp = $this->outboundController->handle($req);
+            $data = json_decode((string) $resp->getBody(), true);
+            $res = Arr::get($data, 'results.0', []);
 
-        return new JsonResponse([
-            'success' => (bool) Arr::get($res, 'success', false),
-            'duplicate' => (bool) Arr::get($res, 'duplicate', false),
-            'is_draft' => (bool) Arr::get($res, 'is_draft', false),
-            'skipped' => (bool) Arr::get($res, 'skipped', false),
-            'message' => Arr::get($res, 'message', ''),
-            'error' => Arr::get($res, 'error', Arr::get($data, 'error', '')),
-            'url' => Arr::get($res, 'url', ''),
-        ]);
+            return new JsonResponse([
+                'success' => (bool) Arr::get($res, 'success', false),
+                'duplicate' => (bool) Arr::get($res, 'duplicate', false),
+                'is_draft' => (bool) Arr::get($res, 'is_draft', false),
+                'skipped' => (bool) Arr::get($res, 'skipped', false),
+                'message' => Arr::get($res, 'message', ''),
+                'error' => Arr::get($res, 'error', Arr::get($data, 'error', '')),
+                'url' => Arr::get($res, 'url', ''),
+            ]);
+        } catch (\Throwable $e) {
+            return new JsonResponse([
+                'success' => false,
+                'error' => $e->getMessage() . ' (' . basename($e->getFile()) . ':' . $e->getLine() . ')',
+            ], 200);
+        }
     }
 }
