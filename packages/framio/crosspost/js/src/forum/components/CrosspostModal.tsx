@@ -3,6 +3,7 @@ import Button from 'flarum/common/components/Button';
 import LoadingIndicator from 'flarum/common/components/LoadingIndicator';
 import Icon from 'flarum/common/components/Icon';
 import app from 'flarum/forum/app';
+import PortfolioEmbedModal from './PortfolioEmbedModal';
 import type Discussion from 'flarum/common/models/Discussion';
 import type Post from 'flarum/common/models/Post';
 import type Mithril from 'mithril';
@@ -1753,6 +1754,29 @@ export default class CrosspostModal extends Modal<CrosspostModalAttrs> {
 
         {/* Adım 2 Butonları */}
         <div className="CrosspostModal-actions">
+          {selectedNodes.some((n) => this.isPortfolioNode(n)) && (
+            <Button
+              type="button"
+              className="Button"
+              onclick={() => {
+                const portNode = selectedNodes.find((n) => this.isPortfolioNode(n));
+                if (!portNode) return;
+                const base = portNode.url.replace(/\/+$/, '');
+                const params = new URLSearchParams();
+                if (this.customTitle) params.set('title', this.customTitle);
+                if (this.postExcerpt) params.set('description', this.postExcerpt);
+                const firstImg = this.extractedImages.find((img) => !this.isImageExcluded(img));
+                if (firstImg && firstImg.url) params.set('image_url', firstImg.url);
+                app.modal.show(PortfolioEmbedModal, {
+                  title: `${portNode.name} — Fotoğraf Yükleme`,
+                  url: `${base}/embed/crosspost-upload?${params.toString()}`,
+                });
+              }}
+            >
+              <Icon name="fas fa-external-link-square-alt" />
+              <span>Portfolyo Ekranında Aç</span>
+            </Button>
+          )}
           <Button
             type="button"
             className="Button"
