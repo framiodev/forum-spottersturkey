@@ -1792,6 +1792,11 @@ export default class CrosspostModal extends Modal<CrosspostModalAttrs> {
   }
 
   prepareStep3() {
+    const wmAllowKeepSource = app.forum.attribute<boolean>('framioCrosspostWmAllowKeepSource') !== false;
+    const wmAllowTargetSite = app.forum.attribute<boolean>('framioCrosspostWmAllowTargetSite') !== false;
+    if (this.watermarkMode === 'keep_source' && !wmAllowKeepSource && wmAllowTargetSite) {
+      this.watermarkMode = 'target_site';
+    }
     // Hedef sitenin filigranlarını yükle
     const selectedNodes = this.nodes.filter((n) => this.selectedNodes[n.id]);
     selectedNodes.forEach((node) => {
