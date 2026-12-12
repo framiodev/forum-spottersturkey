@@ -278,12 +278,12 @@ class TargetDataController implements RequestHandlerInterface
 
         $nodeUrl = rtrim($node['url'], '/');
         $secretKey = $node['secret_key'] ?? '';
-        $targetApiUrl = $nodeUrl . '/api/framio/crosspost/watermarks';
 
         $client = new Client([
             'timeout' => 10.0,
             'connect_timeout' => 5.0,
             'http_errors' => false,
+            'verify' => false,
         ]);
 
         try {
@@ -291,21 +291,35 @@ class TargetDataController implements RequestHandlerInterface
             if (!empty($username)) {
                 $queryArgs['username'] = $username;
             }
+            $headers = [
+                'Accept' => 'application/json',
+                'User-Agent' => 'FramioCrosspost/1.0',
+                'X-Crosspost-Secret' => $secretKey,
+            ];
 
-            $response = $client->get($targetApiUrl, [
-                'query' => $queryArgs,
-                'headers' => [
-                    'Accept' => 'application/json',
-                    'User-Agent' => 'FramioCrosspost/1.0',
-                ],
-            ]);
+            // Önce Flarum (/api/framio/crosspost/watermarks), sonuç boş veya 404 ise Portfolyo (/api/crosspost/watermarks) dene
+            $endpoints = [
+                $nodeUrl . '/api/framio/crosspost/watermarks',
+                $nodeUrl . '/api/crosspost/watermarks',
+            ];
 
-            if ($response->getStatusCode() !== 200) {
-                return new JsonResponse(['watermarks' => []]);
+            $data = [];
+            $watermarks = [];
+            foreach ($endpoints as $ep) {
+                $response = $client->get($ep, [
+                    'query' => $queryArgs,
+                    'headers' => $headers,
+                ]);
+                if ($response->getStatusCode() === 200) {
+                    $decoded = json_decode((string) $response->getBody(), true);
+                    $list = $decoded['watermarks'] ?? $decoded['templates'] ?? [];
+                    if (is_array($list) && !empty($list)) {
+                        $data = is_array($decoded) ? $decoded : [];
+                        $watermarks = $list;
+                        break;
+                    }
+                }
             }
-
-            $data = json_decode((string) $response->getBody(), true);
-            $watermarks = $data['watermarks'] ?? [];
 
             // Görsel URL'lerini mutlak URL'ye tamamla
             foreach ($watermarks as &$wm) {
