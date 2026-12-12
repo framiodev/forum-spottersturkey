@@ -1758,15 +1758,35 @@ export default class CrosspostModal extends Modal<CrosspostModalAttrs> {
             <Button
               type="button"
               className="Button"
-              onclick={() => {
+              onclick={async () => {
                 const portNode = selectedNodes.find((n) => this.isPortfolioNode(n));
                 if (!portNode) return;
                 const base = portNode.url.replace(/\/+$/, '');
                 const params = new URLSearchParams();
                 if (this.customTitle) params.set('title', this.customTitle);
                 if (this.postExcerpt) params.set('description', this.postExcerpt);
-                const firstImg = this.extractedImages.find((img) => !this.isImageExcluded(img));
-                if (firstImg && firstImg.url) params.set('image_url', firstImg.url);
+
+                const activeImgs = this.extractedImages.filter((img) => !this.isImageExcluded(img));
+                const apiUrl = app.forum.attribute('apiUrl');
+                const resolvedUrls = await Promise.all(
+                  activeImgs.map(async (img) => {
+                    if (img.id) {
+                      try {
+                        const meta: any = await app.request({ method: 'GET', url: `${apiUrl}/framio-media/image/${img.id}` });
+                        const best = meta && (meta.original_path || meta.path);
+                        if (best) return String(best).replace(/\?.*$/, '');
+                      } catch (_) {}
+                    }
+                    return img.url ? img.url.replace(/\?.*$/, '') : '';
+                  })
+                );
+                const cleanUrls = resolvedUrls.filter(Boolean);
+                if (cleanUrls.length === 1) {
+                  params.set('image_url', cleanUrls[0]);
+                } else if (cleanUrls.length > 1) {
+                  params.set('image_urls', cleanUrls.join('|'));
+                }
+
                 app.modal.show(PortfolioEmbedModal, {
                   title: `${portNode.name} — Fotoğraf Yükleme`,
                   url: `${base}/embed/crosspost-upload?${params.toString()}`,
