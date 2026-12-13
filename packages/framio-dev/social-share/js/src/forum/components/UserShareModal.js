@@ -270,26 +270,22 @@ export default class UserShareModal extends Modal {
               <div className="FramioSocial-SectionHeader">
                 <h4>1. Hesaplar</h4>
                 <div className="FramioSocial-MiniConnect">
-                  {hasMeta && (
-                    <button
-                      type="button"
-                      className="Button FramioSocial-MetaBtn"
-                      title="Meta (FB & IG) Bağla"
-                      onclick={() => openSocialOAuthPopup('meta', () => this.loadAccounts())}
-                    >
-                      <i className="fab fa-facebook" /> + Meta
-                    </button>
-                  )}
-                  {hasThreads && (
-                    <button
-                      type="button"
-                      className="Button FramioSocial-ThreadsBtn"
-                      title="Threads Bağla"
-                      onclick={() => openSocialOAuthPopup('threads', () => this.loadAccounts())}
-                    >
-                      <i className="fas fa-at" /> + Threads
-                    </button>
-                  )}
+                  <button
+                    type="button"
+                    className="Button FramioSocial-MetaBtn"
+                    title="Meta (FB & IG) Bağla"
+                    onclick={() => openSocialOAuthPopup('meta', () => this.loadAccounts())}
+                  >
+                    <i className="fab fa-facebook" /> + Meta
+                  </button>
+                  <button
+                    type="button"
+                    className="Button FramioSocial-ThreadsBtn"
+                    title="Threads Bağla"
+                    onclick={() => openSocialOAuthPopup('threads', () => this.loadAccounts())}
+                  >
+                    <i className="fas fa-at" /> + Threads
+                  </button>
                 </div>
               </div>
 

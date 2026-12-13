@@ -67,30 +67,23 @@ export default class UserSocialAccountsSection extends Component {
   }
 
   view() {
-    const hasMeta = !!app.forum.attribute('framio-social-share.meta_app_id');
-    const hasThreads = !!app.forum.attribute('framio-social-share.threads_app_id');
-
     return (
       <div className="FramioSocial-SettingsSection">
         <div className="FramioSocial-ConnectBar">
-          {hasMeta && (
-            <Button
-              className="Button Button--primary FramioSocial-MetaBtn"
-              icon="fab fa-facebook"
-              onclick={() => openSocialOAuthPopup('meta', () => this.loadAccounts())}
-            >
-              Meta ile Bağlan (FB & IG)
-            </Button>
-          )}
-          {hasThreads && (
-            <Button
-              className="Button FramioSocial-ThreadsBtn"
-              icon="fas fa-at"
-              onclick={() => openSocialOAuthPopup('threads', () => this.loadAccounts())}
-            >
-              Threads ile Bağlan
-            </Button>
-          )}
+          <Button
+            className="Button Button--primary FramioSocial-MetaBtn"
+            icon="fab fa-facebook"
+            onclick={() => openSocialOAuthPopup('meta', () => this.loadAccounts())}
+          >
+            Meta ile Bağlan (FB & IG)
+          </Button>
+          <Button
+            className="Button FramioSocial-ThreadsBtn"
+            icon="fas fa-at"
+            onclick={() => openSocialOAuthPopup('threads', () => this.loadAccounts())}
+          >
+            Threads ile Bağlan
+          </Button>
         </div>
 
         {this.loading ? (
