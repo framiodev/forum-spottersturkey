@@ -9,7 +9,7 @@ import EditQueueModal from './EditQueueModal';
 export default class SocialShareSettingsPage extends ExtensionPage {
   oninit(vnode) {
     super.oninit(vnode);
-    this.activeTab = 'group_accounts';
+    this.activeTab = 'accounts';
     this.queue = [];
     this.queueLoading = false;
     this.queueLoaded = false;
@@ -186,36 +186,36 @@ export default class SocialShareSettingsPage extends ExtensionPage {
                   {(() => {
                       const tabs = [
                           {
-                              id: 'group_accounts',
-                              label: 'Hesaplar & OAuth',
+                              id: 'accounts',
+                              label: 'Marka Hesapları',
+                          },
+                          {
+                              id: 'member_oauth',
+                              label: 'Üye Hesapları',
                               onClick: () => { if (!this.memberAccountsLoaded) this.loadMemberOAuthAccounts(); },
-                          },
-                          {
-                              id: 'group_queue',
-                              label: 'Planlanmış & Tamamlanan Gönderiler',
-                              onClick: () => { if (!this.queueLoaded) this.loadQueue(); },
-                          },
-                          {
-                              id: 'format',
-                              label: 'Şablon & Yapay Zeka (AI)',
-                          },
-                          {
-                              id: 'permissions',
-                              label: 'Kullanıcı İzinleri',
-                          },
-                          {
-                              id: 'story_bg',
-                              label: 'Hikaye Şablonları & Arşiv',
-                              onClick: () => { if (!this.storyArchiveLoaded) this.loadStoryArchive(); },
-                          },
-                          {
-                              id: 'canva',
-                              label: 'Canva Pro',
                           },
                           {
                               id: 'business',
                               label: 'Meta Business Suite',
                               onClick: () => { if (!this.businessLoaded) this.loadBusinessData(); },
+                          },
+                          {
+                              id: 'queue',
+                              label: 'Gönderi Paylaşım Kuyruğu',
+                              onClick: () => { if (!this.queueLoaded) this.loadQueue(); },
+                          },
+                          {
+                              id: 'story_bg',
+                              label: 'Hikaye Ayarları & Arşivi',
+                              onClick: () => { if (!this.storyArchiveLoaded) this.loadStoryArchive(); },
+                          },
+                          {
+                              id: 'format',
+                              label: 'Metin Şablonu & AI',
+                          },
+                          {
+                              id: 'permissions',
+                              label: 'Yetkiler & İzinler',
                           },
                       ];
 
@@ -245,18 +245,18 @@ export default class SocialShareSettingsPage extends ExtensionPage {
                   })()}
               </div>
               <div className="Framio-Tab-Content">
-                  {this.activeTab === 'group_accounts' && (
+                  {this.activeTab === 'accounts' && this.renderAccounts()}
+                  {this.activeTab === 'member_oauth' && this.renderMemberOAuthTab()}
+                  {this.activeTab === 'business' && this.renderBusinessSuite()}
+                  {this.activeTab === 'queue' && this.renderQueue()}
+                  {this.activeTab === 'story_bg' && (
                       <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
-                          {this.renderAccounts()}
-                          {this.renderMemberOAuthTab()}
+                          {this.renderStoryBackgrounds()}
+                          {this.renderCanvaSettings()}
                       </div>
                   )}
-                  {this.activeTab === 'group_queue' && this.renderQueue()}
                   {this.activeTab === 'format' && this.renderFormatAndAi()}
                   {this.activeTab === 'permissions' && this.renderPermissionsTab()}
-                  {this.activeTab === 'story_bg' && this.renderStoryBackgrounds()}
-                  {this.activeTab === 'canva' && this.renderCanvaSettings()}
-                  {this.activeTab === 'business' && this.renderBusinessSuite()}
               </div>
           </div>
           <div className="Form-group">
