@@ -90,12 +90,11 @@ app.initializers.add('framio-social-share', () => {
       items.add('framio-social-hub', Button.component({
         icon: 'fas fa-share-alt',
         onclick: () => {
-          // Ara seçim ekranı (SocialActionChooserModal) atlanır: doğrudan kompakt modal açılır
-          if (allowMemberOAuth) {
-            app.modal.show(UserShareModal, {
+          if (canShare && canStory) {
+            app.modal.show(SocialActionChooserModal, {
               post: post,
               images: images,
-              canBrandShare: canShare,
+              canShare: canShare,
               canStory: canStory
             });
           } else if (canShare) {
@@ -110,6 +109,13 @@ app.initializers.add('framio-social-share', () => {
               images: images,
               imageUrl: images[0],
               canGoBack: false
+            });
+          } else if (allowMemberOAuth) {
+            app.modal.show(UserShareModal, {
+              post: post,
+              images: images,
+              canBrandShare: false,
+              canStory: false
             });
           }
         },
