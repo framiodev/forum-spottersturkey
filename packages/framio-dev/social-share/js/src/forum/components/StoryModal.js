@@ -901,8 +901,30 @@ export default class StoryModal extends Modal {
 <div className="Modal-body" style="display: flex; flex-direction: row; height: 100%; width: 100%; overflow: hidden; background: #f8fafc; padding: 0; margin: 0;">
         
         {/* SOL: TASARIM ARAÇLARI */}
-        <div className="Story-Sidebar" style="flex: 1.15; min-width: 330px; background: #ffffff; padding: 20px 24px; border-right: 1px solid #e2e8f0; height: 100%; overflow-y: auto; box-sizing: border-box;">
-            
+        <div className="Story-Sidebar" style="flex: 1.15; min-width: 330px; background: #ffffff; padding: 16px 20px; border-right: 1px solid #e2e8f0; height: 100%; overflow-y: auto; box-sizing: border-box;">
+            {(() => { if (!this.storyEditorTab) this.storyEditorTab = 'media'; return null; })()}
+            <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 14px; padding: 4px; background: #f1f5f9; border-radius: 10px;">
+                {[
+                    { id: 'media', label: 'Görsel', icon: 'fas fa-images' },
+                    { id: 'style', label: 'Stil & Font', icon: 'fas fa-palette' },
+                    { id: 'text', label: 'Metin', icon: 'fas fa-align-left' },
+                    { id: 'publish', label: 'Paylaş', icon: 'fas fa-paper-plane' },
+                ].map(t => {
+                    const active = this.storyEditorTab === t.id;
+                    return (
+                        <button
+                            type="button"
+                            onclick={() => { this.storyEditorTab = t.id; }}
+                            style={`border: none; border-radius: 8px; padding: 7px 6px; font-size: 11.5px; font-weight: 700; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 5px; transition: all 0.15s; background: ${active ? '#ffffff' : 'transparent'}; color: ${active ? '#0f172a' : '#64748b'}; box-shadow: ${active ? '0 1px 3px rgba(0,0,0,0.1)' : 'none'};`}
+                        >
+                            <i className={t.icon} style={`color: ${active ? '#10b981' : '#94a3b8'};`}></i>
+                            <span>{t.label}</span>
+                        </button>
+                    );
+                })}
+            </div>
+
+            <div style={`display: ${this.storyEditorTab === 'media' ? 'block' : 'none'};`}>
             {/* 1. Fotoğraf Seçimi */}
             <div className="Form-Group" style="margin-bottom: 18px; padding: 14px 16px; background: #f8fafc; border-radius: 10px; border: 1.5px solid #e2e8f0;">
                 <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
@@ -990,6 +1012,8 @@ export default class StoryModal extends Modal {
                 </select>
             </div>
 
+            </div>
+            <div style={`display: ${this.storyEditorTab === 'style' ? 'block' : 'none'};`}>
             {/* 3. Fotoğraf Çerçevesi & Tasarım Stili */}
             <div className="Form-Group" style="margin-bottom: 18px; padding: 14px 16px; background: #f8fafc; border-radius: 10px; border: 1.5px solid #e2e8f0;">
                 <label style="font-weight: 700; font-size: 13px; color: #0f172a; margin-bottom: 10px; display: block;">
@@ -1181,6 +1205,8 @@ export default class StoryModal extends Modal {
                 </div>
             </div>
 
+            </div>
+            <div style={`display: ${this.storyEditorTab === 'text' ? 'block' : 'none'};`}>
             {/* 6. Başlık İçeriği */}
             <div className="Form-Group" style="margin-bottom: 18px; padding: 14px 16px; background: #f8fafc; border-radius: 10px; border: 1.5px solid #e2e8f0;">
                 <label style="font-weight: 700; font-size: 13px; color: #0f172a; margin-bottom: 8px; display: block;">
@@ -1622,11 +1648,13 @@ export default class StoryModal extends Modal {
                 ) : null}
             </div>
 
+            </div>
+
             {/* 9. Meta'da Paylaş & Planla & Aksiyon Butonları */}
-            <div className="Action-Area" style="margin-top: 15px; padding-top: 15px; border-top: 1.5px solid #e2e8f0; display: flex; flex-direction: column; gap: 12px;">
+            <div className="Action-Area" style="margin-top: 12px; padding-top: 12px; border-top: 1.5px solid #e2e8f0; display: flex; flex-direction: column; gap: 10px;">
                 
                 {/* 9. META HİKAYE YAYINLAMA & ZAMANLAMA ALANI (Yetkili Kullanıcılar) */}
-                {this.canPublishMetaStory() && (
+                {this.storyEditorTab === 'publish' && this.canPublishMetaStory() && (
                     <div className="Meta-Publish-Section" style="padding: 14px; background: #f0f7ff; border-radius: 10px; border: 1.5px solid #bfdbfe;">
                         <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px;">
                             <span style="font-weight: 700; font-size: 13px; color: #1e3a8a; display: flex; align-items: center; gap: 6px;">
