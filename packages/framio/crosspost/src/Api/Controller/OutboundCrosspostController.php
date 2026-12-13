@@ -362,6 +362,10 @@ class OutboundCrosspostController implements RequestHandlerInterface
                 'draft_if_unmatched' => $draftIfUnmatched,
                 'require_exact_user' => $requireExactUser,
                 'auto_match_discussion' => (bool) Arr::get($body, 'auto_match_discussion', true),
+                'photographer_name' => trim((string) Arr::get($body, 'photographer_name', '')),
+                'location_name' => trim((string) Arr::get($body, 'location_name', '')),
+                'latitude' => Arr::get($body, 'latitude', null),
+                'longitude' => Arr::get($body, 'longitude', null),
             ];
 
             try {

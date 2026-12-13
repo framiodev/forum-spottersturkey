@@ -84,6 +84,10 @@ export default class CrosspostModal extends Modal<CrosspostModalAttrs> {
   quickConfirm: boolean = false;
   delayHours: number = 0;
   draftIfUnmatched: boolean = false;
+  photographerName: string = '';
+  locationName: string = '';
+  latitude: string = '';
+  longitude: string = '';
   loading: boolean = true;
   submitting: boolean = false;
   nodes: NetworkNode[] = [];
@@ -1753,50 +1757,70 @@ export default class CrosspostModal extends Modal<CrosspostModalAttrs> {
         </div>
 
         {/* Adım 2 Butonları */}
+        {selectedNodes.some((n) => this.isPortfolioNode(n)) && (
+          <div style="margin-top: 12px; padding: 12px; border: 1px solid var(--control-bg); border-radius: 8px; background: var(--body-bg);">
+            <div style="font-weight: 600; font-size: 13px; margin-bottom: 8px; display: flex; align-items: center; gap: 6px;">
+              <Icon name="fas fa-map-marked-alt" />
+              <span>Portfolyo Kişi & Harita Bilgileri (Opsiyonel)</span>
+            </div>
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 8px;">
+              <div>
+                <label style="font-size: 12px; font-weight: 600; display: block; margin-bottom: 4px;">Fotoğrafçı / Kişi Adı</label>
+                <input
+                  type="text"
+                  className="FormControl"
+                  placeholder="Boş bırakılırsa gönderi yazarı kullanılır"
+                  value={this.photographerName}
+                  oninput={(e: InputEvent) => { this.photographerName = (e.target as HTMLInputElement).value; }}
+                />
+              </div>
+              <div>
+                <label style="font-size: 12px; font-weight: 600; display: block; margin-bottom: 4px;">Konum Adı</label>
+                <input
+                  type="text"
+                  className="FormControl"
+                  placeholder="Örn: Ankara - AŞTİ"
+                  value={this.locationName}
+                  oninput={(e: InputEvent) => { this.locationName = (e.target as HTMLInputElement).value; }}
+                />
+              </div>
+            </div>
+            <div style="display: grid; grid-template-columns: 1fr 1fr auto; gap: 10px; align-items: end;">
+              <div>
+                <label style="font-size: 12px; font-weight: 600; display: block; margin-bottom: 4px;">Enlem (Lat)</label>
+                <input
+                  type="text"
+                  className="FormControl"
+                  placeholder="Örn: 39.9182"
+                  value={this.latitude}
+                  oninput={(e: InputEvent) => { this.latitude = (e.target as HTMLInputElement).value; }}
+                />
+              </div>
+              <div>
+                <label style="font-size: 12px; font-weight: 600; display: block; margin-bottom: 4px;">Boylam (Lng)</label>
+                <input
+                  type="text"
+                  className="FormControl"
+                  placeholder="Örn: 32.8127"
+                  value={this.longitude}
+                  oninput={(e: InputEvent) => { this.longitude = (e.target as HTMLInputElement).value; }}
+                />
+              </div>
+              {this.latitude && this.longitude && (
+                <a
+                  className="Button"
+                  href={`https://www.google.com/maps?q=${encodeURIComponent(this.latitude + ',' + this.longitude)}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  <Icon name="fas fa-map-pin" /> Haritada Gör
+                </a>
+              )}
+            </div>
+          </div>
+        )}
+
         <div className="CrosspostModal-actions">
-          {selectedNodes.some((n) => this.isPortfolioNode(n)) && (
-            <Button
-              type="button"
-              className="Button"
-              onclick={async () => {
-                const portNode = selectedNodes.find((n) => this.isPortfolioNode(n));
-                if (!portNode) return;
-                const base = portNode.url.replace(/\/+$/, '');
-                const params = new URLSearchParams();
-                if (this.customTitle) params.set('title', this.customTitle);
-                if (this.postExcerpt) params.set('description', this.postExcerpt);
-
-                const activeImgs = this.extractedImages.filter((img) => !this.isImageExcluded(img));
-                const apiUrl = app.forum.attribute('apiUrl');
-                const resolvedUrls = await Promise.all(
-                  activeImgs.map(async (img) => {
-                    if (img.id) {
-                      try {
-                        const meta: any = await app.request({ method: 'GET', url: `${apiUrl}/framio-media/image/${img.id}` });
-                        const best = meta && (meta.original_path || meta.path);
-                        if (best) return String(best).replace(/\?.*$/, '');
-                      } catch (_) {}
-                    }
-                    return img.url ? img.url.replace(/\?.*$/, '') : '';
-                  })
-                );
-                const cleanUrls = resolvedUrls.filter(Boolean);
-                if (cleanUrls.length === 1) {
-                  params.set('image_url', cleanUrls[0]);
-                } else if (cleanUrls.length > 1) {
-                  params.set('image_urls', cleanUrls.join('|'));
-                }
-
-                app.modal.show(PortfolioEmbedModal, {
-                  title: `${portNode.name} — Fotoğraf Yükleme`,
-                  url: `${base}/embed/crosspost-upload?${params.toString()}`,
-                });
-              }}
-            >
-              <Icon name="fas fa-external-link-square-alt" />
-              <span>Portfolyo Ekranında Aç</span>
-            </Button>
-          )}
           <Button
             type="button"
             className="Button"
@@ -2121,6 +2145,10 @@ export default class CrosspostModal extends Modal<CrosspostModalAttrs> {
       target_user_ids: targetUserIds,
       delay_hours: Math.max(0, Math.min(168, Math.round(Number(this.delayHours) || 0))),
       draft_if_unmatched: this.draftIfUnmatched,
+      photographer_name: this.photographerName.trim(),
+      location_name: this.locationName.trim(),
+      latitude: this.latitude.trim(),
+      longitude: this.longitude.trim(),
     };
 
     // Seçilen ve sıralanan görseller
