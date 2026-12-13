@@ -1,4 +1,4 @@
-﻿import Modal from 'flarum/common/components/Modal';
+import Modal from 'flarum/common/components/Modal';
 import { brand } from '../brand';
 import Button from 'flarum/common/components/Button';
 import app from 'flarum/forum/app';
@@ -34,23 +34,23 @@ export default class StoryModal extends Modal {
     this.titleYOffset = 0;
     
     this.showFooterText = true;
-    this.customFooterText = "Daha FazlasÄ± Ä°Ã§in:";
+    this.customFooterText = "Daha Fazlası İçin:";
     this.footerYOffset = 0;
-    this.creditsSeparateLine = false; // FotoÄŸrafÃ§Ä± kÃ¼nyesi 3. satÄ±rla birleÅŸik mi yoksa ayrÄ± bir satÄ±rda mÄ±
+    this.creditsSeparateLine = false; // Fotoğrafçı künyesi 3. satırla birleşik mi yoksa ayrı bir satırda mı
     
     this.imageYOffset = 0;
-    this.imageScale = 1.0; // 0.6 - 1.5 arasÄ± fotoÄŸraf boyutu (Ã¶lÃ§ekleme)
+    this.imageScale = 1.0; // 0.6 - 1.5 arası fotoğraf boyutu (ölçekleme)
     this.frameStyle = 'modern'; // 'modern' | 'polaroid' | 'polaroid_tape' | 'tape_corners' | 'vintage_card'
     this.imageCornerRadius = 24; // 0, 12, 24, 36
     this.imageShadowStyle = 'deep'; // 'none', 'soft', 'deep'
     this.imageBorderWidth = 0; // 0, 4, 8
 
-    // SektÃ¶rel Rozetler & KÃ¼nye Bilgileri
+    // Sektörel Rozetler & Künye Bilgileri
     this.showPlateBadge = true;
-    this.badgeDisplayMode = 'auto'; // 'auto' (Ã‡erÃ§eveye gÃ¶re akÄ±llÄ±) | 'top_floating' | 'bottom_integrated'
-    this.badgeAlign = 'center'; // 'center' (OrtalÄ±) | 'left' (Sola YaslÄ±) | 'right' (SaÄŸa YaslÄ±)
-    this.commonBadgeFontSize = 21; // VarsayÄ±lan ortak punto
-    this.commonBadgeColor = ""; // BoÅŸ ise arka plana gÃ¶re otomatik renk
+    this.badgeDisplayMode = 'auto'; // 'auto' (Çerçeveye göre akıllı) | 'top_floating' | 'bottom_integrated'
+    this.badgeAlign = 'center'; // 'center' (Ortalı) | 'left' (Sola Yaslı) | 'right' (Sağa Yaslı)
+    this.commonBadgeFontSize = 21; // Varsayılan ortak punto
+    this.commonBadgeColor = ""; // Boş ise arka plana göre otomatik renk
     this.photographerPlacement = 'same_line'; // 'same_line' | 'separate_line' | 'hidden'
     this.badgeLine1 = details.line1 || "";
     this.badgeLine2 = details.line2 || "";
@@ -59,18 +59,18 @@ export default class StoryModal extends Modal {
     this.cityBadgeText = details.city || "";
     this.badgeYOffset = 0;
 
-    // Instagram GÃ¼venli Alan KÄ±lavuzu
+    // Instagram Güvenli Alan Kılavuzu
     this.showSafeZoneGuide = false;
     
-    this.creditsText = "ğŸ“¸ " + (details.authorName || brand().name);
+    this.creditsText = "📸 " + (details.authorName || brand().name);
     this.creditsIsBold = false;
     this.creditsIsItalic = false;
-    this.creditsSize = 21; // 4. satÄ±r ayrÄ± dÃ¼zenleme iÃ§in baÄŸÄ±msÄ±z punto (varsayÄ±lan ortakla eÅŸit)
-    this.creditsColor = ""; // 4. satÄ±r iÃ§in baÄŸÄ±msÄ±z renk
-    this.creditsYOffset = 0; // 4. satÄ±r iÃ§in baÄŸÄ±msÄ±z dikey konumlandÄ±rma
+    this.creditsSize = 21; // 4. satır ayrı düzenleme için bağımsız punto (varsayılan ortakla eşit)
+    this.creditsColor = ""; // 4. satır için bağımsız renk
+    this.creditsYOffset = 0; // 4. satır için bağımsız dikey konumlandırma
 
-    // Ã–zel Renk & Punto SeÃ§enekleri
-    this.titleColor = ""; // BoÅŸ ise arka plana gÃ¶re otomatik
+    // Özel Renk & Punto Seçenekleri
+    this.titleColor = ""; // Boş ise arka plana göre otomatik
     this.showBadgeLine1 = true;
     this.badgeLine1Size = 21;
     this.badgeLine1Color = "";
@@ -84,10 +84,10 @@ export default class StoryModal extends Modal {
     this.footerFontSize = 44;
     this.footerTextColor = "";
     this.exifCardStyle = "glass"; // 'glass' | 'solid' | 'bordered'
-    this.exifCardScale = 1.0; // 1.0 (VarsayÄ±lan min) - 1.25 arasÄ± Ã¶lÃ§ekleme
+    this.exifCardScale = 1.0; // 1.0 (Varsayılan min) - 1.25 arası ölçekleme
     
     const defaultBgs = [
-        { id: "bg_blur", name: "âœ¨ BulanÄ±k GÃ¶rsel Fonu (Frosted Glass / Ambient)", type: "blur", textColor: "#ffffff" }
+        { id: "bg_blur", name: "✨ Bulanık Görsel Fonu (Frosted Glass / Ambient)", type: "blur", textColor: "#ffffff" }
     ];
     const storyBgSetting = app.forum.attribute('framio-social-share.story_backgrounds_json');
     try {
@@ -102,7 +102,7 @@ export default class StoryModal extends Modal {
         {id:"none", name:"Logo Ekleme", file:null},
         {id:"logo1", name:(brand().name + " Siyah Logo"), file:"ua_black_logo.png"},
         {id:"logo2", name:(brand().name + " Beyaz Logo"), file:"ua_white_logo.png"},
-        {id:"logo3", name:(brand().name + " YeÅŸil Logo"), file:"ua_green_logo.png"}
+        {id:"logo3", name:(brand().name + " Yeşil Logo"), file:"ua_green_logo.png"}
     ];
     this.selectedLogoId = "none";
     this.logoXOffset = 0;
@@ -116,58 +116,58 @@ export default class StoryModal extends Modal {
     this.loadedMain = null;
     this.loadedLogo = null;
 
-    // Tipografi & Google Fonts (25+ Karakter Destekli Zengin YazÄ± Tipleri)
-    this.selectedFontFamily = 'Exo 2'; // Genel / BaÅŸlÄ±k fontu (Forum varsayÄ±lanÄ±)
-    this.badgeFontFamily = '';         // KÃ¼nye fontu (boÅŸ ise genel fontu miras alÄ±r)
-    this.footerFontFamily = '';        // Duyuru metni fontu (boÅŸ ise genel fontu miras alÄ±r)
-    this.titleFontSize = 64;           // BaÅŸlÄ±k boyutu (px)
-    this.titleIsUppercase = false;     // TÃ¼mÃ¼ BÃ¼yÃ¼k Harf
-    this.textShadowEnabled = true;      // Kontrast artÄ±rÄ±cÄ± metin gÃ¶lgesi
-    this.fontScope = 'all';            // 'all' (TÃ¼m metinler) | 'title_only' (Sadece baÅŸlÄ±k)
+    // Tipografi & Google Fonts (25+ Karakter Destekli Zengin Yazı Tipleri)
+    this.selectedFontFamily = 'Exo 2'; // Genel / Başlık fontu (Forum varsayılanı)
+    this.badgeFontFamily = '';         // Künye fontu (boş ise genel fontu miras alır)
+    this.footerFontFamily = '';        // Duyuru metni fontu (boş ise genel fontu miras alır)
+    this.titleFontSize = 64;           // Başlık boyutu (px)
+    this.titleIsUppercase = false;     // Tümü Büyük Harf
+    this.textShadowEnabled = true;      // Kontrast artırıcı metin gölgesi
+    this.fontScope = 'all';            // 'all' (Tüm metinler) | 'title_only' (Sadece başlık)
 
     this.availableFonts = [
-        // 1. Forum VarsayÄ±lanÄ±
-        { name: "Exo 2", label: "ğŸ›ï¸ Exo 2 (Forum VarsayÄ±lanÄ±)", category: "Forum VarsayÄ±lanÄ±", query: "Exo+2:wght@400;600;700;800" },
+        // 1. Forum Varsayılanı
+        { name: "Exo 2", label: "🏛️ Exo 2 (Forum Varsayılanı)", category: "Forum Varsayılanı", query: "Exo+2:wght@400;600;700;800" },
 
         // 2. Modern & Geometrik Sans-Serif
-        { name: "Cairo", label: "âš¡ Cairo (Modern & Vurgulu)", category: "Modern & Geometrik", query: "Cairo:wght@400;600;700;800;900" },
-        { name: "Montserrat", label: "ğŸ“ Montserrat (Modern Geometrik)", category: "Modern & Geometrik", query: "Montserrat:wght@400;600;700;800;900" },
-        { name: "Inter", label: "ğŸ“± Inter (Minimalist & Net)", category: "Modern & Geometrik", query: "Inter:wght@400;600;700;800" },
-        { name: "Poppins", label: "âœ¨ Poppins (YumuÅŸak & Dinamik)", category: "Modern & Geometrik", query: "Poppins:wght@400;600;700;800" },
-        { name: "Roboto", label: "ğŸ¢ Roboto (EndÃ¼striyel Standart)", category: "Modern & Geometrik", query: "Roboto:wght@400;500;700;900" },
-        { name: "Outfit", label: "ğŸ’ Outfit (Ã‡aÄŸdaÅŸ & ÅÄ±k)", category: "Modern & Geometrik", query: "Outfit:wght@400;600;700;800" },
-        { name: "Plus Jakarta Sans", label: "ğŸš€ Plus Jakarta Sans (Modern UI)", category: "Modern & Geometrik", query: "Plus+Jakarta+Sans:wght@400;600;700;800" },
-        { name: "Raleway", label: "ğŸŒŸ Raleway (Zarif Geometrik)", category: "Modern & Geometrik", query: "Raleway:wght@400;600;700;800" },
+        { name: "Cairo", label: "⚡ Cairo (Modern & Vurgulu)", category: "Modern & Geometrik", query: "Cairo:wght@400;600;700;800;900" },
+        { name: "Montserrat", label: "📐 Montserrat (Modern Geometrik)", category: "Modern & Geometrik", query: "Montserrat:wght@400;600;700;800;900" },
+        { name: "Inter", label: "📱 Inter (Minimalist & Net)", category: "Modern & Geometrik", query: "Inter:wght@400;600;700;800" },
+        { name: "Poppins", label: "✨ Poppins (Yumuşak & Dinamik)", category: "Modern & Geometrik", query: "Poppins:wght@400;600;700;800" },
+        { name: "Roboto", label: "🏢 Roboto (Endüstriyel Standart)", category: "Modern & Geometrik", query: "Roboto:wght@400;500;700;900" },
+        { name: "Outfit", label: "💎 Outfit (Çağdaş & Şık)", category: "Modern & Geometrik", query: "Outfit:wght@400;600;700;800" },
+        { name: "Plus Jakarta Sans", label: "🚀 Plus Jakarta Sans (Modern UI)", category: "Modern & Geometrik", query: "Plus+Jakarta+Sans:wght@400;600;700;800" },
+        { name: "Raleway", label: "🌟 Raleway (Zarif Geometrik)", category: "Modern & Geometrik", query: "Raleway:wght@400;600;700;800" },
 
-        // 3. GÃ¼Ã§lÃ¼ BaÅŸlÄ±k & Display (ManÅŸet & AfiÅŸ)
-        { name: "Bebas Neue", label: "ğŸ“¢ Bebas Neue (BÃ¼yÃ¼k ManÅŸet / AfiÅŸ)", category: "BaÅŸlÄ±k & Display", query: "Bebas+Neue", hasBold: false },
-        { name: "Oswald", label: "ğŸ“° Oswald (Klasik Haber / ManÅŸet)", category: "BaÅŸlÄ±k & Display", query: "Oswald:wght@400;600;700" },
-        { name: "Barlow Condensed", label: "ğŸšŒ Barlow Condensed (SektÃ¶rel / Tabela)", category: "BaÅŸlÄ±k & Display", query: "Barlow+Condensed:wght@400;600;700;800" },
-        { name: "Teko", label: "ğŸï¸ Teko (Ultra Dikey & Kondanse)", category: "BaÅŸlÄ±k & Display", query: "Teko:wght@400;600;700" },
-        { name: "Russo One", label: "ğŸ›¡ï¸ Russo One (KalÄ±n Blok & GÃ¼Ã§lÃ¼)", category: "BaÅŸlÄ±k & Display", query: "Russo+One", hasBold: false },
-        { name: "Anton", label: "ğŸ”¥ Anton (Vurgulu & Ã‡arpÄ±cÄ±)", category: "BaÅŸlÄ±k & Display", query: "Anton", hasBold: false },
-        { name: "Changa", label: "ğŸ·ï¸ Changa (Kare & Dijital BaÅŸlÄ±k)", category: "BaÅŸlÄ±k & Display", query: "Changa:wght@400;600;700;800" },
+        // 3. Güçlü Başlık & Display (Manşet & Afiş)
+        { name: "Bebas Neue", label: "📢 Bebas Neue (Büyük Manşet / Afiş)", category: "Başlık & Display", query: "Bebas+Neue", hasBold: false },
+        { name: "Oswald", label: "📰 Oswald (Klasik Haber / Manşet)", category: "Başlık & Display", query: "Oswald:wght@400;600;700" },
+        { name: "Barlow Condensed", label: "🚌 Barlow Condensed (Sektörel / Tabela)", category: "Başlık & Display", query: "Barlow+Condensed:wght@400;600;700;800" },
+        { name: "Teko", label: "🏎️ Teko (Ultra Dikey & Kondanse)", category: "Başlık & Display", query: "Teko:wght@400;600;700" },
+        { name: "Russo One", label: "🛡️ Russo One (Kalın Blok & Güçlü)", category: "Başlık & Display", query: "Russo+One", hasBold: false },
+        { name: "Anton", label: "🔥 Anton (Vurgulu & Çarpıcı)", category: "Başlık & Display", query: "Anton", hasBold: false },
+        { name: "Changa", label: "🏷️ Changa (Kare & Dijital Başlık)", category: "Başlık & Display", query: "Changa:wght@400;600;700;800" },
 
-        // 4. Slab Serif & Mekanik (AÄŸÄ±r VasÄ±ta / Otomotiv / Retro)
-        { name: "Alfa Slab One", label: "ğŸšœ Alfa Slab One (Retro & KalÄ±n)", category: "Slab & Mekanik", query: "Alfa+Slab+One", hasBold: false },
-        { name: "Roboto Slab", label: "ğŸ›ï¸ Roboto Slab (Zarif & SaÄŸlam)", category: "Slab & Mekanik", query: "Roboto+Slab:wght@400;600;700;800" },
-        { name: "Zilla Slab", label: "âš™ï¸ Zilla Slab (EndÃ¼striyel & Teknik)", category: "Slab & Mekanik", query: "Zilla+Slab:wght@400;600;700" },
+        // 4. Slab Serif & Mekanik (Ağır Vasıta / Otomotiv / Retro)
+        { name: "Alfa Slab One", label: "🚜 Alfa Slab One (Retro & Kalın)", category: "Slab & Mekanik", query: "Alfa+Slab+One", hasBold: false },
+        { name: "Roboto Slab", label: "🏛️ Roboto Slab (Zarif & Sağlam)", category: "Slab & Mekanik", query: "Roboto+Slab:wght@400;600;700;800" },
+        { name: "Zilla Slab", label: "⚙️ Zilla Slab (Endüstriyel & Teknik)", category: "Slab & Mekanik", query: "Zilla+Slab:wght@400;600;700" },
 
-        // 5. Klasik & LÃ¼ks Serif (Prestij & Kurumsal)
-        { name: "Playfair Display", label: "ğŸ© Playfair Display (LÃ¼ks & Prestij)", category: "Serif & Klasik", query: "Playfair+Display:ital,wght@0,400;0,700;0,900;1,400" },
-        { name: "Merriweather", label: "ğŸ“– Merriweather (Zarif & Asil)", category: "Serif & Klasik", query: "Merriweather:ital,wght@0,400;0,700;0,900;1,400" },
-        { name: "Cinzel", label: "ğŸ›ï¸ Cinzel (AnÄ±tsal Roma Stili)", category: "Serif & Klasik", query: "Cinzel:wght@400;600;700;800" },
-        { name: "Lora", label: "âœï¸ Lora (KalÄ±cÄ± & Edebi)", category: "Serif & Klasik", query: "Lora:ital,wght@0,400;0,600;0,700;1,400" },
+        // 5. Klasik & Lüks Serif (Prestij & Kurumsal)
+        { name: "Playfair Display", label: "🎩 Playfair Display (Lüks & Prestij)", category: "Serif & Klasik", query: "Playfair+Display:ital,wght@0,400;0,700;0,900;1,400" },
+        { name: "Merriweather", label: "📖 Merriweather (Zarif & Asil)", category: "Serif & Klasik", query: "Merriweather:ital,wght@0,400;0,700;0,900;1,400" },
+        { name: "Cinzel", label: "🏛️ Cinzel (Anıtsal Roma Stili)", category: "Serif & Klasik", query: "Cinzel:wght@400;600;700;800" },
+        { name: "Lora", label: "✍️ Lora (Kalıcı & Edebi)", category: "Serif & Klasik", query: "Lora:ital,wght@0,400;0,600;0,700;1,400" },
 
-        // 6. El YazÄ±sÄ±, Ä°mza & Ã–zel (Kokpit / Nostalji / Not)
-        { name: "Caveat", label: "ğŸ–‹ï¸ Caveat (DoÄŸal Not / El YazÄ±sÄ±)", category: "El YazÄ±sÄ± & Ã–zel", query: "Caveat:wght@400;600;700" },
-        { name: "Pacifico", label: "ğŸŒŠ Pacifico (Samimi & Gezi)", category: "El YazÄ±sÄ± & Ã–zel", query: "Pacifico", hasBold: false },
-        { name: "Marck Script", label: "âœ’ï¸ Marck Script (Zarif Ä°mza & Kartpostal)", category: "El YazÄ±sÄ± & Ã–zel", query: "Marck+Script", hasBold: false },
-        { name: "Orbitron", label: "ğŸš€ Orbitron (Dijital Kokpit & Kadran)", category: "El YazÄ±sÄ± & Ã–zel", query: "Orbitron:wght@400;600;700;800;900" },
-        { name: "Share Tech Mono", label: "ğŸ’» Share Tech Mono (Terminal & GÃ¶sterge)", category: "El YazÄ±sÄ± & Ã–zel", query: "Share+Tech+Mono", hasBold: false }
+        // 6. El Yazısı, İmza & Özel (Kokpit / Nostalji / Not)
+        { name: "Caveat", label: "🖋️ Caveat (Doğal Not / El Yazısı)", category: "El Yazısı & Özel", query: "Caveat:wght@400;600;700" },
+        { name: "Pacifico", label: "🌊 Pacifico (Samimi & Gezi)", category: "El Yazısı & Özel", query: "Pacifico", hasBold: false },
+        { name: "Marck Script", label: "✒️ Marck Script (Zarif İmza & Kartpostal)", category: "El Yazısı & Özel", query: "Marck+Script", hasBold: false },
+        { name: "Orbitron", label: "🚀 Orbitron (Dijital Kokpit & Kadran)", category: "El Yazısı & Özel", query: "Orbitron:wght@400;600;700;800;900" },
+        { name: "Share Tech Mono", label: "💻 Share Tech Mono (Terminal & Gösterge)", category: "El Yazısı & Özel", query: "Share+Tech+Mono", hasBold: false }
     ];
 
-    // Google Fonts Preconnect & Toplu Font YÃ¼kleme (Gecikmesiz Canvas Ã‡izimi)
+    // Google Fonts Preconnect & Toplu Font Yükleme (Gecikmesiz Canvas Çizimi)
     if (!document.getElementById('framio-gf-pre-1')) {
         const p1 = document.createElement('link');
         p1.id = 'framio-gf-pre-1';
@@ -203,7 +203,7 @@ export default class StoryModal extends Modal {
 
     this.loadGoogleFont(this.selectedFontFamily);
 
-    // Canva Entegrasyon DurumlarÄ±
+    // Canva Entegrasyon Durumları
     this.activeModeTab = 'native'; // 'native' | 'canva'
     this.selectedCanvaAccount = 'brand'; // 'brand' | 'user'
     this.canvaStatus = { 
@@ -227,7 +227,7 @@ export default class StoryModal extends Modal {
 
     this.fetchCanvaStatus();
 
-    // Meta Story PaylaÅŸÄ±m & Zamanlama State'leri
+    // Meta Story Paylaşım & Zamanlama State'leri
     this.storyPublishIg = true;
     this.storyPublishFb = true;
     this.storyScheduleEnabled = false;
@@ -238,6 +238,7 @@ export default class StoryModal extends Modal {
     this.storyPublishProgress = '';
     this.customTexts = [];
     this.storyEditorTab = 'text';
+    this.drawerOpen = null;
     this.selectedCanvasLayer = 'title';
     this.snapCenterActive = false;
     this.titleXOffset = 0;
@@ -254,7 +255,7 @@ export default class StoryModal extends Modal {
     const defAccIdx = parseInt(app.forum.attribute('framio-social-share.default_account_index') || '0', 10);
     this.selectedStoryAccountIndex = defAccIdx < this.accounts.length ? defAccIdx : 0;
 
-    // KiÅŸisel OAuth hesaplarÄ±nÄ± da Story hesap listesine ekle
+    // Kişisel OAuth hesaplarını da Story hesap listesine ekle
     if (app.session.user && app.forum.attribute('framio-social-share.allow_member_oauth') !== '0') {
         app.request({
             method: 'GET',
@@ -265,7 +266,7 @@ export default class StoryModal extends Modal {
                 const fb = g.accounts.find((a) => a.platform === 'facebook');
                 const ig = g.accounts.find((a) => a.platform === 'instagram');
                 return {
-                    name: `${g.title} (KiÅŸisel)`,
+                    name: `${g.title} (Kişisel)`,
                     page_id: fb ? fb.account_id : null,
                     ig_id: ig ? (ig.ig_user_id || ig.account_id) : null,
                     _isUserOAuth: true,
@@ -278,7 +279,7 @@ export default class StoryModal extends Modal {
         }).catch(() => {});
     }
 
-    // Font YÃ¼kleme Dinleyicisi (loadingdone ile anÄ±nda tuval gÃ¼ncelleme)
+    // Font Yükleme Dinleyicisi (loadingdone ile anında tuval güncelleme)
     this.isFontLoading = false;
     this.fontLoadingHandler = () => {
         this.updateCanvasSync();
@@ -287,7 +288,7 @@ export default class StoryModal extends Modal {
         document.fonts.addEventListener('loadingdone', this.fontLoadingHandler);
     }
 
-    // Alt EtkileÅŸim BarÄ± ve Hikaye Ã‡erÃ§evesi geniÅŸlik senkronizasyonu
+    // Alt Etkileşim Barı ve Hikaye Çerçevesi genişlik senkronizasyonu
     this.storyCardWidth = 326;
     this.updateCardWidthFromEl = (el) => {
         if (!el) return;
@@ -340,7 +341,7 @@ export default class StoryModal extends Modal {
                     document.fonts.load(`400 48px "${fontName}"`);
                 }
             } catch (e) {
-                console.warn("Font yÃ¼klenirken hata:", fontName, e);
+                console.warn("Font yüklenirken hata:", fontName, e);
             } finally {
                 this.isFontLoading = false;
                 this.updateCanvasSync();
@@ -361,7 +362,7 @@ export default class StoryModal extends Modal {
   extractImagesFromPost() {
     const results = [];
     
-    // 1. attrs Ã¼zerinden gelen gÃ¶rseller
+    // 1. attrs üzerinden gelen görseller
     if (this.attrs.images && Array.isArray(this.attrs.images)) {
       this.attrs.images.forEach(img => {
         if (img) {
@@ -376,13 +377,13 @@ export default class StoryModal extends Modal {
       if (!results.includes(abs)) results.push(abs);
     }
 
-    // 2. Post HTML iÃ§eriÄŸinden ayrÄ±ÅŸtÄ±rma
+    // 2. Post HTML içeriğinden ayrıştırma
     try {
       const html = this.attrs.post.contentHtml();
       const div = document.createElement('div');
       div.innerHTML = html;
 
-      // a href linklerini tara (bÃ¼yÃ¼k gÃ¶rsel linkleri)
+      // a href linklerini tara (büyük görsel linkleri)
       const anchors = Array.from(div.querySelectorAll('a'));
       anchors.forEach(a => {
         const href = a.getAttribute('href');
@@ -406,7 +407,7 @@ export default class StoryModal extends Modal {
         }
       });
     } catch(e) {
-      console.warn("GÃ¶rseller ayrÄ±ÅŸtÄ±rÄ±lamadÄ±:", e);
+      console.warn("Görseller ayrıştırılamadı:", e);
     }
 
     return results;
@@ -418,14 +419,14 @@ export default class StoryModal extends Modal {
     const div = document.createElement("div");
     div.innerHTML = html;
     
-    // 1. Liste Ã¶ÄŸelerini (ul li veya ol li) topla
+    // 1. Liste öğelerini (ul li veya ol li) topla
     let items = Array.from(div.querySelectorAll("li")).map(e => e.innerText.trim()).filter(Boolean);
     
-    // 2. EÄŸer li yoksa satÄ±r bazlÄ± (blockquote, p veya br ayrÄ±mÄ±) topla
+    // 2. Eğer li yoksa satır bazlı (blockquote, p veya br ayrımı) topla
     if (items.length === 0) {
       const paragraphs = Array.from(div.querySelectorAll("blockquote, p")).map(e => e.innerText.trim()).filter(Boolean);
       for (let p of paragraphs) {
-        const lines = p.split('\n').map(l => l.replace(/^[>â€¢\-\*]\s*/, '').trim()).filter(Boolean);
+        const lines = p.split('\n').map(l => l.replace(/^[>•\-\*]\s*/, '').trim()).filter(Boolean);
         if (lines.length >= 2) {
           items = lines;
           break;
@@ -442,23 +443,23 @@ export default class StoryModal extends Modal {
     let isFourLineFormat = false;
 
     if (items.length >= 4) {
-      // KullanÄ±cÄ±nÄ±n belirttiÄŸi 4 SatÄ±rlÄ± Format:
-      // 1. satÄ±r: araÃ§ marka modeli (Ã–rn: Otokar Kent LF)
-      // 2. satÄ±r: araÃ§ kapÄ± kodu ve plakasÄ± (Ã–rn: B-1513 | 34 HO 2442)
-      // 3. satÄ±r: aracÄ±n hattÄ± (Ã–rn: H-6 | Yunus Emre Mahallesi-Ä°stanbul HavalimanÄ±)
-      // 4. satÄ±r: Ã§ekim yeri ve Ã§ekim yÄ±lÄ± (Ã–rn: Ä°stanbul HavalimanÄ± / '26)
+      // Kullanıcının belirttiği 4 Satırlı Format:
+      // 1. satır: araç marka modeli (Örn: Otokar Kent LF)
+      // 2. satır: araç kapı kodu ve plakası (Örn: B-1513 | 34 HO 2442)
+      // 3. satır: aracın hattı (Örn: H-6 | Yunus Emre Mahallesi-İstanbul Havalimanı)
+      // 4. satır: çekim yeri ve çekim yılı (Örn: İstanbul Havalimanı / '26)
       isFourLineFormat = true;
       model = items[0].trim();
       plate = items[1].trim();
       line1 = model;
       line2 = plate;
       line3 = items[2].trim() ? `${items[2].trim()} - ${items[3].trim()}` : items[3].trim();
-      company = model; // BaÅŸlÄ±k modu iÃ§in marka/model kullanÄ±lÄ±r
+      company = model; // Başlık modu için marka/model kullanılır
     } else {
-      // Standart 3 SatÄ±rlÄ± Format:
-      // 1. satÄ±r: Åirket | Plaka
-      // 2. satÄ±r: Model
-      // 3. satÄ±r: Åehir / Konum
+      // Standart 3 Satırlı Format:
+      // 1. satır: Şirket | Plaka
+      // 2. satır: Model
+      // 3. satır: Şehir / Konum
       line1 = items[0] || "";
       line2 = items[1] || "";
       line3 = items[2] || "";
@@ -476,7 +477,7 @@ export default class StoryModal extends Modal {
     }
     let city = items.length >= 4 ? items[items.length - 1].trim() : line3;
 
-    // Yazar adÄ± (formatlÄ±)
+    // Yazar adı (formatlı)
     const user = post.user();
     let authorName = brand().name;
     if (user) {
@@ -521,7 +522,7 @@ export default class StoryModal extends Modal {
             }
         }
     } catch (e) {
-        console.warn("Sunucu Ã¼zerinden EXIF Ã§ekilemedi.", e);
+        console.warn("Sunucu üzerinden EXIF çekilemedi.", e);
     }
   }
 
@@ -542,15 +543,15 @@ export default class StoryModal extends Modal {
         
         for (let i = 0; i < texts.length; i++) {
             const up = texts[i].toUpperCase();
-            if (up === "KAMERA" || up === "GÃ–VDE") { if (texts[i+1]) exif.camera = texts[i+1]; }
+            if (up === "KAMERA" || up === "GÖVDE") { if (texts[i+1]) exif.camera = texts[i+1]; }
             else if (up === "LENS") { if (texts[i+1]) exif.lens = texts[i+1]; }
             else if (up === "ENSTANTANE") { if (texts[i+1]) exif.shutter = texts[i+1]; }
-            else if (up === "DÄ°YAFRAM") { if (texts[i+1]) exif.aperture = texts[i+1]; }
+            else if (up === "DİYAFRAM") { if (texts[i+1]) exif.aperture = texts[i+1]; }
             else if (up === "ISO") { if (texts[i+1]) exif.iso = texts[i+1]; }
-            else if (up === "ODAK UZAKLIÄI") { if (texts[i+1]) exif.focal = texts[i+1]; }
+            else if (up === "ODAK UZAKLIĞI") { if (texts[i+1]) exif.focal = texts[i+1]; }
         }
         
-        const removeKeys = ["KAMERA", "LENS", "ENSTANTANE", "DÄ°YAFRAM", "ISO", "ODAK UZAKLIÄI", "Ã‡EKÄ°M TARÄ°HÄ°", "FOTOÄRAF BÄ°LGÄ°LERÄ°"];
+        const removeKeys = ["KAMERA", "LENS", "ENSTANTANE", "DİYAFRAM", "ISO", "ODAK UZAKLIĞI", "ÇEKİM TARİHİ", "FOTOĞRAF BİLGİLERİ"];
         for (let k in exif) {
             if (exif[k] && removeKeys.some(rk => exif[k].toUpperCase() === rk)) {
                 exif[k] = "";
@@ -623,11 +624,11 @@ export default class StoryModal extends Modal {
     const left = (window.innerWidth - w) / 2 + window.screenX;
     const top = (window.innerHeight - h) / 2 + window.screenY;
 
-    // TarayÄ±cÄ± popup engelleyicisini aÅŸmak iÃ§in kullanÄ±cÄ± tÄ±klamasÄ± anÄ±nda hemen aÃ§
+    // Tarayıcı popup engelleyicisini aşmak için kullanıcı tıklaması anında hemen aç
     const win = window.open('about:blank', 'canva_oauth_window', `width=${w},height=${h},top=${top},left=${left},scrollbars=yes`);
     if (win && win.document) {
       try {
-        win.document.write('<div style="font-family:system-ui,sans-serif;text-align:center;padding:50px 20px;color:#1e293b;"><div style="font-size:36px;margin-bottom:12px;">ğŸ¨</div><h3 style="margin:0 0 8px 0;color:#7d2ae8;">Canva Studio Pro</h3><p style="font-size:13px;color:#64748b;">BaÄŸlantÄ± baÅŸlatÄ±lÄ±yor, lÃ¼tfen bekleyin...</p></div>');
+        win.document.write('<div style="font-family:system-ui,sans-serif;text-align:center;padding:50px 20px;color:#1e293b;"><div style="font-size:36px;margin-bottom:12px;">🎨</div><h3 style="margin:0 0 8px 0;color:#7d2ae8;">Canva Studio Pro</h3><p style="font-size:13px;color:#64748b;">Bağlantı başlatılıyor, lütfen bekleyin...</p></div>');
       } catch(de) {}
     }
 
@@ -643,7 +644,7 @@ export default class StoryModal extends Modal {
           window.open(res.auth_url, 'canva_oauth_window', `width=${w},height=${h},top=${top},left=${left},scrollbars=yes`);
         }
 
-        // Pencere kapandÄ±ÄŸÄ±nda durumu otomatik kontrol et
+        // Pencere kapandığında durumu otomatik kontrol et
         const pollTimer = setInterval(() => {
           if (!win || win.closed) {
             clearInterval(pollTimer);
@@ -652,17 +653,17 @@ export default class StoryModal extends Modal {
         }, 1000);
       } else {
         if (win) win.close();
-        app.alerts.show({ type: 'error' }, 'Canva baÄŸlantÄ± adresi alÄ±namadÄ±.');
+        app.alerts.show({ type: 'error' }, 'Canva bağlantı adresi alınamadı.');
       }
     } catch(e) {
       if (win) win.close();
-      const msg = (e && e.response && e.response.error) || 'Canva Client ID veya Secret henÃ¼z Admin Panelinde tanÄ±mlanmamÄ±ÅŸ.';
+      const msg = (e && e.response && e.response.error) || 'Canva Client ID veya Secret henüz Admin Panelinde tanımlanmamış.';
       app.alerts.show({ type: 'error' }, msg);
     }
   }
 
   async disconnectCanva(type = 'user') {
-    if (!confirm('Bu Canva hesabÄ±nÄ±n baÄŸlantÄ±sÄ±nÄ± kesmek istediÄŸinize emin misiniz?')) return;
+    if (!confirm('Bu Canva hesabının bağlantısını kesmek istediğinize emin misiniz?')) return;
     try {
       await app.request({
         method: 'POST',
@@ -678,7 +679,7 @@ export default class StoryModal extends Modal {
   handleCanvaMessage(event) {
     if (event.data && event.data.type === 'CANVA_AUTH_SUCCESS') {
       this.fetchCanvaStatus();
-      app.alerts.show({ type: 'success' }, 'Canva Pro hesabÄ± baÅŸarÄ±yla baÄŸlandÄ±!');
+      app.alerts.show({ type: 'success' }, 'Canva Pro hesabı başarıyla bağlandı!');
       m.redraw();
     }
   }
@@ -689,7 +690,7 @@ export default class StoryModal extends Modal {
         const data = JSON.parse(event.newValue);
         if (data && data.success) {
           this.fetchCanvaStatus();
-          app.alerts.show({ type: 'success' }, 'Canva Pro hesabÄ± baÅŸarÄ±yla baÄŸlandÄ±!');
+          app.alerts.show({ type: 'success' }, 'Canva Pro hesabı başarıyla bağlandı!');
           m.redraw();
         }
       } catch(e) {}
@@ -704,7 +705,7 @@ export default class StoryModal extends Modal {
     try {
       let finalImageUrl = this.getAbsoluteAssetUrl(this.selectedImage);
 
-      // EÄŸer cihazdan yÃ¼klenen yerel blob ise base64'e Ã§evirip gÃ¶nder
+      // Eğer cihazdan yüklenen yerel blob ise base64'e çevirip gönder
       if (this.selectedImage.startsWith('blob:')) {
         try {
           const blobRes = await fetch(this.selectedImage);
@@ -716,7 +717,7 @@ export default class StoryModal extends Modal {
             reader.readAsDataURL(blobData);
           });
         } catch (be) {
-          console.warn('Blob base64 dÃ¶nÃ¼ÅŸtÃ¼rme hatasÄ±:', be);
+          console.warn('Blob base64 dönüştürme hatası:', be);
         }
       }
 
@@ -735,12 +736,12 @@ export default class StoryModal extends Modal {
         this.canvaCurrentDesign = res;
         this.canvaExportedImage = null;
         window.open(res.edit_url, '_blank');
-        app.alerts.show({ type: 'success' }, 'FotoÄŸraf Canva\'ya aktarÄ±ldÄ± ve 9:16 Hikaye tasarÄ±mÄ± aÃ§Ä±ldÄ±!');
+        app.alerts.show({ type: 'success' }, 'Fotoğraf Canva\'ya aktarıldı ve 9:16 Hikaye tasarımı açıldı!');
       } else {
-        app.alerts.show({ type: 'error' }, res.error || 'Canva tasarÄ±mÄ± baÅŸlatÄ±lamadÄ±.');
+        app.alerts.show({ type: 'error' }, res.error || 'Canva tasarımı başlatılamadı.');
       }
     } catch(e) {
-      const msg = (e && e.response && e.response.error) || 'Canva iÅŸlem hatasÄ± oluÅŸtu.';
+      const msg = (e && e.response && e.response.error) || 'Canva işlem hatası oluştu.';
       app.alerts.show({ type: 'error' }, msg);
     } finally {
       this.canvaCreating = false;
@@ -768,12 +769,12 @@ export default class StoryModal extends Modal {
       if (res && res.success && res.image_url) {
         this.canvaExportedImage = res.image_url;
         this.canvaExportedFormat = res.format || format;
-        app.alerts.show({ type: 'success' }, (format === 'mp4' ? 'Animasyonlu MP4 videosu' : 'TasarÄ±m gÃ¶rseli') + ' Canva\'dan baÅŸarÄ±yla Ã§ekildi!');
+        app.alerts.show({ type: 'success' }, (format === 'mp4' ? 'Animasyonlu MP4 videosu' : 'Tasarım görseli') + ' Canva\'dan başarıyla çekildi!');
       } else {
-        app.alerts.show({ type: 'error' }, res.error || 'TasarÄ±m dÄ±ÅŸa aktarÄ±lamadÄ±.');
+        app.alerts.show({ type: 'error' }, res.error || 'Tasarım dışa aktarılamadı.');
       }
     } catch(e) {
-      const msg = (e && e.response && e.response.error) || 'TasarÄ±m Ã§ekilirken hata oluÅŸtu.';
+      const msg = (e && e.response && e.response.error) || 'Tasarım çekilirken hata oluştu.';
       app.alerts.show({ type: 'error' }, msg);
     } finally {
       this.canvaExporting = false;
@@ -809,7 +810,7 @@ export default class StoryModal extends Modal {
   }
 
   title() {
-    return "Hikaye OluÅŸtur ve PaylaÅŸ";
+    return "Hikaye Oluştur ve Paylaş";
   }
 
   view() {
@@ -824,7 +825,7 @@ export default class StoryModal extends Modal {
                 <button
                   type="button"
                   className="Button Button--icon"
-                  title="Geri DÃ¶n"
+                  title="Geri Dön"
                   onclick={() => {
                     app.modal.show(SocialActionChooserModal, {
                       post: this.attrs.post,
@@ -845,7 +846,7 @@ export default class StoryModal extends Modal {
                 <i className="fas fa-mobile-screen-button"></i>
               </div>
               <div className="Header-Titles" style="pointer-events: auto;">
-                <h3 style="font-size: 16px; font-weight: 700; color: #0f172a; margin: 0;">Hikaye OluÅŸtur ve PaylaÅŸ</h3>
+                <h3 style="font-size: 16px; font-weight: 700; color: #0f172a; margin: 0;">Hikaye Oluştur ve Paylaş</h3>
               </div>
             </div>
 
@@ -868,7 +869,7 @@ export default class StoryModal extends Modal {
     return (
       <div className="StoryModal-Content">
         
-        {/* Ãœst Mod SeÃ§ici BarÄ± */}
+        {/* Üst Mod Seçici Barı */}
         <div className="StoryModal-TabBar">
             <div style="display: flex; flex-wrap: wrap; gap: 8px;">
                 <button 
@@ -876,7 +877,7 @@ export default class StoryModal extends Modal {
                     onclick={() => { this.activeModeTab = 'native'; setTimeout(() => this.updateCanvasSync(), 50); }}
                     style={`padding: 7px 12px; border-radius: 8px; font-weight: 700; font-size: 12px; cursor: pointer; transition: all 0.2s; display: flex; align-items: center; gap: 6px; border: 1.5px solid ${this.activeModeTab === 'native' ? '#10b981' : '#cbd5e1'}; background: ${this.activeModeTab === 'native' ? '#ecfdf5' : '#ffffff'}; color: ${this.activeModeTab === 'native' ? '#065f46' : '#475569'};`}
                 >
-                    <i className="fas fa-bolt" style={`color: ${this.activeModeTab === 'native' ? '#10b981' : '#94a3b8'};`}></i> HÄ±zlÄ± Hikaye OluÅŸtur
+                    <i className="fas fa-bolt" style={`color: ${this.activeModeTab === 'native' ? '#10b981' : '#94a3b8'};`}></i> Hızlı Hikaye Oluştur
                 </button>
 
                 <button 
@@ -884,18 +885,18 @@ export default class StoryModal extends Modal {
                     onclick={() => { this.activeModeTab = 'canva'; }}
                     style={`padding: 7px 12px; border-radius: 8px; font-weight: 700; font-size: 12px; cursor: pointer; transition: all 0.2s; display: flex; align-items: center; gap: 6px; border: 1.5px solid ${this.activeModeTab === 'canva' ? '#7d2ae8' : '#cbd5e1'}; background: ${this.activeModeTab === 'canva' ? '#f5f3ff' : '#ffffff'}; color: ${this.activeModeTab === 'canva' ? '#6b21a8' : '#475569'};`}
                 >
-                    <i className="fas fa-palette" style={`color: ${this.activeModeTab === 'canva' ? '#7d2ae8' : '#94a3b8'};`}></i> Canva ile Hikaye OluÅŸtur
+                    <i className="fas fa-palette" style={`color: ${this.activeModeTab === 'canva' ? '#7d2ae8' : '#94a3b8'};`}></i> Canva ile Hikaye Oluştur
                 </button>
             </div>
 
             {this.activeModeTab === 'canva' && (this.canvaStatus.brand_connected || this.canvaStatus.connected) ? (
                 <div style="display: flex; align-items: center; gap: 6px; font-size: 11px; color: #059669; font-weight: 700; background: #ecfdf5; padding: 4px 10px; border-radius: 20px; border: 1px solid #a7f3d0;">
-                    <span>âœ¨ Canva Pro: <strong>{this.canvaStatus.brand_profile ? this.canvaStatus.brand_profile.display_name : brand().name}</strong></span>
+                    <span>✨ Canva Pro: <strong>{this.canvaStatus.brand_profile ? this.canvaStatus.brand_profile.display_name : brand().name}</strong></span>
                 </div>
             ) : null}
         </div>
 
-        {/* GÃ¶vde AlanÄ± */}
+        {/* Gövde Alanı */}
         <div className="StoryModal-BodyWrapper">
             {this.activeModeTab === 'native' ? this.renderNativeStudio() : this.renderCanvaStudio()}
         </div>
@@ -908,35 +909,52 @@ export default class StoryModal extends Modal {
     return (
 <div className="Modal-body" style="display: flex; flex-direction: row; height: 100%; width: 100%; overflow: hidden; background: #f8fafc; padding: 0; margin: 0;">
         
-        {/* SOL: TASARIM ARAÃ‡LARI */}
-        <div className="Story-Sidebar" style="flex: 1.05; min-width: 320px; background: #ffffff; padding: 14px 18px; border-right: 1px solid #e2e8f0; height: 100%; overflow-y: auto; box-sizing: border-box;">
-            {(() => { if (!this.storyEditorTab || this.storyEditorTab === 'style') this.storyEditorTab = 'text'; return null; })()}
-            <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 14px; padding: 4px; background: #f1f5f9; border-radius: 10px;">
-                {[
-                    { id: 'media', label: 'GÃ¶rsel', icon: 'fas fa-images' },
-                    { id: 'text', label: 'Metin', icon: 'fas fa-align-left' },
-                    { id: 'publish', label: 'PaylaÅŸ', icon: 'fas fa-paper-plane' },
-                ].map(t => {
-                    const active = this.storyEditorTab === t.id;
-                    return (
-                        <button
-                            type="button"
-                            onclick={() => { this.storyEditorTab = t.id; }}
-                            style={`border: none; border-radius: 8px; padding: 7px 6px; font-size: 12px; font-weight: 700; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 6px; transition: all 0.15s; background: ${active ? '#ffffff' : 'transparent'}; color: ${active ? '#0f172a' : '#64748b'}; box-shadow: ${active ? '0 1px 3px rgba(0,0,0,0.1)' : 'none'};`}
-                        >
-                            <i className={t.icon} style={`color: ${active ? '#10b981' : '#94a3b8'};`}></i>
-                            <span>{t.label}</span>
-                        </button>
-                    );
-                })}
+        {/* EN SOL: 72px CANVA İKON RAYI */}
+        <div className="Story-CanvaRail" style="width: 72px; flex: 0 0 72px; background: #ffffff; border-right: 1px solid #e2e8f0; display: flex; flex-direction: column; align-items: center; padding: 12px 6px; gap: 6px; z-index: 5;">
+            {[
+                { id: 'media', label: 'Görsel', icon: 'fas fa-images' },
+                { id: 'text', label: 'Metin', icon: 'fas fa-align-left' },
+                { id: 'publish', label: 'Paylaş', icon: 'fas fa-paper-plane' },
+            ].map(r => {
+                const active = this.drawerOpen === r.id;
+                return (
+                    <button
+                        type="button"
+                        onclick={() => {
+                            this.drawerOpen = active ? null : r.id;
+                            if (this.drawerOpen) this.storyEditorTab = r.id;
+                        }}
+                        style={`width: 58px; padding: 9px 4px; border-radius: 10px; border: none; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 11px; font-weight: 700; transition: all 0.15s; background: ${active ? '#ecfdf5' : 'transparent'}; color: ${active ? '#059669' : '#64748b'};`}
+                    >
+                        <i className={r.icon} style="font-size: 16px;"></i>
+                        <span>{r.label}</span>
+                    </button>
+                );
+            })}
+        </div>
+
+        {/* AÇILIR-KAPANIR ÇEKMECE (DRAWER — Varsayılan Kapalı) */}
+        <div className="Story-Sidebar" style={`display: ${this.drawerOpen ? 'block' : 'none'}; width: 320px; flex: 0 0 320px; background: #ffffff; padding: 12px 16px; border-right: 1px solid #e2e8f0; height: 100%; overflow-y: auto; box-sizing: border-box;`}>
+            <div style="display: flex; align-items: center; justify-content: space-between; padding-bottom: 10px; margin-bottom: 12px; border-bottom: 1px solid #e2e8f0;">
+                <span style="font-size: 13px; font-weight: 700; color: #0f172a;">
+                    {({ media: 'Görsel & Arka Plan', text: 'Metin & Künye', publish: 'Paylaş & Planla' })[this.drawerOpen] || 'Araçlar'}
+                </span>
+                <button
+                    type="button"
+                    onclick={() => { this.drawerOpen = null; }}
+                    style="border: none; background: #f1f5f9; color: #475569; width: 26px; height: 26px; border-radius: 8px; cursor: pointer; font-weight: 700;"
+                    title="Paneli Kapat"
+                >
+                    ✕
+                </button>
             </div>
 
             <div style={`display: ${this.storyEditorTab === 'media' ? 'block' : 'none'};`}>
-            {/* 1. FotoÄŸraf SeÃ§imi */}
+            {/* 1. Fotoğraf Seçimi */}
             <div className="Form-Group" style="margin-bottom: 18px; padding: 14px 16px; background: #f8fafc; border-radius: 10px; border: 1.5px solid #e2e8f0;">
                 <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
                     <label style="font-weight: 700; font-size: 13px; color: #0f172a; margin: 0; display: flex; align-items: center; gap: 6px;">
-                        <i className="fas fa-images" style="color: #10b981;"></i> FotoÄŸraf SeÃ§imi ({this.availableImages.length})
+                        <i className="fas fa-images" style="color: #10b981;"></i> Fotoğraf Seçimi ({this.availableImages.length})
                     </label>
                     
                     <div style="display: flex; gap: 6px;">
@@ -945,7 +963,7 @@ export default class StoryModal extends Modal {
                             type="button" 
                             onclick={() => document.getElementById('story-device-upload').click()}
                             style="padding: 4px 8px; font-size: 11px; font-weight: 600; border-radius: 6px; border: 1px solid #cbd5e1; background: #ffffff; cursor: pointer; display: flex; align-items: center; gap: 4px;"
-                            title="BilgisayarÄ±nÄ±zdan yeni fotoÄŸraf yÃ¼kleyin"
+                            title="Bilgisayarınızdan yeni fotoğraf yükleyin"
                         >
                             <i className="fas fa-upload" style="color: #6366f1;"></i> Cihazdan
                         </button>
@@ -953,7 +971,7 @@ export default class StoryModal extends Modal {
                             type="button" 
                             onclick={() => this.openFeedPicker()}
                             style="padding: 4px 8px; font-size: 11px; font-weight: 600; border-radius: 6px; border: 1px solid #cbd5e1; background: #ffffff; cursor: pointer; display: flex; align-items: center; gap: 4px;"
-                            title="Forumun akÄ±ÅŸÄ±ndaki diÄŸer gÃ¶nderilerden fotoÄŸraf seÃ§in"
+                            title="Forumun akışındaki diğer gönderilerden fotoğraf seçin"
                         >
                             <i className="fas fa-search" style="color: #3b82f6;"></i> Forumdan
                         </button>
@@ -983,9 +1001,9 @@ export default class StoryModal extends Modal {
                     })}
                 </div>
 
-                {/* FotoÄŸraf Boyutu (Ã–lÃ§ek) */}
+                {/* Fotoğraf Boyutu (Ölçek) */}
                 <div style="display: flex; justify-content: space-between; font-size: 11px; margin-bottom: 2px; color: #475569; font-weight: 600;">
-                    <span>FotoÄŸraf Boyutu (Ã–lÃ§ek)</span><span>%{Math.round((this.imageScale || 1.0) * 100)}</span>
+                    <span>Fotoğraf Boyutu (Ölçek)</span><span>%{Math.round((this.imageScale || 1.0) * 100)}</span>
                 </div>
                 <input 
                     type="range" 
@@ -997,9 +1015,9 @@ export default class StoryModal extends Modal {
                     oninput={e => { this.imageScale = parseFloat(e.target.value); this.updateCanvasSync(); }} 
                 />
 
-                {/* FotoÄŸrafÄ± Dikey KaydÄ±r (Y) */}
+                {/* Fotoğrafı Dikey Kaydır (Y) */}
                 <div style="display: flex; justify-content: space-between; font-size: 11px; margin-bottom: 2px; color: #475569; font-weight: 600;">
-                    <span>FotoÄŸrafÄ± Dikey KaydÄ±r (Y)</span><span>{this.imageYOffset}px</span>
+                    <span>Fotoğrafı Dikey Kaydır (Y)</span><span>{this.imageYOffset}px</span>
                 </div>
                 <input type="range" min="-600" max="600" value={this.imageYOffset} style="width: 100%; accent-color: #10b981;" oninput={e => { this.imageYOffset = parseInt(e.target.value); this.updateCanvasSync(); }} />
             </div>
@@ -1019,14 +1037,14 @@ export default class StoryModal extends Modal {
                 </select>
             </div>
 
-            {/* 3. FotoÄŸraf Ã‡erÃ§evesi & TasarÄ±m Stili (GÃ¶rsel sekmesi iÃ§inde) */}
+            {/* 3. Fotoğraf Çerçevesi & Tasarım Stili (Görsel sekmesi içinde) */}
             <div className="Form-Group" style="margin-bottom: 18px; padding: 14px 16px; background: #f8fafc; border-radius: 10px; border: 1.5px solid #e2e8f0;">
                 <label style="font-weight: 700; font-size: 13px; color: #0f172a; margin-bottom: 10px; display: block;">
-                    <i className="fas fa-crop-simple" style="color: #8b5cf6; margin-right: 6px;"></i> FotoÄŸraf Ã‡erÃ§evesi & TasarÄ±m Stili
+                    <i className="fas fa-crop-simple" style="color: #8b5cf6; margin-right: 6px;"></i> Fotoğraf Çerçevesi & Tasarım Stili
                 </label>
                 
                 <div style="margin-bottom: 12px;">
-                    <span style="font-size: 11px; font-weight: 700; color: #64748b; display: block; margin-bottom: 4px;">Ã‡erÃ§eve & Kart Tipi</span>
+                    <span style="font-size: 11px; font-weight: 700; color: #64748b; display: block; margin-bottom: 4px;">Çerçeve & Kart Tipi</span>
                     <select 
                         className="FormControl" 
                         value={this.frameStyle} 
@@ -1037,30 +1055,30 @@ export default class StoryModal extends Modal {
                         }} 
                         style="height: 38px; font-size: 12px; font-weight: 700; border-radius: 8px; border: 1.5px solid #cbd5e1; background: #ffffff;"
                     >
-                        <option value="modern">ğŸ“± Modern Dijital Kart (KÃ¶ÅŸeli / Yuvarlak)</option>
-                        <option value="polaroid">ğŸ“· Klasik Polaroid FotoÄŸraf KartÄ±</option>
-                        <option value="polaroid_tape">ğŸ·ï¸ Polaroid + Ãœstten BantlÄ± (Washi Tape)</option>
-                        <option value="tape_corners">ğŸ“Œ 4 KÃ¶ÅŸeden BantlÄ± Duvar Posteri (Washi Tape)</option>
-                        <option value="vintage_card">ğŸï¸ Nostaljik Vintage Film KartÄ±</option>
+                        <option value="modern">📱 Modern Dijital Kart (Köşeli / Yuvarlak)</option>
+                        <option value="polaroid">📷 Klasik Polaroid Fotoğraf Kartı</option>
+                        <option value="polaroid_tape">🏷️ Polaroid + Üstten Bantlı (Washi Tape)</option>
+                        <option value="tape_corners">📌 4 Köşeden Bantlı Duvar Posteri (Washi Tape)</option>
+                        <option value="vintage_card">🎞️ Nostaljik Vintage Film Kartı</option>
                     </select>
                 </div>
 
                 <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px;">
                     <div>
-                        <span style="font-size: 11px; font-weight: 600; color: #64748b; display: block; margin-bottom: 4px;">KÃ¶ÅŸe Yuvarlama</span>
+                        <span style="font-size: 11px; font-weight: 600; color: #64748b; display: block; margin-bottom: 4px;">Köşe Yuvarlama</span>
                         <select className="FormControl" value={this.imageCornerRadius} onchange={e => { this.imageCornerRadius = parseInt(e.target.value); this.updateCanvasSync(); m.redraw(); }} style="height: 34px; font-size: 12px; border-radius: 6px;">
-                            <option value={0}>0px (Keskin KÃ¶ÅŸeli)</option>
+                            <option value={0}>0px (Keskin Köşeli)</option>
                             <option value={14}>14px (Hafif Yuvarlak)</option>
                             <option value={24}>24px (Modern Yuvarlak)</option>
                             <option value={36}>36px (Ekstra Yuvarlak)</option>
                         </select>
                     </div>
                     <div>
-                        <span style="font-size: 11px; font-weight: 600; color: #64748b; display: block; margin-bottom: 4px;">GÃ¶lge DerinliÄŸi</span>
+                        <span style="font-size: 11px; font-weight: 600; color: #64748b; display: block; margin-bottom: 4px;">Gölge Derinliği</span>
                         <select className="FormControl" value={this.imageShadowStyle} onchange={e => { this.imageShadowStyle = e.target.value; this.updateCanvasSync(); m.redraw(); }} style="height: 34px; font-size: 12px; border-radius: 6px;">
-                            <option value="deep">Derin 3D GÃ¶lge</option>
-                            <option value="soft">Hafif YumuÅŸak GÃ¶lge</option>
-                            <option value="none">GÃ¶lgesiz (DÃ¼z)</option>
+                            <option value="deep">Derin 3D Gölge</option>
+                            <option value="soft">Hafif Yumuşak Gölge</option>
+                            <option value="none">Gölgesiz (Düz)</option>
                         </select>
                     </div>
                 </div>
@@ -1068,14 +1086,14 @@ export default class StoryModal extends Modal {
                 <div style="display: flex; gap: 10px; align-items: center;">
                     <label style="font-size: 12px; font-weight: 600; color: #334155; display: flex; align-items: center; gap: 6px; cursor: pointer;">
                         <input type="checkbox" checked={this.imageBorderWidth > 0} onclick={() => { this.imageBorderWidth = this.imageBorderWidth > 0 ? 0 : 4; this.updateCanvasSync(); }} />
-                        <span>Beyaz Ä°nce KenarlÄ±k (Border) Ekle</span>
+                        <span>Beyaz İnce Kenarlık (Border) Ekle</span>
                     </label>
                 </div>
             </div>
 
-            {/* 5. YazÄ± Tipi & Tipografi (Google Fonts & Forum Fontu) */}
+            {/* 5. Yazı Tipi & Tipografi (Google Fonts & Forum Fontu) */}
             <div className="Form-Group" style="margin-bottom: 18px; padding: 14px 16px; background: #fdf4ff; border-radius: 10px; border: 1.5px solid #f0abfc;">
-                {/* GÃ¶rÃ¼nmez DOM Font IsÄ±tÄ±cÄ± / Ã–nyÃ¼kleyici */}
+                {/* Görünmez DOM Font Isıtıcı / Önyükleyici */}
                 <div style="position: absolute; left: -9999px; top: -9999px; width: 1px; height: 1px; overflow: hidden; opacity: 0; pointer-events: none;" aria-hidden="true">
                     {this.availableFonts ? this.availableFonts.map(f => (
                         <span style={`font-family: "${f.name}", sans-serif; font-weight: ${f.hasBold === false ? '400' : '700'};`}>
@@ -1086,10 +1104,10 @@ export default class StoryModal extends Modal {
 
                 <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
                     <label style="font-weight: 700; font-size: 13px; color: #86198f; margin: 0; display: flex; align-items: center; gap: 6px;">
-                        <i className="fas fa-font" style="color: #c026d3;"></i> YazÄ± Tipi & Tipografi
+                        <i className="fas fa-font" style="color: #c026d3;"></i> Yazı Tipi & Tipografi
                         {this.isFontLoading ? (
                             <span style="font-size: 10px; font-weight: 700; color: #c026d3; background: #fae8ff; padding: 2px 7px; border-radius: 8px; display: inline-flex; align-items: center; gap: 4px; border: 1px solid #e879f9;">
-                                <i className="fas fa-spinner fa-spin"></i> YÃ¼kleniyor...
+                                <i className="fas fa-spinner fa-spin"></i> Yükleniyor...
                             </span>
                         ) : null}
                     </label>
@@ -1098,7 +1116,7 @@ export default class StoryModal extends Modal {
                     </span>
                 </div>
 
-                {/* Font Dropdown (Kategorilere GÃ¶re GruplandÄ±rÄ±lmÄ±ÅŸ) */}
+                {/* Font Dropdown (Kategorilere Göre Gruplandırılmış) */}
                 <div style="margin-bottom: 10px;">
                     <select 
                         className="FormControl" 
@@ -1121,7 +1139,7 @@ export default class StoryModal extends Modal {
                     </select>
                 </div>
 
-                {/* HÄ±zlÄ± SeÃ§im ButonlarÄ± */}
+                {/* Hızlı Seçim Butonları */}
                 <div style="display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 12px;">
                     {["Exo 2", "Cairo", "Montserrat", "Bebas Neue", "Barlow Condensed", "Alfa Slab One", "Playfair Display", "Caveat"].map(fname => (
                         <button
@@ -1139,9 +1157,9 @@ export default class StoryModal extends Modal {
                     ))}
                 </div>
 
-                {/* Font KapsamÄ±: TÃ¼m Metinler vs Sadece BaÅŸlÄ±k */}
+                {/* Font Kapsamı: Tüm Metinler vs Sadece Başlık */}
                 <div style="background: rgba(255,255,255,0.7); padding: 8px 10px; border-radius: 8px; border: 1px solid #f5d0fe; margin-bottom: 10px;">
-                    <div style="font-size: 11px; font-weight: 700; color: #701a75; margin-bottom: 5px;">Uygulama KapsamÄ±:</div>
+                    <div style="font-size: 11px; font-weight: 700; color: #701a75; margin-bottom: 5px;">Uygulama Kapsamı:</div>
                     <div style="display: flex; gap: 14px;">
                         <label style="cursor: pointer; font-size: 11px; font-weight: 600; color: #1e1b4b; display: flex; align-items: center; gap: 4px;">
                             <input 
@@ -1149,7 +1167,7 @@ export default class StoryModal extends Modal {
                                 name="fontScope" 
                                 checked={this.fontScope === 'all'} 
                                 onclick={() => { this.fontScope = 'all'; this.updateCanvasSync(); }} 
-                            /> ğŸŒŸ TÃ¼m Metinler
+                            /> 🌟 Tüm Metinler
                         </label>
                         <label style="cursor: pointer; font-size: 11px; font-weight: 600; color: #1e1b4b; display: flex; align-items: center; gap: 4px;">
                             <input 
@@ -1157,28 +1175,28 @@ export default class StoryModal extends Modal {
                                 name="fontScope" 
                                 checked={this.fontScope === 'title_only'} 
                                 onclick={() => { this.fontScope = 'title_only'; this.updateCanvasSync(); }} 
-                            /> Sadece BaÅŸlÄ±k
+                            /> Sadece Başlık
                         </label>
                     </div>
                 </div>
 
-                {/* BaÅŸlÄ±k Boyutu & Rengi & Efektler */}
+                {/* Başlık Boyutu & Rengi & Efektler */}
                 <div style="display: flex; justify-content: space-between; align-items: center; font-size: 11px; margin-bottom: 4px; color: #701a75; font-weight: 600;">
                     <div style="display: flex; align-items: center; gap: 6px;">
-                        <span>BaÅŸlÄ±k Punto (YazÄ± Boyutu):</span>
+                        <span>Başlık Punto (Yazı Boyutu):</span>
                         <span style="font-weight: 700;">{this.titleFontSize}px</span>
                     </div>
                     <div style="display: flex; align-items: center; gap: 6px;">
-                        <span style="font-size: 10px; color: #701a75;">BaÅŸlÄ±k Rengi:</span>
+                        <span style="font-size: 10px; color: #701a75;">Başlık Rengi:</span>
                         <input 
                             type="color" 
                             value={this.titleColor || bgInfo.textColor || "#ffffff"} 
                             oninput={e => { this.titleColor = e.target.value; this.updateCanvasSync(); }} 
                             style="width: 24px; height: 24px; padding: 0; border: 1px solid #e879f9; border-radius: 4px; cursor: pointer;" 
-                            title="BaÅŸlÄ±k Rengi"
+                            title="Başlık Rengi"
                         />
                         {this.titleColor ? (
-                            <button type="button" className="Button Button--link" style="font-size: 9px; padding: 0 3px; color: #ef4444;" onclick={() => { this.titleColor = ""; this.updateCanvasSync(); }} title="Rengi SÄ±fÄ±rla">âœ•</button>
+                            <button type="button" className="Button Button--link" style="font-size: 9px; padding: 0 3px; color: #ef4444;" onclick={() => { this.titleColor = ""; this.updateCanvasSync(); }} title="Rengi Sıfırla">✕</button>
                         ) : null}
                     </div>
                 </div>
@@ -1192,31 +1210,31 @@ export default class StoryModal extends Modal {
                 />
 
                 <div style="display: flex; gap: 14px; align-items: center; font-size: 11px; font-weight: 600; color: #4a044e;">
-                    <label style="cursor: pointer; display: flex; align-items: center; gap: 5px;" title="Sadece baÅŸlÄ±k metninin harflerini bÃ¼yÃ¼tÃ¼r">
+                    <label style="cursor: pointer; display: flex; align-items: center; gap: 5px;" title="Sadece başlık metninin harflerini büyütür">
                         <input 
                             type="checkbox" 
                             checked={this.titleIsUppercase} 
                             onclick={() => { this.titleIsUppercase = !this.titleIsUppercase; this.updateCanvasSync(); }} 
-                        /> ğŸ”¤ BaÅŸlÄ±ÄŸÄ± TÃ¼mÃ¼ BÃ¼yÃ¼k Harf Yap
+                        /> 🔤 Başlığı Tümü Büyük Harf Yap
                     </label>
 
-                    <label style="cursor: pointer; display: flex; align-items: center; gap: 5px;" title="TÃ¼m metinlerin okunabilirliÄŸini ve kontrastÄ±nÄ± artÄ±ran derin metin gÃ¶lgesi">
+                    <label style="cursor: pointer; display: flex; align-items: center; gap: 5px;" title="Tüm metinlerin okunabilirliğini ve kontrastını artıran derin metin gölgesi">
                         <input 
                             type="checkbox" 
                             checked={this.textShadowEnabled} 
                             onclick={() => { this.textShadowEnabled = !this.textShadowEnabled; this.updateCanvasSync(); }} 
-                        /> ğŸŒ“ AkÄ±llÄ± Metin GÃ¶lgesi (TÃ¼mÃ¼)
+                        /> 🌓 Akıllı Metin Gölgesi (Tümü)
                     </label>
                 </div>
             </div>
 
             </div>
             <div style={`display: ${this.storyEditorTab === 'text' ? 'block' : 'none'};`}>
-            {/* 6. BaÅŸlÄ±k Ä°Ã§eriÄŸi */}
+            {/* 6. Başlık İçeriği */}
             <div className="Form-Group" style="margin-bottom: 12px;">
                 <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
                     <label style="font-weight: 700; font-size: 13px; margin: 0; display: flex; align-items: center; gap: 6px;">
-                        <i className="fas fa-plus-circle" style="color: #10b981;"></i> Serbest Metin KatmanlarÄ± ({(this.customTexts || []).length})
+                        <i className="fas fa-plus-circle" style="color: #10b981;"></i> Serbest Metin Katmanları ({(this.customTexts || []).length})
                     </label>
                     <button
                         type="button"
@@ -1245,7 +1263,7 @@ export default class StoryModal extends Modal {
                                 className="FormControl"
                                 style="height: 30px; font-size: 12px; flex: 1;"
                                 value={ct.text}
-                                placeholder="Metin yazÄ±n..."
+                                placeholder="Metin yazın..."
                                 oninput={e => { ct.text = e.target.value; this.updateCanvasSync(); }}
                             />
                             <input
@@ -1277,22 +1295,22 @@ export default class StoryModal extends Modal {
             </div>
             <div className="Form-Group" style="margin-bottom: 18px; padding: 14px 16px; background: #f8fafc; border-radius: 10px; border: 1.5px solid #e2e8f0;">
                 <label style="font-weight: 700; font-size: 13px; color: #0f172a; margin-bottom: 8px; display: block;">
-                    <i className="fas fa-heading" style="color: #64748b; margin-right: 6px;"></i> BaÅŸlÄ±k Ä°Ã§eriÄŸi
+                    <i className="fas fa-heading" style="color: #64748b; margin-right: 6px;"></i> Başlık İçeriği
                 </label>
                 <div style="display: flex; gap: 12px; margin-bottom: 8px;">
                     <label style="cursor: pointer; font-size: 12px; font-weight: 600;">
-                        <input type="radio" name="tMode" checked={this.titleMode === "company"} onclick={() => { this.titleMode = "company"; this.customTitle = this.companyTitle; this.updateCanvasSync(); }} /> Åirket
+                        <input type="radio" name="tMode" checked={this.titleMode === "company"} onclick={() => { this.titleMode = "company"; this.customTitle = this.companyTitle; this.updateCanvasSync(); }} /> Şirket
                     </label>
                     <label style="cursor: pointer; font-size: 12px; font-weight: 600;">
                         <input type="radio" name="tMode" checked={this.titleMode === "topic"} onclick={() => { this.titleMode = "topic"; this.customTitle = this.topicTitle; this.updateCanvasSync(); }} /> Konu
                     </label>
                     <label style="cursor: pointer; font-size: 12px; font-weight: 600;">
-                        <input type="radio" name="tMode" checked={this.titleMode === "custom"} onclick={() => { this.titleMode = "custom"; this.customTitle = ""; this.updateCanvasSync(); }} /> Ã–zel
+                        <input type="radio" name="tMode" checked={this.titleMode === "custom"} onclick={() => { this.titleMode = "custom"; this.customTitle = ""; this.updateCanvasSync(); }} /> Özel
                     </label>
                 </div>
                 <textarea className="FormControl" style="margin-bottom: 8px; height: 50px; font-size: 12px; font-weight: 600; resize: none;" value={this.customTitle} oninput={e => { this.customTitle = e.target.value; this.updateCanvasSync(); }}></textarea>
                 <div style="display: flex; justify-content: space-between; font-size: 11px; margin-bottom: 2px; color: #64748b;">
-                    <span>BaÅŸlÄ±k Konumu (Y)</span><span>{this.titleYOffset}px</span>
+                    <span>Başlık Konumu (Y)</span><span>{this.titleYOffset}px</span>
                 </div>
                 <input type="range" min="-400" max="400" value={this.titleYOffset} style="width: 100%;" oninput={e => { this.titleYOffset = parseInt(e.target.value); this.updateCanvasSync(); }} />
             </div>
@@ -1331,22 +1349,22 @@ export default class StoryModal extends Modal {
                 )}
             </div>
 
-            {/* 8. Alt Ã‡aÄŸrÄ± & YÃ¶nlendirme Metni */}
+            {/* 8. Alt Çağrı & Yönlendirme Metni */}
             <div className="Form-Group" style="margin-bottom: 18px; padding: 14px 16px; background: #f8fafc; border-radius: 10px; border: 1.5px solid #e2e8f0;">
                 <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
                     <label style="font-weight: 700; font-size: 13px; color: #0f172a; margin: 0; display: flex; align-items: center; gap: 6px;">
-                        <i className="fas fa-bullhorn" style="color: #6366f1;"></i> Alt Ã‡aÄŸrÄ± & YÃ¶nlendirme Metni
+                        <i className="fas fa-bullhorn" style="color: #6366f1;"></i> Alt Çağrı & Yönlendirme Metni
                     </label>
                     <label style="cursor: pointer; font-size: 12px; font-weight: 600; margin: 0;">
-                        <input type="checkbox" checked={this.showFooterText} onclick={() => { this.showFooterText = !this.showFooterText; this.updateCanvasSync(); }} /> GÃ¶ster
+                        <input type="checkbox" checked={this.showFooterText} onclick={() => { this.showFooterText = !this.showFooterText; this.updateCanvasSync(); }} /> Göster
                     </label>
                 </div>
                 {this.showFooterText ? (
                     <div>
-                        {/* Alt Metin YazÄ± Tipi (Font) */}
+                        {/* Alt Metin Yazı Tipi (Font) */}
                         <div style="margin-bottom: 8px;">
                             <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 3px;">
-                                <span style="font-size: 11px; font-weight: 600; color: #64748b;">YazÄ± Tipi (Font):</span>
+                                <span style="font-size: 11px; font-weight: 600; color: #64748b;">Yazı Tipi (Font):</span>
                                 {this.footerFontFamily ? (
                                     <button 
                                         type="button" 
@@ -1354,10 +1372,10 @@ export default class StoryModal extends Modal {
                                         style="font-size: 10px; padding: 0; color: #6366f1;" 
                                         onclick={() => { this.footerFontFamily = ""; this.updateCanvasSync(); }}
                                     >
-                                        Genel Fonta BaÄŸla
+                                        Genel Fonta Bağla
                                     </button>
                                 ) : (
-                                    <span style="font-size: 10px; color: #94a3b8; font-style: italic;">Genel fontu kullanÄ±yor</span>
+                                    <span style="font-size: 10px; color: #94a3b8; font-style: italic;">Genel fontu kullanıyor</span>
                                 )}
                             </div>
                             <select 
@@ -1370,7 +1388,7 @@ export default class StoryModal extends Modal {
                                 }}
                                 style="height: 30px; font-size: 11px; font-weight: 600; border-radius: 6px; border: 1px solid #cbd5e1; background: #ffffff;"
                             >
-                                <option value="">âš™ï¸ Genel Font ({this.selectedFontFamily || 'Exo 2'})</option>
+                                <option value="">⚙️ Genel Font ({this.selectedFontFamily || 'Exo 2'})</option>
                                 {Array.from(new Set(this.availableFonts.map(f => f.category))).map(category => (
                                     <optgroup label={category}>
                                         {this.availableFonts.filter(f => f.category === category).map(font => (
@@ -1382,13 +1400,13 @@ export default class StoryModal extends Modal {
                         </div>
 
                         <div style="margin-bottom: 8px;">
-                            <span style="font-size: 11px; font-weight: 600; color: #64748b; display: block; margin-bottom: 3px;">Ã–zelleÅŸtirilebilir Metin:</span>
+                            <span style="font-size: 11px; font-weight: 600; color: #64748b; display: block; margin-bottom: 3px;">Özelleştirilebilir Metin:</span>
                             <input 
                                 className="FormControl" 
                                 style="height: 32px; font-size: 12px; font-weight: 600;" 
-                                value={this.customFooterText || "Daha FazlasÄ± Ä°Ã§in:"} 
+                                value={this.customFooterText || "Daha Fazlası İçin:"} 
                                 oninput={e => { this.customFooterText = e.target.value; this.updateCanvasSync(); }} 
-                                placeholder="Ã–rn: Daha FazlasÄ± Ä°Ã§in:"
+                                placeholder="Örn: Daha Fazlası İçin:"
                             />
                         </div>
                         <div style="display: flex; justify-content: space-between; align-items: center; font-size: 11px; margin-bottom: 4px; color: #64748b;">
@@ -1406,7 +1424,7 @@ export default class StoryModal extends Modal {
                                     title="Metin Rengi"
                                 />
                                 {this.footerTextColor ? (
-                                    <button type="button" className="Button Button--link" style="font-size: 9px; padding: 0 3px; color: #ef4444;" onclick={() => { this.footerTextColor = ""; this.updateCanvasSync(); }} title="Rengi SÄ±fÄ±rla">âœ•</button>
+                                    <button type="button" className="Button Button--link" style="font-size: 9px; padding: 0 3px; color: #ef4444;" onclick={() => { this.footerTextColor = ""; this.updateCanvasSync(); }} title="Rengi Sıfırla">✕</button>
                                 ) : null}
                             </div>
                         </div>
@@ -1428,25 +1446,25 @@ export default class StoryModal extends Modal {
 
             </div>
 
-            {/* 9. Meta'da PaylaÅŸ & Planla & Aksiyon ButonlarÄ± */}
+            {/* 9. Meta'da Paylaş & Planla & Aksiyon Butonları */}
             <div className="Action-Area" style="margin-top: 12px; padding-top: 12px; border-top: 1.5px solid #e2e8f0; display: flex; flex-direction: column; gap: 10px;">
                 
-                {/* 9. META HÄ°KAYE YAYINLAMA & ZAMANLAMA ALANI (Yetkili KullanÄ±cÄ±lar) */}
+                {/* 9. META HİKAYE YAYINLAMA & ZAMANLAMA ALANI (Yetkili Kullanıcılar) */}
                 {this.storyEditorTab === 'publish' && this.canPublishMetaStory() && (
                     <div className="Meta-Publish-Section" style="padding: 14px; background: #f0f7ff; border-radius: 10px; border: 1.5px solid #bfdbfe;">
                         <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px;">
                             <span style="font-weight: 700; font-size: 13px; color: #1e3a8a; display: flex; align-items: center; gap: 6px;">
-                                <i className="fab fa-meta" style="color: #0081fb;"></i> Meta'da PaylaÅŸ & Planla
+                                <i className="fab fa-meta" style="color: #0081fb;"></i> Meta'da Paylaş & Planla
                             </span>
                             <span style="font-size: 10px; font-weight: 700; color: #2563eb; background: #dbeafe; padding: 2px 8px; border-radius: 12px; text-transform: uppercase;">
                                 Story API
                             </span>
                         </div>
 
-                        {/* Hesap SeÃ§imi */}
+                        {/* Hesap Seçimi */}
                         {this.accounts && this.accounts.length > 1 && (
                             <div style="margin-bottom: 10px;">
-                                <label style="font-size: 11px; font-weight: 600; color: #475569; margin-bottom: 4px; display: block;">Sosyal Medya HesabÄ±:</label>
+                                <label style="font-size: 11px; font-weight: 600; color: #475569; margin-bottom: 4px; display: block;">Sosyal Medya Hesabı:</label>
                                 <select 
                                     className="FormControl" 
                                     style="font-size: 12px; height: 32px; border-radius: 6px;"
@@ -1460,7 +1478,7 @@ export default class StoryModal extends Modal {
                             </div>
                         )}
 
-                        {/* Hedef Platform CheckboxlarÄ± */}
+                        {/* Hedef Platform Checkboxları */}
                         <div style="display: flex; gap: 12px; margin-bottom: 10px; background: #ffffff; padding: 8px 10px; border-radius: 6px; border: 1px solid #e2e8f0;">
                             <label style="display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; color: #1e293b; cursor: pointer; margin: 0;">
                                 <input 
@@ -1480,7 +1498,7 @@ export default class StoryModal extends Modal {
                             </label>
                         </div>
 
-                        {/* ZamanlayÄ±cÄ± AÃ§/Kapat */}
+                        {/* Zamanlayıcı Aç/Kapat */}
                         <div style="margin-bottom: 10px;">
                             <label style="display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; color: #1e3a8a; cursor: pointer; margin: 0;">
                                 <input 
@@ -1488,7 +1506,7 @@ export default class StoryModal extends Modal {
                                     checked={this.storyScheduleEnabled} 
                                     onchange={e => { this.storyScheduleEnabled = e.target.checked; m.redraw(); }} 
                                 />
-                                <i className="fas fa-clock" style="color: #6366f1;"></i> Ä°leri Bir Tarihe Planla (ZamanlayÄ±cÄ±)
+                                <i className="fas fa-clock" style="color: #6366f1;"></i> İleri Bir Tarihe Planla (Zamanlayıcı)
                             </label>
 
                             {this.storyScheduleEnabled && (
@@ -1496,9 +1514,9 @@ export default class StoryModal extends Modal {
                                     <div style="display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 8px;">
                                         <button type="button" className="Button Button--link" style="font-size: 11px; padding: 2px 6px; background: #f1f5f9; border-radius: 4px; border: 1px solid #e2e8f0; color: #334155;" onclick={() => this.setStorySchedulePreset(2)}>+2 Saat</button>
                                         <button type="button" className="Button Button--link" style="font-size: 11px; padding: 2px 6px; background: #f1f5f9; border-radius: 4px; border: 1px solid #e2e8f0; color: #334155;" onclick={() => this.setStorySchedulePreset(4)}>+4 Saat</button>
-                                        <button type="button" className="Button Button--link" style="font-size: 11px; padding: 2px 6px; background: #f1f5f9; border-radius: 4px; border: 1px solid #e2e8f0; color: #334155;" onclick={() => this.setStorySchedulePreset(0, 20, 0)}>Bu AkÅŸam 20:00</button>
-                                        <button type="button" className="Button Button--link" style="font-size: 11px; padding: 2px 6px; background: #f1f5f9; border-radius: 4px; border: 1px solid #e2e8f0; color: #334155;" onclick={() => this.setStorySchedulePreset(24, 10, 0)}>YarÄ±n 10:00</button>
-                                        <button type="button" className="Button Button--link" style="font-size: 11px; padding: 2px 6px; background: #f1f5f9; border-radius: 4px; border: 1px solid #e2e8f0; color: #334155;" onclick={() => this.setStorySchedulePreset(24, 20, 0)}>YarÄ±n 20:00</button>
+                                        <button type="button" className="Button Button--link" style="font-size: 11px; padding: 2px 6px; background: #f1f5f9; border-radius: 4px; border: 1px solid #e2e8f0; color: #334155;" onclick={() => this.setStorySchedulePreset(0, 20, 0)}>Bu Akşam 20:00</button>
+                                        <button type="button" className="Button Button--link" style="font-size: 11px; padding: 2px 6px; background: #f1f5f9; border-radius: 4px; border: 1px solid #e2e8f0; color: #334155;" onclick={() => this.setStorySchedulePreset(24, 10, 0)}>Yarın 10:00</button>
+                                        <button type="button" className="Button Button--link" style="font-size: 11px; padding: 2px 6px; background: #f1f5f9; border-radius: 4px; border: 1px solid #e2e8f0; color: #334155;" onclick={() => this.setStorySchedulePreset(24, 20, 0)}>Yarın 20:00</button>
                                     </div>
 
                                     <div style="display: flex; gap: 6px; align-items: center;">
@@ -1533,7 +1551,7 @@ export default class StoryModal extends Modal {
                             )}
                         </div>
 
-                        {/* Meta YayÄ±nla / Planla Butonu */}
+                        {/* Meta Yayınla / Planla Butonu */}
                         <Button 
                             className="Button Button--primary Button--block" 
                             style="background: linear-gradient(135deg, #0081fb 0%, #0064e0 100%); border: none; font-weight: 700; font-size: 13px; padding: 11px; border-radius: 8px; box-shadow: 0 4px 12px rgba(0, 100, 224, 0.3); color: #fff;" 
@@ -1543,13 +1561,13 @@ export default class StoryModal extends Modal {
                         >
                             <i className={this.storyScheduleEnabled ? "fas fa-clock" : "fas fa-paper-plane"} style="margin-right: 6px;"></i> 
                             {this.isStoryPublishing 
-                                ? (this.storyPublishProgress || 'Ä°ÅŸleniyor...') 
-                                : (this.storyScheduleEnabled ? 'Hikayeyi Meta\'da Planla' : 'Hikayeyi Meta\'da YayÄ±nla')}
+                                ? (this.storyPublishProgress || 'İşleniyor...') 
+                                : (this.storyScheduleEnabled ? 'Hikayeyi Meta\'da Planla' : 'Hikayeyi Meta\'da Yayınla')}
                         </Button>
                     </div>
                 )}
 
-                {/* Forumda 24 Saatlik Hikaye Olarak PaylaÅŸ Butonu */}
+                {/* Forumda 24 Saatlik Hikaye Olarak Paylaş Butonu */}
                 {app.session.user && (
                     <div style="display: flex; gap: 8px; flex-direction: column; margin-bottom: 8px;">
                         <Button
@@ -1560,12 +1578,12 @@ export default class StoryModal extends Modal {
                             onclick={this.publishToForumStory.bind(this)}
                         >
                             <i className="fas fa-circle-play" style="margin-right: 8px;"></i>
-                            {this.isForumStoryPublishing ? "Forumda PaylaÅŸÄ±lÄ±yor..." : "Forumda Hikaye PaylaÅŸ (24 Saat)"}
+                            {this.isForumStoryPublishing ? "Forumda Paylaşılıyor..." : "Forumda Hikaye Paylaş (24 Saat)"}
                         </Button>
                     </div>
                 )}
 
-                {/* Standart Ä°ndirme Butonu (Forum VarsayÄ±lan Birincil Renk) */}
+                {/* Standart İndirme Butonu (Forum Varsayılan Birincil Renk) */}
                 {(() => {
                     const currentBg = this.backgrounds.find(b => b.id === this.selectedBgId);
                     const isVideo = currentBg && currentBg.type === 'video';
@@ -1579,7 +1597,7 @@ export default class StoryModal extends Modal {
                                 onclick={this.downloadStory.bind(this)}
                             >
                                 <i className={isVideo ? "fas fa-video" : "fas fa-download"} style="margin-right: 8px;"></i> 
-                                {this.isDownloading ? (isVideo ? "Video Kaydediliyor (5 sn)..." : "HazÄ±rlanÄ±yor...") : (isVideo ? "Hikaye Videosunu Ä°ndir (.mp4)" : "Hikaye GÃ¶rselini Ä°ndir (.jpg)")}
+                                {this.isDownloading ? (isVideo ? "Video Kaydediliyor (5 sn)..." : "Hazırlanıyor...") : (isVideo ? "Hikaye Videosunu İndir (.mp4)" : "Hikaye Görselini İndir (.jpg)")}
                             </Button>
                         </div>
                     );
@@ -1588,10 +1606,10 @@ export default class StoryModal extends Modal {
 
         </div>
         
-        {/* SAÄ: CANLI Ã–NÄ°ZLEME & GÃœVENLÄ° ALAN KILAVUZU */}
+        {/* SAĞ: CANLI ÖNİZLEME & GÜVENLİ ALAN KILAVUZU */}
         <div className="Story-Preview" style="flex: 0.85; display: flex; flex-direction: column; justify-content: center; align-items: center; background: #0b1329; padding: 18px; height: 100%; box-sizing: border-box; overflow: hidden; position: relative;">
             
-            {/* Ãœst KÄ±lavuz AÃ§/Kapat Butonu */}
+            {/* Üst Kılavuz Aç/Kapat Butonu */}
             <div style="margin-bottom: 10px; z-index: 20;">
                 <button
                     type="button"
@@ -1613,16 +1631,16 @@ export default class StoryModal extends Modal {
                     }}
                 >
                     <i className={`fas ${this.showSafeZoneGuide ? 'fa-eye-slash' : 'fa-border-none'}`}></i>
-                    <span>{this.showSafeZoneGuide ? 'Instagram KÄ±lavuzunu Gizle' : 'Instagram GÃ¼venli Alan KÄ±lavuzu'}</span>
+                    <span>{this.showSafeZoneGuide ? 'Instagram Kılavuzunu Gizle' : 'Instagram Güvenli Alan Kılavuzu'}</span>
                 </button>
             </div>
 
-            {/* GerÃ§ek Instagram Hikaye GÃ¶rÃ¼nÃ¼mÃ¼ (9:16 Dikey Kart + YÃ¼zen AraÃ§ Ã‡ubuÄŸu) */}
+            {/* Gerçek Instagram Hikaye Görünümü (9:16 Dikey Kart + Yüzen Araç Çubuğu) */}
             <div style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; height: 100%; max-height: calc(100% - 10px); box-sizing: border-box;">
-                {/* YÃœZEN MÄ°NÄ° ARAÃ‡ Ã‡UBUÄU (CANVA / PS TARZI) */}
+                {/* YÜZEN MİNİ ARAÇ ÇUBUĞU (CANVA / PS TARZI) */}
                 {(() => {
                     const layer = this.selectedCanvasLayer || 'title';
-                    const labels = { title: 'BaÅŸlÄ±k', image: 'FotoÄŸraf', credit: 'KÃ¼nye', footer: 'Alt Metin' };
+                    const labels = { title: 'Başlık', image: 'Fotoğraf', credit: 'Künye', footer: 'Alt Metin' };
                     const activeCt = layer.startsWith('ct_') ? (this.customTexts || []).find(c => ('ct_' + c.id) === layer) : null;
                     const curSize = layer === 'image'
                         ? `%${Math.round((this.imageScale || 1) * 100)}`
@@ -1687,7 +1705,7 @@ export default class StoryModal extends Modal {
                                 </select>
                             )}
                             <div style="display: inline-flex; align-items: center; border: 1px solid #cbd5e1; border-radius: 6px; overflow: hidden;">
-                                <button type="button" onclick={() => nudge(-1)} style="border: none; background: #fff; padding: 2px 7px; font-weight: 700; cursor: pointer;">âˆ’</button>
+                                <button type="button" onclick={() => nudge(-1)} style="border: none; background: #fff; padding: 2px 7px; font-weight: 700; cursor: pointer;">−</button>
                                 <span style="padding: 0 6px; font-family: monospace; font-size: 11px;">{curSize}</span>
                                 <button type="button" onclick={() => nudge(1)} style="border: none; background: #fff; padding: 2px 7px; font-weight: 700; cursor: pointer;">+</button>
                             </div>
@@ -1707,20 +1725,20 @@ export default class StoryModal extends Modal {
                                 style="border: 1px solid #cbd5e1; background: #fff; border-radius: 6px; padding: 2px 7px; font-size: 11px; font-weight: 600; cursor: pointer;"
                                 title="Merkeze Hizala"
                             >
-                                â‡” Ortala
+                                ⇔ Ortala
                             </button>
                             <button
                                 type="button"
                                 onclick={() => { this.showSafeZoneGuide = !this.showSafeZoneGuide; m.redraw(); }}
                                 style={`border: 1px solid ${this.showSafeZoneGuide ? '#10b981' : '#cbd5e1'}; background: ${this.showSafeZoneGuide ? '#ecfdf5' : '#fff'}; color: ${this.showSafeZoneGuide ? '#059669' : '#0f172a'}; border-radius: 6px; padding: 2px 7px; font-size: 11px; font-weight: 600; cursor: pointer;`}
                             >
-                                ğŸ“ KÄ±lavuz
+                                📐 Kılavuz
                             </button>
                         </div>
                     );
                 })()}
 
-                {/* 9:16 Hikaye KartÄ± (Instagram'da gÃ¶rÃ¼nen asÄ±l iÃ§erik alanÄ±) */}
+                {/* 9:16 Hikaye Kartı (Instagram'da görünen asıl içerik alanı) */}
                 <div 
                     className="Story-Container" 
                     oncreate={(vnode) => this.updateCardWidthFromEl(vnode.dom)}
@@ -1779,10 +1797,10 @@ export default class StoryModal extends Modal {
                             const rect = e.currentTarget.getBoundingClientRect();
                             const yRatio = (e.clientY - rect.top) / Math.max(1, rect.height);
                             if (yRatio < 0.30) {
-                                const val = prompt('BaÅŸlÄ±ÄŸÄ± dÃ¼zenle:', this.customTitle || '');
+                                const val = prompt('Başlığı düzenle:', this.customTitle || '');
                                 if (val !== null) { this.titleMode = 'custom'; this.customTitle = val; this.updateCanvasSync(); m.redraw(); }
                             } else if (yRatio >= 0.80) {
-                                const val = prompt('Alt metni dÃ¼zenle:', this.customFooterText || 'Daha FazlasÄ± Ä°Ã§in:');
+                                const val = prompt('Alt metni düzenle:', this.customFooterText || 'Daha Fazlası İçin:');
                                 if (val !== null) { this.customFooterText = val; this.updateCanvasSync(); m.redraw(); }
                             }
                         }}
@@ -1792,11 +1810,11 @@ export default class StoryModal extends Modal {
                     )}
                     {this.selectedCanvasLayer && (
                         <div style="position: absolute; bottom: 8px; left: 50%; transform: translateX(-50%); background: rgba(15,23,42,0.82); color: #fff; font-size: 10.5px; font-weight: 600; padding: 3px 10px; border-radius: 12px; pointer-events: none; z-index: 15; white-space: nowrap;">
-                            {({ title: 'BaÅŸlÄ±k', image: 'FotoÄŸraf', credit: 'KÃ¼nye', footer: 'Alt Metin' })[this.selectedCanvasLayer]} Â· sÃ¼rÃ¼kle: konum{this.selectedCanvasLayer === 'image' ? ' Â· tekerlek: boyut' : ''}
+                            {({ title: 'Başlık', image: 'Fotoğraf', credit: 'Künye', footer: 'Alt Metin' })[this.selectedCanvasLayer]} · sürükle: konum{this.selectedCanvasLayer === 'image' ? ' · tekerlek: boyut' : ''}
                         </div>
                     )}
                     
-                    {/* Instagram Ãœst Bar (GerÃ§ek Instagram Story Ãœst BarÄ±) */}
+                    {/* Instagram Üst Bar (Gerçek Instagram Story Üst Barı) */}
                     <div className="Ig-Overlay-Top" style="position: absolute; top: 0; left: 0; width: 100%; padding: 12px 10px 8px; background: linear-gradient(to bottom, rgba(0,0,0,0.5) 0%, transparent 100%); pointer-events: none; display: flex; flex-direction: column; gap: 6px; z-index: 10;">
                         <div style="width: 100%; height: 2px; background: rgba(255,255,255,0.35); border-radius: 2px; overflow: hidden;">
                             <div style="width: 40%; height: 100%; background: #ffffff;"></div>
@@ -1816,26 +1834,26 @@ export default class StoryModal extends Modal {
                         </div>
                     </div>
 
-                    {/* GÃ¼venli Alan KÄ±lavuzu (Ä°steÄŸe BaÄŸlÄ± AÃ§Ä±lÄ±r) */}
+                    {/* Güvenli Alan Kılavuzu (İsteğe Bağlı Açılır) */}
                     {this.showSafeZoneGuide ? (
                         <div style="position: absolute; inset: 0; pointer-events: none; z-index: 15; display: flex; flex-direction: column; justify-content: space-between; padding: 45px 12px 30px;">
                             <div style="border: 1px dashed rgba(56, 189, 248, 0.8); border-radius: 6px; height: 40px; background: rgba(56, 189, 248, 0.12); display: flex; align-items: center; justify-content: center; color: #38bdf8; font-size: 9px; font-weight: 700;">
-                                <span>Ãœst BaÅŸlÄ±k GÃ¼venli AlanÄ±</span>
+                                <span>Üst Başlık Güvenli Alanı</span>
                             </div>
                             <div style="border: 1px dashed rgba(234, 179, 8, 0.8); border-radius: 6px; height: 50px; background: rgba(234, 179, 8, 0.12); display: flex; align-items: center; justify-content: center; color: #eab308; font-size: 9px; font-weight: 700;">
-                                <span>Etiket & Ã‡Ä±kartma AlanÄ±</span>
+                                <span>Etiket & Çıkartma Alanı</span>
                             </div>
                             <div style="border: 1px dashed rgba(239, 68, 68, 0.8); border-radius: 6px; height: 35px; background: rgba(239, 68, 68, 0.12); display: flex; align-items: center; justify-content: center; color: #ef4444; font-size: 9px; font-weight: 700;">
-                                <span>Alt Metin GÃ¼venli AlanÄ±</span>
+                                <span>Alt Metin Güvenli Alanı</span>
                             </div>
                         </div>
                     ) : null}
                 </div>
 
-                {/* GerÃ§ek Instagram'daki Gibi Hikayenin DIÅINDA Yer Alan Alt Mesaj & BeÄŸeni BarÄ± (Hikaye kartÄ±yla birebir aynÄ± geniÅŸlik ve hizada) */}
+                {/* Gerçek Instagram'daki Gibi Hikayenin DIŞINDA Yer Alan Alt Mesaj & Beğeni Barı (Hikaye kartıyla birebir aynı genişlik ve hizada) */}
                 <div style={{ width: (this.storyCardWidth || 326) + 'px', maxWidth: '100%', marginTop: '10px', display: 'flex', alignItems: 'center', gap: '10px', padding: '0 2px', boxSizing: 'border-box', flexShrink: 0 }}>
                     <div style="flex: 1; height: 38px; border-radius: 20px; border: 1px solid rgba(255,255,255,0.25); background: rgba(255,255,255,0.06); display: flex; align-items: center; padding: 0 14px; color: rgba(255,255,255,0.6); font-size: 12px; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;">
-                        <span>Mesaj gÃ¶nder...</span>
+                        <span>Mesaj gönder...</span>
                     </div>
                     <i className="far fa-heart" style="color: #ffffff; font-size: 20px; cursor: pointer; opacity: 0.9;"></i>
                     <i className="far fa-paper-plane" style="color: #ffffff; font-size: 20px; cursor: pointer; opacity: 0.9;"></i>
@@ -1862,10 +1880,10 @@ export default class StoryModal extends Modal {
     return (
       <div className="Modal-body" style="display: flex; flex-direction: row; height: 100%; width: 100%; overflow: hidden; background: #f8fafc; padding: 0; margin: 0;">
         
-        {/* SOL: CANVA KONTROLLERÄ° */}
+        {/* SOL: CANVA KONTROLLERİ */}
         <div className="Story-Sidebar" style="flex: 1.15; min-width: 330px; background: #ffffff; padding: 20px 24px; border-right: 1px solid #e2e8f0; height: 100%; overflow-y: auto; box-sizing: border-box;">
             
-            {/* 1. CANVA PRO BÄ°LGÄ°LENDÄ°RME & BAÄLANTI DURUMU */}
+            {/* 1. CANVA PRO BİLGİLENDİRME & BAĞLANTI DURUMU */}
             <div style="background: linear-gradient(135deg, #7d2ae8 0%, #00c4cc 100%); border-radius: 12px; padding: 16px 18px; color: #ffffff; margin-bottom: 18px; box-shadow: 0 4px 14px rgba(125, 42, 232, 0.25);">
                 <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px;">
                     <span style="font-weight: 800; font-size: 14px; display: flex; align-items: center; gap: 6px;">
@@ -1873,36 +1891,36 @@ export default class StoryModal extends Modal {
                     </span>
                     {this.canvaStatus.brand_connected || this.canvaStatus.connected ? (
                         <span style="background: rgba(255,255,255,0.25); font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 20px;">
-                            â— Aktif & HazÄ±r
+                            ● Aktif & Hazır
                         </span>
                     ) : null}
                 </div>
 
                 {this.canvaStatus.brand_connected || this.canvaStatus.connected ? (
                     <p style="font-size: 12px; margin: 0; opacity: 0.95; line-height: 1.4;">
-                        âœ¨ GiriÅŸ yapmanÄ±za gerek yoktur. TasarÄ±mÄ±nÄ±z doÄŸrudan <strong>{brand().name}</strong> kurumsal Canva hesabÄ±nda 9:16 dikey formatta aÃ§Ä±lacaktÄ±r.
+                        ✨ Giriş yapmanıza gerek yoktur. Tasarımınız doğrudan <strong>{brand().name}</strong> kurumsal Canva hesabında 9:16 dikey formatta açılacaktır.
                     </p>
                 ) : (
                     <div>
                         <p style="font-size: 12px; margin: 0 0 10px 0; opacity: 0.95; line-height: 1.4;">
-                            Marka hesabÄ± {brand().email ? '(' + brand().email + ')' : ''} henÃ¼z foruma baÄŸlanmamÄ±ÅŸ. LÃ¼tfen yetkilendirin:
+                            Marka hesabı {brand().email ? '(' + brand().email + ')' : ''} henüz foruma bağlanmamış. Lütfen yetkilendirin:
                         </p>
                         <button 
                             type="button" 
                             onclick={() => this.connectCanva('brand')}
                             style="width: 100%; padding: 8px 14px; background: #ffffff; color: #7d2ae8; border: none; border-radius: 6px; font-weight: 800; font-size: 12px; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 6px;"
                         >
-                            <i className="fas fa-link"></i> Marka HesabÄ±nÄ± BaÄŸla {brand().email ? '(' + brand().email + ')' : ''}
+                            <i className="fas fa-link"></i> Marka Hesabını Bağla {brand().email ? '(' + brand().email + ')' : ''}
                         </button>
                     </div>
                 )}
             </div>
 
-            {/* 2. AktarÄ±lacak FotoÄŸraf SeÃ§imi */}
+            {/* 2. Aktarılacak Fotoğraf Seçimi */}
             <div className="Form-Group" style="margin-bottom: 18px; padding: 14px 16px; background: #f8fafc; border-radius: 10px; border: 1.5px solid #e2e8f0;">
                 <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
                     <label style="font-weight: 700; font-size: 13px; color: #0f172a; margin: 0; display: flex; align-items: center; gap: 6px;">
-                        <i className="fas fa-images" style="color: #7d2ae8;"></i> AktarÄ±lacak FotoÄŸraf
+                        <i className="fas fa-images" style="color: #7d2ae8;"></i> Aktarılacak Fotoğraf
                     </label>
                     <button 
                         type="button" 
@@ -1932,13 +1950,13 @@ export default class StoryModal extends Modal {
                     })}
                 </div>
 
-                <label style="font-size: 12px; font-weight: 600; color: #475569; display: block; margin-bottom: 4px;">TasarÄ±m BaÅŸlÄ±ÄŸÄ± (Canva)</label>
+                <label style="font-size: 12px; font-weight: 600; color: #475569; display: block; margin-bottom: 4px;">Tasarım Başlığı (Canva)</label>
                 <input 
                     type="text" 
                     className="FormControl" 
                     value={this.customTitle} 
                     oninput={e => { this.customTitle = e.target.value; }} 
-                    placeholder="TasarÄ±m BaÅŸlÄ±ÄŸÄ±..."
+                    placeholder="Tasarım Başlığı..."
                     style="height: 36px; font-size: 13px; border-radius: 6px;"
                 />
             </div>
@@ -1957,7 +1975,7 @@ export default class StoryModal extends Modal {
                             style={`width: 100%; padding: 13px 20px; background: linear-gradient(135deg, #7d2ae8 0%, #00c4cc 100%); color: #ffffff; border: none; border-radius: 10px; font-weight: 800; font-size: 14px; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px; box-shadow: 0 4px 14px rgba(125, 42, 232, 0.35); opacity: ${isDisabled ? '0.5' : '1'}; transition: all 0.2s;`}
                         >
                             {this.canvaCreating ? (
-                                <span><i className="fas fa-spinner fa-spin"></i> Canva'ya YÃ¼kleniyor...</span>
+                                <span><i className="fas fa-spinner fa-spin"></i> Canva'ya Yükleniyor...</span>
                             ) : (
                                 <span>
                                     <i className="fas fa-wand-magic-sparkles"></i> Canva'da Tasarla (9:16)
@@ -1968,14 +1986,14 @@ export default class StoryModal extends Modal {
                 );
             })()}
 
-            {/* 4. TasarÄ±m AktarÄ±m ve Geri Ã‡ekme Durumu */}
+            {/* 4. Tasarım Aktarım ve Geri Çekme Durumu */}
             {this.canvaCurrentDesign ? (
                 <div style="background: #f0fdf4; border: 1.5px solid #86efac; border-radius: 10px; padding: 16px; margin-bottom: 20px;">
                     <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 8px; color: #15803d; font-weight: 700; font-size: 13px;">
-                        <i className="fas fa-check-circle"></i> TasarÄ±m Canva'da AÃ§Ä±ldÄ±!
+                        <i className="fas fa-check-circle"></i> Tasarım Canva'da Açıldı!
                     </div>
                     <p style="font-size: 12px; color: #374151; margin: 0 0 12px 0; line-height: 1.4;">
-                        Canva'da dÃ¼zenlemeniz (animasyon veya statik) bittiÄŸinde tasarÄ±mÄ± dilediÄŸiniz formatta foruma Ã§ekebilirsiniz:
+                        Canva'da düzenlemeniz (animasyon veya statik) bittiğinde tasarımı dilediğiniz formatta foruma çekebilirsiniz:
                     </p>
                     
                     <div style="margin-bottom: 8px;">
@@ -1985,7 +2003,7 @@ export default class StoryModal extends Modal {
                             rel="noopener noreferrer"
                             style="width: 100%; padding: 8px 12px; font-size: 12px; font-weight: 700; background: #ffffff; border: 1.5px solid #7d2ae8; border-radius: 6px; color: #7d2ae8; text-decoration: none; display: flex; align-items: center; justify-content: center; gap: 6px; box-sizing: border-box;"
                         >
-                            <i className="fas fa-arrow-up-right-from-square"></i> Canva'da DÃ¼zenlemeye Devam Et
+                            <i className="fas fa-arrow-up-right-from-square"></i> Canva'da Düzenlemeye Devam Et
                         </a>
                     </div>
 
@@ -1995,12 +2013,12 @@ export default class StoryModal extends Modal {
                             onclick={() => this.exportCanvaDesign('png')}
                             disabled={this.canvaExporting}
                             style="flex: 1; padding: 8px 10px; font-size: 11px; font-weight: 700; background: #16a34a; border: none; border-radius: 6px; color: #ffffff; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 5px;"
-                            title="Statik fotoÄŸraf / gÃ¶rsel olarak Ã§ek"
+                            title="Statik fotoğraf / görsel olarak çek"
                         >
                             {this.canvaExporting && this.canvaExportFormat === 'png' ? (
-                                <span><i className="fas fa-spinner fa-spin"></i> PNG Ã‡ekiliyor...</span>
+                                <span><i className="fas fa-spinner fa-spin"></i> PNG Çekiliyor...</span>
                             ) : (
-                                <span><i className="fas fa-image"></i> PNG GÃ¶rsel Ã‡ek</span>
+                                <span><i className="fas fa-image"></i> PNG Görsel Çek</span>
                             )}
                         </button>
 
@@ -2009,23 +2027,23 @@ export default class StoryModal extends Modal {
                             onclick={() => this.exportCanvaDesign('mp4')}
                             disabled={this.canvaExporting}
                             style="flex: 1.2; padding: 8px 10px; font-size: 11px; font-weight: 700; background: linear-gradient(135deg, #7d2ae8 0%, #2563eb 100%); border: none; border-radius: 6px; color: #ffffff; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 5px;"
-                            title="Animasyonlu video (.mp4) olarak Ã§ek"
+                            title="Animasyonlu video (.mp4) olarak çek"
                         >
                             {this.canvaExporting && this.canvaExportFormat === 'mp4' ? (
-                                <span><i className="fas fa-spinner fa-spin"></i> MP4 HazÄ±rlanÄ±yor...</span>
+                                <span><i className="fas fa-spinner fa-spin"></i> MP4 Hazırlanıyor...</span>
                             ) : (
-                                <span><i className="fas fa-video"></i> ğŸ¬ MP4 Video Ã‡ek</span>
+                                <span><i className="fas fa-video"></i> 🎬 MP4 Video Çek</span>
                             )}
                         </button>
                     </div>
                 </div>
             ) : null}
 
-            {/* 5. Ã–n TanÄ±mlÄ± Kurumsal Canva Åablon Linkleri */}
+            {/* 5. Ön Tanımlı Kurumsal Canva Şablon Linkleri */}
             {templateList.length > 0 ? (
                 <div style="background: #f8fafc; border: 1.5px solid #e2e8f0; border-radius: 10px; padding: 14px 16px;">
                     <label style="font-weight: 700; font-size: 13px; color: #0f172a; margin-bottom: 8px; display: block;">
-                        <i className="fas fa-layer-group" style="color: #7d2ae8; margin-right: 6px;"></i> Kurumsal Canva ÅablonlarÄ±
+                        <i className="fas fa-layer-group" style="color: #7d2ae8; margin-right: 6px;"></i> Kurumsal Canva Şablonları
                     </label>
                     <div style="display: flex; flex-direction: column; gap: 6px;">
                         {templateList.map(tpl => (
@@ -2045,10 +2063,10 @@ export default class StoryModal extends Modal {
 
         </div>
 
-        {/* SAÄ: CANVA CANLI Ã–NÄ°ZLEME */}
+        {/* SAĞ: CANVA CANLI ÖNİZLEME */}
         <div className="Story-Preview Story-Preview-Area" style="flex: 0.85; background: #0b1329; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 18px; position: relative; overflow: hidden; box-sizing: border-box; height: 100%;">
             
-            {/* GerÃ§ek 9:16 Telefon / Hikaye Mockup Ã‡erÃ§evesi */}
+            {/* Gerçek 9:16 Telefon / Hikaye Mockup Çerçevesi */}
             <div 
                 className="Story-Container" 
                 oncreate={(vnode) => this.updateCardWidthFromEl(vnode.dom)}
@@ -2056,7 +2074,7 @@ export default class StoryModal extends Modal {
                 style="position: relative; height: calc(100% - 40px); aspect-ratio: 9/16; border-radius: 14px; overflow: hidden; box-shadow: 0 25px 60px rgba(0,0,0,0.85); background: #000; border: 1.5px solid rgba(255,255,255,0.12);"
             >
                 
-                {/* Instagram Ãœst Bar */}
+                {/* Instagram Üst Bar */}
                 <div className="Ig-Overlay-Top" style="position: absolute; top: 0; left: 0; width: 100%; padding: 15px 12px; background: linear-gradient(to bottom, rgba(0,0,0,0.65) 0%, transparent 100%); pointer-events: none; display: flex; flex-direction: column; gap: 8px; z-index: 10;">
                     <div style="width: 100%; height: 2px; background: rgba(255,255,255,0.4); border-radius: 2px; overflow: hidden;">
                         <div style="width: 30%; height: 100%; background: #fff;"></div>
@@ -2076,7 +2094,7 @@ export default class StoryModal extends Modal {
                     </div>
                 </div>
 
-                {/* Ä°Ã§erik / Canva GÃ¶rseli veya BoÅŸ Durum */}
+                {/* İçerik / Canva Görseli veya Boş Durum */}
                 {this.canvaExportedImage ? (
                     this.canvaExportedFormat === 'mp4' ? (
                         <video src={this.canvaExportedImage} autoplay loop muted playsinline style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; object-fit: cover; display: block;" />
@@ -2088,26 +2106,26 @@ export default class StoryModal extends Modal {
                         <div style="width: 58px; height: 58px; border-radius: 14px; background: linear-gradient(135deg, #7d2ae8 0%, #00c4cc 100%); margin: 0 auto 16px; display: flex; align-items: center; justify-content: center; font-size: 26px; box-shadow: 0 8px 20px rgba(125, 42, 232, 0.4);">
                             <i className="fas fa-palette"></i>
                         </div>
-                        <h4 style="font-size: 15px; font-weight: 800; margin: 0 0 8px 0; font-family: 'Exo 2', sans-serif;">Canva Studio Ã–nizleme</h4>
+                        <h4 style="font-size: 15px; font-weight: 800; margin: 0 0 8px 0; font-family: 'Exo 2', sans-serif;">Canva Studio Önizleme</h4>
                         <p style="font-size: 11px; color: #94a3b8; margin: 0; line-height: 1.5;">
                             {this.canvaCurrentDesign 
-                                ? "TasarÄ±mÄ±nÄ±z Canva'da dÃ¼zenleniyor. Ä°ÅŸiniz bittiÄŸinde sol taraftan 'PNG GÃ¶rsel Ã‡ek' veya animasyonlu 'MP4 Video Ã‡ek' butonuna basarak burada gÃ¶rÃ¼ntÃ¼leyebilirsiniz."
-                                : "FotoÄŸrafÄ± Canva'ya aktarmak iÃ§in sol menÃ¼deki 'Canva'da Tasarla' butonuna tÄ±klayÄ±n."}
+                                ? "Tasarımınız Canva'da düzenleniyor. İşiniz bittiğinde sol taraftan 'PNG Görsel Çek' veya animasyonlu 'MP4 Video Çek' butonuna basarak burada görüntüleyebilirsiniz."
+                                : "Fotoğrafı Canva'ya aktarmak için sol menüdeki 'Canva'da Tasarla' butonuna tıklayın."}
                         </p>
                     </div>
                 )}
             </div>
 
-            {/* GerÃ§ek Instagram'daki Gibi Hikayenin DIÅINDA Yer Alan Alt Mesaj & BeÄŸeni BarÄ± (Hikaye kartÄ±yla birebir aynÄ± geniÅŸlik ve hizada) */}
+            {/* Gerçek Instagram'daki Gibi Hikayenin DIŞINDA Yer Alan Alt Mesaj & Beğeni Barı (Hikaye kartıyla birebir aynı genişlik ve hizada) */}
             <div style={{ width: (this.storyCardWidth || 326) + 'px', maxWidth: '100%', marginTop: '10px', display: 'flex', alignItems: 'center', gap: '10px', padding: '0 2px', boxSizing: 'border-box', flexShrink: 0 }}>
                 <div style="flex: 1; height: 38px; border-radius: 20px; border: 1px solid rgba(255,255,255,0.25); background: rgba(255,255,255,0.06); display: flex; align-items: center; padding: 0 14px; color: rgba(255,255,255,0.6); font-size: 12px; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;">
-                    <span>Mesaj gÃ¶nder...</span>
+                    <span>Mesaj gönder...</span>
                 </div>
                 <i className="far fa-heart" style="color: #ffffff; font-size: 20px; cursor: pointer; opacity: 0.9;"></i>
                 <i className="far fa-paper-plane" style="color: #ffffff; font-size: 20px; cursor: pointer; opacity: 0.9;"></i>
             </div>
 
-            {/* Ä°ndirme & Kopyalama & Meta PaylaÅŸÄ±m Eylem BarÄ± */}
+            {/* İndirme & Kopyalama & Meta Paylaşım Eylem Barı */}
             {this.canvaExportedImage ? (
                 <div style="margin-top: 14px; display: flex; flex-wrap: wrap; gap: 10px; z-index: 20; align-items: center;">
                     <a 
@@ -2117,7 +2135,7 @@ export default class StoryModal extends Modal {
                         style={`padding: 8px 16px; background: ${this.canvaExportedFormat === 'mp4' ? 'linear-gradient(135deg, #7d2ae8 0%, #2563eb 100%)' : '#10b981'}; color: #fff; font-weight: 700; font-size: 12px; border-radius: 8px; text-decoration: none; display: flex; align-items: center; gap: 6px; box-shadow: 0 4px 12px rgba(16, 185, 129, 0.3);`}
                     >
                         <i className={this.canvaExportedFormat === 'mp4' ? "fas fa-video" : "fas fa-download"}></i>
-                        <span>{this.canvaExportedFormat === 'mp4' ? "Hikaye Videosunu Ä°ndir (.mp4)" : "Hikayeyi Ä°ndir (PNG)"}</span>
+                        <span>{this.canvaExportedFormat === 'mp4' ? "Hikaye Videosunu İndir (.mp4)" : "Hikayeyi İndir (PNG)"}</span>
                     </a>
 
                     {this.canPublishMetaStory() && (
@@ -2129,7 +2147,7 @@ export default class StoryModal extends Modal {
                             onclick={() => this.publishOrScheduleStory(this.canvaExportedImage)}
                         >
                             <i className="fab fa-meta"></i>
-                            <span>{this.isStoryPublishing ? (this.storyPublishProgress || 'PaylaÅŸÄ±lÄ±yor...') : 'Meta Hikaye Olarak PaylaÅŸ'}</span>
+                            <span>{this.isStoryPublishing ? (this.storyPublishProgress || 'Paylaşılıyor...') : 'Meta Hikaye Olarak Paylaş'}</span>
                         </button>
                     )}
                 </div>
@@ -2200,25 +2218,25 @@ export default class StoryModal extends Modal {
             img.crossOrigin = "Anonymous";
         }
         img.onload = () => resolve(img);
-        img.onerror = (err) => reject(err || new Error("YÃ¼kleme hatasÄ±: " + src));
+        img.onerror = (err) => reject(err || new Error("Yükleme hatası: " + src));
         img.src = src;
     });
 
     const proxyUrl = this.getProxiedImageUrl(absUrl);
 
-    // 1. Ã–nce Proxy Ã¼zerinden dene (CORS baÅŸlÄ±ÄŸÄ± ve canvas yetkisi garantili)
+    // 1. Önce Proxy üzerinden dene (CORS başlığı ve canvas yetkisi garantili)
     try {
         const i = await loadImg(proxyUrl, true);
         this.imageCache[absUrl] = i;
         return i;
     } catch(e) {
-        // 2. DoÄŸrudan yÃ¼klemeyi dene
+        // 2. Doğrudan yüklemeyi dene
         try {
             const i = await loadImg(absUrl, true);
             this.imageCache[absUrl] = i;
             return i;
         } catch(e2) {
-            // 3. Blob fetch Ã¼zerinden dene
+            // 3. Blob fetch üzerinden dene
             try {
                 const res = await fetch(proxyUrl);
                 if (!res.ok) throw new Error("Fetch failed: " + res.status);
@@ -2233,7 +2251,7 @@ export default class StoryModal extends Modal {
                     this.imageCache[absUrl] = i;
                     return i;
                 } catch(e4) {
-                    console.warn("GÃ¶rsel yÃ¼klenemedi:", absUrl, e4);
+                    console.warn("Görsel yüklenemedi:", absUrl, e4);
                     return null;
                 }
             }
@@ -2350,7 +2368,7 @@ export default class StoryModal extends Modal {
     if (!canvas) return;
     const ctx = canvas.getContext("2d");
     
-    // GPU belleÄŸini yalnÄ±zca boyut farklÄ±ysa yeniden ayÄ±r (slider sÃ¼rÃ¼klerken 60fps akÄ±cÄ±lÄ±k)
+    // GPU belleğini yalnızca boyut farklıysa yeniden ayır (slider sürüklerken 60fps akıcılık)
     if (canvas.width !== 1080 || canvas.height !== 1920) {
       canvas.width = 1080;
       canvas.height = 1920;
@@ -2367,17 +2385,17 @@ export default class StoryModal extends Modal {
 
     const bgInfo = this.backgrounds.find(b => b.id === this.selectedBgId) || { textColor: "#ffffff", id: "default" };
     
-    // Tipografi TanÄ±mlarÄ± (Google Fonts & Forum Fontu Entegrasyonu)
+    // Tipografi Tanımları (Google Fonts & Forum Fontu Entegrasyonu)
     const defaultForumFont = '"Exo 2", sans-serif';
 
-    // 1. BaÅŸlÄ±k Fontu
+    // 1. Başlık Fontu
     const titleFontName = this.selectedFontFamily || 'Exo 2';
     const titleFontObj = this.availableFonts ? this.availableFonts.find(f => f.name === titleFontName) : null;
     const titleIsSingleWeight = titleFontObj && titleFontObj.hasBold === false;
     const primaryWeight = titleIsSingleWeight ? 'normal' : 'bold';
     const titleFont = `"${titleFontName}", sans-serif`;
 
-    // 2. KÃ¼nye Fontu (Ã–zel seÃ§ilmiÅŸse onu, deÄŸilse fontScope='all' ise genel fontu, deÄŸilse forum varsayÄ±lanÄ±nÄ± kullanÄ±r)
+    // 2. Künye Fontu (Özel seçilmişse onu, değilse fontScope='all' ise genel fontu, değilse forum varsayılanını kullanır)
     const effectiveBadgeFontName = this.badgeFontFamily || (this.fontScope === 'all' ? titleFontName : 'Exo 2');
     const badgeFontObj = this.availableFonts ? this.availableFonts.find(f => f.name === effectiveBadgeFontName) : null;
     const badgeIsSingleWeight = badgeFontObj && badgeFontObj.hasBold === false;
@@ -2407,15 +2425,15 @@ export default class StoryModal extends Modal {
         }
     };
     
-    // 1. Arka Plan KatmanÄ±
+    // 1. Arka Plan Katmanı
     if (bgInfo.type === 'blur' && this.loadedMain) {
-        // âœ¨ BulanÄ±k GÃ¶rsel Fonu (Frosted Blur / Ambient Glass)
+        // ✨ Bulanık Görsel Fonu (Frosted Blur / Ambient Glass)
         ctx.save();
         ctx.filter = 'blur(45px) brightness(0.65)';
         ctx.drawImage(this.loadedMain, -120, -120, 1320, 2160);
         ctx.restore();
         
-        // ÃœstÃ¼ne yumuÅŸak karanlÄ±k geÃ§iÅŸ gradyanÄ±
+        // Üstüne yumuşak karanlık geçiş gradyanı
         ctx.save();
         const grad = ctx.createLinearGradient(0, 0, 0, 1920);
         grad.addColorStop(0, 'rgba(0, 0, 0, 0.45)');
@@ -2453,7 +2471,7 @@ export default class StoryModal extends Modal {
         ctx.restore();
     }
 
-    // 2. Ana Konu GÃ¶rseli
+    // 2. Ana Konu Görseli
     let cy = 960;
     let ch = 0;
     let imgW = 880;
@@ -2462,13 +2480,13 @@ export default class StoryModal extends Modal {
     const frame = this.frameStyle || 'modern';
 
     if (this.loadedMain) {
-        // Polaroid ve Vintage modelleri iÃ§in orantÄ±lÄ± boyut ayarlamasÄ±
+        // Polaroid ve Vintage modelleri için orantılı boyut ayarlaması
         if (frame === 'polaroid' || frame === 'polaroid_tape') {
             imgW = 800;
         } else if (frame === 'tape_corners') {
             imgW = 840;
         }
-        // FotoÄŸraf Boyutu / Ã–lÃ§ekleme (0.6 - 1.5)
+        // Fotoğraf Boyutu / Ölçekleme (0.6 - 1.5)
         const scale = this.imageScale || 1.0;
         imgW = Math.round(imgW * scale);
         imgX = Math.round(540 - imgW / 2);
@@ -2483,26 +2501,26 @@ export default class StoryModal extends Modal {
         if (ch > maxCh) ch = maxCh;
 
         if (isExif) {
-            // EXIF modunda: Ã‡erÃ§eve yÃ¼ksekliÄŸine gÃ¶re merkezi dinamik hizala (Polaroid'de 135px alt taban vardÄ±r)
+            // EXIF modunda: Çerçeve yüksekliğine göre merkezi dinamik hizala (Polaroid'de 135px alt taban vardır)
             const topCenter = isPolaroid ? 650 : (frame === 'vintage_card' ? 690 : 720);
             cy = topCenter - ch / 2 + this.imageYOffset;
         } else {
-            // Standart modda: BaÅŸlÄ±k Ã¼stte (300px), FotoÄŸraf ortada (890px), KÃ¼nye altta (1250-1450px), Footer (1670px)
+            // Standart modda: Başlık üstte (300px), Fotoğraf ortada (890px), Künye altta (1250-1450px), Footer (1670px)
             cy = 890 - ch / 2 + this.imageYOffset;
         }
         
-        // Helper: Washi Tape (Maskeleme BandÄ±) Ã‡izici
+        // Helper: Washi Tape (Maskeleme Bandı) Çizici
         const drawTape = (tx, ty, tw, th, angle = 0) => {
             ctx.save();
             ctx.translate(tx + tw / 2, ty + th / 2);
             ctx.rotate(angle * Math.PI / 180);
             
-            // Bant GÃ¶lgesi
+            // Bant Gölgesi
             ctx.shadowColor = "rgba(0, 0, 0, 0.25)";
             ctx.shadowBlur = 8;
             ctx.shadowOffsetY = 4;
             
-            // YarÄ± Saydam Dokulu Washi Bant
+            // Yarı Saydam Dokulu Washi Bant
             const tapeGrad = ctx.createLinearGradient(-tw / 2, -th / 2, tw / 2, th / 2);
             tapeGrad.addColorStop(0, 'rgba(255, 245, 205, 0.82)');
             tapeGrad.addColorStop(0.5, 'rgba(255, 250, 220, 0.78)');
@@ -2519,17 +2537,17 @@ export default class StoryModal extends Modal {
         };
 
         if (frame === 'polaroid' || frame === 'polaroid_tape') {
-            // === POLAROID FOTOÄRAF KARTI ===
+            // === POLAROID FOTOĞRAF KARTI ===
             ctx.save();
             const padX = 24;
             const padTop = 24;
-            const padBottom = 135; // 3 satÄ±r kÃ¼nye ve fotoÄŸrafÃ§Ä± iÃ§in geniÅŸ alt Polaroid tabanÄ±
+            const padBottom = 135; // 3 satır künye ve fotoğrafçı için geniş alt Polaroid tabanı
             const cardW = imgW + padX * 2;
             const cardH = ch + padTop + padBottom;
             const cardX = imgX - padX;
             const cardY = cy - padTop;
 
-            // Polaroid Kart GÃ¶lgesi
+            // Polaroid Kart Gölgesi
             if (this.imageShadowStyle === 'deep') {
                 ctx.shadowColor = "rgba(0, 0, 0, 0.65)";
                 ctx.shadowBlur = 50;
@@ -2540,7 +2558,7 @@ export default class StoryModal extends Modal {
                 ctx.shadowOffsetY = 12;
             }
 
-            // Karton / FotoÄŸraf KaÄŸÄ±dÄ± Arka PlanÄ± (Hafif sÄ±cak beyaz)
+            // Karton / Fotoğraf Kağıdı Arka Planı (Hafif sıcak beyaz)
             ctx.fillStyle = "#faf8f5";
             if (typeof ctx.roundRect === 'function') {
                 ctx.roundRect(cardX, cardY, cardW, cardH, 8);
@@ -2550,7 +2568,7 @@ export default class StoryModal extends Modal {
             ctx.fill();
             ctx.shadowColor = "transparent";
 
-            // Ä°Ã§ GÃ¶rsel Ã‡izimi
+            // İç Görsel Çizimi
             ctx.save();
             ctx.beginPath();
             ctx.rect(imgX, cy, imgW, ch);
@@ -2558,7 +2576,7 @@ export default class StoryModal extends Modal {
             ctx.drawImage(this.loadedMain, imgX, cy, imgW, ch);
             ctx.restore();
 
-            // Polaroid Alt AlanÄ± - 3 SatÄ±rlÄ± Tam KÃ¼nye (BaÄŸÄ±msÄ±z Renk & Punto)
+            // Polaroid Alt Alanı - 3 Satırlı Tam Künye (Bağımsız Renk & Punto)
             ctx.save();
             
             if (this.showPlateBadge && (this.badgeLine1 || this.badgeLine2 || this.badgeLine3)) {
@@ -2569,15 +2587,15 @@ export default class StoryModal extends Modal {
                     return 540;
                 };
 
-                // 1. SatÄ±r: Åirket & Plaka
+                // 1. Satır: Şirket & Plaka
                 ctx.textAlign = polAlign;
                 const s1 = this.badgeLine1Size || 21;
                 ctx.font = `${primaryWeight} ${s1}px ${badgeFont}`;
                 ctx.fillStyle = this.badgeLine1Color || this.commonBadgeColor || "#0f172a";
-                const l1 = this.badgeLine1 || this.companyTitle || "ULAÅIM ARÅÄ°V";
+                const l1 = this.badgeLine1 || this.companyTitle || "ULAŞIM ARŞİV";
                 ctx.fillText(l1, getPolX(), cardY + cardH - 95);
 
-                // 2. SatÄ±r: AraÃ§ Modeli
+                // 2. Satır: Araç Modeli
                 if (this.badgeLine2) {
                     ctx.textAlign = polAlign;
                     const s2 = this.badgeLine2Size || 21;
@@ -2586,13 +2604,13 @@ export default class StoryModal extends Modal {
                     ctx.fillText(this.badgeLine2, getPolX(), cardY + cardH - 63);
                 }
 
-                // 3. SatÄ±r: Konum / Åehir & FotoÄŸrafÃ§Ä± KÃ¼nyesi
+                // 3. Satır: Konum / Şehir & Fotoğrafçı Künyesi
                 const hasPolLoc = Boolean(this.showBadgeLine3 !== false && this.badgeLine3);
                 const photoPlacement = this.photographerPlacement || 'same_line';
                 const showPolCred = (photoPlacement !== 'hidden') && Boolean(this.creditsText && this.creditsText.trim());
 
                 if (showPolCred && photoPlacement === 'same_line') {
-                    // Opsiyon 1: AynÄ± satÄ±rda, ortak punto ve aynÄ± renkte
+                    // Opsiyon 1: Aynı satırda, ortak punto ve aynı renkte
                     const s3 = this.badgeLine3Size || this.commonBadgeFontSize || 21;
                     ctx.font = `${subWeight} ${s3}px ${badgeFont}`;
                     ctx.fillStyle = this.badgeLine3Color || this.commonBadgeColor || "#64748b";
@@ -2600,7 +2618,7 @@ export default class StoryModal extends Modal {
 
                     let polFullLine = "";
                     if (hasPolLoc) {
-                        polFullLine = `ğŸ“ ${this.badgeLine3}   â€¢   ${this.creditsText.trim()}`;
+                        polFullLine = `📍 ${this.badgeLine3}   •   ${this.creditsText.trim()}`;
                     } else {
                         polFullLine = this.creditsText.trim();
                     }
@@ -2612,7 +2630,7 @@ export default class StoryModal extends Modal {
                         const s3 = this.badgeLine3Size || 21;
                         ctx.font = `${subWeight} ${s3}px ${badgeFont}`;
                         ctx.fillStyle = this.badgeLine3Color || this.commonBadgeColor || "#64748b";
-                        ctx.fillText(`ğŸ“ ${this.badgeLine3}`, getPolX(), cardY + cardH - (showPolCred ? 42 : 31));
+                        ctx.fillText(`📍 ${this.badgeLine3}`, getPolX(), cardY + cardH - (showPolCred ? 42 : 31));
                     }
                     if (showPolCred && photoPlacement === 'separate_line') {
                         const credSize = this.creditsSize || 21;
@@ -2626,10 +2644,10 @@ export default class StoryModal extends Modal {
                     }
                 }
             } else {
-                // Sadece Åirket BaÅŸlÄ±ÄŸÄ± ve KÃ¼nye
+                // Sadece Şirket Başlığı ve Künye
                 ctx.textAlign = "center";
                 ctx.font = `${subWeight} 22px ${badgeFont}`;
-                const polMainText = this.companyTitle || "ULAÅIM ARÅÄ°V";
+                const polMainText = this.companyTitle || "ULAŞIM ARŞİV";
                 ctx.fillStyle = "#1e293b";
                 ctx.fillText(polMainText, 540, cardY + cardH - 62);
 
@@ -2645,13 +2663,13 @@ export default class StoryModal extends Modal {
             ctx.restore();
             ctx.restore();
 
-            // Ãœstten YapÄ±ÅŸtÄ±rÄ±lmÄ±ÅŸ Washi Tape (Maskeleme BandÄ±)
+            // Üstten Yapıştırılmış Washi Tape (Maskeleme Bandı)
             if (frame === 'polaroid_tape') {
                 drawTape(540 - 90, cardY - 26, 180, 52, -2.5);
             }
 
         } else if (frame === 'tape_corners') {
-            // === 4 KÃ–ÅEDEN BANTLI POSTER ===
+            // === 4 KÖŞEDEN BANTLI POSTER ===
             ctx.save();
             if (this.imageShadowStyle === 'deep') {
                 ctx.shadowColor = "rgba(0, 0, 0, 0.6)";
@@ -2673,7 +2691,7 @@ export default class StoryModal extends Modal {
             ctx.fill();
             ctx.shadowColor = "transparent";
 
-            // FotoÄŸraf
+            // Fotoğraf
             ctx.save();
             ctx.beginPath();
             ctx.rect(imgX, cy, imgW, ch);
@@ -2682,14 +2700,14 @@ export default class StoryModal extends Modal {
             ctx.restore();
             ctx.restore();
 
-            // 4 KÃ¶ÅŸe Washi Tape BantlarÄ±
-            drawTape(imgX - 35, cy - 25, 110, 44, -38);             // Sol Ãœst
-            drawTape(imgX + imgW - 75, cy - 25, 110, 44, 38);       // SaÄŸ Ãœst
+            // 4 Köşe Washi Tape Bantları
+            drawTape(imgX - 35, cy - 25, 110, 44, -38);             // Sol Üst
+            drawTape(imgX + imgW - 75, cy - 25, 110, 44, 38);       // Sağ Üst
             drawTape(imgX - 35, cy + ch - 20, 110, 44, 38);         // Sol Alt
-            drawTape(imgX + imgW - 75, cy + ch - 20, 110, 44, -38);  // SaÄŸ Alt
+            drawTape(imgX + imgW - 75, cy + ch - 20, 110, 44, -38);  // Sağ Alt
 
         } else if (frame === 'vintage_card') {
-            // === VINTAGE FÄ°LM & DOKU KARTI ===
+            // === VINTAGE FİLM & DOKU KARTI ===
             ctx.save();
             if (this.imageShadowStyle === 'deep') {
                 ctx.shadowColor = "rgba(0, 0, 0, 0.7)";
@@ -2697,7 +2715,7 @@ export default class StoryModal extends Modal {
                 ctx.shadowOffsetY = 24;
             }
 
-            // Koyu Vintage Film KenarlÄ±ÄŸÄ±
+            // Koyu Vintage Film Kenarlığı
             ctx.fillStyle = "#18181b";
             if (typeof ctx.roundRect === 'function') {
                 ctx.roundRect(imgX - 16, cy - 28, imgW + 32, ch + 56, 10);
@@ -2707,14 +2725,14 @@ export default class StoryModal extends Modal {
             ctx.fill();
             ctx.shadowColor = "transparent";
 
-            // Ãœst ve Alt Film Perforasyon Delikleri (Film Sprockets)
+            // Üst ve Alt Film Perforasyon Delikleri (Film Sprockets)
             ctx.fillStyle = "rgba(255, 255, 255, 0.35)";
             for (let fx = imgX; fx < imgX + imgW; fx += 55) {
                 ctx.fillRect(fx, cy - 20, 24, 12);
                 ctx.fillRect(fx, cy + ch + 8, 24, 12);
             }
 
-            // FotoÄŸraf
+            // Fotoğraf
             ctx.save();
             ctx.beginPath();
             ctx.rect(imgX, cy, imgW, ch);
@@ -2736,7 +2754,7 @@ export default class StoryModal extends Modal {
                 ctx.shadowOffsetY = 10;
             }
 
-            // YuvarlatÄ±lmÄ±ÅŸ KÃ¶ÅŸeli Arka Dolgu & GÃ¶lge
+            // Yuvarlatılmış Köşeli Arka Dolgu & Gölge
             ctx.beginPath();
             if (typeof ctx.roundRect === 'function') {
                 ctx.roundRect(imgX - 4, cy - 4, imgW + 8, ch + 8, radius > 0 ? radius + 2 : 0);
@@ -2747,7 +2765,7 @@ export default class StoryModal extends Modal {
             ctx.fill();
             ctx.shadowColor = "transparent";
 
-            // GÃ¶rseli KÄ±rp ve Ã‡iz
+            // Görseli Kırp ve Çiz
             ctx.save();
             ctx.beginPath();
             if (typeof ctx.roundRect === 'function') {
@@ -2759,7 +2777,7 @@ export default class StoryModal extends Modal {
             ctx.drawImage(this.loadedMain, imgX, cy, imgW, ch);
             ctx.restore();
 
-            // Ä°nce KenarlÄ±k (Varsa)
+            // İnce Kenarlık (Varsa)
             if (this.imageBorderWidth > 0) {
                 ctx.save();
                 ctx.beginPath();
@@ -2777,7 +2795,7 @@ export default class StoryModal extends Modal {
         }
     }
 
-    // 3. SektÃ¶rel Rozet (Plaka & KÃ¼nye Rozeti)
+    // 3. Sektörel Rozet (Plaka & Künye Rozeti)
     const isPolaroidFrame = (frame === 'polaroid' || frame === 'polaroid_tape');
     const hasAnyBadgeInfo = Boolean(
         (this.showBadgeLine1 && this.badgeLine1) || 
@@ -2787,17 +2805,17 @@ export default class StoryModal extends Modal {
         this.plateBadgeText || this.cityBadgeText
     );
     
-    // GÃ¶lge derinliÄŸine gÃ¶re metinlerin ve kartlarÄ±n fotoÄŸraf gÃ¶lgesinin iÃ§ine girmesini Ã¶nleyen akÄ±llÄ± boÅŸluk payÄ± (shadowPad)
+    // Gölge derinliğine göre metinlerin ve kartların fotoğraf gölgesinin içine girmesini önleyen akıllı boşluk payı (shadowPad)
     let shadowPad = 28;
     if (this.imageShadowStyle === 'deep') {
-        shadowPad = 66; // 24px offset + 45px blur -> 69px toplam gÃ¶lge etki alanÄ±
+        shadowPad = 66; // 24px offset + 45px blur -> 69px toplam gölge etki alanı
     } else if (this.imageShadowStyle === 'soft') {
         shadowPad = 38;
     } else if (this.imageShadowStyle === 'none') {
         shadowPad = 20;
     }
 
-    // Rozet yerleÅŸim modu: 'auto' ise Polaroid Ã§erÃ§evesinde Polaroid iÃ§ine, diÄŸer tÃ¼m Ã§erÃ§evelerde fotoÄŸraf altÄ±na 3 satÄ±r entegre kart
+    // Rozet yerleşim modu: 'auto' ise Polaroid çerçevesinde Polaroid içine, diğer tüm çerçevelerde fotoğraf altına 3 satır entegre kart
     const effectiveBadgeMode = (this.badgeDisplayMode === 'auto') 
         ? (isPolaroidFrame ? 'polaroid' : 'bottom_integrated') 
         : this.badgeDisplayMode;
@@ -2809,23 +2827,23 @@ export default class StoryModal extends Modal {
         const isDark = (bgInfo.textColor !== "#111111");
 
         if (effectiveBadgeMode === 'bottom_integrated') {
-            // === DOÄAL & KARTSIZ KÃœNYE (SAF TÄ°POGRAFÄ°) ===
-            const l1 = (this.showBadgeLine1 !== false) ? (this.badgeLine1 || this.companyTitle || (this.plateBadgeText ? `ğŸšŒ ${this.plateBadgeText}` : "")) : "";
+            // === DOĞAL & KARTSIZ KÜNYE (SAF TİPOGRAFİ) ===
+            const l1 = (this.showBadgeLine1 !== false) ? (this.badgeLine1 || this.companyTitle || (this.plateBadgeText ? `🚌 ${this.plateBadgeText}` : "")) : "";
             const l2 = (this.showBadgeLine2 !== false) ? (this.badgeLine2 || "") : "";
             let l3Parts = [];
-            if (this.showBadgeLine3 !== false && this.badgeLine3) l3Parts.push(`ğŸ“ ${this.badgeLine3}`);
+            if (this.showBadgeLine3 !== false && this.badgeLine3) l3Parts.push(`📍 ${this.badgeLine3}`);
             if (this.showBadgeCredits !== false && this.creditsText && this.creditsText.trim()) l3Parts.push(this.creditsText.trim());
-            const l3 = l3Parts.join("   â€¢   ");
+            const l3 = l3Parts.join("   •   ");
 
             const hasL1 = Boolean(l1);
             const hasL2 = Boolean(l2);
             const hasL3 = Boolean(this.showBadgeLine3 !== false && this.badgeLine3);
             const hasCredits = Boolean(this.showBadgeCredits !== false && this.creditsText && this.creditsText.trim());
 
-            // FotoÄŸrafÄ±n gÃ¶lgesinin tamamen dÄ±ÅŸÄ±na Ã§Ä±kmasÄ± iÃ§in shadowPad eklenir
+            // Fotoğrafın gölgesinin tamamen dışına çıkması için shadowPad eklenir
             const startY = cy + ch + shadowPad + this.badgeYOffset;
 
-            // YazÄ±larÄ±n her arka planda kristal netliÄŸinde okunmasÄ± iÃ§in metin gÃ¶lgesi
+            // Yazıların her arka planda kristal netliğinde okunması için metin gölgesi
             ctx.save();
             applyTextShadow(true);
 
@@ -2837,7 +2855,7 @@ export default class StoryModal extends Modal {
                 return 540;
             };
 
-            // 1. SatÄ±r: Åirket & Plaka
+            // 1. Satır: Şirket & Plaka
             if (hasL1) {
                 ctx.textAlign = alignMode;
                 const s1 = this.badgeLine1Size || 21;
@@ -2847,7 +2865,7 @@ export default class StoryModal extends Modal {
                 curY += Math.round(s1 * 1.44);
             }
 
-            // 2. SatÄ±r: AraÃ§ Modeli
+            // 2. Satır: Araç Modeli
             if (hasL2) {
                 ctx.textAlign = alignMode;
                 const s2 = this.badgeLine2Size || 21;
@@ -2857,12 +2875,12 @@ export default class StoryModal extends Modal {
                 curY += Math.round(s2 * 1.46);
             }
 
-            // 3. SatÄ±r ve FotoÄŸrafÃ§Ä± KÃ¼nyesi (Opsiyon 1: same_line, Opsiyon 2: separate_line, Opsiyon 3: hidden)
+            // 3. Satır ve Fotoğrafçı Künyesi (Opsiyon 1: same_line, Opsiyon 2: separate_line, Opsiyon 3: hidden)
             const photoPlacement = this.photographerPlacement || 'same_line';
             const showPhotographer = (photoPlacement !== 'hidden') && hasCredits;
 
             if (showPhotographer && photoPlacement === 'same_line') {
-                // Opsiyon 1: 3. satÄ±r ile aynÄ± satÄ±rda, AYNI RENK VE AYNI PUNTODA
+                // Opsiyon 1: 3. satır ile aynı satırda, AYNI RENK VE AYNI PUNTODA
                 const s3 = this.badgeLine3Size || this.commonBadgeFontSize || 21;
                 ctx.font = `${subWeight} ${s3}px ${badgeFont}`;
                 ctx.fillStyle = this.badgeLine3Color || this.commonBadgeColor || (isDark ? "#94a3b8" : "#64748b");
@@ -2870,7 +2888,7 @@ export default class StoryModal extends Modal {
 
                 let line3FullText = "";
                 if (hasL3 && this.badgeLine3) {
-                    line3FullText = `ğŸ“ ${this.badgeLine3}   â€¢   ${this.creditsText.trim()}`;
+                    line3FullText = `📍 ${this.badgeLine3}   •   ${this.creditsText.trim()}`;
                 } else {
                     line3FullText = this.creditsText.trim();
                 }
@@ -2878,18 +2896,18 @@ export default class StoryModal extends Modal {
                 ctx.fillText(line3FullText, getBaseX(), curY);
                 curY += Math.round(s3 * 1.44);
             } else {
-                // Opsiyon 2 veya 3 (veya fotoÄŸrafÃ§Ä± yoksa)
-                // 3. SatÄ±r Konum/Åehir
+                // Opsiyon 2 veya 3 (veya fotoğrafçı yoksa)
+                // 3. Satır Konum/Şehir
                 if (hasL3 && this.badgeLine3) {
                     ctx.textAlign = alignMode;
                     const s3 = this.badgeLine3Size || 21;
                     ctx.font = `${subWeight} ${s3}px ${badgeFont}`;
                     ctx.fillStyle = this.badgeLine3Color || this.commonBadgeColor || (isDark ? "#94a3b8" : "#64748b");
-                    ctx.fillText(`ğŸ“ ${this.badgeLine3}`, getBaseX(), curY);
+                    ctx.fillText(`📍 ${this.badgeLine3}`, getBaseX(), curY);
                     curY += Math.round(s3 * 1.44);
                 }
 
-                // 4. SatÄ±r: FotoÄŸrafÃ§Ä± KÃ¼nyesi (Opsiyon 2: separate_line - BaÄŸÄ±msÄ±z dÃ¼zenlenebilir)
+                // 4. Satır: Fotoğrafçı Künyesi (Opsiyon 2: separate_line - Bağımsız düzenlenebilir)
                 if (showPhotographer && photoPlacement === 'separate_line') {
                     ctx.textAlign = alignMode;
                     const credSize = this.creditsSize || 21;
@@ -2907,15 +2925,15 @@ export default class StoryModal extends Modal {
             ctx.restore();
             ctx.restore();
         } else {
-            // === ÃœST YÃœZEN KAPSÃœL ROZET ===
+            // === ÜST YÜZEN KAPSÜL ROZET ===
             const badgeY = cy - 64 + this.badgeYOffset;
             
-            const l1 = (this.showBadgeLine1 !== false) ? (this.badgeLine1 || (this.plateBadgeText ? `ğŸšŒ ${this.plateBadgeText}` : "")) : "";
+            const l1 = (this.showBadgeLine1 !== false) ? (this.badgeLine1 || (this.plateBadgeText ? `🚌 ${this.plateBadgeText}` : "")) : "";
             let subParts = [];
             if (this.showBadgeLine2 !== false && this.badgeLine2) subParts.push(this.badgeLine2);
-            if (this.showBadgeLine3 !== false && this.badgeLine3) subParts.push(`ğŸ“ ${this.badgeLine3}`);
+            if (this.showBadgeLine3 !== false && this.badgeLine3) subParts.push(`📍 ${this.badgeLine3}`);
             if (this.showBadgeCredits !== false && this.creditsText && this.creditsText.trim()) subParts.push(this.creditsText.trim());
-            const l2 = subParts.join("   â€¢   ");
+            const l2 = subParts.join("   •   ");
 
             if (l1 && l2) {
                 ctx.font = `${subWeight} 19px ${badgeFont}`;
@@ -2974,7 +2992,7 @@ export default class StoryModal extends Modal {
         ctx.restore();
     }
 
-    // 4. Logo KatmanÄ±
+    // 4. Logo Katmanı
     if (this.loadedLogo && this.selectedLogoId !== "none") {
         const r = this.loadedLogo.height / this.loadedLogo.width;
         const w = 350 * this.logoScale;
@@ -2984,18 +3002,18 @@ export default class StoryModal extends Modal {
         ctx.drawImage(this.loadedLogo, lx, ly, w, h);
     }
 
-    // 5. EXIF Bilgi KartÄ±
+    // 5. EXIF Bilgi Kartı
     if (this.storyMode === "exif" && this.loadedMain) {
-        // EXIF modunda Ã§erÃ§eveye gÃ¶re dinamik alt sÄ±nÄ±r hesaplama
+        // EXIF modunda çerçeveye göre dinamik alt sınır hesaplama
         let frameBottom = cy + ch + shadowPad;
         if (frame === 'polaroid' || frame === 'polaroid_tape') {
-            // Polaroid taban yÃ¼ksekliÄŸi (135px) + kart payÄ±
+            // Polaroid taban yüksekliği (135px) + kart payı
             frameBottom = cy + ch + 135 + shadowPad;
         } else if (frame === 'vintage_card') {
-            // Vintage kart alt kenarlÄ±ÄŸÄ± (28px)
+            // Vintage kart alt kenarlığı (28px)
             frameBottom = cy + ch + 28 + shadowPad;
         } else if (frame === 'tape_corners') {
-            // Paspartu alt kenarlÄ±ÄŸÄ± (8px)
+            // Paspartu alt kenarlığı (8px)
             frameBottom = cy + ch + 8 + shadowPad;
         }
 
@@ -3020,7 +3038,7 @@ export default class StoryModal extends Modal {
         const ey = exifCardBaseY + this.exifYOffset;
         const isDark = (bgInfo.textColor !== "#111111");
 
-        // EXIF Kart Stilleri: Glass (Buzlu Cam), Solid (Opak Modern), Bordered (Minimal Ã‡erÃ§eveli)
+        // EXIF Kart Stilleri: Glass (Buzlu Cam), Solid (Opak Modern), Bordered (Minimal Çerçeveli)
         const cardStyle = this.exifCardStyle || 'glass';
         ctx.save();
 
@@ -3033,7 +3051,7 @@ export default class StoryModal extends Modal {
             ctx.fillStyle = isDark ? "rgba(15, 23, 42, 0.25)" : "rgba(255, 255, 255, 0.35)";
             ctx.shadowColor = "transparent";
         } else {
-            // Glass (VarsayÄ±lan frosted glass)
+            // Glass (Varsayılan frosted glass)
             ctx.fillStyle = isDark ? "rgba(0, 0, 0, 0.55)" : "rgba(255, 255, 255, 0.88)";
             ctx.shadowColor = "rgba(0, 0, 0, 0.18)";
             ctx.shadowBlur = 20;
@@ -3049,7 +3067,7 @@ export default class StoryModal extends Modal {
         ctx.fill();
         ctx.shadowColor = "transparent";
 
-        // KenarlÄ±k Ã§izgisi
+        // Kenarlık çizgisi
         ctx.lineWidth = (cardStyle === 'bordered' ? 2 : 1) * scale;
         if (cardStyle === 'bordered') {
             ctx.strokeStyle = isDark ? "rgba(255, 255, 255, 0.4)" : "rgba(0, 0, 0, 0.25)";
@@ -3099,24 +3117,24 @@ export default class StoryModal extends Modal {
             ctx.fillText(val || "-", rx, ey + 200 * scale);
         };
         drawSub("ENSTANTANE", this.exifData.shutter, 0);
-        drawSub("DÄ°YAFRAM", this.exifData.aperture, 1);
+        drawSub("DİYAFRAM", this.exifData.aperture, 1);
         drawSub("ISO", this.exifData.iso, 2);
-        drawSub("ODAK UZAKLIÄI", this.exifData.focal, 3);
+        drawSub("ODAK UZAKLIĞI", this.exifData.focal, 3);
         ctx.restore();
     }
 
-    // 6. BaÅŸlÄ±k ve Metinler
+    // 6. Başlık ve Metinler
     ctx.textAlign = "center";
     ctx.fillStyle = this.titleColor || bgInfo.textColor || "#ffffff";
     applyTextShadow();
     ctx.font = `${primaryWeight} ${this.titleFontSize || 64}px ${titleFont}`;
     const isTopBadge = shouldDrawExternalBadge && effectiveBadgeMode === 'top_floating';
     
-    // BaÅŸlÄ±ÄŸÄ±n Ã¼st gÃ¼venli alana yapÄ±ÅŸmasÄ±nÄ± Ã¶nleyen dinamik konum:
-    // Instagram hikayelerinde Ã¼st profil barÄ± ilk 180px'i kaplar, baÅŸlÄ±k en az 250px'den baÅŸlamalÄ±dÄ±r
+    // Başlığın üst güvenli alana yapışmasını önleyen dinamik konum:
+    // Instagram hikayelerinde üst profil barı ilk 180px'i kaplar, başlık en az 250px'den başlamalıdır
     let calculatedTitleY = this.loadedMain ? (isTopBadge ? cy - 115 : cy - 70) : 500;
     if (this.storyMode === "exif") {
-        // EXIF modunda baÅŸlÄ±k Ã¼stte ferah ve gÃ¼venli 260px bandÄ±nda yer alÄ±r
+        // EXIF modunda başlık üstte ferah ve güvenli 260px bandında yer alır
         calculatedTitleY = Math.max(260, Math.min(cy - 65, 340));
     } else {
         calculatedTitleY = Math.max(250, calculatedTitleY);
@@ -3130,7 +3148,7 @@ export default class StoryModal extends Modal {
     const titleLineHeight = Math.round((this.titleFontSize || 64) * 1.22);
     this.drawWrappedText(ctx, renderedTitle, 540, titleY + this.titleYOffset, 980, titleLineHeight);
     
-    // FotoÄŸrafÃ§Ä± / Yazar KÃ¼nyesi: EÄŸer Polaroid tabanÄ±nda veya alttaki kÃ¼nye kartÄ±nda zaten yer alÄ±yorsa ayrÄ± bir dÄ±ÅŸ kÃ¼nye yazdÄ±rma
+    // Fotoğrafçı / Yazar Künyesi: Eğer Polaroid tabanında veya alttaki künye kartında zaten yer alıyorsa ayrı bir dış künye yazdırma
     const creditsAlreadyInBadge = isPolaroidFrame || (shouldDrawExternalBadge && effectiveBadgeMode === 'bottom_integrated');
     if (this.showBadgeCredits !== false && this.creditsText && this.creditsText.trim() !== "" && !creditsAlreadyInBadge) {
         applyTextShadow();
@@ -3152,15 +3170,15 @@ export default class StoryModal extends Modal {
         const fSize = this.footerFontSize || 44;
         ctx.font = `${footerWeight} ${fSize}px ${footerFont}`;
         ctx.fillStyle = this.footerTextColor || bgInfo.textColor || "#ffffff";
-        // Instagram GÃ¼venli Alan KuralÄ±: Alt mesaj barÄ±nÄ±n hemen Ã¼stÃ¼nde (1650px - 1700px bandÄ±) gÃ¼venli yerleÅŸim
+        // Instagram Güvenli Alan Kuralı: Alt mesaj barının hemen üstünde (1650px - 1700px bandı) güvenli yerleşim
         let baseFooterY = 1680;
         
         if (this.loadedMain) {
             if (isPolaroidFrame) {
-                // Polaroid tabanÄ± bittiÄŸinde (cardY + cardH) hemen altÄ±na gÃ¼venli mesafe
+                // Polaroid tabanı bittiğinde (cardY + cardH) hemen altına güvenli mesafe
                 const polaroidBottom = (cy - 24) + (ch + 24 + 135);
                 baseFooterY = Math.max(polaroidBottom + 70, 1660);
-                if (baseFooterY > 1730) baseFooterY = 1730; // Instagram alt mesaj kutusuna taÅŸmayÄ± Ã¶nle
+                if (baseFooterY > 1730) baseFooterY = 1730; // Instagram alt mesaj kutusuna taşmayı önle
             } else if (this.storyMode === "exif") {
                 const scale = this.exifCardScale || 1.0;
                 const eh = 240 * scale;
@@ -3211,11 +3229,11 @@ export default class StoryModal extends Modal {
         }
         
         ctx.textAlign = "center";
-        const footerStr = (this.customFooterText !== undefined && this.customFooterText !== null) ? this.customFooterText : "Daha FazlasÄ± Ä°Ã§in:";
+        const footerStr = (this.customFooterText !== undefined && this.customFooterText !== null) ? this.customFooterText : "Daha Fazlası İçin:";
         ctx.fillText(footerStr, 540, baseFooterY + this.footerYOffset);
     }
     ctx.shadowColor = "transparent";
-    // Serbest Metin KatmanlarÄ± (En Ã¼stte Ã§izilir)
+    // Serbest Metin Katmanları (En üstte çizilir)
     if (Array.isArray(this.customTexts) && this.customTexts.length > 0) {
       ctx.save();
       ctx.textAlign = 'center';
@@ -3254,10 +3272,10 @@ export default class StoryModal extends Modal {
                 await navigator.clipboard.write([
                     new ClipboardItem({ 'image/png': blob })
                 ]);
-                app.alerts.show({ type: 'success' }, 'âœ¨ Hikaye panoya kopyalandÄ±! Instagram Web veya istediÄŸiniz yere yapÄ±ÅŸtÄ±rabilirsiniz.');
+                app.alerts.show({ type: 'success' }, '✨ Hikaye panoya kopyalandı! Instagram Web veya istediğiniz yere yapıştırabilirsiniz.');
             } catch (err) {
-                console.error("Panoya kopyalama hatasÄ±:", err);
-                app.alerts.show({ type: 'error' }, 'Panoya kopyalama tarayÄ±cÄ±nÄ±z tarafÄ±ndan desteklenmiyor olabilir.');
+                console.error("Panoya kopyalama hatası:", err);
+                app.alerts.show({ type: 'error' }, 'Panoya kopyalama tarayıcınız tarafından desteklenmiyor olabilir.');
             }
             this.isCopying = false;
             m.redraw();
@@ -3318,7 +3336,7 @@ export default class StoryModal extends Modal {
                 this.isDownloading = false;
                 m.redraw();
 
-                // Sunucu arÅŸivine de arka planda kaydet
+                // Sunucu arşivine de arka planda kaydet
                 try {
                     const fd = new FormData();
                     fd.append('file', blob, "story_video_" + Date.now() + "." + ext);
@@ -3327,7 +3345,7 @@ export default class StoryModal extends Modal {
                         url: app.forum.attribute('apiUrl') + '/framio/social-share/story-archive',
                         body: fd,
                         serialize: raw => raw
-                    }).catch(e => console.warn('Hikaye video arÅŸive kaydedilemedi:', e));
+                    }).catch(e => console.warn('Hikaye video arşive kaydedilemedi:', e));
                 } catch(e) {}
             };
 
@@ -3337,8 +3355,8 @@ export default class StoryModal extends Modal {
             }, 5000);
 
         } catch(err) {
-            console.error("Video kaydÄ± hatasÄ±:", err);
-            alert("Video kaydÄ± baÅŸlatÄ±lamadÄ±: " + err.message);
+            console.error("Video kaydı hatası:", err);
+            alert("Video kaydı başlatılamadı: " + err.message);
             this.isDownloading = false;
             m.redraw();
         }
@@ -3352,14 +3370,14 @@ export default class StoryModal extends Modal {
             a.click();
             document.body.removeChild(a);
 
-            // Sunucu arÅŸivine de arka planda kaydet
+            // Sunucu arşivine de arka planda kaydet
             app.request({
                 method: 'POST',
                 url: app.forum.attribute('apiUrl') + '/framio/social-share/story-archive',
                 body: { image_data: dataUrl }
-            }).catch(e => console.warn('Hikaye gÃ¶rseli arÅŸive kaydedilemedi:', e));
+            }).catch(e => console.warn('Hikaye görseli arşive kaydedilemedi:', e));
         } catch(e) {
-            alert("Ä°ndirme baÅŸarÄ±sÄ±z! LÃ¼tfen baÄŸlantÄ±yÄ± kontrol edin.");
+            alert("İndirme başarısız! Lütfen bağlantıyı kontrol edin.");
         }
         this.isDownloading = false;
         m.redraw();
@@ -3407,44 +3425,44 @@ export default class StoryModal extends Modal {
 
   async publishOrScheduleStory(sourceUrl = null) {
     if (!this.canPublishMetaStory()) {
-        app.alerts.show({ type: 'error' }, 'Hikaye yayÄ±nlama veya planlama yetkiniz bulunmuyor.');
+        app.alerts.show({ type: 'error' }, 'Hikaye yayınlama veya planlama yetkiniz bulunmuyor.');
         return;
     }
 
     const acc = this.accounts && this.accounts[this.selectedStoryAccountIndex];
     if (!acc) {
-        app.alerts.show({ type: 'error' }, 'LÃ¼tfen geÃ§erli bir sosyal medya hesabÄ± seÃ§in.');
+        app.alerts.show({ type: 'error' }, 'Lütfen geçerli bir sosyal medya hesabı seçin.');
         return;
     }
     if (!this.storyPublishIg && !this.storyPublishFb) {
-        app.alerts.show({ type: 'error' }, 'LÃ¼tfen paylaÅŸÄ±m yapÄ±lacak en az bir platform seÃ§in (Instagram veya Facebook).');
+        app.alerts.show({ type: 'error' }, 'Lütfen paylaşım yapılacak en az bir platform seçin (Instagram veya Facebook).');
         return;
     }
     if (this.storyPublishIg && !acc.ig_id) {
-        app.alerts.show({ type: 'error' }, 'SeÃ§ilen hesapta baÄŸlÄ± Instagram Business hesabÄ± bulunmuyor.');
+        app.alerts.show({ type: 'error' }, 'Seçilen hesapta bağlı Instagram Business hesabı bulunmuyor.');
         return;
     }
     const pageId = acc.page_id || acc.fb_page_id;
     if (this.storyPublishFb && !pageId) {
-        app.alerts.show({ type: 'error' }, 'SeÃ§ilen hesapta baÄŸlÄ± Facebook SayfasÄ± bulunmuyor.');
+        app.alerts.show({ type: 'error' }, 'Seçilen hesapta bağlı Facebook Sayfası bulunmuyor.');
         return;
     }
 
     let finalImageUrl = sourceUrl;
 
     this.isStoryPublishing = true;
-    this.storyPublishProgress = 'Hikaye hazÄ±rlanÄ±yor...';
+    this.storyPublishProgress = 'Hikaye hazırlanıyor...';
     m.redraw();
 
     try {
         if (!finalImageUrl) {
             const canvas = document.getElementById("framio-story-canvas");
             if (!canvas) {
-                throw new Error('Tuval (Canvas) bulunamadÄ±.');
+                throw new Error('Tuval (Canvas) bulunamadı.');
             }
 
             const dataUrl = canvas.toDataURL("image/jpeg", 0.95);
-            this.storyPublishProgress = 'GÃ¶rsel sunucuya yÃ¼kleniyor...';
+            this.storyPublishProgress = 'Görsel sunucuya yükleniyor...';
             m.redraw();
 
             const uploadRes = await app.request({
@@ -3454,7 +3472,7 @@ export default class StoryModal extends Modal {
             });
 
             if (!uploadRes || !uploadRes.url) {
-                throw new Error('GÃ¶rsel sunucuya yÃ¼klenemedi.');
+                throw new Error('Görsel sunucuya yüklenemedi.');
             }
 
             const baseUrl = (app.forum.attribute('baseUrl') || window.location.origin).replace(/\/+$/, '');
@@ -3464,7 +3482,7 @@ export default class StoryModal extends Modal {
         let scheduledAt = null;
         if (this.storyScheduleEnabled) {
             if (!this.storyScheduleDate) {
-                throw new Error('LÃ¼tfen geÃ§erli bir zamanlama tarihi seÃ§in.');
+                throw new Error('Lütfen geçerli bir zamanlama tarihi seçin.');
             }
             scheduledAt = `${this.storyScheduleDate} ${this.storyScheduleHour || '20'}:${this.storyScheduleMinute || '00'}:00`;
         }
@@ -3473,7 +3491,7 @@ export default class StoryModal extends Modal {
 
         // 1. Instagram Story
         if (this.storyPublishIg) {
-            this.storyPublishProgress = scheduledAt ? 'Instagram Story planlanÄ±yor...' : 'Instagram Story yayÄ±nlanÄ±yor...';
+            this.storyPublishProgress = scheduledAt ? 'Instagram Story planlanıyor...' : 'Instagram Story yayınlanıyor...';
             m.redraw();
 
             const igBody = {
@@ -3490,13 +3508,13 @@ export default class StoryModal extends Modal {
             });
 
             if (igRes && igRes.success) {
-                successMessages.push(scheduledAt ? 'Instagram Story planlandÄ±' : 'Instagram Story yayÄ±nlandÄ±');
+                successMessages.push(scheduledAt ? 'Instagram Story planlandı' : 'Instagram Story yayınlandı');
             }
         }
 
         // 2. Facebook Story
         if (this.storyPublishFb) {
-            this.storyPublishProgress = scheduledAt ? 'Facebook Story planlanÄ±yor...' : 'Facebook Story yayÄ±nlanÄ±yor...';
+            this.storyPublishProgress = scheduledAt ? 'Facebook Story planlanıyor...' : 'Facebook Story yayınlanıyor...';
             m.redraw();
 
             const fbBody = {
@@ -3513,17 +3531,17 @@ export default class StoryModal extends Modal {
             });
 
             if (fbRes && fbRes.success) {
-                successMessages.push(scheduledAt ? 'Facebook Story planlandÄ±' : 'Facebook Story yayÄ±nlandÄ±');
+                successMessages.push(scheduledAt ? 'Facebook Story planlandı' : 'Facebook Story yayınlandı');
             }
         }
 
         if (successMessages.length > 0) {
-            app.alerts.show({ type: 'success' }, (scheduledAt ? 'â° ' : 'ğŸ‰ ') + successMessages.join(' & ') + '!');
+            app.alerts.show({ type: 'success' }, (scheduledAt ? '⏰ ' : '🎉 ') + successMessages.join(' & ') + '!');
             this.storyScheduleEnabled = false;
         }
     } catch(err) {
         console.error('Story publish error:', err);
-        app.alerts.show({ type: 'error' }, 'Hikaye iÅŸlemi baÅŸarÄ±sÄ±z: ' + ((err && err.response && (err.response.error || err.response.message)) || (err && err.message) || 'Hata oluÅŸtu'));
+        app.alerts.show({ type: 'error' }, 'Hikaye işlemi başarısız: ' + ((err && err.response && (err.response.error || err.response.message)) || (err && err.message) || 'Hata oluştu'));
     } finally {
         this.isStoryPublishing = false;
         this.storyPublishProgress = '';
@@ -3535,7 +3553,7 @@ export default class StoryModal extends Modal {
     if (!this.selectedImage || this.isForumStoryPublishing) return;
     const canvas = document.getElementById("framio-story-canvas");
     if (!canvas) {
-        app.alerts.show({ type: 'error' }, 'Tuval (Canvas) bulunamadÄ±.');
+        app.alerts.show({ type: 'error' }, 'Tuval (Canvas) bulunamadı.');
         return;
     }
 
@@ -3545,7 +3563,7 @@ export default class StoryModal extends Modal {
     try {
         const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/webp', 0.9));
         if (!blob) {
-            throw new Error('GÃ¶rsel dÄ±ÅŸa aktarÄ±lamadÄ±.');
+            throw new Error('Görsel dışa aktarılamadı.');
         }
 
         const formData = new FormData();
@@ -3565,7 +3583,7 @@ export default class StoryModal extends Modal {
             serialize: (raw) => raw
         });
 
-        app.alerts.show({ type: 'success' }, 'ğŸ‰ Hikayen 24 saatliÄŸine forumda paylaÅŸÄ±ldÄ±!');
+        app.alerts.show({ type: 'success' }, '🎉 Hikayen 24 saatliğine forumda paylaşıldı!');
         const onPublished = this.attrs && this.attrs.onForumStoryPublished;
         this.hide();
         if (typeof onPublished === 'function') {
@@ -3573,7 +3591,7 @@ export default class StoryModal extends Modal {
         }
     } catch (err) {
         console.error('Forum story publish error:', err);
-        const msg = (err && err.response && (err.response.error || err.response.message)) || (err && err.message) || 'Hikaye paylaÅŸÄ±lÄ±rken bir hata oluÅŸtu.';
+        const msg = (err && err.response && (err.response.error || err.response.message)) || (err && err.message) || 'Hikaye paylaşılırken bir hata oluştu.';
         app.alerts.show({ type: 'error' }, msg);
     } finally {
         this.isForumStoryPublishing = false;
