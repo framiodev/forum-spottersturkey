@@ -177,68 +177,62 @@ export default class SocialShareSettingsPage extends ExtensionPage {
               <div className="Framio-Tab-Buttons" style={{
                   display: 'flex',
                   alignItems: 'center',
-                  gap: '8px',
+                  gap: '10px',
                   flexWrap: 'wrap',
                   borderBottom: '1px solid #e2e8f0',
-                  paddingBottom: '12px',
+                  paddingBottom: '14px',
                   marginBottom: '22px'
               }}>
-                  {[
-                      {
-                          id: 'group_accounts',
-                          label: 'Hesaplar & OAuth',
-                          icon: 'fas fa-users-cog',
-                          onClick: () => { if (!this.memberAccountsLoaded) this.loadMemberOAuthAccounts(); },
-                      },
-                      {
-                          id: 'group_queue',
-                          label: 'Paylaşımlar & Kuyruk',
-                          icon: 'fas fa-calendar-alt',
-                          onClick: () => { if (!this.queueLoaded) this.loadQueue(); },
-                      },
-                      {
-                          id: 'group_config',
-                          label: 'Yapılandırma',
-                          icon: 'fas fa-sliders-h',
-                      },
-                      {
-                          id: 'group_studio',
-                          label: 'Stüdyo & Business Suite',
-                          icon: 'fas fa-photo-video',
-                          onClick: () => {
-                              if (!this.storyArchiveLoaded) this.loadStoryArchive();
-                              if (!this.businessLoaded) this.loadBusinessData();
+                  {(() => {
+                      const tabs = [
+                          {
+                              id: 'group_accounts',
+                              label: 'Hesaplar & OAuth',
+                              onClick: () => { if (!this.memberAccountsLoaded) this.loadMemberOAuthAccounts(); },
                           },
-                      },
-                  ].map(tab => {
-                      const isActive = this.activeTab === tab.id;
+                          {
+                              id: 'group_queue',
+                              label: 'Paylaşımlar & Kuyruk',
+                              onClick: () => { if (!this.queueLoaded) this.loadQueue(); },
+                          },
+                          {
+                              id: 'group_config',
+                              label: 'Yapılandırma',
+                          },
+                          {
+                              id: 'group_studio',
+                              label: 'Stüdyo & Business Suite',
+                              onClick: () => {
+                                  if (!this.storyArchiveLoaded) this.loadStoryArchive();
+                                  if (!this.businessLoaded) this.loadBusinessData();
+                              },
+                          },
+                      ];
+
                       return (
-                          <button
-                              type="button"
-                              className={`Button Framio-Tab-Pill ${isActive ? 'active' : ''}`}
-                              style={{
-                                  display: 'inline-flex',
-                                  alignItems: 'center',
-                                  gap: '6px',
-                                  padding: '8px 16px',
-                                  borderRadius: '18px',
-                                  fontSize: '13px',
-                                  fontWeight: isActive ? '600' : '500',
-                                  cursor: 'pointer',
-                                  border: '1px solid ' + (isActive ? '#4f46e5' : '#e2e8f0'),
-                                  background: isActive ? '#4f46e5' : '#f8fafc',
-                                  color: isActive ? '#ffffff' : '#475569',
-                              }}
-                              onclick={() => {
-                                  this.activeTab = tab.id;
-                                  if (tab.onClick) tab.onClick();
-                              }}
-                          >
-                              <i className={tab.icon} style={{ fontSize: '12px' }}></i>
-                              <span>{tab.label}</span>
-                          </button>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flex: '1', minWidth: '260px' }}>
+                              <label style={{ fontWeight: 600, fontSize: '13px', margin: 0, whiteSpace: 'nowrap', color: '#334155' }}>
+                                  <i className="fas fa-layer-group" style={{ marginRight: '6px', color: '#4f46e5' }}></i>
+                                  Bölüm Seçin:
+                              </label>
+                              <select
+                                  className="FormControl"
+                                  style={{ maxWidth: '320px', fontWeight: 600 }}
+                                  value={this.activeTab}
+                                  onchange={e => {
+                                      const nextId = e.target.value;
+                                      this.activeTab = nextId;
+                                      const found = tabs.find(t => t.id === nextId);
+                                      if (found && found.onClick) found.onClick();
+                                  }}
+                              >
+                                  {tabs.map(t => (
+                                      <option value={t.id}>{t.label}</option>
+                                  ))}
+                              </select>
+                          </div>
                       );
-                  })}
+                  })()}
               </div>
               <div className="Framio-Tab-Content">
                   {this.activeTab === 'group_accounts' && (
