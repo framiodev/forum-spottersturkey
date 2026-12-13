@@ -4,6 +4,7 @@ import Button from 'flarum/common/components/Button';
 import app from 'flarum/forum/app';
 import ForumFeedPickerModal from './ForumFeedPickerModal';
 import SocialActionChooserModal from './SocialActionChooserModal';
+import { groupUserAccounts } from './GroupedAccountCards';
 
 export default class StoryModal extends Modal {
   oninit(vnode) {
@@ -244,6 +245,30 @@ export default class StoryModal extends Modal {
     }
     const defAccIdx = parseInt(app.forum.attribute('framio-social-share.default_account_index') || '0', 10);
     this.selectedStoryAccountIndex = defAccIdx < this.accounts.length ? defAccIdx : 0;
+
+    // Kişisel OAuth hesaplarını da Story hesap listesine ekle
+    if (app.session.user && app.forum.attribute('framio-social-share.allow_member_oauth') !== '0') {
+        app.request({
+            method: 'GET',
+            url: app.forum.attribute('apiUrl') + '/framio-social/user/accounts',
+        }).then((res) => {
+            const groups = groupUserAccounts((res && res.accounts) || []);
+            const personal = groups.map((g) => {
+                const fb = g.accounts.find((a) => a.platform === 'facebook');
+                const ig = g.accounts.find((a) => a.platform === 'instagram');
+                return {
+                    name: `${g.title} (Kişisel)`,
+                    page_id: fb ? fb.account_id : null,
+                    ig_id: ig ? (ig.ig_user_id || ig.account_id) : null,
+                    _isUserOAuth: true,
+                };
+            }).filter((a) => a.page_id || a.ig_id);
+            if (personal.length > 0) {
+                this.accounts = this.accounts.concat(personal);
+                m.redraw();
+            }
+        }).catch(() => {});
+    }
 
     // Font Yükleme Dinleyicisi (loadingdone ile anında tuval güncelleme)
     this.isFontLoading = false;
@@ -843,7 +868,7 @@ export default class StoryModal extends Modal {
                     onclick={() => { this.activeModeTab = 'native'; setTimeout(() => this.updateCanvasSync(), 50); }}
                     style={`padding: 7px 12px; border-radius: 8px; font-weight: 700; font-size: 12px; cursor: pointer; transition: all 0.2s; display: flex; align-items: center; gap: 6px; border: 1.5px solid ${this.activeModeTab === 'native' ? '#10b981' : '#cbd5e1'}; background: ${this.activeModeTab === 'native' ? '#ecfdf5' : '#ffffff'}; color: ${this.activeModeTab === 'native' ? '#065f46' : '#475569'};`}
                 >
-                    <i className="fas fa-bolt" style={`color: ${this.activeModeTab === 'native' ? '#10b981' : '#94a3b8'};`}></i> ⚡ Hızlı Hikaye Oluştur
+                    <i className="fas fa-bolt" style={`color: ${this.activeModeTab === 'native' ? '#10b981' : '#94a3b8'};`}></i> Hızlı Hikaye Oluştur
                 </button>
 
                 <button 
@@ -851,7 +876,7 @@ export default class StoryModal extends Modal {
                     onclick={() => { this.activeModeTab = 'canva'; }}
                     style={`padding: 7px 12px; border-radius: 8px; font-weight: 700; font-size: 12px; cursor: pointer; transition: all 0.2s; display: flex; align-items: center; gap: 6px; border: 1.5px solid ${this.activeModeTab === 'canva' ? '#7d2ae8' : '#cbd5e1'}; background: ${this.activeModeTab === 'canva' ? '#f5f3ff' : '#ffffff'}; color: ${this.activeModeTab === 'canva' ? '#6b21a8' : '#475569'};`}
                 >
-                    <i className="fas fa-palette" style={`color: ${this.activeModeTab === 'canva' ? '#7d2ae8' : '#94a3b8'};`}></i> 🎨 Canva ile Hikaye Oluştur
+                    <i className="fas fa-palette" style={`color: ${this.activeModeTab === 'canva' ? '#7d2ae8' : '#94a3b8'};`}></i> Canva ile Hikaye Oluştur
                 </button>
             </div>
 
@@ -961,7 +986,7 @@ export default class StoryModal extends Modal {
                     onchange={(e) => { this.selectedBgId = e.target.value; this.preloadAndDraw(); }}
                     style="border-radius: 8px; height: 38px; font-size: 13px; font-weight: 600;"
                 >
-                    {this.backgrounds.map(bg => <option value={bg.id}>{bg.name}</option>)}
+                    {this.backgrounds.map(bg => <option value={bg.id}>{String(bg.name || '').replace(/\s*\|\s*[^()]+/, '')}</option>)}
                 </select>
             </div>
 
@@ -1017,76 +1042,6 @@ export default class StoryModal extends Modal {
                         <span>Beyaz İnce Kenarlık (Border) Ekle</span>
                     </label>
                 </div>
-            </div>
-
-            {/* 4. İçerik & Tasarım Modu */}
-            <div className="Form-Group" style="margin-bottom: 18px; padding: 14px 16px; background: #eef2ff; border-radius: 10px; border: 1.5px solid #c7d2fe;">
-                <label style="font-weight: 700; font-size: 13px; color: #3730a3; margin-bottom: 8px; display: block;">
-                    <i className="fas fa-camera" style="margin-right: 6px;"></i> İçerik & Tasarım Modu
-                </label>
-                <div style="display: flex; gap: 15px; margin-bottom: 8px;">
-                    <label style="cursor: pointer; font-size: 13px; font-weight: 600; color: #1e1b4b; display: flex; align-items: center; gap: 5px;">
-                        <input type="radio" name="sMode" checked={this.storyMode === "standard"} onclick={() => { this.storyMode = "standard"; this.updateCanvasSync(); }} /> Standart Başlık
-                    </label>
-                    <label style="cursor: pointer; font-size: 13px; font-weight: 600; color: #1e1b4b; display: flex; align-items: center; gap: 5px;">
-                        <input type="radio" name="sMode" checked={this.storyMode === "exif"} onclick={() => { this.storyMode = "exif"; this.updateCanvasSync(); }} /> EXIF Fotoğraf Kartı
-                    </label>
-                </div>
-
-                {this.storyMode === "exif" ? (
-                    <div style="margin-top: 10px; padding-top: 10px; border-top: 1px dashed #a5b4fc;">
-                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
-                            <span style="font-size: 11px; font-weight: 700; color: #4338ca;">Kart Tasarım Stili</span>
-                            <select 
-                                className="FormControl" 
-                                value={this.exifCardStyle} 
-                                onchange={e => { this.exifCardStyle = e.target.value; this.updateCanvasSync(); }}
-                                style="height: 28px; font-size: 11px; width: auto; padding: 2px 8px; border-radius: 6px;"
-                            >
-                                <option value="glass">✨ Buzlu Cam (Frosted Glass)</option>
-                                <option value="solid">⬛ Opak Modern Kart</option>
-                                <option value="bordered">🔲 Minimalist İnce Çerçeveli</option>
-                            </select>
-                        </div>
-                        <div style="display: flex; justify-content: space-between; font-size: 11px; margin-bottom: 2px; color: #4338ca;">
-                            <span>EXIF Kart Büyüklüğü (Ölçek)</span><span>%{Math.round(this.exifCardScale * 100)}</span>
-                        </div>
-                        <input 
-                            type="range" 
-                            min="1.0" 
-                            max="1.25" 
-                            step="0.02" 
-                            value={this.exifCardScale} 
-                            style="width: 100%; margin-bottom: 10px; accent-color: #6366f1;" 
-                            oninput={e => { this.exifCardScale = parseFloat(e.target.value); this.updateCanvasSync(); }} 
-                        />
-                        <div style="display: flex; justify-content: space-between; font-size: 11px; margin-bottom: 2px; color: #4338ca;">
-                            <span>EXIF Kartı Konumu (Y)</span><span>{this.exifYOffset}px</span>
-                        </div>
-                        <input type="range" min="-400" max="400" value={this.exifYOffset} style="width: 100%; margin-bottom: 10px;" oninput={e => { this.exifYOffset = parseInt(e.target.value); this.updateCanvasSync(); }} />
-                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px;">
-                            <span style="font-size: 10px; font-weight: 700; color: #4338ca;">Kamera & Çekim Değerleri:</span>
-                            <button 
-                                type="button" 
-                                className="Button Button--link" 
-                                style="font-size: 10px; padding: 0; color: #4f46e5; text-decoration: none;"
-                                onclick={() => this.fetchExifFromPHP(this.selectedImage)}
-                            >
-                                <i className="fas fa-sync-alt" style="margin-right: 3px;"></i> Bilgileri Yenile
-                            </button>
-                        </div>
-                        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 6px;">
-                            <input className="FormControl" placeholder="Kamera" value={this.exifData.camera} oninput={e => { this.exifData.camera = e.target.value; this.updateCanvasSync(); }} style="height: 32px; font-size: 11px;" />
-                            <input className="FormControl" placeholder="Lens" value={this.exifData.lens} oninput={e => { this.exifData.lens = e.target.value; this.updateCanvasSync(); }} style="height: 32px; font-size: 11px;" />
-                        </div>
-                        <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px;">
-                            <input className="FormControl" placeholder="Enst." value={this.exifData.shutter} oninput={e => { this.exifData.shutter = e.target.value; this.updateCanvasSync(); }} style="height: 30px; font-size: 10px;" />
-                            <input className="FormControl" placeholder="Diyaf." value={this.exifData.aperture} oninput={e => { this.exifData.aperture = e.target.value; this.updateCanvasSync(); }} style="height: 30px; font-size: 10px;" />
-                            <input className="FormControl" placeholder="ISO" value={this.exifData.iso} oninput={e => { this.exifData.iso = e.target.value; this.updateCanvasSync(); }} style="height: 30px; font-size: 10px;" />
-                            <input className="FormControl" placeholder="Odak" value={this.exifData.focal} oninput={e => { this.exifData.focal = e.target.value; this.updateCanvasSync(); }} style="height: 30px; font-size: 10px;" />
-                        </div>
-                    </div>
-                ) : null}
             </div>
 
             {/* 5. Yazı Tipi & Tipografi (Google Fonts & Forum Fontu) */}
@@ -2409,13 +2364,23 @@ export default class StoryModal extends Modal {
   }
 
   updateCanvasSync() {
+    if (this._canvasRaf) cancelAnimationFrame(this._canvasRaf);
+    this._canvasRaf = requestAnimationFrame(() => {
+      this._canvasRaf = null;
+      this._renderCanvasNow();
+    });
+  }
+
+  _renderCanvasNow() {
     const canvas = document.getElementById("framio-story-canvas");
     if (!canvas) return;
     const ctx = canvas.getContext("2d");
     
-    // Canvas'ı ve donanımsal çizim belleğini tamamen temizle ve tüm durumları sıfırla
-    canvas.width = 1080;
-    canvas.height = 1920;
+    // GPU belleğini yalnızca boyut farklıysa yeniden ayır (slider sürüklerken 60fps akıcılık)
+    if (canvas.width !== 1080 || canvas.height !== 1920) {
+      canvas.width = 1080;
+      canvas.height = 1920;
+    }
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, 1080, 1920);
     ctx.beginPath();
