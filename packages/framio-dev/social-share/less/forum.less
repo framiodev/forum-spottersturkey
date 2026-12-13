@@ -572,3 +572,414 @@
         letter-spacing: 0.5px !important;
     }
 }
+
+
+/* === Çoklu Kullanıcı OAuth & Gruplanmış Marka Kartları === */
+.FramioSocial-ConnectBar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+.FramioSocial-MetaBtn {
+  background: #1877f2 !important;
+  color: #fff !important;
+}
+.FramioSocial-ThreadsBtn {
+  background: #111827 !important;
+  color: #fff !important;
+}
+.FramioSocial-EmptyAccounts,
+.FramioSocial-Loading {
+  padding: 16px;
+  border-radius: 10px;
+  background: rgba(148, 163, 184, 0.12);
+  color: #64748b;
+  font-size: 13px;
+}
+.FramioSocial-SelectAllBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+  font-size: 12px;
+}
+.FramioSocial-SelectedCount {
+  color: #64748b;
+  font-weight: 600;
+}
+.FramioSocial-GroupCard {
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  border-radius: 12px;
+  margin-bottom: 10px;
+  overflow: hidden;
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+.FramioSocial-GroupHeader {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+  cursor: pointer;
+  user-select: none;
+}
+.FramioSocial-OlympicAvatars {
+  display: flex;
+  align-items: center;
+}
+.FramioSocial-AvatarRing {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 2px solid #fff;
+  background: #e2e8f0;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-left: -10px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.15);
+}
+.FramioSocial-AvatarRing:first-child {
+  margin-left: 0;
+}
+.FramioSocial-AvatarRing img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.FramioSocial-GroupInfo {
+  flex: 1;
+  min-width: 0;
+}
+.FramioSocial-GroupTitle {
+  font-weight: 600;
+  font-size: 14px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.FramioSocial-PlatformBadges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 2px;
+  font-size: 11px;
+}
+.FramioSocial-GroupActions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.FramioSocial-OrderBtns {
+  display: flex;
+  gap: 2px;
+}
+.FramioSocial-Chevron {
+  display: inline-block;
+  transition: transform 0.2s ease;
+  font-size: 14px;
+  opacity: 0.7;
+}
+.FramioSocial-Chevron.is-open {
+  transform: rotate(180deg);
+}
+.FramioSocial-GroupBody {
+  max-height: 0;
+  overflow: hidden;
+  transition: max-height 0.25s ease;
+}
+.FramioSocial-GroupBody.is-open {
+  max-height: 600px;
+}
+.FramioSocial-HierarchyList {
+  margin: 0 14px 12px 26px;
+  padding-left: 14px;
+  border-left: 2px solid rgba(148, 163, 184, 0.35);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.FramioSocial-ChildRow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  background: rgba(148, 163, 184, 0.08);
+}
+.FramioSocial-ChildMeta {
+  flex: 1;
+  min-width: 0;
+}
+.FramioSocial-ChildName {
+  font-size: 13px;
+  font-weight: 500;
+}
+.FramioSocial-TokenTag {
+  font-size: 11px;
+}
+.FramioSocial-TokenTag .is-permanent {
+  color: #15803d;
+}
+.FramioSocial-TokenTag .is-auto {
+  color: #0369a1;
+}
+.FramioSocial-StarBtn.is-active {
+  color: #f59e0b !important;
+}
+.FramioSocial-ModeSwitch {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: rgba(79, 70, 229, 0.08);
+  margin-bottom: 14px;
+  font-size: 13px;
+}
+.FramioSocial-Section {
+  margin-bottom: 18px;
+}
+.FramioSocial-SectionHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+.FramioSocial-SectionHeader h4 {
+  margin: 0;
+  font-size: 14px;
+}
+.FramioSocial-ImageGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(78px, 1fr));
+  gap: 8px;
+}
+.FramioSocial-ImageItem {
+  position: relative;
+  aspect-ratio: 1;
+  border-radius: 8px;
+  overflow: hidden;
+  cursor: pointer;
+  border: 2px solid transparent;
+}
+.FramioSocial-ImageItem.is-selected {
+  border-color: #4f46e5;
+}
+.FramioSocial-ImageItem img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.FramioSocial-ImageCheck {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #4f46e5;
+  color: #fff;
+  font-size: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.FramioSocial-CaptionTabs {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 8px;
+  flex-wrap: wrap;
+}
+.FramioSocial-CaptionTab {
+  position: relative;
+  padding: 6px 12px;
+  border-radius: 16px;
+  border: 1px solid rgba(148, 163, 184, 0.4);
+  background: transparent;
+  font-size: 12px;
+  cursor: pointer;
+}
+.FramioSocial-CaptionTab.is-active {
+  background: #4f46e5;
+  color: #fff;
+  border-color: #4f46e5;
+}
+.FramioSocial-GreenDot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #22c55e;
+  margin-left: 6px;
+}
+.FramioSocial-AdvancedGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 10px;
+}
+.FramioSocial-SubmitBar {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 12px;
+}
+
+
+/* === Kompakt 2 Sütunlu Paylaşım Modalı & Dark Mode Uyumu === */
+.FramioSocial-CompactModal .Modal-content {
+  background: var(--body-bg);
+  color: var(--text-color);
+}
+.FramioSocial-ModalTitleBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.FramioSocial-TopSegment {
+  display: inline-flex;
+  background: var(--control-bg);
+  border-radius: 18px;
+  padding: 2px;
+  gap: 2px;
+}
+.FramioSocial-TopSegment button {
+  border: none;
+  background: transparent;
+  color: var(--muted-color);
+  font-size: 12px;
+  font-weight: 600;
+  padding: 4px 12px;
+  border-radius: 16px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+.FramioSocial-TopSegment button.is-active {
+  background: var(--primary-color, #4f46e5);
+  color: #fff;
+}
+.FramioSocial-CompactBody {
+  padding: 14px 16px 0 16px !important;
+}
+.FramioSocial-TwoCol {
+  display: grid;
+  grid-template-columns: minmax(260px, 42%) 1fr;
+  gap: 16px;
+  align-items: start;
+}
+@media (max-width: 768px) {
+  .FramioSocial-TwoCol {
+    grid-template-columns: 1fr;
+  }
+}
+.FramioSocial-MiniConnect {
+  display: flex;
+  gap: 6px;
+}
+.FramioSocial-MiniConnect .Button,
+.FramioSocial-AiBtn {
+  padding: 4px 10px !important;
+  font-size: 12px !important;
+  min-height: 28px;
+}
+.FramioSocial-GroupHeader {
+  padding: 8px 10px;
+  gap: 8px;
+}
+.FramioSocial-AvatarRing {
+  width: 28px;
+  height: 28px;
+  border-color: var(--body-bg, #fff);
+}
+.FramioSocial-ImageStrip {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  padding-bottom: 4px;
+}
+.FramioSocial-Thumb {
+  position: relative;
+  width: 64px;
+  height: 64px;
+  flex: 0 0 64px;
+  border-radius: 8px;
+  overflow: hidden;
+  cursor: pointer;
+  border: 2px solid transparent;
+  background: var(--control-bg);
+}
+.FramioSocial-Thumb.is-selected {
+  border-color: var(--primary-color, #4f46e5);
+}
+.FramioSocial-Thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.FramioSocial-CaptionInput {
+  resize: vertical;
+  min-height: 110px;
+  font-size: 13px;
+}
+.FramioSocial-Accordion {
+  border: 1px solid rgba(148, 163, 184, 0.3);
+  border-radius: 10px;
+  background: var(--control-bg);
+  overflow: hidden;
+}
+.FramioSocial-AccordionTrigger {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 12px;
+  border: none;
+  background: transparent;
+  color: var(--heading-color);
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.FramioSocial-MiniBadge {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 6px;
+  border-radius: 10px;
+  font-size: 10.5px;
+  background: var(--primary-color, #4f46e5);
+  color: #fff;
+}
+.FramioSocial-AccordionBody {
+  padding: 10px 12px 12px;
+  border-top: 1px solid rgba(148, 163, 184, 0.25);
+  background: var(--body-bg);
+}
+.FramioSocial-CheckLabel {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  font-size: 12px;
+}
+.FramioSocial-StickyFooter {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 14px -16px 0;
+  padding: 10px 16px;
+  border-top: 1px solid rgba(148, 163, 184, 0.25);
+  background: var(--control-bg);
+}
+.FramioSocial-FooterSummary {
+  font-size: 12px;
+  color: var(--muted-color);
+  font-weight: 600;
+}
+.FramioSocial-FooterBtns {
+  display: flex;
+  gap: 8px;
+}

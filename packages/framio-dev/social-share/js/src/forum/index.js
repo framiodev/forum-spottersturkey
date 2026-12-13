@@ -1,13 +1,36 @@
 import app from 'flarum/forum/app';
 import { extend } from 'flarum/common/extend';
 import PostControls from 'flarum/forum/utils/PostControls';
+import SettingsPage from 'flarum/forum/components/SettingsPage';
+import FieldSet from 'flarum/common/components/FieldSet';
 import Button from 'flarum/common/components/Button';
 import SocialActionChooserModal from './components/SocialActionChooserModal';
 import ShareModal from './components/ShareModal';
 import StoryModal from './components/StoryModal';
+import UserShareModal from './components/UserShareModal';
+import UserSocialAccountsSection from './components/UserSocialAccountsSection';
 
 app.initializers.add('framio-social-share', () => {
   window.FramioSocialStoryModal = StoryModal;
+
+  // Profil Ayarları -> Sosyal Medya Hesaplarım sekmesi
+  extend(SettingsPage.prototype, 'settingsItems', function (items) {
+    if (!app.session.user) return;
+    const allowMemberOAuth = app.forum.attribute('framio-social-share.allow_member_oauth');
+    if (allowMemberOAuth === '0' || allowMemberOAuth === false) return;
+
+    items.add(
+      'framio-social-accounts',
+      FieldSet.component(
+        {
+          label: 'Sosyal Medya Hesaplarım',
+          className: 'Settings-framioSocialAccounts',
+        },
+        [UserSocialAccountsSection.component()]
+      ),
+      -5
+    );
+  });
 
   extend(PostControls, 'moderationControls', function (items, post) {
     if (!app.session.user) return;
@@ -35,8 +58,9 @@ app.initializers.add('framio-social-share', () => {
     const hasPerm = (perm) => typeof user.hasPermission === 'function' && user.hasPermission(perm);
     const canShare = isForumAdmin || hasPerm('framio-social-share.share-posts') || isSpecificShareUser;
     const canStory = isForumAdmin || hasPerm('framio-social-share.create-stories') || hasPerm('framio-social-share.publish-stories') || isSpecificStoryUser || isSpecificStoryPublishUser;
+    const allowMemberOAuth = app.forum.attribute('framio-social-share.allow_member_oauth') !== '0';
 
-    if (!canShare && !canStory) return;
+    if (!canShare && !canStory && !allowMemberOAuth) return;
 
     const content = post.contentHtml();
     const div = document.createElement('div');
@@ -67,11 +91,12 @@ app.initializers.add('framio-social-share', () => {
       items.add('framio-social-hub', Button.component({
         icon: 'fas fa-share-alt',
         onclick: () => {
-          if (canShare && canStory) {
-            app.modal.show(SocialActionChooserModal, { 
-              post: post, 
+          // Ara seçim ekranı (SocialActionChooserModal) atlanır: doğrudan kompakt modal açılır
+          if (allowMemberOAuth) {
+            app.modal.show(UserShareModal, {
+              post: post,
               images: images,
-              canShare: canShare,
+              canBrandShare: canShare,
               canStory: canStory
             });
           } else if (canShare) {

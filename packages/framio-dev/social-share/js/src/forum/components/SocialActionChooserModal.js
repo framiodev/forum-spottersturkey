@@ -3,6 +3,7 @@ import Button from 'flarum/common/components/Button';
 import app from 'flarum/forum/app';
 import ShareModal from './ShareModal';
 import StoryModal from './StoryModal';
+import UserShareModal from './UserShareModal';
 
 export default class SocialActionChooserModal extends Modal {
   className() {
@@ -145,6 +146,28 @@ export default class SocialActionChooserModal extends Modal {
           </div>
 
         </div>
+
+        {app.forum.attribute('framio-social-share.allow_member_oauth') !== '0' && (
+          <div style="margin-top: 16px; padding: 14px 16px; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;">
+            <div>
+              <div style="font-size: 14px; font-weight: 700; color: #0f172a;">Kişisel Hesaplarımla Paylaş (OAuth)</div>
+              <div style="font-size: 12px; color: #64748b;">Kendi bağladığınız Facebook Sayfaları, Instagram ve Threads hesaplarınızda paylaşın.</div>
+            </div>
+            <Button
+              className="Button Button--primary"
+              icon="fas fa-user-circle"
+              onclick={() => {
+                app.modal.show(UserShareModal, {
+                  post: post,
+                  images: images,
+                  canBrandShare: canShare,
+                });
+              }}
+            >
+              Kişisel Hesaplarım
+            </Button>
+          </div>
+        )}
       </div>
     );
   }

@@ -55,8 +55,25 @@ class ProcessQueueCommand extends Command
             $userToken = $payload['userToken'] ?? null;
 
             try {
-                // Eger Hikaye (Story) ise (Instagram veya Facebook)
-                if ($platform === 'facebook_story') {
+                // Yeni çoklu kullanıcı OAuth kuyruk kaydı (düz metin token yok, veritabanından şifreli çözülür)
+                if (($payload['source'] ?? '') === 'user_oauth' && !empty($payload['user_account_id'])) {
+                    $repo = resolve(\Framio\SocialShare\Services\UserSocialAccountRepository::class);
+                    $account = $repo->findDecryptedById((int) $payload['user_account_id'], (int) $post->user_id);
+                    if (!$account || empty($account['access_token'])) {
+                        throw new \Exception('Bağlı kullanıcı hesabı veya jetonu bulunamadı.');
+                    }
+                    $targetId = $platform === 'instagram'
+                        ? ($account['ig_user_id'] ?: $account['account_id'])
+                        : $account['account_id'];
+                    $response = $this->metaService->publishSinglePlatform(
+                        (string) $platform,
+                        (string) $targetId,
+                        (string) ($payload['message'] ?? ''),
+                        (array) ($payload['images'] ?? []),
+                        (string) $account['access_token'],
+                        (array) ($payload['options'] ?? [])
+                    );
+                } elseif ($platform === 'facebook_story') {
                     $imageUrl = $payload['image_url'] ?? ($payload['images'][0] ?? null);
                     if (!$imageUrl) {
                         throw new \Exception("Facebook hikaye görseli bulunamadı.");

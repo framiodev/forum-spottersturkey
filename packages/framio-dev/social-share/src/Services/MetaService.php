@@ -12,7 +12,7 @@ class MetaService
     protected $client;
     protected $db;
     protected $logger;
-protected $baseUrl = 'https://graph.facebook.com/v19.0';
+    protected $baseUrl = 'https://graph.facebook.com/v21.0';
     protected $threadsBaseUrl = 'https://graph.threads.net/v1.0';
 
     public function __construct(ConnectionInterface $db, LoggerInterface $logger)
@@ -227,8 +227,48 @@ public function queueStory($userId, $targetId, $imageUrl, $token, $scheduleTime,
         } catch (\Exception $e) { return null; }
     }
 
-    protected function postToFacebook($pageId, $message, $images, $token)
+    /**
+     * Tekil bir platform hesabına (kullanıcı OAuth veya marka hesabı) gelişmiş seçeneklerle paylaşım yapar.
+     *
+     * @param array $options ['collaborators' => string[], 'user_tags' => array, 'location_id' => ?string]
+     */
+    public function publishSinglePlatform(string $platform, string $accountId, string $message, array $images, string $accessToken, array $options = []): array
     {
+        $fbImages = $images;
+        $flatImages = array_values(array_filter(array_map(fn ($i) => is_array($i) ? ($i['url'] ?? null) : $i, $images)));
+
+        $preparer = resolve(SocialImagePreparer::class);
+        try {
+            if (!empty($flatImages)) {
+                $map = $preparer->prepareMap($flatImages);
+                $flatImages = array_map(fn ($u) => $map[$u] ?? $u, $flatImages);
+                $fbImages = array_map(fn ($i) => is_array($i) ? (['url' => $map[$i['url'] ?? ''] ?? ($i['url'] ?? null)] + $i) : ($map[$i] ?? $i), $fbImages);
+            }
+        } catch (\Throwable $e) {
+            $this->log('Görsel hazırlama atlandı: ' . $e->getMessage());
+        }
+
+        if ($platform === 'facebook') {
+            $result = $this->postToFacebook($accountId, $message, $fbImages, $accessToken, $options);
+        } elseif ($platform === 'instagram') {
+            $result = $this->postToInstagram($accountId, $message, $flatImages, $accessToken, $options);
+        } elseif ($platform === 'threads') {
+            $result = $this->postToThreads($accountId, $message, $flatImages, $accessToken);
+        } else {
+            throw new \InvalidArgumentException("Desteklenmeyen platform: {$platform}");
+        }
+
+        if (!empty($flatImages)) {
+            $preparer->markPublished($flatImages);
+        }
+
+        return is_array($result) ? $result : ['id' => null];
+    }
+
+    protected function postToFacebook($pageId, $message, $images, $token, array $options = [])
+    {
+        $locationId = !empty($options['location_id']) ? trim((string) $options['location_id']) : null;
+
         // Öğe: düz adres ya da ['url' => …, 'caption' => …] (fotoğrafa özel açıklama)
         $items = array_values(array_filter(
             array_map(fn ($i) => is_array($i) ? $i : ['url' => $i], $images),
@@ -237,6 +277,9 @@ public function queueStory($userId, $targetId, $imageUrl, $token, $scheduleTime,
 
         if (count($items) === 1) {
             $params = ['url' => $items[0]['url'], 'message' => $message, 'access_token' => $token, 'published' => true];
+            if ($locationId) {
+                $params['place'] = $locationId;
+            }
             $response = $this->client->post("{$this->baseUrl}/{$pageId}/photos", ['form_params' => $params]);
             return json_decode($response->getBody(), true);
         }
@@ -252,28 +295,58 @@ public function queueStory($userId, $targetId, $imageUrl, $token, $scheduleTime,
             if (isset($data['id'])) $mediaIds[] = ['media_fbid' => $data['id']];
         }
         $feedParams = ['message' => $message, 'attached_media' => $mediaIds, 'access_token' => $token, 'published' => true];
+        if ($locationId) {
+            $feedParams['place'] = $locationId;
+        }
         $response = $this->client->post("{$this->baseUrl}/{$pageId}/feed", ['json' => $feedParams]);
         return json_decode($response->getBody(), true);
     }
 
-    protected function postToInstagram($igId, $message, $images, $token)
+    protected function postToInstagram($igId, $message, $images, $token, array $options = [])
     {
+        $collaborators = array_slice(
+            array_values(array_filter(array_map(fn ($c) => ltrim(trim((string) $c), '@'), (array) ($options['collaborators'] ?? [])))),
+            0,
+            3
+        );
+        $userTags = is_array($options['user_tags'] ?? null) ? array_values($options['user_tags']) : [];
+        $locationId = !empty($options['location_id']) ? trim((string) $options['location_id']) : null;
+
         $creationId = null;
         if (count($images) === 1) {
             $containerParams = ['image_url' => $images[0], 'caption' => $message, 'access_token' => $token];
+            if (!empty($collaborators)) {
+                $containerParams['collaborators'] = json_encode($collaborators);
+            }
+            if (!empty($userTags)) {
+                $containerParams['user_tags'] = json_encode($userTags);
+            }
+            if ($locationId) {
+                $containerParams['location_id'] = $locationId;
+            }
             $res = $this->client->post("{$this->baseUrl}/{$igId}/media", ['form_params' => $containerParams]);
             $containerData = json_decode($res->getBody(), true);
             if (!isset($containerData['id'])) throw new \Exception("IG Container Hatası.");
             $creationId = $containerData['id'];
         } else {
             $childIds = [];
-            foreach ($images as $imgUrl) {
+            foreach ($images as $idx => $imgUrl) {
                 $itemParams = ['image_url' => $imgUrl, 'is_carousel_item' => true, 'access_token' => $token];
+                // İlk karede user_tags desteği
+                if ($idx === 0 && !empty($userTags)) {
+                    $itemParams['user_tags'] = json_encode($userTags);
+                }
                 $res = $this->client->post("{$this->baseUrl}/{$igId}/media", ['form_params' => $itemParams]);
                 $data = json_decode($res->getBody(), true);
                 if (isset($data['id'])) $childIds[] = $data['id'];
             }
             $carouselParams = ['media_type' => 'CAROUSEL', 'children' => implode(',', $childIds), 'caption' => $message, 'access_token' => $token];
+            if (!empty($collaborators)) {
+                $carouselParams['collaborators'] = json_encode($collaborators);
+            }
+            if ($locationId) {
+                $carouselParams['location_id'] = $locationId;
+            }
             $res = $this->client->post("{$this->baseUrl}/{$igId}/media", ['form_params' => $carouselParams]);
             $data = json_decode($res->getBody(), true);
             $creationId = $data['id'] ?? null;
@@ -310,7 +383,7 @@ public function queueStory($userId, $targetId, $imageUrl, $token, $scheduleTime,
 
         $endpoints = [
             "https://graph.threads.net/v1.0/{$threadsUserId}",
-            "https://graph.facebook.com/v19.0/{$threadsUserId}"
+            "https://graph.facebook.com/v21.0/{$threadsUserId}"
         ];
 
         $lastCreationError = "Bilinmeyen hata";

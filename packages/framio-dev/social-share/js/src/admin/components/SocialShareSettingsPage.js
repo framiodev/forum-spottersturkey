@@ -65,6 +65,13 @@ export default class SocialShareSettingsPage extends ExtensionPage {
     this.businessThreadsProfile = null;
     this.businessThreadsInsights = null;
     this.businessThreadsFeed = [];
+
+    // Üye OAuth & Hesap İzleme State
+    this.memberAccounts = [];
+    this.memberAccountsLoading = false;
+    this.memberAccountsLoaded = false;
+    this.memberAccountsPlatform = '';
+    this.memberAccountsSearch = '';
     try {
         const accountsJson = this.setting('framio-social-share.accounts_json')() || '[]';
         try {
@@ -78,6 +85,13 @@ export default class SocialShareSettingsPage extends ExtensionPage {
         // Marka ve gönderi metni (boş alanlar forumun başlığı ve adresinden türetilir)
         this.brandName = this.setting('framio-social-share.brand_name')() || '';
         this.brandHandle = this.setting('framio-social-share.brand_handle')() || '';
+        this.metaAppId = this.setting('framio-social-share.meta_app_id')() || '';
+        this.metaAppSecret = this.setting('framio-social-share.meta_app_secret')() || '';
+        this.metaConfigId = this.setting('framio-social-share.meta_config_id')() || '';
+        this.threadsAppId = this.setting('framio-social-share.threads_app_id')() || '';
+        this.threadsAppSecret = this.setting('framio-social-share.threads_app_secret')() || '';
+        const allowMemberRaw = this.setting('framio-social-share.allow_member_oauth')();
+        this.allowMemberOAuth = allowMemberRaw === undefined || allowMemberRaw === '' ? '1' : String(allowMemberRaw);
         this.brandSite = this.setting('framio-social-share.brand_site')() || '';
         this.brandHashtag = this.setting('framio-social-share.brand_hashtag')() || '';
         this.brandEmail = this.setting('framio-social-share.brand_email')() || '';
@@ -167,74 +181,118 @@ export default class SocialShareSettingsPage extends ExtensionPage {
                   scrollbarWidth: 'thin',
                   msOverflowStyle: 'none'
               }}>
-                  {[
-                      { id: 'accounts', label: 'Hesaplar', icon: 'fas fa-sliders-h' },
-                      { id: 'format', label: 'Şablon & Yapay Zeka', icon: 'fas fa-robot' },
-                      { id: 'story_bg', label: 'Hikaye Şablonları & Arşiv', icon: 'fas fa-photo-video', onClick: () => { if(!this.storyArchiveLoaded) this.loadStoryArchive(); } },
-                      { id: 'canva', label: '🎨 Canva Pro', icon: 'fas fa-pen-nib' },
-                      { id: 'permissions', label: 'Kullanıcı İzinleri', icon: 'fas fa-shield-alt' },
-                      { id: 'queue', label: 'Planlanmış Gönderiler', icon: 'fas fa-calendar-alt', onClick: () => { if(!this.queueLoaded) this.loadQueue(); } },
-                      { id: 'business', label: '📊 Meta Business Suite', icon: 'fab fa-facebook', isSpecial: true, onClick: () => { if(!this.businessLoaded) this.loadBusinessData(); } },
-                  ].map(tab => {
-                      const isActive = this.activeTab === tab.id;
-                      let btnStyle = {
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          gap: '6px',
-                          padding: '8px 16px',
-                          borderRadius: '20px',
-                          fontSize: '13px',
-                          fontWeight: isActive ? '600' : '500',
-                          whiteSpace: 'nowrap',
-                          flexShrink: 0,
-                          cursor: 'pointer',
-                          transition: 'all 0.15s ease',
-                          border: '1px solid',
-                          outline: 'none'
-                      };
+                  {(() => {
+                      const mainGroups = [
+                          {
+                              id: 'group_accounts',
+                              label: 'Hesaplar & OAuth',
+                              icon: 'fas fa-users-cog',
+                              subTabs: [
+                                  { id: 'accounts', label: 'Marka Hesapları' },
+                                  { id: 'member_oauth', label: 'Üye OAuth & Hesapları', onClick: () => { if (!this.memberAccountsLoaded) this.loadMemberOAuthAccounts(); } },
+                              ],
+                          },
+                          {
+                              id: 'group_queue',
+                              label: 'Paylaşımlar & Kuyruk',
+                              icon: 'fas fa-calendar-alt',
+                              subTabs: [
+                                  { id: 'queue', label: 'Planlanmış & Tamamlananlar', onClick: () => { if (!this.queueLoaded) this.loadQueue(); } },
+                              ],
+                          },
+                          {
+                              id: 'group_config',
+                              label: 'Şablon, AI & İzinler',
+                              icon: 'fas fa-sliders-h',
+                              subTabs: [
+                                  { id: 'format', label: 'Şablon & Yapay Zeka' },
+                                  { id: 'permissions', label: 'Kullanıcı İzinleri' },
+                              ],
+                          },
+                          {
+                              id: 'group_studio',
+                              label: 'Hikaye & Suite',
+                              icon: 'fas fa-photo-video',
+                              isSpecial: true,
+                              subTabs: [
+                                  { id: 'story_bg', label: 'Hikaye Şablonları & Arşiv', onClick: () => { if (!this.storyArchiveLoaded) this.loadStoryArchive(); } },
+                                  { id: 'canva', label: 'Canva Pro' },
+                                  { id: 'business', label: 'Meta Business Suite', onClick: () => { if (!this.businessLoaded) this.loadBusinessData(); } },
+                              ],
+                          },
+                      ];
 
-                      if (tab.isSpecial) {
-                          if (isActive) {
-                              btnStyle.background = 'linear-gradient(135deg, #0081fb 0%, #0064e0 100%)';
-                              btnStyle.color = '#ffffff';
-                              btnStyle.borderColor = '#0064e0';
-                              btnStyle.boxShadow = '0 2px 8px rgba(0, 100, 224, 0.35)';
-                          } else {
-                              btnStyle.background = '#f0f7ff';
-                              btnStyle.color = '#0064e0';
-                              btnStyle.borderColor = '#bae6fd';
-                          }
-                      } else {
-                          if (isActive) {
-                              btnStyle.background = '#4f46e5';
-                              btnStyle.color = '#ffffff';
-                              btnStyle.borderColor = '#4f46e5';
-                              btnStyle.boxShadow = '0 2px 6px rgba(79, 70, 229, 0.25)';
-                          } else {
-                              btnStyle.background = '#f8fafc';
-                              btnStyle.color = '#475569';
-                              btnStyle.borderColor = '#e2e8f0';
-                          }
-                      }
+                      const activeGroup = mainGroups.find(g => g.subTabs.some(s => s.id === this.activeTab)) || mainGroups[0];
 
                       return (
-                          <button
-                              type="button"
-                              className={`Button Framio-Tab-Pill ${isActive ? 'active' : ''}`}
-                              style={btnStyle}
-                              onclick={() => {
-                                  this.activeTab = tab.id;
-                                  if (tab.onClick) tab.onClick();
-                              }}
-                          >
-                              <i className={tab.icon} style={{ fontSize: '13px', opacity: isActive ? 1 : 0.85 }}></i>
-                              <span>{tab.label}</span>
-                          </button>
+                          <div style={{ width: '100%' }}>
+                              <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                                  {mainGroups.map(group => {
+                                      const isActive = group.id === activeGroup.id;
+                                      const firstSub = group.subTabs[0];
+                                      return (
+                                          <button
+                                              type="button"
+                                              className={`Button Framio-Tab-Pill ${isActive ? 'active' : ''}`}
+                                              style={{
+                                                  display: 'inline-flex',
+                                                  alignItems: 'center',
+                                                  gap: '6px',
+                                                  padding: '7px 14px',
+                                                  borderRadius: '18px',
+                                                  fontSize: '13px',
+                                                  fontWeight: isActive ? '600' : '500',
+                                                  cursor: 'pointer',
+                                                  border: '1px solid ' + (isActive ? '#4f46e5' : '#e2e8f0'),
+                                                  background: isActive ? '#4f46e5' : '#f8fafc',
+                                                  color: isActive ? '#ffffff' : '#475569',
+                                              }}
+                                              onclick={() => {
+                                                  this.activeTab = firstSub.id;
+                                                  if (firstSub.onClick) firstSub.onClick();
+                                              }}
+                                          >
+                                              <i className={group.icon} style={{ fontSize: '12px' }}></i>
+                                              <span>{group.label}</span>
+                                          </button>
+                                      );
+                                  })}
+                              </div>
+                              {activeGroup.subTabs.length > 1 && (
+                                  <div style={{ display: 'flex', gap: '6px', marginTop: '10px', flexWrap: 'wrap' }}>
+                                      {activeGroup.subTabs.map(sub => {
+                                          const subActive = this.activeTab === sub.id;
+                                          return (
+                                              <button
+                                                  type="button"
+                                                  style={{
+                                                      padding: '4px 12px',
+                                                      borderRadius: '14px',
+                                                      fontSize: '12px',
+                                                      fontWeight: subActive ? '600' : '500',
+                                                      cursor: 'pointer',
+                                                      border: '1px solid ' + (subActive ? '#6366f1' : '#e2e8f0'),
+                                                      background: subActive ? '#eef2ff' : 'transparent',
+                                                      color: subActive ? '#4338ca' : '#64748b',
+                                                  }}
+                                                  onclick={() => {
+                                                      this.activeTab = sub.id;
+                                                      if (sub.onClick) sub.onClick();
+                                                  }}
+                                              >
+                                                  {sub.label}
+                                              </button>
+                                          );
+                                      })}
+                                  </div>
+                              )}
+                          </div>
                       );
-                  })}
+                  })()}
               </div>
               <div className="Framio-Tab-Content">
                   {this.activeTab === 'accounts' && this.renderAccounts()}
+                  {this.activeTab === 'member_oauth' && this.renderMemberOAuthTab()}
                   {this.activeTab === 'format' && this.renderFormatAndAi()}
                   {this.activeTab === 'story_bg' && this.renderStoryBackgrounds()}
                   {this.activeTab === 'canva' && this.renderCanvaSettings()}
@@ -3400,6 +3458,174 @@ export default class SocialShareSettingsPage extends ExtensionPage {
       });
   }
 
+  loadMemberOAuthAccounts() {
+      this.memberAccountsLoading = true;
+      m.redraw();
+      const params = {};
+      if (this.memberAccountsPlatform) params.platform = this.memberAccountsPlatform;
+      if (this.memberAccountsSearch) params.q = this.memberAccountsSearch;
+
+      app.request({
+          method: 'GET',
+          url: app.forum.attribute('apiUrl') + '/framio-social/admin/user-accounts',
+          params
+      }).then(res => {
+          this.memberAccounts = (res && res.accounts) ? res.accounts : [];
+          this.memberAccountsLoading = false;
+          this.memberAccountsLoaded = true;
+          m.redraw();
+      }).catch(err => {
+          this.memberAccountsLoading = false;
+          app.alerts.show({ type: 'error' }, 'Üye hesapları yüklenemedi.');
+          m.redraw();
+      });
+  }
+
+  deleteMemberOAuthAccount(acc) {
+      if (!confirm(`@${acc.owner_username} üyesine ait "${acc.account_name}" (${acc.platform}) hesabının bağlantısını kaldırmak istiyor musunuz?`)) {
+          return;
+      }
+      app.request({
+          method: 'DELETE',
+          url: app.forum.attribute('apiUrl') + '/framio-social/user/accounts/' + acc.id
+      }).then(() => {
+          this.memberAccounts = this.memberAccounts.filter(item => item.id !== acc.id);
+          app.alerts.show({ type: 'success' }, 'Üye hesabı kaldırıldı.');
+          m.redraw();
+      }).catch(() => {
+          app.alerts.show({ type: 'error' }, 'Hesap silinemedi.');
+      });
+  }
+
+  renderMemberOAuthTab() {
+      const apiUrl = app.forum.attribute('apiUrl') || (window.location.origin + '/api');
+      const metaCallback = apiUrl + '/framio-social/oauth/meta-callback';
+      const threadsCallback = apiUrl + '/framio-social/oauth/threads-callback';
+
+      return (
+          <div className="Framio-MemberOAuth-Tab">
+              <div style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '12px', padding: '18px', marginBottom: '20px' }}>
+                  <h3 style={{ marginTop: 0, marginBottom: '12px' }}>Resmi Meta (FB & IG) + Threads OAuth Uygulama Ayarları</h3>
+                  <p style={{ fontSize: '13px', color: '#475569', marginBottom: '14px' }}>
+                      Üyeler kendi şahsi Facebook Sayfalarını, Instagram İşletme hesaplarını ve Threads hesaplarını tek tıkla bağlayabilir. Her üye yalnızca kendi hesaplarını görür; yöneticiler tüm üye hesaplarını aşağıdan izleyebilir.
+                  </p>
+                  <div className="Form-group">
+                      <label style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer' }}>
+                          <input
+                              type="checkbox"
+                              checked={this.allowMemberOAuth === '1' || this.allowMemberOAuth === 'true'}
+                              onchange={e => { this.allowMemberOAuth = e.target.checked ? '1' : '0'; }}
+                          />
+                          <span><strong>Üyelere Şahsi Sosyal Medya Bağlantısını Aç</strong></span>
+                      </label>
+                  </div>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '12px' }}>
+                      <div className="Form-group">
+                          <label>Meta App ID</label>
+                          <input className="FormControl" value={this.metaAppId} oninput={e => { this.metaAppId = e.target.value; }} placeholder="123456789012345" />
+                      </div>
+                      <div className="Form-group">
+                          <label>Meta App Secret</label>
+                          <input className="FormControl" type="password" value={this.metaAppSecret} oninput={e => { this.metaAppSecret = e.target.value; }} placeholder="••••••••" />
+                      </div>
+                      <div className="Form-group">
+                          <label>Meta Login for Business Config ID (Opsiyonel)</label>
+                          <input className="FormControl" value={this.metaConfigId} oninput={e => { this.metaConfigId = e.target.value; }} placeholder="config_id" />
+                      </div>
+                      <div className="Form-group">
+                          <label>Threads App ID</label>
+                          <input className="FormControl" value={this.threadsAppId} oninput={e => { this.threadsAppId = e.target.value; }} placeholder="Threads App ID" />
+                      </div>
+                      <div className="Form-group">
+                          <label>Threads App Secret</label>
+                          <input className="FormControl" type="password" value={this.threadsAppSecret} oninput={e => { this.threadsAppSecret = e.target.value; }} placeholder="••••••••" />
+                      </div>
+                  </div>
+                  <div style={{ marginTop: '10px', padding: '10px 12px', background: '#fff', border: '1px dashed #cbd5e1', borderRadius: '8px', fontSize: '12px', color: '#334155' }}>
+                      <div><strong>Meta Redirect URI:</strong> <code>{metaCallback}</code></div>
+                      <div style={{ marginTop: '4px' }}><strong>Threads Redirect URI:</strong> <code>{threadsCallback}</code></div>
+                  </div>
+              </div>
+
+              <div style={{ background: '#fff', border: '1px solid #e2e8f0', borderRadius: '12px', padding: '18px' }}>
+                  <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '10px', marginBottom: '14px' }}>
+                      <h3 style={{ margin: 0 }}>Bağlı Üye Hesapları ({this.memberAccounts.length})</h3>
+                      <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+                          <select
+                              className="FormControl"
+                              style={{ width: 'auto' }}
+                              value={this.memberAccountsPlatform}
+                              onchange={e => { this.memberAccountsPlatform = e.target.value; this.loadMemberOAuthAccounts(); }}
+                          >
+                              <option value="">Tüm Platformlar</option>
+                              <option value="facebook">Facebook</option>
+                              <option value="instagram">Instagram</option>
+                              <option value="threads">Threads</option>
+                          </select>
+                          <input
+                              className="FormControl"
+                              style={{ width: '200px' }}
+                              placeholder="Üye veya hesap ara..."
+                              value={this.memberAccountsSearch}
+                              oninput={e => { this.memberAccountsSearch = e.target.value; }}
+                              onkeydown={e => { if (e.key === 'Enter') this.loadMemberOAuthAccounts(); }}
+                          />
+                          <Button className="Button" icon="fas fa-sync-alt" loading={this.memberAccountsLoading} onclick={() => this.loadMemberOAuthAccounts()}>
+                              Yenile
+                          </Button>
+                      </div>
+                  </div>
+
+                  {this.memberAccountsLoading ? (
+                      <div style={{ padding: '20px', textAlign: 'center', color: '#64748b' }}>Yükleniyor...</div>
+                  ) : this.memberAccounts.length === 0 ? (
+                      <div style={{ padding: '20px', textAlign: 'center', color: '#64748b' }}>Henüz bağlı üye hesabı bulunmuyor.</div>
+                  ) : (
+                      <div style={{ overflowX: 'auto' }}>
+                          <table className="Table" style={{ width: '100%', fontSize: '13px' }}>
+                              <thead>
+                                  <tr>
+                                      <th>Üye</th>
+                                      <th>Platform</th>
+                                      <th>Hesap Adı</th>
+                                      <th>Token Durumu</th>
+                                      <th>Son Güncelleme</th>
+                                      <th></th>
+                                  </tr>
+                              </thead>
+                              <tbody>
+                                  {this.memberAccounts.map(acc => (
+                                      <tr key={acc.id}>
+                                          <td><strong>@{acc.owner_username}</strong></td>
+                                          <td><span style={{ textTransform: 'capitalize' }}>{acc.platform}</span></td>
+                                          <td>
+                                              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                                                  {acc.profile_picture_url && <img src={acc.profile_picture_url} alt="" style={{ width: '24px', height: '24px', borderRadius: '50%', objectFit: 'cover' }} />}
+                                                  <span>{acc.account_name}</span>
+                                              </div>
+                                          </td>
+                                          <td>
+                                              {acc.token_type === 'permanent' ? (
+                                                  <span style={{ color: '#15803d', fontWeight: 600 }}>Sınırsız (Kalıcı)</span>
+                                              ) : (
+                                                  <span style={{ color: '#0369a1' }}>Otomatik Yenilenen ({acc.token_expires_at || '-'})</span>
+                                              )}
+                                          </td>
+                                          <td>{acc.updated_at || '-'}</td>
+                                          <td style={{ textAlign: 'right' }}>
+                                              <Button className="Button Button--danger" icon="fas fa-trash" onclick={() => this.deleteMemberOAuthAccount(acc)} />
+                                          </td>
+                                      </tr>
+                                  ))}
+                              </tbody>
+                          </table>
+                      </div>
+                  )}
+              </div>
+          </div>
+      );
+  }
+
   saveCustomSettings(e) {
       e.preventDefault();
       this.loading = true;
@@ -3431,7 +3657,13 @@ export default class SocialShareSettingsPage extends ExtensionPage {
           'framio-social-share.canva_brand_client_id': this.canvaBrandClientId,
           'framio-social-share.canva_brand_client_secret': this.canvaBrandClientSecret,
           'framio-social-share.canva_brand_users': this.canvaBrandUsers,
-          'framio-social-share.canva_template_links': this.canvaTemplateLinks
+          'framio-social-share.canva_template_links': this.canvaTemplateLinks,
+          'framio-social-share.meta_app_id': this.metaAppId,
+          'framio-social-share.meta_app_secret': this.metaAppSecret,
+          'framio-social-share.meta_config_id': this.metaConfigId,
+          'framio-social-share.threads_app_id': this.threadsAppId,
+          'framio-social-share.threads_app_secret': this.threadsAppSecret,
+          'framio-social-share.allow_member_oauth': this.allowMemberOAuth
       };
 
       saveSettings(settings)
