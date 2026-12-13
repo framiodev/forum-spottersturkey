@@ -74,11 +74,14 @@ class AccessRequestController implements RequestHandlerInterface
             $rows = $this->db->table(self::TABLE . ' as r')
                 ->leftJoin('users as u', 'u.id', '=', 'r.user_id')
                 ->select(['r.*', 'u.username as owner_username'])
-                ->orderByRaw("FIELD(r.status, 'pending', 'invited', 'approved')")
                 ->orderBy('r.updated_at', 'desc')
-                ->get();
+                ->get()
+                ->all();
 
-            return new JsonResponse(['requests' => $rows->all()]);
+            $order = ['pending' => 0, 'invited' => 1, 'approved' => 2];
+            usort($rows, fn ($a, $b) => ($order[$a->status ?? 'pending'] ?? 9) <=> ($order[$b->status ?? 'pending'] ?? 9));
+
+            return new JsonResponse(['requests' => array_values($rows)]);
         }
 
         $id = (int) Arr::get($request->getQueryParams(), 'id', 0);
@@ -110,15 +113,22 @@ class AccessRequestController implements RequestHandlerInterface
 
     private function ensureTable(): void
     {
-        $schema = $this->db->getSchemaBuilder();
-        if (!$schema->hasTable(self::TABLE)) {
-            $schema->create(self::TABLE, function (\Illuminate\Database\Schema\Blueprint $table) {
-                $table->bigIncrements('id');
-                $table->unsignedInteger('user_id')->unique();
-                $table->string('facebook_handle', 255);
-                $table->enum('status', ['pending', 'invited', 'approved'])->default('pending');
-                $table->timestamps();
-            });
+        try {
+            if (!method_exists($this->db, 'getSchemaBuilder')) {
+                return;
+            }
+            $schema = $this->db->getSchemaBuilder();
+            if (!$schema->hasTable(self::TABLE)) {
+                $schema->create(self::TABLE, function (\Illuminate\Database\Schema\Blueprint $table) {
+                    $table->bigIncrements('id');
+                    $table->unsignedInteger('user_id')->unique();
+                    $table->string('facebook_handle', 255);
+                    $table->enum('status', ['pending', 'invited', 'approved'])->default('pending');
+                    $table->timestamps();
+                });
+            }
+        } catch (\Throwable $e) {
+            // Tablo zaten varsa veya schema builder desteklenmiyorsa devam et
         }
     }
 }
