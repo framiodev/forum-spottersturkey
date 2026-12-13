@@ -1,6 +1,7 @@
 import ExtensionPage from 'flarum/admin/components/ExtensionPage';
 import { brand, DEFAULT_TEMPLATE } from '../../forum/brand';
 import Button from 'flarum/common/components/Button';
+import Switch from 'flarum/common/components/Switch';
 import saveSettings from 'flarum/admin/utils/saveSettings';
 import app from 'flarum/admin/app';
 import EditQueueModal from './EditQueueModal';
@@ -175,50 +176,39 @@ export default class SocialShareSettingsPage extends ExtensionPage {
           <div className="Framio-Tabs-Container" style={{ marginBottom: '30px', marginTop: '20px' }}>
               <div className="Framio-Tab-Buttons" style={{
                   display: 'flex',
-                  gap: '8px',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: '12px',
+                  flexWrap: 'wrap',
                   borderBottom: '1px solid #e2e8f0',
-                  paddingBottom: '12px',
-                  marginBottom: '24px',
-                  overflowX: 'auto',
-                  whiteSpace: 'nowrap',
-                  WebkitOverflowScrolling: 'touch',
-                  scrollbarWidth: 'thin',
-                  msOverflowStyle: 'none'
+                  paddingBottom: '14px',
+                  marginBottom: '22px'
               }}>
                   {(() => {
-                      const mainGroups = [
+                      const tabGroups = [
                           {
-                              id: 'group_accounts',
                               label: 'Hesaplar & OAuth',
-                              icon: 'fas fa-users-cog',
-                              subTabs: [
+                              items: [
                                   { id: 'accounts', label: 'Marka Hesapları' },
                                   { id: 'member_oauth', label: 'Üye OAuth & Hesapları', onClick: () => { if (!this.memberAccountsLoaded) this.loadMemberOAuthAccounts(); } },
                               ],
                           },
                           {
-                              id: 'group_queue',
                               label: 'Paylaşımlar & Kuyruk',
-                              icon: 'fas fa-calendar-alt',
-                              subTabs: [
-                                  { id: 'queue', label: 'Planlanmış & Tamamlananlar', onClick: () => { if (!this.queueLoaded) this.loadQueue(); } },
+                              items: [
+                                  { id: 'queue', label: 'Planlanmış & Tamamlanan Gönderiler', onClick: () => { if (!this.queueLoaded) this.loadQueue(); } },
                               ],
                           },
                           {
-                              id: 'group_config',
-                              label: 'Şablon, AI & İzinler',
-                              icon: 'fas fa-sliders-h',
-                              subTabs: [
-                                  { id: 'format', label: 'Şablon & Yapay Zeka' },
+                              label: 'Yapılandırma',
+                              items: [
+                                  { id: 'format', label: 'Şablon & Yapay Zeka (AI)' },
                                   { id: 'permissions', label: 'Kullanıcı İzinleri' },
                               ],
                           },
                           {
-                              id: 'group_studio',
-                              label: 'Hikaye & Suite',
-                              icon: 'fas fa-photo-video',
-                              isSpecial: true,
-                              subTabs: [
+                              label: 'Stüdyo & Business Suite',
+                              items: [
                                   { id: 'story_bg', label: 'Hikaye Şablonları & Arşiv', onClick: () => { if (!this.storyArchiveLoaded) this.loadStoryArchive(); } },
                                   { id: 'canva', label: 'Canva Pro' },
                                   { id: 'business', label: 'Meta Business Suite', onClick: () => { if (!this.businessLoaded) this.loadBusinessData(); } },
@@ -226,70 +216,33 @@ export default class SocialShareSettingsPage extends ExtensionPage {
                           },
                       ];
 
-                      const activeGroup = mainGroups.find(g => g.subTabs.some(s => s.id === this.activeTab)) || mainGroups[0];
+                      const flatTabs = tabGroups.flatMap(g => g.items);
 
                       return (
-                          <div style={{ width: '100%' }}>
-                              <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-                                  {mainGroups.map(group => {
-                                      const isActive = group.id === activeGroup.id;
-                                      const firstSub = group.subTabs[0];
-                                      return (
-                                          <button
-                                              type="button"
-                                              className={`Button Framio-Tab-Pill ${isActive ? 'active' : ''}`}
-                                              style={{
-                                                  display: 'inline-flex',
-                                                  alignItems: 'center',
-                                                  gap: '6px',
-                                                  padding: '7px 14px',
-                                                  borderRadius: '18px',
-                                                  fontSize: '13px',
-                                                  fontWeight: isActive ? '600' : '500',
-                                                  cursor: 'pointer',
-                                                  border: '1px solid ' + (isActive ? '#4f46e5' : '#e2e8f0'),
-                                                  background: isActive ? '#4f46e5' : '#f8fafc',
-                                                  color: isActive ? '#ffffff' : '#475569',
-                                              }}
-                                              onclick={() => {
-                                                  this.activeTab = firstSub.id;
-                                                  if (firstSub.onClick) firstSub.onClick();
-                                              }}
-                                          >
-                                              <i className={group.icon} style={{ fontSize: '12px' }}></i>
-                                              <span>{group.label}</span>
-                                          </button>
-                                      );
-                                  })}
-                              </div>
-                              {activeGroup.subTabs.length > 1 && (
-                                  <div style={{ display: 'flex', gap: '6px', marginTop: '10px', flexWrap: 'wrap' }}>
-                                      {activeGroup.subTabs.map(sub => {
-                                          const subActive = this.activeTab === sub.id;
-                                          return (
-                                              <button
-                                                  type="button"
-                                                  style={{
-                                                      padding: '4px 12px',
-                                                      borderRadius: '14px',
-                                                      fontSize: '12px',
-                                                      fontWeight: subActive ? '600' : '500',
-                                                      cursor: 'pointer',
-                                                      border: '1px solid ' + (subActive ? '#6366f1' : '#e2e8f0'),
-                                                      background: subActive ? '#eef2ff' : 'transparent',
-                                                      color: subActive ? '#4338ca' : '#64748b',
-                                                  }}
-                                                  onclick={() => {
-                                                      this.activeTab = sub.id;
-                                                      if (sub.onClick) sub.onClick();
-                                                  }}
-                                              >
-                                                  {sub.label}
-                                              </button>
-                                          );
-                                      })}
-                                  </div>
-                              )}
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flex: '1', minWidth: '260px' }}>
+                              <label style={{ fontWeight: 600, fontSize: '13px', margin: 0, whiteSpace: 'nowrap', color: '#334155' }}>
+                                  <i className="fas fa-layer-group" style={{ marginRight: '6px', color: '#4f46e5' }}></i>
+                                  Ayar Bölümü:
+                              </label>
+                              <select
+                                  className="FormControl"
+                                  style={{ maxWidth: '340px', fontWeight: 600 }}
+                                  value={this.activeTab}
+                                  onchange={e => {
+                                      const nextId = e.target.value;
+                                      this.activeTab = nextId;
+                                      const found = flatTabs.find(t => t.id === nextId);
+                                      if (found && found.onClick) found.onClick();
+                                  }}
+                              >
+                                  {tabGroups.map(group => (
+                                      <optgroup label={group.label}>
+                                          {group.items.map(item => (
+                                              <option value={item.id}>{item.label}</option>
+                                          ))}
+                                      </optgroup>
+                                  ))}
+                              </select>
                           </div>
                       );
                   })()}
@@ -3551,42 +3504,38 @@ export default class SocialShareSettingsPage extends ExtensionPage {
                   <p style={{ fontSize: '13px', color: '#475569', marginBottom: '14px' }}>
                       Üyeler kendi şahsi Facebook Sayfalarını, Instagram İşletme hesaplarını ve Threads hesaplarını tek tıkla bağlayabilir. Her üye yalnızca kendi hesaplarını görür; yöneticiler tüm üye hesaplarını aşağıdan izleyebilir.
                   </p>
-                  <div className="Form-group" style={{ display: 'flex', flexWrap: 'wrap', gap: '18px' }}>
-                      <label style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer' }}>
-                          <input
-                              type="checkbox"
-                              checked={this.allowMemberOAuth === '1' || this.allowMemberOAuth === 'true'}
-                              onchange={e => { this.allowMemberOAuth = e.target.checked ? '1' : '0'; }}
-                          />
-                          <span><strong>Üyelere Şahsi Sosyal Medya Bağlantısını Aç</strong></span>
-                      </label>
-                      <label style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer' }}>
-                          <input
-                              type="checkbox"
-                              checked={this.showDevGuide === '1' || this.showDevGuide === 'true'}
-                              onchange={e => { this.showDevGuide = e.target.checked ? '1' : '0'; }}
-                          />
-                          <span><strong>Geliştirme Modu 3 Adımlı Rehberi Göster</strong></span>
-                      </label>
+                  <div className="Form-group" style={{ display: 'flex', flexDirection: 'column', gap: '10px', marginBottom: '16px' }}>
+                      <Switch
+                          state={this.allowMemberOAuth === '1' || this.allowMemberOAuth === 'true'}
+                          onchange={val => { this.allowMemberOAuth = val ? '1' : '0'; }}
+                      >
+                          Üyelere Şahsi Sosyal Medya Bağlantısını Aç
+                      </Switch>
+                      <Switch
+                          state={this.showDevGuide === '1' || this.showDevGuide === 'true'}
+                          onchange={val => { this.showDevGuide = val ? '1' : '0'; }}
+                      >
+                          Geliştirme Modu 3 Adımlı Rehberi Göster
+                      </Switch>
                   </div>
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '12px' }}>
-                      <div className="Form-group">
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '14px', alignItems: 'end' }}>
+                      <div className="Form-group" style={{ marginBottom: 0 }}>
                           <label>Meta App ID</label>
                           <input className="FormControl" value={this.metaAppId} oninput={e => { this.metaAppId = e.target.value; }} placeholder="123456789012345" />
                       </div>
-                      <div className="Form-group">
+                      <div className="Form-group" style={{ marginBottom: 0 }}>
                           <label>Meta App Secret</label>
                           <input className="FormControl" type="password" value={this.metaAppSecret} oninput={e => { this.metaAppSecret = e.target.value; }} placeholder="••••••••" />
                       </div>
-                      <div className="Form-group">
-                          <label>Meta Login for Business Config ID (Opsiyonel)</label>
+                      <div className="Form-group" style={{ marginBottom: 0 }}>
+                          <label>Meta Config ID (Opsiyonel)</label>
                           <input className="FormControl" value={this.metaConfigId} oninput={e => { this.metaConfigId = e.target.value; }} placeholder="config_id" />
                       </div>
-                      <div className="Form-group">
+                      <div className="Form-group" style={{ marginBottom: 0 }}>
                           <label>Threads App ID</label>
                           <input className="FormControl" value={this.threadsAppId} oninput={e => { this.threadsAppId = e.target.value; }} placeholder="Threads App ID" />
                       </div>
-                      <div className="Form-group">
+                      <div className="Form-group" style={{ marginBottom: 0 }}>
                           <label>Threads App Secret</label>
                           <input className="FormControl" type="password" value={this.threadsAppSecret} oninput={e => { this.threadsAppSecret = e.target.value; }} placeholder="••••••••" />
                       </div>
