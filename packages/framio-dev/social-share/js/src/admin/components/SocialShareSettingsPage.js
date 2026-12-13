@@ -502,14 +502,65 @@ export default class SocialShareSettingsPage extends ExtensionPage {
       });
   }
 
+  refreshBrandTokensPermanent() {
+      const w = 620, h = 740;
+      const left = Math.max(0, Math.round(window.screenX + (window.outerWidth - w) / 2));
+      const top = Math.max(0, Math.round(window.screenY + (window.outerHeight - h) / 2));
+      const popup = window.open('about:blank', 'framio_brand_oauth', `width=${w},height=${h},left=${left},top=${top},resizable=yes,scrollbars=yes`);
+      if (!popup) {
+          app.alerts.show({ type: 'error' }, 'Tarayıcı popup penceresini engelledi.');
+          return;
+      }
+      const onMsg = (ev) => {
+          if (ev.origin !== window.location.origin) return;
+          if (!ev.data || ev.data.type !== 'FRAMIO_SOCIAL_OAUTH_DONE') return;
+          window.removeEventListener('message', onMsg);
+          if (ev.data.ok) {
+              app.alerts.show({ type: 'success' }, ev.data.message || 'Marka tokenları süresiz olarak yenilendi!');
+              setTimeout(() => window.location.reload(), 900);
+          } else {
+              app.alerts.show({ type: 'error' }, ev.data.message || 'Token yenilenemedi.');
+          }
+      };
+      window.addEventListener('message', onMsg);
+      app.request({
+          method: 'GET',
+          url: app.forum.attribute('apiUrl') + '/framio-social/oauth/meta-url',
+          params: { mode: 'brand' },
+      }).then(res => {
+          if (res && res.url && !popup.closed) {
+              popup.location.href = res.url;
+          } else {
+              if (!popup.closed) popup.close();
+              window.removeEventListener('message', onMsg);
+              app.alerts.show({ type: 'error' }, (res && res.error) || 'OAuth adresi alınamadı.');
+          }
+      }).catch(() => {
+          if (!popup.closed) popup.close();
+          window.removeEventListener('message', onMsg);
+          app.alerts.show({ type: 'error' }, 'OAuth başlatılamadı.');
+      });
+  }
+
   renderAccounts() {
       this.tokenChecking = this.tokenChecking || {};
       this.tokenStatus = this.tokenStatus || {};
 
       return (
           <div>
-            <h2>Meta (Instagram/Facebook) Hesapları</h2>
-            <p className="helpText">Gönderilerinizi paylaşacağınız sayfaları ve hesapları buradan ekleyebilirsiniz.</p>
+            <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '10px', marginBottom: '8px' }}>
+                <div>
+                    <h2 style={{ margin: 0 }}>Meta (Instagram/Facebook) Hesapları</h2>
+                    <p className="helpText" style={{ margin: '4px 0 0' }}>Gönderilerinizi paylaşacağınız sayfaları ve hesapları buradan ekleyebilirsiniz.</p>
+                </div>
+                <Button
+                    className="Button Button--primary"
+                    icon="fab fa-facebook"
+                    onclick={() => this.refreshBrandTokensPermanent()}
+                >
+                    Meta ile Süresiz Token Yenile
+                </Button>
+            </div>
             
             <div className="Framio-Accounts-List" style={{ marginBottom: '20px' }}>
               {this.accounts.map((acc, index) => {

@@ -55,6 +55,12 @@ class MetaOAuthController implements RequestHandlerInterface
         $actor = RequestUtil::getActor($request);
         $actor->assertRegistered();
 
+        $query = $request->getQueryParams();
+        $isBrand = (($query['mode'] ?? '') === 'brand');
+        if ($isBrand) {
+            $actor->assertAdmin();
+        }
+
         $appId = trim((string) $this->settings->get('framio-social-share.meta_app_id', ''));
         $configId = trim((string) $this->settings->get('framio-social-share.meta_config_id', ''));
 
@@ -63,7 +69,7 @@ class MetaOAuthController implements RequestHandlerInterface
         }
 
         $redirectUri = rtrim((string) ($this->config['url'] ?? ''), '/') . '/api/framio-social/oauth/meta-callback';
-        $state = $this->stateService->create((int) $actor->id, 'meta');
+        $state = $this->stateService->create((int) $actor->id, $isBrand ? 'meta_brand' : 'meta');
 
         $params = [
             'client_id' => $appId,
@@ -96,7 +102,14 @@ class MetaOAuthController implements RequestHandlerInterface
 
         $code = (string) ($query['code'] ?? '');
         $state = (string) ($query['state'] ?? '');
+        $isBrand = false;
         $verified = $this->stateService->verify($state, 'meta');
+        if (!$verified) {
+            $verified = $this->stateService->verify($state, 'meta_brand');
+            if ($verified) {
+                $isBrand = true;
+            }
+        }
 
         if (!$verified || $code === '') {
             return $this->popupResponse($origin, false, 'Geçersiz veya süresi dolmuş OAuth oturumu.');
@@ -156,6 +169,49 @@ class MetaOAuthController implements RequestHandlerInterface
             ]);
             $accountsJson = json_decode((string) $accountsRes->getBody(), true);
             $pages = $accountsJson['data'] ?? [];
+
+            // Marka hesapları için süresiz token yenileme modu
+            if ($isBrand) {
+                $brandAccounts = json_decode((string) $this->settings->get('framio-social-share.accounts_json', '[]'), true);
+                if (!is_array($brandAccounts)) {
+                    $brandAccounts = [];
+                }
+                $pageTokenMap = [];
+                $igTokenMap = [];
+                foreach ($pages as $p) {
+                    $pid = (string) ($p['id'] ?? '');
+                    $ptok = (string) ($p['access_token'] ?? '');
+                    if ($pid !== '' && $ptok !== '') {
+                        $pageTokenMap[$pid] = $ptok;
+                        $ig = $p['instagram_business_account'] ?? null;
+                        if (is_array($ig) && !empty($ig['id'])) {
+                            $igTokenMap[(string) $ig['id']] = $ptok;
+                        }
+                    }
+                }
+                $updated = 0;
+                foreach ($brandAccounts as &$ba) {
+                    if (!is_array($ba)) continue;
+                    $pid = (string) ($ba['page_id'] ?? '');
+                    $igid = (string) ($ba['ig_id'] ?? '');
+                    if ($pid !== '' && isset($pageTokenMap[$pid])) {
+                        $ba['token'] = $pageTokenMap[$pid];
+                        $updated++;
+                    } elseif ($igid !== '' && isset($igTokenMap[$igid])) {
+                        $ba['token'] = $igTokenMap[$igid];
+                        $updated++;
+                    }
+                }
+                unset($ba);
+                if ($updated > 0) {
+                    $this->settings->set('framio-social-share.accounts_json', json_encode($brandAccounts, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
+                }
+                return $this->popupResponse(
+                    $origin,
+                    $updated > 0,
+                    $updated > 0 ? ($updated . ' marka hesabının token\'ı SÜRESİZ (kalıcı) olarak yenilendi!') : 'Eşleşen marka sayfası bulunamadı. Açılan ekranda "Ayarları düzenle" ile sayfaları seçin.'
+                );
+            }
 
             $savedCount = 0;
             foreach ($pages as $page) {
