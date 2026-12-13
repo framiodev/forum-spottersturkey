@@ -109,6 +109,9 @@ foreach ($f in $files) {
     } elseif ($f.StartsWith('packages/framio-dev/custom-homepage/')) {
         $mirror = 'vendor/framio/custom-homepage/' + $f.Substring('packages/framio-dev/custom-homepage/'.Length)
         if (-not (Upload-One $f $mirror)) { $failed = $true }
+    } elseif ($f.StartsWith('packages/framio-dev/social-share/')) {
+        $mirror = 'vendor/framio/social-share/' + $f.Substring('packages/framio-dev/social-share/'.Length)
+        if (-not (Upload-One $f $mirror)) { $failed = $true }
     }
 }
 

@@ -1,7 +1,6 @@
 import app from 'flarum/forum/app';
 import { extend } from 'flarum/common/extend';
 import PostControls from 'flarum/forum/utils/PostControls';
-import SettingsPage from 'flarum/forum/components/SettingsPage';
 import FieldSet from 'flarum/common/components/FieldSet';
 import Button from 'flarum/common/components/Button';
 import SocialActionChooserModal from './components/SocialActionChooserModal';
@@ -13,8 +12,8 @@ import UserSocialAccountsSection from './components/UserSocialAccountsSection';
 app.initializers.add('framio-social-share', () => {
   window.FramioSocialStoryModal = StoryModal;
 
-  // Profil Ayarları -> Sosyal Medya Hesaplarım sekmesi
-  extend(SettingsPage.prototype, 'settingsItems', function (items) {
+  // Profil Ayarları -> Sosyal Medya Hesaplarım sekmesi (Flarum 2.0 lazy extend)
+  extend('flarum/forum/components/SettingsPage', 'settingsItems', function (items) {
     if (!app.session.user) return;
     const allowMemberOAuth = app.forum.attribute('framio-social-share.allow_member_oauth');
     if (allowMemberOAuth === '0' || allowMemberOAuth === false) return;
