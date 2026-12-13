@@ -192,20 +192,30 @@ export default class SocialShareSettingsPage extends ExtensionPage {
                           },
                           {
                               id: 'group_queue',
-                              label: 'Paylaşımlar & Kuyruk',
+                              label: 'Planlanmış & Tamamlanan Gönderiler',
                               onClick: () => { if (!this.queueLoaded) this.loadQueue(); },
                           },
                           {
-                              id: 'group_config',
-                              label: 'Yapılandırma',
+                              id: 'format',
+                              label: 'Şablon & Yapay Zeka (AI)',
                           },
                           {
-                              id: 'group_studio',
-                              label: 'Stüdyo & Business Suite',
-                              onClick: () => {
-                                  if (!this.storyArchiveLoaded) this.loadStoryArchive();
-                                  if (!this.businessLoaded) this.loadBusinessData();
-                              },
+                              id: 'permissions',
+                              label: 'Kullanıcı İzinleri',
+                          },
+                          {
+                              id: 'story_bg',
+                              label: 'Hikaye Şablonları & Arşiv',
+                              onClick: () => { if (!this.storyArchiveLoaded) this.loadStoryArchive(); },
+                          },
+                          {
+                              id: 'canva',
+                              label: 'Canva Pro',
+                          },
+                          {
+                              id: 'business',
+                              label: 'Meta Business Suite',
+                              onClick: () => { if (!this.businessLoaded) this.loadBusinessData(); },
                           },
                       ];
 
@@ -217,7 +227,7 @@ export default class SocialShareSettingsPage extends ExtensionPage {
                               </label>
                               <select
                                   className="FormControl"
-                                  style={{ maxWidth: '320px', fontWeight: 600 }}
+                                  style={{ maxWidth: '340px', fontWeight: 600 }}
                                   value={this.activeTab}
                                   onchange={e => {
                                       const nextId = e.target.value;
@@ -242,19 +252,11 @@ export default class SocialShareSettingsPage extends ExtensionPage {
                       </div>
                   )}
                   {this.activeTab === 'group_queue' && this.renderQueue()}
-                  {this.activeTab === 'group_config' && (
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
-                          {this.renderFormatAndAi()}
-                          {this.renderPermissionsTab()}
-                      </div>
-                  )}
-                  {this.activeTab === 'group_studio' && (
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
-                          {this.renderStoryBackgrounds()}
-                          {this.renderCanvaSettings()}
-                          {this.renderBusinessSuite()}
-                      </div>
-                  )}
+                  {this.activeTab === 'format' && this.renderFormatAndAi()}
+                  {this.activeTab === 'permissions' && this.renderPermissionsTab()}
+                  {this.activeTab === 'story_bg' && this.renderStoryBackgrounds()}
+                  {this.activeTab === 'canva' && this.renderCanvaSettings()}
+                  {this.activeTab === 'business' && this.renderBusinessSuite()}
               </div>
           </div>
           <div className="Form-group">
