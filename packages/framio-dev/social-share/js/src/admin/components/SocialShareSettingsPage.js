@@ -9,7 +9,7 @@ import EditQueueModal from './EditQueueModal';
 export default class SocialShareSettingsPage extends ExtensionPage {
   oninit(vnode) {
     super.oninit(vnode);
-    this.activeTab = 'accounts';
+    this.activeTab = 'group_accounts';
     this.queue = [];
     this.queueLoading = false;
     this.queueLoaded = false;
@@ -177,85 +177,90 @@ export default class SocialShareSettingsPage extends ExtensionPage {
               <div className="Framio-Tab-Buttons" style={{
                   display: 'flex',
                   alignItems: 'center',
-                  justifyContent: 'space-between',
-                  gap: '12px',
+                  gap: '8px',
                   flexWrap: 'wrap',
                   borderBottom: '1px solid #e2e8f0',
-                  paddingBottom: '14px',
+                  paddingBottom: '12px',
                   marginBottom: '22px'
               }}>
-                  {(() => {
-                      const tabGroups = [
-                          {
-                              label: 'Hesaplar & OAuth',
-                              items: [
-                                  { id: 'accounts', label: 'Marka Hesapları' },
-                                  { id: 'member_oauth', label: 'Üye OAuth & Hesapları', onClick: () => { if (!this.memberAccountsLoaded) this.loadMemberOAuthAccounts(); } },
-                              ],
+                  {[
+                      {
+                          id: 'group_accounts',
+                          label: 'Hesaplar & OAuth',
+                          icon: 'fas fa-users-cog',
+                          onClick: () => { if (!this.memberAccountsLoaded) this.loadMemberOAuthAccounts(); },
+                      },
+                      {
+                          id: 'group_queue',
+                          label: 'Paylaşımlar & Kuyruk',
+                          icon: 'fas fa-calendar-alt',
+                          onClick: () => { if (!this.queueLoaded) this.loadQueue(); },
+                      },
+                      {
+                          id: 'group_config',
+                          label: 'Yapılandırma',
+                          icon: 'fas fa-sliders-h',
+                      },
+                      {
+                          id: 'group_studio',
+                          label: 'Stüdyo & Business Suite',
+                          icon: 'fas fa-photo-video',
+                          onClick: () => {
+                              if (!this.storyArchiveLoaded) this.loadStoryArchive();
+                              if (!this.businessLoaded) this.loadBusinessData();
                           },
-                          {
-                              label: 'Paylaşımlar & Kuyruk',
-                              items: [
-                                  { id: 'queue', label: 'Planlanmış & Tamamlanan Gönderiler', onClick: () => { if (!this.queueLoaded) this.loadQueue(); } },
-                              ],
-                          },
-                          {
-                              label: 'Yapılandırma',
-                              items: [
-                                  { id: 'format', label: 'Şablon & Yapay Zeka (AI)' },
-                                  { id: 'permissions', label: 'Kullanıcı İzinleri' },
-                              ],
-                          },
-                          {
-                              label: 'Stüdyo & Business Suite',
-                              items: [
-                                  { id: 'story_bg', label: 'Hikaye Şablonları & Arşiv', onClick: () => { if (!this.storyArchiveLoaded) this.loadStoryArchive(); } },
-                                  { id: 'canva', label: 'Canva Pro' },
-                                  { id: 'business', label: 'Meta Business Suite', onClick: () => { if (!this.businessLoaded) this.loadBusinessData(); } },
-                              ],
-                          },
-                      ];
-
-                      const flatTabs = tabGroups.flatMap(g => g.items);
-
+                      },
+                  ].map(tab => {
+                      const isActive = this.activeTab === tab.id;
                       return (
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flex: '1', minWidth: '260px' }}>
-                              <label style={{ fontWeight: 600, fontSize: '13px', margin: 0, whiteSpace: 'nowrap', color: '#334155' }}>
-                                  <i className="fas fa-layer-group" style={{ marginRight: '6px', color: '#4f46e5' }}></i>
-                                  Ayar Bölümü:
-                              </label>
-                              <select
-                                  className="FormControl"
-                                  style={{ maxWidth: '340px', fontWeight: 600 }}
-                                  value={this.activeTab}
-                                  onchange={e => {
-                                      const nextId = e.target.value;
-                                      this.activeTab = nextId;
-                                      const found = flatTabs.find(t => t.id === nextId);
-                                      if (found && found.onClick) found.onClick();
-                                  }}
-                              >
-                                  {tabGroups.map(group => (
-                                      <optgroup label={group.label}>
-                                          {group.items.map(item => (
-                                              <option value={item.id}>{item.label}</option>
-                                          ))}
-                                      </optgroup>
-                                  ))}
-                              </select>
-                          </div>
+                          <button
+                              type="button"
+                              className={`Button Framio-Tab-Pill ${isActive ? 'active' : ''}`}
+                              style={{
+                                  display: 'inline-flex',
+                                  alignItems: 'center',
+                                  gap: '6px',
+                                  padding: '8px 16px',
+                                  borderRadius: '18px',
+                                  fontSize: '13px',
+                                  fontWeight: isActive ? '600' : '500',
+                                  cursor: 'pointer',
+                                  border: '1px solid ' + (isActive ? '#4f46e5' : '#e2e8f0'),
+                                  background: isActive ? '#4f46e5' : '#f8fafc',
+                                  color: isActive ? '#ffffff' : '#475569',
+                              }}
+                              onclick={() => {
+                                  this.activeTab = tab.id;
+                                  if (tab.onClick) tab.onClick();
+                              }}
+                          >
+                              <i className={tab.icon} style={{ fontSize: '12px' }}></i>
+                              <span>{tab.label}</span>
+                          </button>
                       );
-                  })()}
+                  })}
               </div>
               <div className="Framio-Tab-Content">
-                  {this.activeTab === 'accounts' && this.renderAccounts()}
-                  {this.activeTab === 'member_oauth' && this.renderMemberOAuthTab()}
-                  {this.activeTab === 'format' && this.renderFormatAndAi()}
-                  {this.activeTab === 'story_bg' && this.renderStoryBackgrounds()}
-                  {this.activeTab === 'canva' && this.renderCanvaSettings()}
-                  {this.activeTab === 'permissions' && this.renderPermissionsTab()}
-                  {this.activeTab === 'queue' && this.renderQueue()}
-                  {this.activeTab === 'business' && this.renderBusinessSuite()}
+                  {this.activeTab === 'group_accounts' && (
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
+                          {this.renderAccounts()}
+                          {this.renderMemberOAuthTab()}
+                      </div>
+                  )}
+                  {this.activeTab === 'group_queue' && this.renderQueue()}
+                  {this.activeTab === 'group_config' && (
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
+                          {this.renderFormatAndAi()}
+                          {this.renderPermissionsTab()}
+                      </div>
+                  )}
+                  {this.activeTab === 'group_studio' && (
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
+                          {this.renderStoryBackgrounds()}
+                          {this.renderCanvaSettings()}
+                          {this.renderBusinessSuite()}
+                      </div>
+                  )}
               </div>
           </div>
           <div className="Form-group">
