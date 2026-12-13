@@ -542,98 +542,166 @@ export default class SocialShareSettingsPage extends ExtensionPage {
       });
   }
 
+  moveBrandAccount(index, delta) {
+      const target = index + delta;
+      if (target < 0 || target >= this.accounts.length) return;
+      const copy = this.accounts.slice();
+      const [moved] = copy.splice(index, 1);
+      copy.splice(target, 0, moved);
+      this.accounts = copy;
+      if (String(this.defaultAccountIndex) === String(index)) {
+          this.defaultAccountIndex = String(target);
+      } else if (String(this.defaultAccountIndex) === String(target)) {
+          this.defaultAccountIndex = String(index);
+      }
+      m.redraw();
+  }
+
   renderAccounts() {
       this.tokenChecking = this.tokenChecking || {};
       this.tokenStatus = this.tokenStatus || {};
+      this.expandedBrandIndex = this.expandedBrandIndex !== undefined ? this.expandedBrandIndex : null;
 
       return (
-          <div>
-            <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '10px', marginBottom: '8px' }}>
+          <div style={{ background: '#fff', border: '1px solid #e2e8f0', borderRadius: '12px', padding: '18px' }}>
+            <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '10px', marginBottom: '14px' }}>
                 <div>
-                    <h2 style={{ margin: 0 }}>Meta (Instagram/Facebook) Hesapları</h2>
-                    <p className="helpText" style={{ margin: '4px 0 0' }}>Gönderilerinizi paylaşacağınız sayfaları ve hesapları buradan ekleyebilirsiniz.</p>
+                    <h3 style={{ margin: 0 }}>Marka Hesapları ({this.accounts.length})</h3>
+                    <p className="helpText" style={{ margin: '2px 0 0', fontSize: '12px' }}>Tek tıkla Meta üzerinden süresiz marka hesabı bağlayın veya mevcut tokenları yenileyin.</p>
                 </div>
-                <Button
-                    className="Button Button--primary"
-                    icon="fab fa-facebook"
-                    onclick={() => this.refreshBrandTokensPermanent()}
-                >
-                    Meta ile Süresiz Token Yenile
-                </Button>
+                <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                    <Button
+                        className="Button Button--primary"
+                        icon="fab fa-facebook"
+                        onclick={() => this.refreshBrandTokensPermanent()}
+                    >
+                        + Meta ile Marka Bağla / Yenile
+                    </Button>
+                    <Button
+                        className="Button"
+                        icon="fas fa-plus"
+                        onclick={() => {
+                            this.addAccount();
+                            this.expandedBrandIndex = this.accounts.length - 1;
+                        }}
+                    >
+                        Manuel Ekle
+                    </Button>
+                </div>
             </div>
             
-            <div className="Framio-Accounts-List" style={{ marginBottom: '20px' }}>
-              {this.accounts.map((acc, index) => {
+            <div className="Framio-Accounts-List" style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+              {this.accounts.length === 0 ? (
+                  <div style={{ padding: '18px', textAlign: 'center', color: '#64748b', fontSize: '13px', background: '#f8fafc', borderRadius: '8px' }}>
+                      Henüz marka hesabı yok. Yukarıdaki <strong>+ Meta ile Marka Bağla / Yenile</strong> butonuyla tek tıkla ekleyebilirsiniz.
+                  </div>
+              ) : this.accounts.map((acc, index) => {
                   const status = this.tokenStatus[index];
                   const isChecking = this.tokenChecking[index];
+                  const isDefault = String(this.defaultAccountIndex) === String(index);
+                  const isExpanded = this.expandedBrandIndex === index;
 
                   return (
-                  <div className="Framio-Account-Item" style={{ border: '1px solid #ddd', padding: '18px', marginBottom: '15px', borderRadius: '10px', background: '#f9fafb', position: 'relative' }}>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px', paddingBottom: '10px', borderBottom: '1px solid #e5e7eb' }}>
-                          <div style={{ fontWeight: '700', fontSize: '15px', color: '#1f2937' }}>
-                              <i className="fas fa-user-circle" style={{ color: '#3b82f6', marginRight: '6px' }}></i>
-                              {acc.name ? acc.name : `Hesap #${index + 1}`}
+                  <div className="Framio-Account-Item" style={{ border: '1px solid ' + (isDefault ? '#6366f1' : '#e2e8f0'), borderRadius: '10px', background: '#f8fafc', overflow: 'hidden' }}>
+                      {/* Kompakt Tek Satır Özet Kart */}
+                      <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: '10px', padding: '12px 14px', background: '#ffffff' }}>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: '200px', flex: '1' }}>
+                              <div style={{ width: '34px', height: '34px', borderRadius: '50%', background: '#eef2ff', color: '#4f46e5', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 700, flexShrink: 0 }}>
+                                  {(acc.name || '#').charAt(0).toUpperCase()}
+                              </div>
+                              <div>
+                                  <div style={{ fontWeight: '700', fontSize: '14px', color: '#0f172a', display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+                                      <span>{acc.name ? acc.name : `Hesap #${index + 1}`}</span>
+                                      {isDefault && <span style={{ fontSize: '11px', padding: '1px 7px', borderRadius: '10px', background: '#eef2ff', color: '#4338ca' }}>Varsayılan</span>}
+                                  </div>
+                                  <div style={{ display: 'flex', gap: '6px', marginTop: '3px', fontSize: '11px', color: '#64748b', flexWrap: 'wrap' }}>
+                                      {acc.page_id && <span style={{ color: '#1877f2', fontWeight: 600 }}><i className="fab fa-facebook" /> FB</span>}
+                                      {acc.ig_id && <span style={{ color: '#e1306c', fontWeight: 600 }}><i className="fab fa-instagram" /> IG</span>}
+                                      {acc.threads_id && <span style={{ color: '#111827', fontWeight: 600 }}><i className="fas fa-at" /> Threads</span>}
+                                      {status && status.valid && (
+                                          <span style={{ color: '#059669', fontWeight: 600 }}>
+                                              · {status.is_never_expire ? 'Süresiz ✓' : `Kalan: ${status.days_left} gün`}
+                                          </span>
+                                      )}
+                                      {status && !status.valid && (
+                                          <span style={{ color: '#dc2626', fontWeight: 600 }}>· Token Geçersiz</span>
+                                      )}
+                                  </div>
+                              </div>
                           </div>
 
-                          {/* Token Sağlık Durumu Rozeti */}
-                          <div>
-                              {status && status.valid && (
-                                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', padding: '4px 10px', borderRadius: '20px', background: '#ecfdf5', color: '#059669', fontSize: '12px', fontWeight: '600', border: '1px solid #a7f3d0' }}>
-                                      <i className="fas fa-check-circle"></i>
-                                      {status.is_never_expire ? 'Süresiz Token (Ömürlük)' : `Kalan: ${status.days_left} Gün (${status.expiry_date})`}
-                                  </span>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+                              {this.accounts.length > 1 && (
+                                  <div style={{ display: 'inline-flex', gap: '2px' }}>
+                                      <button type="button" className="Button Button--icon" disabled={index === 0} title="Yukarı" onclick={() => this.moveBrandAccount(index, -1)}>↑</button>
+                                      <button type="button" className="Button Button--icon" disabled={index === this.accounts.length - 1} title="Aşağı" onclick={() => this.moveBrandAccount(index, 1)}>↓</button>
+                                  </div>
                               )}
-                              {status && !status.valid && (
-                                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', padding: '4px 10px', borderRadius: '20px', background: '#fef2f2', color: '#dc2626', fontSize: '12px', fontWeight: '600', border: '1px solid #fecaca' }}>
-                                      <i className="fas fa-exclamation-triangle"></i> Token Geçersiz / Süresi Dolmuş
-                                  </span>
-                              )}
-                          </div>
-                      </div>
-
-                      <div className="Form-group">
-                          <label>Hesap Adı (Kendi Anlayacağınız İsim)</label>
-                          <input className="FormControl" value={acc.name} oninput={e => { this.accounts[index].name = e.target.value; m.redraw(); }} />
-                      </div>
-                      <div className="Form-group">
-                          <label>Facebook Page ID</label>
-                          <input className="FormControl" value={acc.page_id} oninput={e => { this.accounts[index].page_id = e.target.value; m.redraw(); }} />
-                      </div>
-                      <div className="Form-group">
-                          <label>Instagram Business ID</label>
-                          <input className="FormControl" value={acc.ig_id} oninput={e => { this.accounts[index].ig_id = e.target.value; m.redraw(); }} />
-                      </div>
-                      <div className="Form-group">
-                          <label>Threads User ID</label>
-                          <input className="FormControl" value={acc.threads_id} oninput={e => { this.accounts[index].threads_id = e.target.value; m.redraw(); }} placeholder="Threads Profil / Kullanıcı ID" />
-                      </div>
-                      <div className="Form-group">
-                          <label style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                              <span>Access Token (Meta / FB & IG İçin Kalıcı Token)</span>
-                              <button type="button" onclick={() => this.checkTokenStatus(index)} disabled={isChecking || !acc.token} style={{ border: 'none', background: 'transparent', color: '#2563eb', fontSize: '12px', fontWeight: '600', cursor: 'pointer', padding: '0', display: 'flex', alignItems: 'center', gap: '4px' }}>
-                                  <i className={isChecking ? "fas fa-spinner fa-spin" : "fas fa-shield-alt"}></i> {isChecking ? "Kontrol Ediliyor..." : "Token Sağlığını Kontrol Et"}
+                              <button
+                                  type="button"
+                                  className="Button Button--icon"
+                                  title={isDefault ? 'Varsayılan Hesap' : 'Varsayılan Yap'}
+                                  style={{ color: isDefault ? '#f59e0b' : '#94a3b8', fontSize: '15px' }}
+                                  onclick={() => { this.defaultAccountIndex = String(index); m.redraw(); }}
+                              >
+                                  ★
                               </button>
-                          </label>
-                          <input className="FormControl" type="password" value={acc.token} oninput={e => { this.accounts[index].token = e.target.value; m.redraw(); }} />
+                              <Button
+                                  className="Button"
+                                  icon={isChecking ? 'fas fa-spinner fa-spin' : 'fas fa-shield-alt'}
+                                  disabled={isChecking || !acc.token}
+                                  onclick={() => this.checkTokenStatus(index)}
+                              >
+                                  Sağlık
+                              </Button>
+                              <Button
+                                  className="Button"
+                                  icon="fas fa-cog"
+                                  onclick={() => { this.expandedBrandIndex = isExpanded ? null : index; }}
+                              >
+                                  {isExpanded ? 'Kapat' : 'Manuel Düzenle'}
+                              </Button>
+                              <Button
+                                  className="Button Button--danger"
+                                  icon="fas fa-trash"
+                                  title="Bu Hesabı Sil"
+                                  onclick={() => this.removeAccount(index)}
+                              />
+                          </div>
                       </div>
-                      <div className="Form-group">
-                          <label>Threads Access Token (İsteğe Bağlı - Farklıysa)</label>
-                          <input className="FormControl" type="password" value={acc.threads_token} oninput={e => { this.accounts[index].threads_token = e.target.value; m.redraw(); }} placeholder="Boş bırakılırsa ana Access Token kullanılır" />
-                      </div>
-                      <div className="Form-group">
-                          <label>
-                              <input type="radio" name="default_account" checked={String(this.defaultAccountIndex) === String(index)} onchange={() => { this.defaultAccountIndex = String(index); m.redraw(); }} />
-                              Varsayılan Olarak Ayarla (Otomatik Paylaşım İçin)
-                          </label>
-                      </div>
-                      <Button className="Button Button--danger" onclick={() => this.removeAccount(index)}>Bu Hesabı Sil</Button>
+
+                      {/* Akordeon: Manuel Düzenle Alanları */}
+                      {isExpanded && (
+                          <div style={{ padding: '14px', borderTop: '1px solid #e2e8f0', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '12px' }}>
+                              <div className="Form-group" style={{ marginBottom: 0 }}>
+                                  <label>Hesap Adı</label>
+                                  <input className="FormControl" value={acc.name} oninput={e => { this.accounts[index].name = e.target.value; m.redraw(); }} />
+                              </div>
+                              <div className="Form-group" style={{ marginBottom: 0 }}>
+                                  <label>Facebook Page ID</label>
+                                  <input className="FormControl" value={acc.page_id} oninput={e => { this.accounts[index].page_id = e.target.value; m.redraw(); }} />
+                              </div>
+                              <div className="Form-group" style={{ marginBottom: 0 }}>
+                                  <label>Instagram Business ID</label>
+                                  <input className="FormControl" value={acc.ig_id} oninput={e => { this.accounts[index].ig_id = e.target.value; m.redraw(); }} />
+                              </div>
+                              <div className="Form-group" style={{ marginBottom: 0 }}>
+                                  <label>Threads User ID</label>
+                                  <input className="FormControl" value={acc.threads_id} oninput={e => { this.accounts[index].threads_id = e.target.value; m.redraw(); }} placeholder="Opsiyonel" />
+                              </div>
+                              <div className="Form-group" style={{ marginBottom: 0 }}>
+                                  <label>Access Token (FB & IG)</label>
+                                  <input className="FormControl" type="password" value={acc.token} oninput={e => { this.accounts[index].token = e.target.value; m.redraw(); }} />
+                              </div>
+                              <div className="Form-group" style={{ marginBottom: 0 }}>
+                                  <label>Threads Access Token (Opsiyonel)</label>
+                                  <input className="FormControl" type="password" value={acc.threads_token} oninput={e => { this.accounts[index].threads_token = e.target.value; m.redraw(); }} placeholder="Boşsa ana token kullanılır" />
+                              </div>
+                          </div>
+                      )}
                   </div>
               )})}
             </div>
-  
-            <Button className="Button Button--primary" onclick={() => this.addAccount()} style={{ marginBottom: '30px' }}>
-              + Yeni Hesap Ekle
-            </Button>
           </div>
       );
   }

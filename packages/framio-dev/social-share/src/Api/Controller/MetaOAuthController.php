@@ -190,12 +190,16 @@ class MetaOAuthController implements RequestHandlerInterface
                     }
                 }
                 $updated = 0;
+                $added = 0;
+                $matchedPageIds = [];
+
                 foreach ($brandAccounts as &$ba) {
                     if (!is_array($ba)) continue;
                     $pid = (string) ($ba['page_id'] ?? '');
                     $igid = (string) ($ba['ig_id'] ?? '');
                     if ($pid !== '' && isset($pageTokenMap[$pid])) {
                         $ba['token'] = $pageTokenMap[$pid];
+                        $matchedPageIds[$pid] = true;
                         $updated++;
                     } elseif ($igid !== '' && isset($igTokenMap[$igid])) {
                         $ba['token'] = $igTokenMap[$igid];
@@ -203,13 +207,37 @@ class MetaOAuthController implements RequestHandlerInterface
                     }
                 }
                 unset($ba);
-                if ($updated > 0) {
+
+                // Yeni seçilen ama listede olmayan marka sayfalarını otomatik ekle
+                foreach ($pages as $p) {
+                    $pid = (string) ($p['id'] ?? '');
+                    $ptok = (string) ($p['access_token'] ?? '');
+                    if ($pid === '' || $ptok === '' || isset($matchedPageIds[$pid])) {
+                        continue;
+                    }
+                    $ig = $p['instagram_business_account'] ?? null;
+                    $igId = (is_array($ig) && !empty($ig['id'])) ? (string) $ig['id'] : '';
+                    $brandAccounts[] = [
+                        'name' => (string) ($p['name'] ?? ('Sayfa #' . $pid)),
+                        'page_id' => $pid,
+                        'ig_id' => $igId,
+                        'threads_id' => '',
+                        'token' => $ptok,
+                        'threads_token' => '',
+                    ];
+                    $added++;
+                }
+
+                if ($updated > 0 || $added > 0) {
                     $this->settings->set('framio-social-share.accounts_json', json_encode($brandAccounts, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
                 }
+                $summaryParts = [];
+                if ($updated > 0) $summaryParts[] = "{$updated} marka token'ı SÜRESİZ yenilendi";
+                if ($added > 0) $summaryParts[] = "{$added} yeni marka eklendi";
                 return $this->popupResponse(
                     $origin,
-                    $updated > 0,
-                    $updated > 0 ? ($updated . ' marka hesabının token\'ı SÜRESİZ (kalıcı) olarak yenilendi!') : 'Eşleşen marka sayfası bulunamadı. Açılan ekranda "Ayarları düzenle" ile sayfaları seçin.'
+                    ($updated + $added) > 0,
+                    !empty($summaryParts) ? (implode(', ', $summaryParts) . '!') : 'Bağlanabilir marka sayfası bulunamadı. Açılan ekranda "Ayarları düzenle" ile sayfaları seçin.'
                 );
             }
 
