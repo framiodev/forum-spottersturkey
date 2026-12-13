@@ -111,11 +111,11 @@ app.initializers.add('framio-social-share', () => {
               canGoBack: false
             });
           } else if (allowMemberOAuth) {
-            app.modal.show(UserShareModal, {
+            app.modal.show(ShareModal, {
               post: post,
               images: images,
               canBrandShare: false,
-              canStory: false
+              canGoBack: false
             });
           }
         },

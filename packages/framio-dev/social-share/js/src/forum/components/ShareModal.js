@@ -6,6 +6,7 @@ import WatermarkModal from '../../../../../upload-exif/js/src/forum/components/W
 import ForumFeedPickerModal from './ForumFeedPickerModal';
 import { brand, renderCaption } from '../brand';
 import SocialActionChooserModal from './SocialActionChooserModal';
+import { groupUserAccounts } from './GroupedAccountCards';
 
 const icon = (iconName, attrs = {}) => {
   attrs.className = (attrs.className || '') + ' icon ' + iconName;
@@ -176,8 +177,9 @@ export default class ShareModal extends Modal {
             }
         } catch(e) {}
         
+        const canBrandShare = this.attrs.canBrandShare !== false;
         try {
-            let parsedAccounts = JSON.parse(accountsJson);
+            let parsedAccounts = canBrandShare ? JSON.parse(accountsJson) : [];
             
             if (isMertefeozmen) {
                 this.accounts = parsedAccounts.filter(acc => acc.name && acc.name.toLowerCase().includes('tonaj'));
@@ -185,6 +187,42 @@ export default class ShareModal extends Modal {
                 this.accounts = parsedAccounts;
             }
         } catch (e) {}
+
+        // Kullanıcının kendi OAuth hesaplarını aynı Hedef Hesap listesine ekle
+        if (app.session.user && app.forum.attribute('framio-social-share.allow_member_oauth') !== '0') {
+            app.request({
+                method: 'GET',
+                url: app.forum.attribute('apiUrl') + '/framio-social/user/accounts',
+            }).then((res) => {
+                const raw = (res && res.accounts) || [];
+                const groups = groupUserAccounts(raw);
+                const personalEntries = groups.map((g) => {
+                    const fb = g.accounts.find((a) => a.platform === 'facebook');
+                    const ig = g.accounts.find((a) => a.platform === 'instagram');
+                    const th = g.accounts.find((a) => a.platform === 'threads');
+                    return {
+                        name: `${g.title} (Kişisel)`,
+                        page_id: fb ? fb.account_id : null,
+                        ig_id: ig ? (ig.ig_user_id || ig.account_id) : null,
+                        threads_id: th ? th.account_id : null,
+                        _isUserOAuth: true,
+                        _userAccounts: {
+                            facebook: fb ? fb.id : null,
+                            instagram: ig ? ig.id : null,
+                            threads: th ? th.id : null,
+                        },
+                    };
+                });
+                if (personalEntries.length > 0) {
+                    const hadBrand = this.accounts.length > 0;
+                    this.accounts = this.accounts.concat(personalEntries);
+                    if (!hadBrand) {
+                        this.selectedAccountIndex(0);
+                    }
+                    m.redraw();
+                }
+            }).catch(() => {});
+        }
 
         const defaultIndex = parseInt(app.forum.attribute('framio-social-share.default_account_index') || "0");
         this.selectedAccountIndex = Stream(defaultIndex < this.accounts.length ? defaultIndex : 0);
@@ -1766,23 +1804,50 @@ export default class ShareModal extends Modal {
     // Tam kalite kopyalar hazır olana kadar beklenir; adresler onlarla değiştirilir
     const swap = (u) => (this.prepared && this.prepared[u]) || u;
     const swapItem = (it) => (it && typeof it === 'object' ? Object.assign({}, it, { url: swap(it.url) }) : swap(it));
-    this.prepareImages(finalImages).then(() => app.request({
-      method: 'POST',
-      url: app.forum.attribute('apiUrl') + '/framio/social-share',
-      body: {
-        messageFb: this.postToFb() ? this.messageFb() : '',
-        messageIg: this.postToIg() ? this.messageIg() : '',
-        messageThreads: this.postToThreads() ? this.messageThreads() : '',
-        // Facebook fotoğraf başına açıklamaları görsel öğesinde taşınır; sunucu
-        // Instagram/Threads için yalnızca adresleri kullanır
-        images: (this.postToFb() ? this.facebookImages(finalImages) : finalImages).map(swapItem),
-        pageId: account.page_id,
-        igId: account.ig_id,
-        threadsId: account.threads_id,
-        // jeton sunucuda kimliğe göre bulunur
-        scheduleTime: this.scheduleTime()
+    this.prepareImages(finalImages).then(() => {
+      if (account._isUserOAuth && account._userAccounts) {
+        const accountIds = [];
+        if (this.postToFb() && account._userAccounts.facebook) accountIds.push(account._userAccounts.facebook);
+        if (this.postToIg() && account._userAccounts.instagram) accountIds.push(account._userAccounts.instagram);
+        if (this.postToThreads() && account._userAccounts.threads) accountIds.push(account._userAccounts.threads);
+        if (accountIds.length === 0) {
+          throw new Error('Seçili platformlar için bağlı kişisel hesap bulunamadı.');
+        }
+        return app.request({
+          method: 'POST',
+          url: app.forum.attribute('apiUrl') + '/framio-social/user/publish',
+          body: {
+            post_id: this.attrs.post ? this.attrs.post.id() : null,
+            account_ids: accountIds,
+            caption: this.messageFb() || this.messageIg() || this.messageThreads() || '',
+            platform_captions: {
+              facebook: this.postToFb() ? this.messageFb() : '',
+              instagram: this.postToIg() ? this.messageIg() : '',
+              threads: this.postToThreads() ? this.messageThreads() : '',
+            },
+            image_urls: (this.postToFb() ? this.facebookImages(finalImages) : finalImages).map(swapItem),
+            schedule_time: this.scheduleTime() || null,
+          }
+        });
       }
-    })).then((res) => {
+      return app.request({
+        method: 'POST',
+        url: app.forum.attribute('apiUrl') + '/framio/social-share',
+        body: {
+          messageFb: this.postToFb() ? this.messageFb() : '',
+          messageIg: this.postToIg() ? this.messageIg() : '',
+          messageThreads: this.postToThreads() ? this.messageThreads() : '',
+          // Facebook fotoğraf başına açıklamaları görsel öğesinde taşınır; sunucu
+          // Instagram/Threads için yalnızca adresleri kullanır
+          images: (this.postToFb() ? this.facebookImages(finalImages) : finalImages).map(swapItem),
+          pageId: account.page_id,
+          igId: account.ig_id,
+          threadsId: account.threads_id,
+          // jeton sunucuda kimliğe göre bulunur
+          scheduleTime: this.scheduleTime()
+        }
+      });
+    }).then((res) => {
       this.loading = false;
       app.modal.close();
       if(res.errors && res.errors.length > 0) {
