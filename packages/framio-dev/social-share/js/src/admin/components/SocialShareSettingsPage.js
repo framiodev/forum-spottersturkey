@@ -295,13 +295,16 @@ export default class SocialShareSettingsPage extends ExtensionPage {
 
       const groups = {};
       this.queue.forEach(item => {
-          const groupId = item.group_id || item.id;
+          const rawImgs = (item.payload && item.payload.images) || [];
+          const normalizedImgs = rawImgs.map(i => (i && typeof i === 'object' ? (i.url || '') : String(i || ''))).filter(Boolean);
+          const firstImg = normalizedImgs[0] || '';
+          const groupId = item.group_id || (item.scheduled_at && firstImg ? `${item.scheduled_at}|${item.user_id || ''}|${firstImg}` : item.id);
           if (!groups[groupId]) {
               groups[groupId] = {
                   id: groupId,
                   scheduled_at: item.scheduled_at,
                   status: item.status,
-                  images: (item.payload && item.payload.images) || [],
+                  images: normalizedImgs,
                   platforms: {},
                   items: []
               };
