@@ -236,6 +236,7 @@ export default class StoryModal extends Modal {
     this.storyScheduleMinute = '00';
     this.isStoryPublishing = false;
     this.storyPublishProgress = '';
+    this.customTexts = [];
 
     try {
         const accJson = app.forum.attribute('framio-social-share.accounts_json') || '[]';
@@ -1208,6 +1209,68 @@ export default class StoryModal extends Modal {
             </div>
             <div style={`display: ${this.storyEditorTab === 'text' ? 'block' : 'none'};`}>
             {/* 6. Başlık İçeriği */}
+            <div className="Form-Group" style="margin-bottom: 12px;">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+                    <label style="font-weight: 700; font-size: 13px; margin: 0; display: flex; align-items: center; gap: 6px;">
+                        <i className="fas fa-plus-circle" style="color: #10b981;"></i> Serbest Metin Katmanları ({(this.customTexts || []).length})
+                    </label>
+                    <button
+                        type="button"
+                        className="Button"
+                        style="padding: 4px 10px; font-size: 11.5px; min-height: 26px;"
+                        onclick={() => {
+                            this.customTexts = this.customTexts || [];
+                            this.customTexts.push({
+                                id: Date.now(),
+                                text: 'Yeni Metin',
+                                y: 1480 - (this.customTexts.length * 70),
+                                size: 46,
+                                color: '#ffffff'
+                            });
+                            this.updateCanvasSync();
+                            m.redraw();
+                        }}
+                    >
+                        + Metin Ekle
+                    </button>
+                </div>
+                {(this.customTexts || []).map((ct, idx) => (
+                    <div style="display: flex; flex-direction: column; gap: 6px; padding: 8px; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 8px; margin-bottom: 6px;">
+                        <div style="display: flex; gap: 6px; align-items: center;">
+                            <input
+                                className="FormControl"
+                                style="height: 30px; font-size: 12px; flex: 1;"
+                                value={ct.text}
+                                placeholder="Metin yazın..."
+                                oninput={e => { ct.text = e.target.value; this.updateCanvasSync(); }}
+                            />
+                            <input
+                                type="color"
+                                value={ct.color}
+                                style="width: 30px; height: 30px; border: none; padding: 0; cursor: pointer; background: transparent;"
+                                oninput={e => { ct.color = e.target.value; this.updateCanvasSync(); }}
+                            />
+                            <button
+                                type="button"
+                                className="Button Button--icon"
+                                title="Sil"
+                                style="color: #dc2626;"
+                                onclick={() => { this.customTexts.splice(idx, 1); this.updateCanvasSync(); m.redraw(); }}
+                            >
+                                <i className="fas fa-trash-alt" />
+                            </button>
+                        </div>
+                        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px; font-size: 11px; color: #64748b;">
+                            <label style="margin: 0;">Boyut ({ct.size}px)
+                                <input type="range" min="24" max="96" value={ct.size} style="width: 100%;" oninput={e => { ct.size = parseInt(e.target.value); this.updateCanvasSync(); }} />
+                            </label>
+                            <label style="margin: 0;">Konum Y ({ct.y}px)
+                                <input type="range" min="180" max="1760" value={ct.y} style="width: 100%;" oninput={e => { ct.y = parseInt(e.target.value); this.updateCanvasSync(); }} />
+                            </label>
+                        </div>
+                    </div>
+                ))}
+            </div>
             <div className="Form-Group" style="margin-bottom: 18px; padding: 14px 16px; background: #f8fafc; border-radius: 10px; border: 1.5px solid #e2e8f0;">
                 <label style="font-weight: 700; font-size: 13px; color: #0f172a; margin-bottom: 8px; display: block;">
                     <i className="fas fa-heading" style="color: #64748b; margin-right: 6px;"></i> Başlık İçeriği
@@ -3322,6 +3385,22 @@ export default class StoryModal extends Modal {
         ctx.fillText(footerStr, 540, baseFooterY + this.footerYOffset);
     }
     ctx.shadowColor = "transparent";
+    // Serbest Metin Katmanları (En üstte çizilir)
+    if (Array.isArray(this.customTexts) && this.customTexts.length > 0) {
+      ctx.save();
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.shadowColor = 'rgba(0,0,0,0.65)';
+      ctx.shadowBlur = 14;
+      ctx.shadowOffsetY = 3;
+      this.customTexts.forEach((ct) => {
+        if (!ct || !ct.text) return;
+        ctx.font = `700 ${ct.size || 46}px "${titleFontName}", sans-serif`;
+        ctx.fillStyle = ct.color || '#ffffff';
+        ctx.fillText(ct.text, 540, ct.y || 1480);
+      });
+      ctx.restore();
+    }
   }
 
   async copyToClipboard() {
