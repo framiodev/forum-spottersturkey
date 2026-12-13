@@ -81,7 +81,12 @@ $extenders = [
         ->patch('/framio-social/user/accounts/{id}/default', 'framio.social.user.accounts.default', Api\Controller\UserSocialAccountsController::class)
         ->delete('/framio-social/user/accounts/{id}', 'framio.social.user.accounts.delete', Api\Controller\UserSocialAccountsController::class)
         ->get('/framio-social/admin/user-accounts', 'framio.social.admin.user-accounts', Api\Controller\UserSocialAccountsController::class)
-        ->post('/framio-social/user/publish', 'framio.social.user.publish', Api\Controller\UserPublishController::class),
+        ->post('/framio-social/user/publish', 'framio.social.user.publish', Api\Controller\UserPublishController::class)
+        ->get('/framio-social/user/access-request', 'framio.social.user.access-request.get', Api\Controller\AccessRequestController::class)
+        ->post('/framio-social/user/access-request', 'framio.social.user.access-request.post', Api\Controller\AccessRequestController::class)
+        ->get('/framio-social/admin/access-requests', 'framio.social.admin.access-requests.list', Api\Controller\AccessRequestController::class)
+        ->patch('/framio-social/admin/access-requests/{id}', 'framio.social.admin.access-requests.update', Api\Controller\AccessRequestController::class)
+        ->delete('/framio-social/admin/access-requests/{id}', 'framio.social.admin.access-requests.delete', Api\Controller\AccessRequestController::class),
 
     // Kullanıcı Tercihleri (Canva Per-User Token)
     (new Extend\User())
@@ -123,7 +128,8 @@ $extenders = [
         ->serializeToForum('framio-social-share.meta_app_id', 'framio-social-share.meta_app_id', 'strval', '')
         ->serializeToForum('framio-social-share.meta_config_id', 'framio-social-share.meta_config_id', 'strval', '')
         ->serializeToForum('framio-social-share.threads_app_id', 'framio-social-share.threads_app_id', 'strval', '')
-        ->serializeToForum('framio-social-share.allow_member_oauth', 'framio-social-share.allow_member_oauth', 'strval', '1'),
+        ->serializeToForum('framio-social-share.allow_member_oauth', 'framio-social-share.allow_member_oauth', 'strval', '1')
+        ->serializeToForum('framio-social-share.show_dev_guide', 'framio-social-share.show_dev_guide', 'strval', '1'),
 ];
 
 if (is_dir(__DIR__ . '/locale')) {

@@ -72,6 +72,8 @@ export default class SocialShareSettingsPage extends ExtensionPage {
     this.memberAccountsLoaded = false;
     this.memberAccountsPlatform = '';
     this.memberAccountsSearch = '';
+    this.accessRequests = [];
+    this.accessRequestsLoading = false;
     try {
         const accountsJson = this.setting('framio-social-share.accounts_json')() || '[]';
         try {
@@ -92,6 +94,8 @@ export default class SocialShareSettingsPage extends ExtensionPage {
         this.threadsAppSecret = this.setting('framio-social-share.threads_app_secret')() || '';
         const allowMemberRaw = this.setting('framio-social-share.allow_member_oauth')();
         this.allowMemberOAuth = allowMemberRaw === undefined || allowMemberRaw === '' ? '1' : String(allowMemberRaw);
+        const showGuideRaw = this.setting('framio-social-share.show_dev_guide')();
+        this.showDevGuide = showGuideRaw === undefined || showGuideRaw === '' ? '1' : String(showGuideRaw);
         this.brandSite = this.setting('framio-social-share.brand_site')() || '';
         this.brandHashtag = this.setting('framio-social-share.brand_hashtag')() || '';
         this.brandEmail = this.setting('framio-social-share.brand_email')() || '';
@@ -3479,6 +3483,44 @@ export default class SocialShareSettingsPage extends ExtensionPage {
           app.alerts.show({ type: 'error' }, 'Üye hesapları yüklenemedi.');
           m.redraw();
       });
+      this.loadAccessRequests();
+  }
+
+  loadAccessRequests() {
+      this.accessRequestsLoading = true;
+      app.request({
+          method: 'GET',
+          url: app.forum.attribute('apiUrl') + '/framio-social/admin/access-requests',
+      }).then(res => {
+          this.accessRequests = (res && res.requests) || [];
+          this.accessRequestsLoading = false;
+          m.redraw();
+      }).catch(() => {
+          this.accessRequestsLoading = false;
+          m.redraw();
+      });
+  }
+
+  markAccessRequestInvited(req) {
+      app.request({
+          method: 'PATCH',
+          url: app.forum.attribute('apiUrl') + '/framio-social/admin/access-requests/' + req.id,
+          body: { status: 'invited' },
+      }).then(() => {
+          req.status = 'invited';
+          app.alerts.show({ type: 'success' }, `@${req.owner_username} için "Davet Gönderildi" işaretlendi.`);
+          m.redraw();
+      });
+  }
+
+  deleteAccessRequest(req) {
+      app.request({
+          method: 'DELETE',
+          url: app.forum.attribute('apiUrl') + '/framio-social/admin/access-requests/' + req.id,
+      }).then(() => {
+          this.accessRequests = this.accessRequests.filter(r => r.id !== req.id);
+          m.redraw();
+      });
   }
 
   deleteMemberOAuthAccount(acc) {
@@ -3509,7 +3551,7 @@ export default class SocialShareSettingsPage extends ExtensionPage {
                   <p style={{ fontSize: '13px', color: '#475569', marginBottom: '14px' }}>
                       Üyeler kendi şahsi Facebook Sayfalarını, Instagram İşletme hesaplarını ve Threads hesaplarını tek tıkla bağlayabilir. Her üye yalnızca kendi hesaplarını görür; yöneticiler tüm üye hesaplarını aşağıdan izleyebilir.
                   </p>
-                  <div className="Form-group">
+                  <div className="Form-group" style={{ display: 'flex', flexWrap: 'wrap', gap: '18px' }}>
                       <label style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer' }}>
                           <input
                               type="checkbox"
@@ -3517,6 +3559,14 @@ export default class SocialShareSettingsPage extends ExtensionPage {
                               onchange={e => { this.allowMemberOAuth = e.target.checked ? '1' : '0'; }}
                           />
                           <span><strong>Üyelere Şahsi Sosyal Medya Bağlantısını Aç</strong></span>
+                      </label>
+                      <label style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer' }}>
+                          <input
+                              type="checkbox"
+                              checked={this.showDevGuide === '1' || this.showDevGuide === 'true'}
+                              onchange={e => { this.showDevGuide = e.target.checked ? '1' : '0'; }}
+                          />
+                          <span><strong>Geliştirme Modu 3 Adımlı Rehberi Göster</strong></span>
                       </label>
                   </div>
                   <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '12px' }}>
@@ -3545,6 +3595,79 @@ export default class SocialShareSettingsPage extends ExtensionPage {
                       <div><strong>Meta Redirect URI:</strong> <code>{metaCallback}</code></div>
                       <div style={{ marginTop: '4px' }}><strong>Threads Redirect URI:</strong> <code>{threadsCallback}</code></div>
                   </div>
+              </div>
+
+              <div style={{ background: '#fff', border: '1px solid #e2e8f0', borderRadius: '12px', padding: '18px', marginBottom: '20px' }}>
+                  <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '10px', marginBottom: '12px' }}>
+                      <h3 style={{ margin: 0 }}>Bekleyen Test Erişimi İstekleri ({this.accessRequests.length})</h3>
+                      <div style={{ display: 'flex', gap: '8px' }}>
+                          {this.metaAppId && (
+                              <a
+                                  href={`https://developers.facebook.com/apps/${this.metaAppId}/roles/roles/`}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="Button Button--primary"
+                              >
+                                  <i className="fas fa-external-link-alt" /> Meta Roller Sayfasını Aç
+                              </a>
+                          )}
+                          <Button className="Button" icon="fas fa-sync-alt" loading={this.accessRequestsLoading} onclick={() => this.loadAccessRequests()}>
+                              Yenile
+                          </Button>
+                      </div>
+                  </div>
+                  {this.accessRequests.length === 0 ? (
+                      <div style={{ padding: '14px', textAlign: 'center', color: '#64748b', fontSize: '13px' }}>Bekleyen erişim isteği yok.</div>
+                  ) : (
+                      <div style={{ overflowX: 'auto' }}>
+                          <table className="Table" style={{ width: '100%', fontSize: '13px' }}>
+                              <thead>
+                                  <tr>
+                                      <th>Forum Üyesi</th>
+                                      <th>Facebook Kullanıcı Adı / Linki</th>
+                                      <th>Durum</th>
+                                      <th style={{ textAlign: 'right' }}>İşlem</th>
+                                  </tr>
+                              </thead>
+                              <tbody>
+                                  {this.accessRequests.map(req => (
+                                      <tr key={req.id}>
+                                          <td><strong>@{req.owner_username || req.user_id}</strong></td>
+                                          <td>
+                                              <code>{req.facebook_handle}</code>{' '}
+                                              <button
+                                                  type="button"
+                                                  className="Button Button--link"
+                                                  title="Kopyala"
+                                                  onclick={() => {
+                                                      navigator.clipboard && navigator.clipboard.writeText(req.facebook_handle);
+                                                      app.alerts.show({ type: 'success' }, 'Kopyalandı.');
+                                                  }}
+                                              >
+                                                  <i className="far fa-copy" />
+                                              </button>
+                                          </td>
+                                          <td>
+                                              {req.status === 'invited' ? (
+                                                  <span style={{ color: '#15803d', fontWeight: 600 }}>Davet Gönderildi</span>
+                                              ) : (
+                                                  <span style={{ color: '#d97706', fontWeight: 600 }}>Beklemede</span>
+                                              )}
+                                          </td>
+                                          <td style={{ textAlign: 'right', display: 'flex', gap: '6px', justifyContent: 'flex-end' }}>
+                                              {req.status !== 'invited' && (
+                                                  <Button className="Button Button--primary" onclick={() => this.markAccessRequestInvited(req)}>
+                                                      Davet Gönderildi
+                                                  </Button>
+                                              )}
+                                              <Button className="Button Button--danger" icon="fas fa-trash" onclick={() => this.deleteAccessRequest(req)} />
+                                          </td>
+                                      </tr>
+                                  ))}
+                              </tbody>
+                          </table>
+                      </div>
+                  )}
               </div>
 
               <div style={{ background: '#fff', border: '1px solid #e2e8f0', borderRadius: '12px', padding: '18px' }}>
@@ -3663,7 +3786,8 @@ export default class SocialShareSettingsPage extends ExtensionPage {
           'framio-social-share.meta_config_id': this.metaConfigId,
           'framio-social-share.threads_app_id': this.threadsAppId,
           'framio-social-share.threads_app_secret': this.threadsAppSecret,
-          'framio-social-share.allow_member_oauth': this.allowMemberOAuth
+          'framio-social-share.allow_member_oauth': this.allowMemberOAuth,
+          'framio-social-share.show_dev_guide': this.showDevGuide
       };
 
       saveSettings(settings)

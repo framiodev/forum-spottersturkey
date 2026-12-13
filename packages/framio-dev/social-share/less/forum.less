@@ -983,3 +983,73 @@
   display: flex;
   gap: 8px;
 }
+
+
+/* === Geliştirme Modu 3 Adımlı Erişim Rehberi === */
+.FramioSocial-DevGuide {
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  border-radius: 10px;
+  padding: 12px 14px;
+  margin-bottom: 14px;
+  background: var(--control-bg);
+  font-size: 12.5px;
+}
+.FramioSocial-DevGuideTitle {
+  font-weight: 700;
+  font-size: 13px;
+  margin-bottom: 10px;
+  color: var(--heading-color);
+}
+.FramioSocial-DevStep {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+.FramioSocial-DevStep:last-child {
+  margin-bottom: 0;
+}
+.FramioSocial-StepNum {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  flex: 0 0 22px;
+  background: rgba(148, 163, 184, 0.3);
+  color: var(--heading-color);
+  font-weight: 700;
+  font-size: 11px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.FramioSocial-StepNum.is-done,
+.FramioSocial-StepNum.is-active {
+  background: #16a34a;
+  color: #fff;
+}
+.FramioSocial-StepContent {
+  flex: 1;
+  min-width: 0;
+  line-height: 1.45;
+}
+.FramioSocial-AccessForm {
+  display: flex;
+  gap: 6px;
+  margin-top: 6px;
+  flex-wrap: wrap;
+}
+.FramioSocial-AccessForm .FormControl {
+  flex: 1;
+  min-width: 180px;
+}
+.FramioSocial-ReqStatus {
+  margin-top: 6px;
+  font-size: 12px;
+  font-weight: 600;
+}
+.FramioSocial-ReqStatus.is-pending {
+  color: #d97706;
+}
+.FramioSocial-ReqStatus.is-invited {
+  color: #16a34a;
+}
