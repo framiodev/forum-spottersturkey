@@ -1848,7 +1848,60 @@ export default class StoryModal extends Modal {
                     onupdate={(vnode) => this.updateCardWidthFromEl(vnode.dom)}
                     style="position: relative; height: 100%; max-height: 580px; aspect-ratio: 9/16; border-radius: 12px; overflow: hidden; box-shadow: 0 15px 40px rgba(0,0,0,0.85); background: #000; border: 1.5px solid rgba(255,255,255,0.15); flex-shrink: 1;"
                 >
-                    <canvas id="framio-story-canvas" width="1080" height="1920" style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; display: block;"></canvas>
+                    <canvas
+                        id="framio-story-canvas"
+                        width="1080"
+                        height="1920"
+                        style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; display: block; cursor: grab; touch-action: none;"
+                        onpointerdown={(e) => {
+                            const rect = e.currentTarget.getBoundingClientRect();
+                            const yRatio = (e.clientY - rect.top) / Math.max(1, rect.height);
+                            let target = 'image';
+                            let tab = 'media';
+                            let startVal = this.imageYOffset || 0;
+                            if (yRatio < 0.30) {
+                                target = 'title'; tab = 'text'; startVal = this.titleYOffset || 0;
+                            } else if (yRatio >= 0.65 && yRatio < 0.80) {
+                                target = 'credit'; tab = 'text'; startVal = this.creditYOffset || 0;
+                            } else if (yRatio >= 0.80) {
+                                target = 'footer'; tab = 'text'; startVal = this.footerYOffset || 0;
+                            }
+                            this.selectedCanvasLayer = target;
+                            this.storyEditorTab = tab;
+                            this._dragState = { target, startY: e.clientY, startVal, scale: 1920 / Math.max(1, rect.height) };
+                            e.currentTarget.setPointerCapture && e.currentTarget.setPointerCapture(e.pointerId);
+                            e.currentTarget.style.cursor = 'grabbing';
+                        }}
+                        onpointermove={(e) => {
+                            if (!this._dragState) return;
+                            const dy = Math.round((e.clientY - this._dragState.startY) * this._dragState.scale);
+                            const nextVal = Math.max(-600, Math.min(600, this._dragState.startVal + dy));
+                            if (this._dragState.target === 'title') this.titleYOffset = Math.max(-400, Math.min(400, nextVal));
+                            else if (this._dragState.target === 'image') this.imageYOffset = nextVal;
+                            else if (this._dragState.target === 'credit') this.creditYOffset = Math.max(-300, Math.min(300, nextVal));
+                            else if (this._dragState.target === 'footer') this.footerYOffset = Math.max(-400, Math.min(400, nextVal));
+                            this.updateCanvasSync();
+                        }}
+                        onpointerup={(e) => {
+                            this._dragState = null;
+                            e.currentTarget.style.cursor = 'grab';
+                            m.redraw();
+                        }}
+                        onwheel={(e) => {
+                            e.preventDefault();
+                            const delta = e.deltaY < 0 ? 0.04 : -0.04;
+                            this.imageScale = Math.max(0.6, Math.min(1.5, Math.round(((this.imageScale || 1) + delta) * 100) / 100));
+                            this.selectedCanvasLayer = 'image';
+                            this.storyEditorTab = 'media';
+                            this.updateCanvasSync();
+                            m.redraw();
+                        }}
+                    ></canvas>
+                    {this.selectedCanvasLayer && (
+                        <div style="position: absolute; bottom: 8px; left: 50%; transform: translateX(-50%); background: rgba(15,23,42,0.82); color: #fff; font-size: 10.5px; font-weight: 600; padding: 3px 10px; border-radius: 12px; pointer-events: none; z-index: 15; white-space: nowrap;">
+                            {({ title: 'Başlık', image: 'Fotoğraf', credit: 'Künye', footer: 'Alt Metin' })[this.selectedCanvasLayer]} · sürükle: konum{this.selectedCanvasLayer === 'image' ? ' · tekerlek: boyut' : ''}
+                        </div>
+                    )}
                     
                     {/* Instagram Üst Bar (Gerçek Instagram Story Üst Barı) */}
                     <div className="Ig-Overlay-Top" style="position: absolute; top: 0; left: 0; width: 100%; padding: 12px 10px 8px; background: linear-gradient(to bottom, rgba(0,0,0,0.5) 0%, transparent 100%); pointer-events: none; display: flex; flex-direction: column; gap: 6px; z-index: 10;">
