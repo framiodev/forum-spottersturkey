@@ -27,6 +27,8 @@ class AccessRequestController implements RequestHandlerInterface
         $actor = RequestUtil::getActor($request);
         $actor->assertRegistered();
 
+        $this->ensureTable();
+
         $method = strtoupper($request->getMethod());
         $path = $request->getUri()->getPath();
 
@@ -104,5 +106,19 @@ class AccessRequestController implements RequestHandlerInterface
         }
 
         return new JsonResponse(['error' => 'Desteklenmeyen istek.'], 405);
+    }
+
+    private function ensureTable(): void
+    {
+        $schema = $this->db->getSchemaBuilder();
+        if (!$schema->hasTable(self::TABLE)) {
+            $schema->create(self::TABLE, function (\Illuminate\Database\Schema\Blueprint $table) {
+                $table->bigIncrements('id');
+                $table->unsignedInteger('user_id')->unique();
+                $table->string('facebook_handle', 255);
+                $table->enum('status', ['pending', 'invited', 'approved'])->default('pending');
+                $table->timestamps();
+            });
+        }
     }
 }
