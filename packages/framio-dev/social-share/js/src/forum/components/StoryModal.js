@@ -1247,43 +1247,69 @@ export default class StoryModal extends Modal {
                 <div style="display: inline-flex; align-items: center; gap: 6px;">
                   <button
                     type="button"
-                    onclick={() => { this.photoFrameStyle = this.photoFrameStyle === 'modern' ? 'polaroid' : 'modern'; this.updateCanvasSync(); }}
+                    onclick={() => { const next = (this.frameStyle === 'polaroid') ? 'modern' : 'polaroid'; this.frameStyle = next; this.photoFrameStyle = next; this.updateCanvasSync(); }}
                     style="border: 1px solid #cbd5e1; background: #fff; border-radius: 6px; padding: 3px 8px; font-size: 11.5px; font-weight: 600; cursor: pointer;"
                   >
-                    Çerçeve: {this.photoFrameStyle === 'polaroid' ? 'Polaroid' : 'Modern'}
+                    Çerçeve: {this.frameStyle === 'polaroid' ? 'Polaroid' : 'Modern'}
                   </button>
                   <button
                     type="button"
-                    onclick={() => { this.photoBorder = !this.photoBorder; this.updateCanvasSync(); }}
+                    onclick={() => { this.photoBorder = !this.photoBorder; this.imageBorderWidth = this.photoBorder ? 4 : 0; this.updateCanvasSync(); }}
                     style="border: 1px solid #cbd5e1; background: #fff; border-radius: 6px; padding: 3px 8px; font-size: 11.5px; font-weight: 600; cursor: pointer;"
                   >
                     Kenarlık: {this.photoBorder ? 'Açık' : 'Kapalı'}
                   </button>
+                  {(this.imageRotation || 0) !== 0 && (
+                    <button
+                      type="button"
+                      onclick={() => { this.imageRotation = 0; this.updateCanvasSync(); m.redraw(); }}
+                      style="border: 1px solid #cbd5e1; background: #f8fafc; border-radius: 6px; padding: 3px 7px; font-size: 11px; font-weight: 600; cursor: pointer;"
+                      title="Açıyı Sıfırla"
+                    >
+                      {Math.round(this.imageRotation)}° ↺
+                    </button>
+                  )}
                 </div>
               ) : (
-                <div style="display: inline-flex; align-items: center; gap: 4px;">
+                <div style="display: inline-flex; align-items: center; gap: 5px;">
                   {['#ffffff', '#0f172a', '#fde047'].map(c => (
                     <button type="button" onclick={() => setLayerColor(c)} style={`width: 17px; height: 17px; border-radius: 50%; border: 1.5px solid #cbd5e1; background: ${c}; cursor: pointer; padding: 0;`} />
                   ))}
+                  {(layer === 'title' || layer === 'footer') && (
+                    <button
+                      type="button"
+                      onclick={() => {
+                        this.inlineEditLayer = layer;
+                        if (layer === 'title' && this.titleMode !== 'custom') {
+                          this.customTitle = this.getActiveTitleText ? this.getActiveTitleText() : (this.customTitle || '');
+                          this.titleMode = 'custom';
+                        }
+                        m.redraw();
+                      }}
+                      style="margin-left: 4px; border: 1px solid #cbd5e1; background: #fff; color: #0f172a; border-radius: 6px; padding: 3px 8px; font-size: 11.5px; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 4px;"
+                    >
+                      <i className="fas fa-pen" style="font-size: 10px;" /> Düzenle
+                    </button>
+                  )}
                 </div>
               )}
             </div>
 
-            <div style="display: flex; align-items: center; gap: 6px;">
+            <div style="display: flex; align-items: center; gap: 8px;">
               <button
                 type="button"
                 onclick={() => this.downloadStory()}
-                style="border: 1px solid #cbd5e1; background: #fff; color: #0f172a; border-radius: 6px; padding: 4px 10px; font-size: 11.5px; font-weight: 600; cursor: pointer;"
+                style="border: 1px solid #cbd5e1; background: #ffffff; color: #0f172a; border-radius: 7px; padding: 5px 11px; font-size: 12px; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; box-shadow: 0 1px 2px rgba(15,23,42,0.05);"
               >
-                İndir
+                <i className="fas fa-download" style="font-size: 11px;" /> İndir
               </button>
               <button
                 type="button"
                 className="Button Button--primary"
-                style="padding: 4px 12px; min-height: 28px; font-size: 11.5px; font-weight: 700;"
+                style="padding: 5px 14px; min-height: 30px; font-size: 12px; font-weight: 700; border-radius: 7px; display: inline-flex; align-items: center; gap: 6px; box-shadow: 0 2px 6px rgba(15,23,42,0.14);"
                 onclick={() => { this.sharePopoverOpen = !this.sharePopoverOpen; }}
               >
-                Paylaş
+                <i className="fas fa-paper-plane" style="font-size: 11px;" /> Paylaş
               </button>
             </div>
           </div>
@@ -1306,30 +1332,38 @@ export default class StoryModal extends Modal {
                   height="1920"
                   style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; display: block; cursor: grab; touch-action: none;"
                   onpointerdown={(e) => {
+                    if (this.inlineEditLayer) return;
                     const rect = e.currentTarget.getBoundingClientRect();
                     const yRatio = (e.clientY - rect.top) / Math.max(1, rect.height);
                     let target = 'image';
-                    let startVal = this.imageYOffset || 0;
-                    if (yRatio < 0.30) { target = 'title'; startVal = this.titleYOffset || 0; }
-                    else if (yRatio >= 0.65 && yRatio < 0.80) { target = 'credit'; startVal = this.creditYOffset || 0; }
-                    else if (yRatio >= 0.80) { target = 'footer'; startVal = this.footerYOffset || 0; }
+                    let startYVal = this.imageYOffset || 0;
+                    let startXVal = this.imageXOffset || 0;
+                    if (yRatio < 0.30) { target = 'title'; startYVal = this.titleYOffset || 0; startXVal = this.titleXOffset || 0; }
+                    else if (yRatio >= 0.65 && yRatio < 0.80) { target = 'credit'; startYVal = this.creditYOffset || 0; startXVal = this.creditXOffset || 0; }
+                    else if (yRatio >= 0.80) { target = 'footer'; startYVal = this.footerYOffset || 0; startXVal = this.footerXOffset || 0; }
                     this.selectedCanvasLayer = target;
-                    this._dragState = { target, startY: e.clientY, startVal, scale: 1920 / Math.max(1, rect.height) };
+                    this._dragState = { target, startX: e.clientX, startY: e.clientY, startXVal, startYVal, scaleX: 1080 / Math.max(1, rect.width), scaleY: 1920 / Math.max(1, rect.height) };
                     e.currentTarget.setPointerCapture && e.currentTarget.setPointerCapture(e.pointerId);
                     e.currentTarget.style.cursor = 'grabbing';
                   }}
                   onpointermove={(e) => {
                     if (!this._dragState) return;
-                    const dy = Math.round((e.clientY - this._dragState.startY) * this._dragState.scale);
-                    const nextVal = Math.max(-600, Math.min(600, this._dragState.startVal + dy));
-                    if (this._dragState.target === 'title') this.titleYOffset = Math.max(-400, Math.min(400, nextVal));
-                    else if (this._dragState.target === 'image') this.imageYOffset = nextVal;
-                    else if (this._dragState.target === 'credit') this.creditYOffset = Math.max(-300, Math.min(300, nextVal));
-                    else if (this._dragState.target === 'footer') this.footerYOffset = Math.max(-400, Math.min(400, nextVal));
+                    const dx = Math.round((e.clientX - this._dragState.startX) * this._dragState.scaleX);
+                    const dy = Math.round((e.clientY - this._dragState.startY) * this._dragState.scaleY);
+                    let nextX = Math.max(-360, Math.min(360, this._dragState.startXVal + dx));
+                    const snapped = Math.abs(nextX) < 22;
+                    if (snapped) nextX = 0;
+                    this.snapCenterActive = snapped;
+                    const nextY = Math.max(-600, Math.min(600, this._dragState.startYVal + dy));
+                    if (this._dragState.target === 'title') { this.titleYOffset = Math.max(-400, Math.min(400, nextY)); this.titleXOffset = nextX; }
+                    else if (this._dragState.target === 'image') { this.imageYOffset = nextY; this.imageXOffset = nextX; }
+                    else if (this._dragState.target === 'credit') { this.creditYOffset = Math.max(-300, Math.min(300, nextY)); this.creditXOffset = nextX; }
+                    else if (this._dragState.target === 'footer') { this.footerYOffset = Math.max(-400, Math.min(400, nextY)); this.footerXOffset = nextX; }
                     this.updateCanvasSync();
                   }}
                   onpointerup={(e) => {
                     this._dragState = null;
+                    this.snapCenterActive = false;
                     e.currentTarget.style.cursor = 'grab';
                     m.redraw();
                   }}
@@ -1345,14 +1379,131 @@ export default class StoryModal extends Modal {
                     const rect = e.currentTarget.getBoundingClientRect();
                     const yRatio = (e.clientY - rect.top) / Math.max(1, rect.height);
                     if (yRatio < 0.30) {
-                      const val = prompt('Başlığı düzenle:', this.customTitle || '');
-                      if (val !== null) { this.titleMode = 'custom'; this.customTitle = val; this.updateCanvasSync(); m.redraw(); }
+                      this.inlineEditLayer = 'title';
+                      if (this.titleMode !== 'custom') { this.customTitle = this.getActiveTitleText ? this.getActiveTitleText() : (this.customTitle || ''); this.titleMode = 'custom'; }
+                      m.redraw();
                     } else if (yRatio >= 0.80) {
-                      const val = prompt('Alt metni düzenle:', this.customFooterText || 'Daha Fazlası İçin:');
-                      if (val !== null) { this.customFooterText = val; this.updateCanvasSync(); m.redraw(); }
+                      this.inlineEditLayer = 'footer';
+                      m.redraw();
                     }
                   }}
                 ></canvas>
+
+                {/* Canva Tarzı Seçim Kutusu + Boyutlandırma & Döndürme Tutamaçları */}
+                {!this.inlineEditLayer && this._layerBoxes && this._layerBoxes[layer] && (() => {
+                  const box = this._layerBoxes[layer];
+                  const rot = layer === 'image' ? (this.imageRotation || 0) : 0;
+                  return (
+                    <div
+                      style={`position: absolute; left: ${box.l}%; top: ${box.t}%; width: ${box.w}%; height: ${box.h}%; border: 1.5px solid #22d3ee; border-radius: 4px; pointer-events: none; z-index: 15; transform: rotate(${rot}deg); box-sizing: border-box;`}
+                    >
+                      {/* Sağ Alt Boyutlandırma Tutamacı */}
+                      <div
+                        title="Boyutlandırmak için sürükleyin"
+                        style="position: absolute; right: -6px; bottom: -6px; width: 12px; height: 12px; border-radius: 50%; background: #ffffff; border: 2px solid #0ea5e9; pointer-events: auto; cursor: nwse-resize; box-shadow: 0 1px 4px rgba(0,0,0,0.35);"
+                        onpointerdown={(e) => {
+                          e.stopPropagation();
+                          const startX = e.clientX;
+                          const startVal = layer === 'image' ? (this.imageScale || 1)
+                            : layer === 'title' ? (this.titleFontSize || 64)
+                            : layer === 'credit' ? (this.badgeCommonSize || 30)
+                            : (this.footerFontSize || 44);
+                          const onMove = (ev) => {
+                            const dx = ev.clientX - startX;
+                            if (layer === 'image') {
+                              this.imageScale = Math.max(0.6, Math.min(1.5, Math.round((startVal + dx * 0.005) * 100) / 100));
+                            } else if (layer === 'title') {
+                              this.titleFontSize = Math.max(32, Math.min(96, Math.round(startVal + dx * 0.35)));
+                            } else if (layer === 'credit') {
+                              const sz = Math.max(20, Math.min(54, Math.round(startVal + dx * 0.2)));
+                              this.badgeCommonSize = sz; this.badgeLine1Size = sz; this.badgeLine2Size = sz; this.badgeLine3Size = sz;
+                            } else if (layer === 'footer') {
+                              this.footerFontSize = Math.max(24, Math.min(68, Math.round(startVal + dx * 0.25)));
+                            }
+                            this.updateCanvasSync();
+                            m.redraw();
+                          };
+                          const onUp = () => { window.removeEventListener('pointermove', onMove); window.removeEventListener('pointerup', onUp); };
+                          window.addEventListener('pointermove', onMove);
+                          window.addEventListener('pointerup', onUp);
+                        }}
+                      />
+                      {/* Alt Orta Döndürme Tutamacı (Fotoğraf) */}
+                      {layer === 'image' && (
+                        <div
+                          title="Döndürmek için sürükleyin"
+                          style="position: absolute; left: 50%; bottom: -26px; transform: translateX(-50%); width: 20px; height: 20px; border-radius: 50%; background: #ffffff; border: 1.5px solid #0ea5e9; color: #0284c7; display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 700; pointer-events: auto; cursor: grab; box-shadow: 0 2px 6px rgba(0,0,0,0.3);"
+                          onpointerdown={(e) => {
+                            e.stopPropagation();
+                            const startX = e.clientX;
+                            const startRot = this.imageRotation || 0;
+                            const onMove = (ev) => {
+                              let nextRot = Math.max(-45, Math.min(45, startRot + (ev.clientX - startX) * 0.4));
+                              if (Math.abs(nextRot) < 3) nextRot = 0;
+                              this.imageRotation = Math.round(nextRot);
+                              this.updateCanvasSync();
+                              m.redraw();
+                            };
+                            const onUp = () => { window.removeEventListener('pointermove', onMove); window.removeEventListener('pointerup', onUp); };
+                            window.addEventListener('pointermove', onMove);
+                            window.addEventListener('pointerup', onUp);
+                          }}
+                        >
+                          ↻
+                        </div>
+                      )}
+                    </div>
+                  );
+                })()}
+
+                {/* Manyetik Merkez Çizgisi */}
+                {this.snapCenterActive && (
+                  <div style="position: absolute; top: 0; bottom: 0; left: 50%; width: 1.5px; background: #22d3ee; transform: translateX(-50%); pointer-events: none; z-index: 16;"></div>
+                )}
+
+                {/* Canva Tarzı Yerinde Metin Düzenleme (prompt() YOK!) */}
+                {this.inlineEditLayer && (
+                  <div style={`position: absolute; left: 6%; right: 6%; top: ${this.inlineEditLayer === 'title' ? '14%' : '76%'}; z-index: 25; background: rgba(15,23,42,0.88); border: 1.5px solid #10b981; border-radius: 10px; padding: 8px; box-shadow: 0 8px 24px rgba(0,0,0,0.45);`}>
+                    <textarea
+                      rows="2"
+                      oncreate={v => v.dom.focus()}
+                      value={this.inlineEditLayer === 'title' ? (this.customTitle || '') : (this.customFooterText || '')}
+                      oninput={e => {
+                        if (this.inlineEditLayer === 'title') { this.titleMode = 'custom'; this.customTitle = e.target.value; }
+                        else { this.customFooterText = e.target.value; }
+                        this.updateCanvasSync();
+                      }}
+                      onkeydown={e => { if (e.key === 'Escape' || (e.key === 'Enter' && !e.shiftKey)) { e.preventDefault(); this.inlineEditLayer = null; m.redraw(); } }}
+                      onblur={() => { this.inlineEditLayer = null; m.redraw(); }}
+                      style="width: 100%; background: transparent; border: none; color: #fff; font-size: 13px; font-weight: 700; text-align: center; outline: none; resize: none;"
+                    />
+                  </div>
+                )}
+
+                {/* Çoklu Fotoğraf Hızlı Geçiş (< 1 / N >) */}
+                {(this.availableImages || []).length > 1 && (
+                  <div style="position: absolute; bottom: 10px; left: 50%; transform: translateX(-50%); display: inline-flex; align-items: center; gap: 6px; background: rgba(15,23,42,0.8); color: #fff; padding: 3px 10px; border-radius: 16px; font-size: 11px; font-weight: 700; z-index: 18;">
+                    <button
+                      type="button"
+                      onclick={() => {
+                        const idx = Math.max(0, this.availableImages.indexOf(this.selectedImage));
+                        const prev = this.availableImages[(idx - 1 + this.availableImages.length) % this.availableImages.length];
+                        this.selectedImage = prev; this.loadSelectedImage(prev);
+                      }}
+                      style="border: none; background: transparent; color: #fff; cursor: pointer; font-weight: 800; padding: 0 4px;"
+                    >‹</button>
+                    <span>{Math.max(1, this.availableImages.indexOf(this.selectedImage) + 1)} / {this.availableImages.length}</span>
+                    <button
+                      type="button"
+                      onclick={() => {
+                        const idx = Math.max(0, this.availableImages.indexOf(this.selectedImage));
+                        const next = this.availableImages[(idx + 1) % this.availableImages.length];
+                        this.selectedImage = next; this.loadSelectedImage(next);
+                      }}
+                      style="border: none; background: transparent; color: #fff; cursor: pointer; font-weight: 800; padding: 0 4px;"
+                    >›</button>
+                  </div>
+                )}
 
                 {this.showSafeZoneGuide && (
                   <div style="position: absolute; inset: 0; pointer-events: none; z-index: 12;">
@@ -2047,6 +2198,8 @@ export default class StoryModal extends Modal {
 
     if (this.loadedMain) {
         // Polaroid ve Vintage modelleri için orantılı boyut ayarlaması
+        ctx.save();
+        if (this.imageRotation) { ctx.translate(imgX + imgW / 2, cy + ch / 2); ctx.rotate((this.imageRotation * Math.PI) / 180); ctx.translate(-(imgX + imgW / 2), -(cy + ch / 2)); }
         if (frame === 'polaroid' || frame === 'polaroid_tape') {
             imgW = 800;
         } else if (frame === 'tape_corners') {
@@ -2055,7 +2208,7 @@ export default class StoryModal extends Modal {
         // Fotoğraf Boyutu / Ölçekleme (0.6 - 1.5)
         const scale = this.imageScale || 1.0;
         imgW = Math.round(imgW * scale);
-        imgX = Math.round(540 - imgW / 2);
+        imgX = Math.round(540 - imgW / 2 + (this.imageXOffset || 0));
 
         ch = this.loadedMain.height * (imgW / this.loadedMain.width);
         const isExif = this.storyMode === "exif";
@@ -2102,6 +2255,8 @@ export default class StoryModal extends Modal {
             ctx.restore();
         };
 
+        ctx.save();
+        if (this.imageRotation) { ctx.translate(imgX + imgW / 2, cy + ch / 2); ctx.rotate((this.imageRotation * Math.PI) / 180); ctx.translate(-(imgX + imgW / 2), -(cy + ch / 2)); }
         if (frame === 'polaroid' || frame === 'polaroid_tape') {
             // === POLAROID FOTOĞRAF KARTI ===
             ctx.save();
@@ -2359,6 +2514,7 @@ export default class StoryModal extends Modal {
             }
             ctx.restore();
         }
+        ctx.restore();
     }
 
     // 3. Sektörel Rozet (Plaka & Künye Rozeti)
@@ -2407,7 +2563,7 @@ export default class StoryModal extends Modal {
             const hasCredits = Boolean(this.showBadgeCredits !== false && this.creditsText && this.creditsText.trim());
 
             // Fotoğrafın gölgesinin tamamen dışına çıkması için shadowPad eklenir
-            const startY = cy + ch + shadowPad + this.badgeYOffset;
+            const startY = cy + ch + shadowPad + (this.badgeYOffset || 0) + (this.creditYOffset || 0);
 
             // Yazıların her arka planda kristal netliğinde okunması için metin gölgesi
             ctx.save();
@@ -2416,9 +2572,10 @@ export default class StoryModal extends Modal {
             let curY = startY;
             const alignMode = this.badgeAlign || 'center';
             let getBaseX = () => {
-                if (alignMode === 'left') return imgX + 16;
-                if (alignMode === 'right') return imgX + imgW - 16;
-                return 540;
+                const cxOff = this.creditXOffset || 0;
+                if (alignMode === 'left') return imgX + 16 + cxOff;
+                if (alignMode === 'right') return imgX + imgW - 16 + cxOff;
+                return 540 + cxOff;
             };
 
             // 1. Satır: Şirket & Plaka
@@ -2572,6 +2729,8 @@ export default class StoryModal extends Modal {
     if (this.storyMode === "exif" && this.loadedMain) {
         // EXIF modunda çerçeveye göre dinamik alt sınır hesaplama
         let frameBottom = cy + ch + shadowPad;
+        ctx.save();
+        if (this.imageRotation) { ctx.translate(imgX + imgW / 2, cy + ch / 2); ctx.rotate((this.imageRotation * Math.PI) / 180); ctx.translate(-(imgX + imgW / 2), -(cy + ch / 2)); }
         if (frame === 'polaroid' || frame === 'polaroid_tape') {
             // Polaroid taban yüksekliği (135px) + kart payı
             frameBottom = cy + ch + 135 + shadowPad;
@@ -2712,7 +2871,7 @@ export default class StoryModal extends Modal {
         renderedTitle = renderedTitle.toLocaleUpperCase('tr-TR');
     }
     const titleLineHeight = Math.round((this.titleFontSize || 64) * 1.22);
-    this.drawWrappedText(ctx, renderedTitle, 540, titleY + this.titleYOffset, 980, titleLineHeight);
+    const titleX = 540 + (this.titleXOffset || 0); const titleDrawY = titleY + (this.titleYOffset || 0); this.drawWrappedText(ctx, renderedTitle, titleX, titleDrawY, 980, titleLineHeight);
     
     // Fotoğrafçı / Yazar Künyesi: Eğer Polaroid tabanında veya alttaki künye kartında zaten yer alıyorsa ayrı bir dış künye yazdırma
     const creditsAlreadyInBadge = isPolaroidFrame || (shouldDrawExternalBadge && effectiveBadgeMode === 'bottom_integrated');
@@ -2796,7 +2955,8 @@ export default class StoryModal extends Modal {
         
         ctx.textAlign = "center";
         const footerStr = (this.customFooterText !== undefined && this.customFooterText !== null) ? this.customFooterText : "Daha Fazlası İçin:";
-        ctx.fillText(footerStr, 540, baseFooterY + this.footerYOffset);
+        ctx.fillText(footerStr, 540 + (this.footerXOffset || 0), baseFooterY + (this.footerYOffset || 0));
+    this._layerBoxes = { image: { l: Math.max(0, (imgX / 1080) * 100), t: Math.max(0, (cy / 1920) * 100), w: Math.min(100, (imgW / 1080) * 100), h: Math.min(100, ((ch || 520) / 1920) * 100) }, title: { l: Math.max(2, ((540 + (this.titleXOffset || 0) - 420) / 1080) * 100), t: Math.max(2, ((titleY + (this.titleYOffset || 0) - 60) / 1920) * 100), w: 78, h: 11 }, credit: { l: Math.max(4, ((540 + (this.creditXOffset || 0) - 360) / 1080) * 100), t: Math.max(5, (((cy + ch + shadowPad + (this.badgeYOffset || 0) + (this.creditYOffset || 0)) - 30) / 1920) * 100), w: 66, h: 9 }, footer: { l: Math.max(10, ((540 + (this.footerXOffset || 0) - 280) / 1080) * 100), t: Math.max(5, (((baseFooterY + (this.footerYOffset || 0)) - 42) / 1920) * 100), w: 52, h: 5.5 } };
     }
     ctx.shadowColor = "transparent";
     // Serbest Metin Katmanları (En üstte çizilir)
