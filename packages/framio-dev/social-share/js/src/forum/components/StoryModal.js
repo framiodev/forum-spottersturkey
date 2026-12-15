@@ -989,22 +989,33 @@ export default class StoryModal extends Modal {
       m.redraw();
     };
 
+    const switchPhoto = (img) => {
+      if (!img) return;
+      this.selectedImage = img;
+      this.selectedCanvasLayer = 'image';
+      this.loadSafeImage(img).then((loaded) => {
+        if (loaded) {
+          this.loadedMain = loaded;
+          this.updateCanvasSync();
+          m.redraw();
+        }
+      });
+    };
+
     const railItems = [
       { id: 'templates', label: 'Şablonlar', icon: 'fas fa-th-large' },
       { id: 'photos', label: 'Fotoğraflar', icon: 'fas fa-images' },
       { id: 'text', label: 'Metin', icon: 'fas fa-font' },
       { id: 'brand', label: 'Marka', icon: 'fas fa-star' },
-      { id: 'uploads', label: 'Yüklemeler', icon: 'fas fa-cloud-upload-alt' },
       { id: 'bg', label: 'Arka Plan', icon: 'fas fa-fill-drip' },
     ];
 
     const drawerTitles = {
       templates: 'Şablonlar',
-      photos: 'Forum Fotoğrafları',
+      photos: 'Fotoğraflar & Yükleme',
       text: 'Metin Ekle',
       brand: 'Marka & Künye',
-      uploads: 'Cihazdan Yükle',
-      bg: 'Arka Plan',
+      bg: 'Arka Plan & Renk',
     };
 
     return (
@@ -1071,19 +1082,25 @@ export default class StoryModal extends Modal {
                 </div>
               )}
 
-              {/* FORUM FOTOĞRAFLARI */}
+              {/* FORUM FOTOĞRAFLARI & CİHAZDAN YÜKLEME */}
               {this.drawerOpen === 'photos' && (
                 <div style="display: flex; flex-direction: column; gap: 10px;">
-                  <button type="button" className="Button Button--block" onclick={() => this.openForumFeedPicker()}>
-                    <i className="fas fa-search" /> Forum Arşivinden Seç
-                  </button>
+                  <div style="display: flex; gap: 6px;">
+                    <label className="Button Button--primary" style="flex: 1; text-align: center; cursor: pointer; margin: 0; font-size: 11.5px; padding: 6px 8px;">
+                      <i className="fas fa-cloud-upload-alt" /> Cihazdan
+                      <input type="file" accept="image/*" style="display: none;" onchange={e => this.handleDevicePhotoUpload(e)} />
+                    </label>
+                    <button type="button" className="Button" style="flex: 1; font-size: 11.5px; padding: 6px 8px;" onclick={() => this.openFeedPicker()}>
+                      <i className="fas fa-search" /> Forumdan
+                    </button>
+                  </div>
                   <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px;">
                     {(this.availableImages || []).map(img => (
                       <div
-                        onclick={() => { this.selectedImage = img; this.loadSelectedImage(img); this.selectedCanvasLayer = 'image'; }}
+                        onclick={() => switchPhoto(img)}
                         style={`aspect-ratio: 4/3; border-radius: 8px; overflow: hidden; cursor: pointer; border: 2px solid ${this.selectedImage === img ? 'var(--primary-color, #1e293b)' : '#e2e8f0'};`}
                       >
-                        <img src={img} style="width: 100%; height: 100%; object-fit: cover; display: block;" />
+                        <img src={this.getProxiedImageUrl ? this.getProxiedImageUrl(img) : img} style="width: 100%; height: 100%; object-fit: cover; display: block;" />
                       </div>
                     ))}
                   </div>
@@ -1150,61 +1167,98 @@ export default class StoryModal extends Modal {
               {this.drawerOpen === 'brand' && (
                 <div style="display: flex; flex-direction: column; gap: 10px;">
                   <label style="display: flex; align-items: center; gap: 8px; font-weight: 700; color: #0f172a; cursor: pointer;">
-                    <input type="checkbox" checked={this.showBadge !== false} onchange={e => { this.showBadge = e.target.checked; this.updateCanvasSync(); }} />
-                    <span>Künyeyi Göster (Tek Stil)</span>
+                    <input type="checkbox" checked={this.showPlateBadge !== false} onchange={e => { this.showPlateBadge = e.target.checked; this.updateCanvasSync(); }} />
+                    <span>Künyeyi Göster</span>
                   </label>
-                  {this.showBadge !== false && (
-                    <div style="display: flex; flex-wrap: wrap; gap: 6px;">
-                      {[
-                        { label: 'Şirket & Plaka', get: () => this.showBadgeLine1 !== false, set: (v) => { this.showBadgeLine1 = v; } },
-                        { label: 'Model', get: () => this.showBadgeLine2 !== false, set: (v) => { this.showBadgeLine2 = v; } },
-                        { label: 'Konum', get: () => this.showBadgeLine3 !== false, set: (v) => { this.showBadgeLine3 = v; } },
-                        { label: 'Fotoğrafçı', get: () => this.photographerPosition !== 'hidden', set: (v) => { this.photographerPosition = v ? 'inline' : 'hidden'; } },
-                      ].map(chip => {
-                        const on = chip.get();
-                        return (
+                  {this.showPlateBadge !== false && (
+                    <div style="display: flex; flex-direction: column; gap: 8px;">
+                      <div style="display: flex; gap: 4px;">
+                        {[{ id: 'left', lbl: 'Sol' }, { id: 'center', lbl: 'Orta' }, { id: 'right', lbl: 'Sağ' }].map(a => (
                           <button
                             type="button"
-                            onclick={() => { chip.set(!on); this.selectedCanvasLayer = 'credit'; this.updateCanvasSync(); m.redraw(); }}
-                            style={`padding: 6px 11px; border-radius: 16px; font-size: 11.5px; font-weight: 600; cursor: pointer; border: 1px solid ${on ? 'var(--primary-color, #1e293b)' : '#cbd5e1'}; background: ${on ? 'var(--primary-color, #1e293b)' : '#fff'}; color: ${on ? '#fff' : '#475569'};`}
+                            onclick={() => { this.badgeAlign = a.id; this.updateCanvasSync(); }}
+                            style={`flex: 1; padding: 4px 6px; border-radius: 6px; font-size: 11px; font-weight: 600; cursor: pointer; border: 1px solid ${(this.badgeAlign || 'center') === a.id ? 'var(--primary-color, #1e293b)' : '#cbd5e1'}; background: ${(this.badgeAlign || 'center') === a.id ? 'var(--primary-color, #1e293b)' : '#fff'}; color: ${(this.badgeAlign || 'center') === a.id ? '#fff' : '#475569'};`}
                           >
-                            {on ? '✓ ' : ''}{chip.label}
+                            {a.lbl}
                           </button>
-                        );
-                      })}
+                        ))}
+                      </div>
+                      <label style="display: flex; flex-direction: column; gap: 3px;">
+                        <span style="display: flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 600;">
+                          <input type="checkbox" checked={this.showBadgeLine1 !== false} onchange={e => { this.showBadgeLine1 = e.target.checked; this.updateCanvasSync(); }} /> Şirket & Plaka
+                        </span>
+                        <input className="FormControl" style="height: 28px; font-size: 11.5px;" value={this.badgeLine1 || ''} oninput={e => { this.badgeLine1 = e.target.value; this.updateCanvasSync(); }} />
+                      </label>
+                      <label style="display: flex; flex-direction: column; gap: 3px;">
+                        <span style="display: flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 600;">
+                          <input type="checkbox" checked={this.showBadgeLine2 !== false} onchange={e => { this.showBadgeLine2 = e.target.checked; this.updateCanvasSync(); }} /> Araç Modeli
+                        </span>
+                        <input className="FormControl" style="height: 28px; font-size: 11.5px;" value={this.badgeLine2 || ''} oninput={e => { this.badgeLine2 = e.target.value; this.updateCanvasSync(); }} />
+                      </label>
+                      <label style="display: flex; flex-direction: column; gap: 3px;">
+                        <span style="display: flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 600;">
+                          <input type="checkbox" checked={this.showBadgeLine3 !== false} onchange={e => { this.showBadgeLine3 = e.target.checked; this.updateCanvasSync(); }} /> Konum
+                        </span>
+                        <input className="FormControl" style="height: 28px; font-size: 11.5px;" value={this.badgeLine3 || ''} oninput={e => { this.badgeLine3 = e.target.value; this.updateCanvasSync(); }} />
+                      </label>
+                      <label style="display: flex; flex-direction: column; gap: 3px;">
+                        <span style="display: flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 600;">
+                          <input type="checkbox" checked={this.photographerPlacement !== 'hidden'} onchange={e => { this.photographerPlacement = e.target.checked ? 'same_line' : 'hidden'; this.updateCanvasSync(); }} /> Fotoğrafçı
+                        </span>
+                        <input className="FormControl" style="height: 28px; font-size: 11.5px;" value={this.creditsText || ''} oninput={e => { this.creditsText = e.target.value; this.updateCanvasSync(); }} />
+                      </label>
                     </div>
                   )}
-                  <label style="display: flex; align-items: center; gap: 8px; font-weight: 700; color: #0f172a; cursor: pointer; padding-top: 8px; border-top: 1px solid #f1f5f9;">
-                    <input type="checkbox" checked={this.showFooterText} onchange={e => { this.showFooterText = e.target.checked; this.updateCanvasSync(); }} />
-                    <span>Alt Çağrı Metnini Göster</span>
-                  </label>
+                  <div style="padding-top: 8px; border-top: 1px solid #f1f5f9; display: flex; flex-direction: column; gap: 4px;">
+                    <label style="display: flex; align-items: center; gap: 8px; font-weight: 700; color: #0f172a; cursor: pointer;">
+                      <input type="checkbox" checked={this.showFooterText} onchange={e => { this.showFooterText = e.target.checked; this.updateCanvasSync(); }} />
+                      <span>Alt Çağrı Metni</span>
+                    </label>
+                    {this.showFooterText && (
+                      <input className="FormControl" style="height: 28px; font-size: 11.5px;" value={this.customFooterText !== undefined ? this.customFooterText : 'Daha Fazlası İçin:'} oninput={e => { this.customFooterText = e.target.value; this.updateCanvasSync(); }} />
+                    )}
+                  </div>
                 </div>
               )}
 
-              {/* YÜKLEMELER */}
-              {this.drawerOpen === 'uploads' && (
-                <label className="Button Button--primary Button--block" style="text-align: center; cursor: pointer; margin: 0;">
-                  <i className="fas fa-cloud-upload-alt" /> Cihazdan Fotoğraf Yükle
-                  <input type="file" accept="image/*" style="display: none;" onchange={e => this.handleDevicePhotoUpload(e)} />
-                </label>
-              )}
-
-              {/* ARKA PLAN */}
+              {/* ARKA PLAN & DÜZ RENK */}
               {this.drawerOpen === 'bg' && (
-                <div style="display: flex; flex-direction: column; gap: 8px;">
-                  {(this.backgrounds || []).map(bg => {
-                    const active = this.selectedBgId === bg.id;
-                    const shortName = String(bg.name || '').replace(/\s*\|\s*[^()]+/, '').trim();
-                    return (
-                      <button
-                        type="button"
-                        onclick={() => { this.selectedBgId = bg.id; this.updateCanvasSync(); }}
-                        style={`text-align: left; padding: 10px 12px; border-radius: 10px; font-size: 12px; font-weight: 600; cursor: pointer; border: 1.5px solid ${active ? 'var(--primary-color, #1e293b)' : '#e2e8f0'}; background: ${active ? '#f1f5f9' : '#ffffff'}; color: #0f172a;`}
-                      >
-                        {shortName}
-                      </button>
-                    );
-                  })}
+                <div style="display: flex; flex-direction: column; gap: 10px;">
+                  <div>
+                    <div style="font-size: 11px; font-weight: 700; color: #64748b; margin-bottom: 6px;">Özel Arka Plan Rengi</div>
+                    <div style="display: flex; flex-wrap: wrap; gap: 6px; align-items: center;">
+                      {['#0f172a', '#1e293b', '#14532d', '#7f1d1d', '#1e3a8a', '#3b0764', '#f8fafc', '#000000'].map(hex => (
+                        <button
+                          type="button"
+                          onclick={() => { this.selectedBgId = 'custom_solid'; this.customBgColor = hex; this.updateCanvasSync(); }}
+                          style={`width: 24px; height: 24px; border-radius: 6px; border: 2px solid ${this.selectedBgId === 'custom_solid' && this.customBgColor === hex ? '#0ea5e9' : '#cbd5e1'}; background: ${hex}; cursor: pointer; padding: 0;`}
+                        />
+                      ))}
+                      <input
+                        type="color"
+                        value={this.customBgColor || '#0f172a'}
+                        oninput={e => { this.selectedBgId = 'custom_solid'; this.customBgColor = e.target.value; this.updateCanvasSync(); }}
+                        title="Özel renk seç"
+                        style="width: 26px; height: 26px; border: 1px solid #cbd5e1; border-radius: 6px; padding: 1px; cursor: pointer; background: #fff;"
+                      />
+                    </div>
+                  </div>
+                  <div style="border-top: 1px solid #f1f5f9; padding-top: 8px; display: flex; flex-direction: column; gap: 6px;">
+                    <div style="font-size: 11px; font-weight: 700; color: #64748b;">Forum Arka Planları</div>
+                    {(this.backgrounds || []).map(bg => {
+                      const active = this.selectedBgId === bg.id;
+                      const shortName = String(bg.name || '').replace(/\s*\|\s*[^()]+/, '').trim();
+                      return (
+                        <button
+                          type="button"
+                          onclick={() => { this.selectedBgId = bg.id; this.loadAssetsAndRender(); }}
+                          style={`text-align: left; padding: 9px 11px; border-radius: 8px; font-size: 11.5px; font-weight: 600; cursor: pointer; border: 1.5px solid ${active ? 'var(--primary-color, #1e293b)' : '#e2e8f0'}; background: ${active ? '#f1f5f9' : '#ffffff'}; color: #0f172a;`}
+                        >
+                          {shortName}
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
               )}
 
@@ -1244,18 +1298,44 @@ export default class StoryModal extends Modal {
                 <button type="button" onclick={() => nudgeSize(1)} style="border: none; background: #fff; padding: 2px 8px; font-weight: 700; cursor: pointer;">+</button>
               </div>
               {layer === 'image' ? (
-                <div style="display: inline-flex; align-items: center; gap: 6px;">
-                  <button
-                    type="button"
-                    onclick={() => { const next = (this.frameStyle === 'polaroid') ? 'modern' : 'polaroid'; this.frameStyle = next; this.photoFrameStyle = next; this.updateCanvasSync(); }}
-                    style="border: 1px solid #cbd5e1; background: #fff; border-radius: 6px; padding: 3px 8px; font-size: 11.5px; font-weight: 600; cursor: pointer;"
+                <div style="display: inline-flex; align-items: center; gap: 5px; flex-wrap: wrap;">
+                  <select
+                    value={this.frameStyle || 'modern'}
+                    onchange={e => { this.frameStyle = e.target.value; this.photoFrameStyle = e.target.value; this.updateCanvasSync(); }}
+                    style="height: 26px; font-size: 11px; font-weight: 600; border: 1px solid #cbd5e1; border-radius: 6px; padding: 0 5px; background: #fff; color: #0f172a;"
+                    title="Çerçeve Stili"
                   >
-                    Çerçeve: {this.frameStyle === 'polaroid' ? 'Polaroid' : 'Modern'}
-                  </button>
+                    <option value="modern">Modern</option>
+                    <option value="polaroid">Polaroid</option>
+                    <option value="polaroid_tape">Bantlı Polaroid</option>
+                    <option value="tape_corners">Köşeden Bantlı</option>
+                    <option value="vintage_card">Vintage Film</option>
+                  </select>
+                  <select
+                    value={String(this.imageCornerRadius || 0)}
+                    onchange={e => { this.imageCornerRadius = parseInt(e.target.value, 10); this.updateCanvasSync(); }}
+                    style="height: 26px; font-size: 11px; font-weight: 600; border: 1px solid #cbd5e1; border-radius: 6px; padding: 0 5px; background: #fff; color: #0f172a;"
+                    title="Köşe Ovalleştirme"
+                  >
+                    <option value="0">Köşe: 0px</option>
+                    <option value="12">Köşe: 12px</option>
+                    <option value="24">Köşe: 24px</option>
+                    <option value="36">Köşe: 36px</option>
+                  </select>
+                  <select
+                    value={this.imageShadowStyle || 'deep'}
+                    onchange={e => { this.imageShadowStyle = e.target.value; this.updateCanvasSync(); }}
+                    style="height: 26px; font-size: 11px; font-weight: 600; border: 1px solid #cbd5e1; border-radius: 6px; padding: 0 5px; background: #fff; color: #0f172a;"
+                    title="Gölge"
+                  >
+                    <option value="deep">Gölge: Derin</option>
+                    <option value="soft">Gölge: Yumuşak</option>
+                    <option value="none">Gölge: Yok</option>
+                  </select>
                   <button
                     type="button"
                     onclick={() => { this.photoBorder = !this.photoBorder; this.imageBorderWidth = this.photoBorder ? 4 : 0; this.updateCanvasSync(); }}
-                    style="border: 1px solid #cbd5e1; background: #fff; border-radius: 6px; padding: 3px 8px; font-size: 11.5px; font-weight: 600; cursor: pointer;"
+                    style="border: 1px solid #cbd5e1; background: #fff; border-radius: 6px; padding: 3px 7px; font-size: 11px; font-weight: 600; cursor: pointer;"
                   >
                     Kenarlık: {this.photoBorder ? 'Açık' : 'Kapalı'}
                   </button>
@@ -1271,10 +1351,17 @@ export default class StoryModal extends Modal {
                   )}
                 </div>
               ) : (
-                <div style="display: inline-flex; align-items: center; gap: 5px;">
-                  {['#ffffff', '#0f172a', '#fde047'].map(c => (
+                <div style="display: inline-flex; align-items: center; gap: 4px;">
+                  {['#ffffff', '#0f172a', '#fde047', '#ef4444', '#38bdf8', '#10b981'].map(c => (
                     <button type="button" onclick={() => setLayerColor(c)} style={`width: 17px; height: 17px; border-radius: 50%; border: 1.5px solid #cbd5e1; background: ${c}; cursor: pointer; padding: 0;`} />
                   ))}
+                  <input
+                    type="color"
+                    value={layer === 'title' ? (this.titleColor || '#ffffff') : layer === 'footer' ? (this.footerTextColor || '#ffffff') : (this.badgeCommonColor || '#ffffff')}
+                    oninput={e => setLayerColor(e.target.value)}
+                    title="Özel renk seç"
+                    style="width: 22px; height: 22px; border: 1px solid #cbd5e1; border-radius: 50%; padding: 0; cursor: pointer; background: transparent;"
+                  />
                   {(layer === 'title' || layer === 'footer') && (
                     <button
                       type="button"
@@ -1284,6 +1371,7 @@ export default class StoryModal extends Modal {
                           this.customTitle = this.getActiveTitleText ? this.getActiveTitleText() : (this.customTitle || '');
                           this.titleMode = 'custom';
                         }
+                        this.updateCanvasSync();
                         m.redraw();
                       }}
                       style="margin-left: 4px; border: 1px solid #cbd5e1; background: #fff; color: #0f172a; border-radius: 6px; padding: 3px 8px; font-size: 11.5px; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 4px;"
@@ -1461,24 +1549,30 @@ export default class StoryModal extends Modal {
                   <div style="position: absolute; top: 0; bottom: 0; left: 50%; width: 1.5px; background: #22d3ee; transform: translateX(-50%); pointer-events: none; z-index: 16;"></div>
                 )}
 
-                {/* Canva Tarzı Yerinde Metin Düzenleme (prompt() YOK!) */}
-                {this.inlineEditLayer && (
-                  <div style={`position: absolute; left: 6%; right: 6%; top: ${this.inlineEditLayer === 'title' ? '14%' : '76%'}; z-index: 25; background: rgba(15,23,42,0.88); border: 1.5px solid #10b981; border-radius: 10px; padding: 8px; box-shadow: 0 8px 24px rgba(0,0,0,0.45);`}>
-                    <textarea
-                      rows="2"
-                      oncreate={v => v.dom.focus()}
-                      value={this.inlineEditLayer === 'title' ? (this.customTitle || '') : (this.customFooterText || '')}
-                      oninput={e => {
-                        if (this.inlineEditLayer === 'title') { this.titleMode = 'custom'; this.customTitle = e.target.value; }
-                        else { this.customFooterText = e.target.value; }
-                        this.updateCanvasSync();
-                      }}
-                      onkeydown={e => { if (e.key === 'Escape' || (e.key === 'Enter' && !e.shiftKey)) { e.preventDefault(); this.inlineEditLayer = null; m.redraw(); } }}
-                      onblur={() => { this.inlineEditLayer = null; m.redraw(); }}
-                      style="width: 100%; background: transparent; border: none; color: #fff; font-size: 13px; font-weight: 700; text-align: center; outline: none; resize: none;"
-                    />
-                  </div>
-                )}
+                {/* Canva Tarzı Şeffaf Yerinde Metin Düzenleme */}
+                {this.inlineEditLayer && (() => {
+                  const box = (this._layerBoxes && this._layerBoxes[this.inlineEditLayer]) || { l: 6, t: this.inlineEditLayer === 'title' ? 12 : 82, w: 88, h: 12 };
+                  const isTitle = this.inlineEditLayer === 'title';
+                  const color = isTitle ? (this.titleColor || '#ffffff') : (this.footerTextColor || '#ffffff');
+                  const fontSz = isTitle ? Math.max(13, Math.round((this.titleFontSize || 64) * 0.28)) : Math.max(11, Math.round((this.footerFontSize || 44) * 0.28));
+                  return (
+                    <div style={`position: absolute; left: ${box.l}%; top: ${box.t}%; width: ${box.w}%; min-height: ${box.h}%; z-index: 25; border: 1.5px solid #22d3ee; border-radius: 4px; background: rgba(15,23,42,0.22); backdrop-filter: blur(2px); padding: 2px 4px; box-sizing: border-box;`}>
+                      <textarea
+                        rows={isTitle ? 2 : 1}
+                        oncreate={v => { v.dom.focus(); v.dom.select(); }}
+                        value={isTitle ? (this.customTitle || '') : (this.customFooterText !== undefined ? this.customFooterText : 'Daha Fazlası İçin:')}
+                        oninput={e => {
+                          if (isTitle) { this.titleMode = 'custom'; this.customTitle = e.target.value; }
+                          else { this.customFooterText = e.target.value; }
+                          this.updateCanvasSync();
+                        }}
+                        onkeydown={e => { if (e.key === 'Escape' || (e.key === 'Enter' && !e.shiftKey)) { e.preventDefault(); this.inlineEditLayer = null; this.updateCanvasSync(); m.redraw(); } }}
+                        onblur={() => { this.inlineEditLayer = null; this.updateCanvasSync(); m.redraw(); }}
+                        style={`width: 100%; background: transparent; border: none; color: ${color}; font-family: "${this.selectedFontFamily || 'Exo 2'}", sans-serif; font-size: ${fontSz}px; font-weight: 700; line-height: 1.22; text-align: center; outline: none; resize: none; text-shadow: 0 2px 8px rgba(0,0,0,0.65);`}
+                      />
+                    </div>
+                  );
+                })()}
 
                 {/* Çoklu Fotoğraf Hızlı Geçiş (< 1 / N >) */}
                 {(this.availableImages || []).length > 1 && (
@@ -1488,7 +1582,7 @@ export default class StoryModal extends Modal {
                       onclick={() => {
                         const idx = Math.max(0, this.availableImages.indexOf(this.selectedImage));
                         const prev = this.availableImages[(idx - 1 + this.availableImages.length) % this.availableImages.length];
-                        this.selectedImage = prev; this.loadSelectedImage(prev);
+                        switchPhoto(prev);
                       }}
                       style="border: none; background: transparent; color: #fff; cursor: pointer; font-weight: 800; padding: 0 4px;"
                     >‹</button>
@@ -1498,7 +1592,7 @@ export default class StoryModal extends Modal {
                       onclick={() => {
                         const idx = Math.max(0, this.availableImages.indexOf(this.selectedImage));
                         const next = this.availableImages[(idx + 1) % this.availableImages.length];
-                        this.selectedImage = next; this.loadSelectedImage(next);
+                        switchPhoto(next);
                       }}
                       style="border: none; background: transparent; color: #fff; cursor: pointer; font-weight: 800; padding: 0 4px;"
                     >›</button>
@@ -2170,10 +2264,10 @@ export default class StoryModal extends Modal {
         ctx.restore();
     } else if (bgInfo.type === 'color') {
         ctx.save();
-        ctx.fillStyle = bgInfo.color || '#ffffff';
+        ctx.fillStyle = (this.selectedBgId === 'custom_solid' ? (this.customBgColor || '#0f172a') : (bgInfo.color || '#ffffff'));
         ctx.fillRect(0, 0, 1080, 1920);
         ctx.restore();
-    } else if (this.bgVideo && this.bgVideo.readyState >= 2) {
+    } else if (this.selectedBgId === 'custom_solid') { ctx.save(); ctx.fillStyle = this.customBgColor || '#0f172a'; ctx.fillRect(0, 0, 1080, 1920); ctx.restore(); } else if (this.bgVideo && this.bgVideo.readyState >= 2) {
         ctx.save();
         ctx.drawImage(this.bgVideo, 0, 0, 1080, 1920);
         ctx.restore();
@@ -2871,7 +2965,7 @@ export default class StoryModal extends Modal {
         renderedTitle = renderedTitle.toLocaleUpperCase('tr-TR');
     }
     const titleLineHeight = Math.round((this.titleFontSize || 64) * 1.22);
-    const titleX = 540 + (this.titleXOffset || 0); const titleDrawY = titleY + (this.titleYOffset || 0); this.drawWrappedText(ctx, renderedTitle, titleX, titleDrawY, 980, titleLineHeight);
+    const titleX = 540 + (this.titleXOffset || 0); const titleDrawY = titleY + (this.titleYOffset || 0); if (this.inlineEditLayer !== 'title') { this.drawWrappedText(ctx, renderedTitle, titleX, titleDrawY, 980, titleLineHeight); }
     
     // Fotoğrafçı / Yazar Künyesi: Eğer Polaroid tabanında veya alttaki künye kartında zaten yer alıyorsa ayrı bir dış künye yazdırma
     const creditsAlreadyInBadge = isPolaroidFrame || (shouldDrawExternalBadge && effectiveBadgeMode === 'bottom_integrated');
@@ -2955,8 +3049,8 @@ export default class StoryModal extends Modal {
         
         ctx.textAlign = "center";
         const footerStr = (this.customFooterText !== undefined && this.customFooterText !== null) ? this.customFooterText : "Daha Fazlası İçin:";
-        ctx.fillText(footerStr, 540 + (this.footerXOffset || 0), baseFooterY + (this.footerYOffset || 0));
-    this._layerBoxes = { image: { l: Math.max(0, (imgX / 1080) * 100), t: Math.max(0, (cy / 1920) * 100), w: Math.min(100, (imgW / 1080) * 100), h: Math.min(100, ((ch || 520) / 1920) * 100) }, title: { l: Math.max(2, ((540 + (this.titleXOffset || 0) - 420) / 1080) * 100), t: Math.max(2, ((titleY + (this.titleYOffset || 0) - 60) / 1920) * 100), w: 78, h: 11 }, credit: { l: Math.max(4, ((540 + (this.creditXOffset || 0) - 360) / 1080) * 100), t: Math.max(5, (((cy + ch + shadowPad + (this.badgeYOffset || 0) + (this.creditYOffset || 0)) - 30) / 1920) * 100), w: 66, h: 9 }, footer: { l: Math.max(10, ((540 + (this.footerXOffset || 0) - 280) / 1080) * 100), t: Math.max(5, (((baseFooterY + (this.footerYOffset || 0)) - 42) / 1920) * 100), w: 52, h: 5.5 } };
+        if (this.inlineEditLayer !== 'footer') { ctx.fillText(footerStr, 540 + (this.footerXOffset || 0), baseFooterY + (this.footerYOffset || 0)); }
+    this._layerBoxes = { image: { l: Math.max(0, (imgX / 1080) * 100), t: Math.max(0, (cy / 1920) * 100), w: Math.min(100, (imgW / 1080) * 100), h: Math.min(100, ((ch || 520) / 1920) * 100) }, title: { l: Math.max(2, ((540 + (this.titleXOffset || 0) - 420) / 1080) * 100), t: Math.max(2, ((titleY + (this.titleYOffset || 0) - titleLineHeight * 1.15) / 1920) * 100), w: 84, h: 11.5 }, credit: { l: Math.max(4, ((540 + (this.creditXOffset || 0) - 360) / 1080) * 100), t: Math.max(5, (((cy + ch + shadowPad + (this.badgeYOffset || 0) + (this.creditYOffset || 0)) - 30) / 1920) * 100), w: 66, h: 9 }, footer: { l: Math.max(10, ((540 + (this.footerXOffset || 0) - 280) / 1080) * 100), t: Math.max(5, (((baseFooterY + (this.footerYOffset || 0)) - 42) / 1920) * 100), w: 52, h: 5.5 } };
     }
     ctx.shadowColor = "transparent";
     // Serbest Metin Katmanları (En üstte çizilir)
