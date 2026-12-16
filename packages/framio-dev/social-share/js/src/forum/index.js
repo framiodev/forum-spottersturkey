@@ -8,9 +8,50 @@ import ShareModal from './components/ShareModal';
 import StoryModal from './components/StoryModal';
 import UserShareModal from './components/UserShareModal';
 import UserSocialAccountsSection from './components/UserSocialAccountsSection';
+import LinkButton from 'flarum/common/components/LinkButton';
+import AgencyDeskPage from './components/agency/AgencyDeskPage';
+import { api as agencyApi, isPlannerUser } from './components/agency/api';
 
 app.initializers.add('framio-social-share', () => {
   window.FramioSocialStoryModal = StoryModal;
+
+  // ── Sosyal Yönetim ───────────────────────────────────────────
+  app.routes['framio.agency-desk'] = { path: '/sosyal-yonetim', component: AgencyDeskPage };
+
+  // Üst menü bağlantısı (yalnızca yetkili kullanıcılar)
+  extend('flarum/forum/components/HeaderSecondary', 'items', function (items) {
+    if (!isPlannerUser()) return;
+    items.add('framio-agency-desk', LinkButton.component({
+      href: app.route('framio.agency-desk'),
+      icon: 'fas fa-bullhorn',
+      className: 'Button Button--link',
+    }, 'Sosyal Yönetim'), 15);
+  });
+
+  // Konu sayfasında "vitrin adayı" rozeti ve puan (yalnızca Ajans Masası kullanıcıları)
+  const candidateCache = {};
+  extend('flarum/forum/components/DiscussionHero', 'items', function (items) {
+    if (!isPlannerUser()) return;
+    const d = this.attrs.discussion;
+    const id = d && d.id();
+    if (!id) return;
+    if (candidateCache[id] === undefined) {
+      candidateCache[id] = null;
+      agencyApi.get('/candidates', { discussion_id: id }).then((rows) => {
+        candidateCache[id] = rows[0] || false;
+        m.redraw();
+      }).catch(() => (candidateCache[id] = false));
+      return;
+    }
+    const c = candidateCache[id];
+    if (!c || c.target === 'skip' || ['dismissed'].includes(c.status)) return;
+    const label = c.status === 'published' ? 'Paylaşıldı' : c.status === 'drafted' ? 'Taslakta' : c.status === 'duplicate' ? 'Daha önce paylaşılmış'
+      : c.target === 'showcase' ? '📌 Vitrin adayı' : 'Yayın adayı';
+    items.add('framio-agency-badge',
+      <a className={'AgencyHeroBadge is-' + c.target + ' is-' + c.status} href={app.route('framio.agency-desk') + '?tab=candidates'}>
+        {label} · puan {c.score}{c.plate_firms > 1 ? ` · ${c.plate_firms} firma geçmişi` : ''}
+      </a>, -10);
+  });
 
   // Profil Ayarları -> Sosyal Medya Hesaplarım sekmesi (Flarum 2.0 lazy extend)
   extend('flarum/forum/components/SettingsPage', 'settingsItems', function (items) {

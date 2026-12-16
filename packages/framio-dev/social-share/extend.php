@@ -12,7 +12,9 @@ $extenders = [
     // Forum (Ön Yüz)
     (new Extend\Frontend('forum'))
         ->js(__DIR__.'/js/dist/forum.js')
-        ->css(__DIR__.'/less/forum.less'),
+        ->css(__DIR__.'/less/forum.less')
+        ->css(__DIR__.'/less/agency.less')
+        ->route('/sosyal-yonetim', 'framio.agency-desk'),
 
     // Admin Paneli
     (new Extend\Frontend('admin'))
@@ -86,7 +88,15 @@ $extenders = [
         ->post('/framio-social/user/access-request', 'framio.social.user.access-request.post', Api\Controller\AccessRequestController::class)
         ->get('/framio-social/admin/access-requests', 'framio.social.admin.access-requests.list', Api\Controller\AccessRequestController::class)
         ->patch('/framio-social/admin/access-requests/{id}', 'framio.social.admin.access-requests.update', Api\Controller\AccessRequestController::class)
-        ->delete('/framio-social/admin/access-requests/{id}', 'framio.social.admin.access-requests.delete', Api\Controller\AccessRequestController::class),
+        ->delete('/framio-social/admin/access-requests/{id}', 'framio.social.admin.access-requests.delete', Api\Controller\AccessRequestController::class)
+
+        // 17. Ajans Masası (İçerik Planlayıcı) – adaylar, taslak ve onay
+        ->get('/framio/social-planner/candidates', 'framio.social-planner.candidates', Api\Controller\Planner\CandidatesController::class)
+        ->patch('/framio/social-planner/candidates/{id}', 'framio.social-planner.candidates.update', Api\Controller\Planner\CandidatesController::class)
+        ->post('/framio/social-planner/drafts', 'framio.social-planner.drafts.create', Api\Controller\Planner\DraftController::class)
+        ->post('/framio/social-planner/drafts/{id}/approve', 'framio.social-planner.drafts.approve', Api\Controller\Planner\DraftController::class)
+        ->get('/framio/social-planner/desk/{section}', 'framio.social-planner.desk.get', Api\Controller\Planner\DeskController::class)
+        ->post('/framio/social-planner/desk/{section}', 'framio.social-planner.desk.post', Api\Controller\Planner\DeskController::class),
 
     // Kullanıcı Tercihleri (Canva Per-User Token)
     (new Extend\User())
@@ -97,6 +107,30 @@ $extenders = [
     (new Extend\Console())
         ->command(Command\ProcessQueueCommand::class)
         ->command(Command\RefreshThreadsTokensCommand::class)
+        ->command(Command\ScanCandidatesCommand::class)
+        ->command(Command\ImportPublishedHistoryCommand::class)
+        ->command(Command\AgencyCommand::class)
+        ->schedule(Command\ScanCandidatesCommand::class, function (\Illuminate\Console\Scheduling\Event $event) {
+            $event->dailyAt('03:30');
+        })
+        ->schedule(Command\AgencyCommand::class, function (\Illuminate\Console\Scheduling\Event $event) {
+            $event->everySixHours();
+        }, ['insights'])
+        ->schedule(Command\AgencyCommand::class, function (\Illuminate\Console\Scheduling\Event $event) {
+            $event->everyFifteenMinutes();
+        }, ['inbox'])
+        ->schedule(Command\AgencyCommand::class, function (\Illuminate\Console\Scheduling\Event $event) {
+            $event->dailyAt('06:30');
+        }, ['actions'])
+        ->schedule(Command\AgencyCommand::class, function (\Illuminate\Console\Scheduling\Event $event) {
+            $event->dailyAt('05:00');
+        }, ['references'])
+        ->schedule(Command\AgencyCommand::class, function (\Illuminate\Console\Scheduling\Event $event) {
+            $event->weeklyOn(1, '08:00');
+        }, ['report', '--email'])
+        ->schedule(Command\AgencyCommand::class, function (\Illuminate\Console\Scheduling\Event $event) {
+            $event->monthlyOn(1, '04:00');
+        }, ['learn'])
         ->schedule(Command\ProcessQueueCommand::class, function (\Illuminate\Console\Scheduling\Event $event) {
             $event->everyMinute();
         })
@@ -129,6 +163,7 @@ $extenders = [
         ->serializeToForum('framio-social-share.meta_config_id', 'framio-social-share.meta_config_id', 'strval', '')
         ->serializeToForum('framio-social-share.threads_app_id', 'framio-social-share.threads_app_id', 'strval', '')
         ->serializeToForum('framio-social-share.allow_member_oauth', 'framio-social-share.allow_member_oauth', 'strval', '1')
+        ->serializeToForum('framio-social-share.planner_users', 'framio-social-share.planner_users', 'strval', 'spottersturkey,alikaankaya')
         ->serializeToForum('framio-social-share.show_dev_guide', 'framio-social-share.show_dev_guide', 'strval', '1'),
 ];
 

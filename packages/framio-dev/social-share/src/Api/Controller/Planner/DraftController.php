@@ -1,0 +1,192 @@
+<?php
+
+namespace Framio\SocialShare\Api\Controller\Planner;
+
+use Carbon\Carbon;
+use Flarum\Http\RequestUtil;
+use Flarum\Settings\SettingsRepositoryInterface;
+use Framio\SocialShare\Services\AiCaptionService;
+use Framio\SocialShare\Services\Planner\DuplicateGuard;
+use Framio\SocialShare\Services\Planner\HeatmapService;
+use Framio\SocialShare\Services\Planner\PlateHistoryService;
+use Framio\SocialShare\Services\Planner\ReferenceAnalyzer;
+use Illuminate\Database\ConnectionInterface;
+use Laminas\Diactoros\Response\JsonResponse;
+use Psr\Http\Message\ResponseInterface;
+use Psr\Http\Message\ServerRequestInterface;
+use Psr\Http\Server\RequestHandlerInterface;
+
+/**
+ * POST /framio/social-planner/drafts            { candidate_id, target?: showcase|feed, scheduled_at?, story_exception?, promotion? }
+ *      → tekrar korumasını kontrol eder, açıklama taslağı üretir, kuyruğa status=draft ekler.
+ * POST /framio/social-planner/drafts/{id}/approve { message?, scheduled_at? }
+ *      → taslağı pending yapar; mevcut ProcessQueueCommand zamanı gelince yayınlar.
+ */
+class DraftController implements RequestHandlerInterface
+{
+    const TONES = [
+        'showcase' => "HESAP: Vitrin hesabı (@spottersturkey). İlk satır güçlü bir kanca olsun (ör. 'Bu otobüs 6 firma, 3 plaka değiştirdi.'). "
+            . "Ardından aracın hikâyesini 2-4 cümleyle anlat, sonda takipçiye yorum yaptıracak tek bir soru sor. Abartılı övgü ve emoji yığını kullanma.",
+        'feed' => "HESAP: Yayın/haber hesabı (@spottersturkeycom). Kısa haber dili: firma, model, plaka, konum. 1-2 cümle. Sonda forum bağlantısına yönlendir.",
+    ];
+
+    public function __construct(
+        protected ConnectionInterface $db,
+        protected SettingsRepositoryInterface $settings,
+        protected DuplicateGuard $guard,
+        protected AiCaptionService $ai,
+        protected HeatmapService $heatmap,
+        protected PlateHistoryService $history,
+        protected ReferenceAnalyzer $references
+    ) {
+    }
+
+    public function handle(ServerRequestInterface $request): ResponseInterface
+    {
+        $actor = RequestUtil::getActor($request);
+        PlannerAccess::assert($actor, $this->settings);
+
+        $params = $request->getAttribute('routeParameters') ?? [];
+        return isset($params['id'])
+            ? $this->approve((int) $params['id'], (array) $request->getParsedBody())
+            : $this->create((array) $request->getParsedBody(), (int) $actor->id);
+    }
+
+    protected function create(array $body, int $userId): ResponseInterface
+    {
+        $c = $this->db->table('framio_social_candidates')->where('id', (int) ($body['candidate_id'] ?? 0))->first();
+        if (!$c) return new JsonResponse(['error' => 'Aday bulunamadı.'], 404);
+
+        $target = in_array($body['target'] ?? null, ['showcase', 'feed'], true) ? $body['target'] : ($c->target === 'showcase' ? 'showcase' : 'feed');
+        $account = PlannerAccess::account($this->settings, $target);
+        if (!$account) {
+            return new JsonResponse(['error' => 'Bu hedef için Instagram hesabı ayarlanmamış (planner_' . $target . '_ig_id).'], 422);
+        }
+
+        $check = $this->guard->check(
+            (string) $account['ig_id'], (int) $c->post_id, $c->plate, $c->image_hash,
+            !empty($body['story_exception']), !empty($body['promotion'])
+        );
+        if (!$check['allowed']) {
+            return new JsonResponse(['error' => $check['reason'], 'match' => $check['match']], 409);
+        }
+
+        $images = json_decode((string) $c->images, true) ?: [];
+        $caption = '';
+        try {
+            $gen = $this->ai->generate([
+                'sirket' => $c->company ?? '',
+                'plaka' => $c->plate ?? '',
+                'model' => $c->model ?? '',
+                'images' => array_slice($images, 0, 1),
+                'length' => $target === 'showcase' ? 'long' : 'short',
+                'custom_prompt' => $this->prompt($target, $c),
+            ]);
+            $caption = !empty($gen['success']) ? (string) ($gen['caption'] ?? '') : '';
+        } catch (\Throwable $e) {
+            $caption = '';
+        }
+        if ($caption === '') {
+            // Yapay zekâ erişilemezse editörün dolduracağı sade bir başlık bırakılır
+            $caption = trim(($c->company ? $c->company . ' & ' : '') . ($c->model ?? '') . ($c->plate ? ' | ' . $c->plate : ''));
+        }
+
+        // Zaman verilmediyse ısı haritası + kadans kurallarına göre en iyi boş dilim önerilir
+        $scheduledAt = !empty($body['scheduled_at'])
+            ? Carbon::parse($body['scheduled_at'], 'Europe/Istanbul')
+            : $this->heatmap->nextSlot((string) $account['ig_id'], $target, $c->company);
+
+        $id = $this->db->table('framio_social_queue')->insertGetId([
+            'user_id' => $userId,
+            'status' => 'draft',
+            'scheduled_at' => $scheduledAt?->toDateTimeString(),
+            'payload' => json_encode([
+                'platform' => 'instagram',
+                'message' => $caption,
+                'images' => array_slice($images, 0, 10),
+                'igId' => (string) $account['ig_id'],
+                'pageId' => $account['page_id'] ?? null,
+                // Jeton kuyruğa yazılmaz; ProcessQueueCommand yayın anında AccountTokens'tan çözer.
+                'planner' => [
+                    'candidate_id' => (int) $c->id,
+                    'post_id' => (int) $c->post_id,
+                    'plate' => $c->plate,
+                    'company' => $c->company,
+                    'image_hash' => $c->image_hash,
+                    'target' => $target,
+                    'promotion' => !empty($body['promotion']),
+                ],
+            ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+            'created_at' => Carbon::now('Europe/Istanbul'),
+            'updated_at' => Carbon::now('Europe/Istanbul'),
+        ]);
+
+        $this->db->table('framio_social_candidates')->where('id', $c->id)->update(['status' => 'drafted', 'updated_at' => Carbon::now()]);
+
+        return new JsonResponse(['data' => [
+            'queue_id' => $id, 'target' => $target, 'message' => $caption, 'images' => $images,
+            'scheduled_at' => $scheduledAt?->toDateTimeString(),
+        ]], 201);
+    }
+
+    protected function approve(int $queueId, array $body): ResponseInterface
+    {
+        $row = $this->db->table('framio_social_queue')->where('id', $queueId)->where('status', 'draft')->first();
+        if (!$row) return new JsonResponse(['error' => 'Taslak bulunamadı veya zaten onaylandı.'], 404);
+
+        $payload = json_decode((string) $row->payload, true) ?: [];
+
+        if (($body['action'] ?? '') === 'reject') {
+            $this->db->table('framio_social_queue')->where('id', $queueId)->delete();
+            if (!empty($payload['planner']['candidate_id'])) {
+                $this->db->table('framio_social_candidates')->where('id', $payload['planner']['candidate_id'])
+                    ->update(['status' => 'new', 'updated_at' => Carbon::now()]);
+            }
+            return new JsonResponse(['data' => ['queue_id' => $queueId, 'status' => 'rejected']]);
+        }
+        if (isset($body['images']) && is_array($body['images'])) {
+            $payload['images'] = array_values(array_slice($body['images'], 0, 10));
+        }
+        if (isset($body['message'])) $payload['message'] = (string) $body['message'];
+
+        // Onay anında koruma tekrar kontrol edilir (arada başka paylaşım yapılmış olabilir)
+        $p = $payload['planner'] ?? [];
+        $check = $this->guard->check((string) ($payload['igId'] ?? ''), $p['post_id'] ?? null, $p['plate'] ?? null, $p['image_hash'] ?? null,
+            !empty($body['story_exception']), !empty($p['promotion']));
+        if (!$check['allowed']) {
+            return new JsonResponse(['error' => $check['reason']], 409);
+        }
+
+        $scheduled = !empty($body['scheduled_at'])
+            ? Carbon::parse($body['scheduled_at'], 'Europe/Istanbul')
+            : ($row->scheduled_at ? Carbon::parse($row->scheduled_at, 'Europe/Istanbul') : Carbon::now('Europe/Istanbul'));
+
+        $this->db->table('framio_social_queue')->where('id', $queueId)->update([
+            'status' => 'pending',
+            'payload' => json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+            'scheduled_at' => $scheduled->toDateTimeString(),
+            'updated_at' => Carbon::now('Europe/Istanbul'),
+        ]);
+
+        return new JsonResponse(['data' => ['queue_id' => $queueId, 'status' => 'pending', 'scheduled_at' => $scheduled->toDateTimeString()]]);
+    }
+
+    /** Hesap tonu + plaka geçmişi + referans stil yönergesi */
+    protected function prompt(string $target, object $c): string
+    {
+        $parts = [self::TONES[$target]];
+        if ($c->plate) {
+            $h = $this->history->history($c->plate);
+            if (count($h['firms']) >= 2) {
+                $parts[] = 'PLAKA GEÇMİŞİ (forumda doğrulanmış): bu araç sırasıyla ' . implode(' → ', $h['firms'])
+                    . ' firmalarında görüldü' . ($h['first_year'] ? " ({$h['first_year']}–{$h['last_year']})" : '')
+                    . '. Hikâyeyi bu sıraya dayandır; listede olmayan firma veya tarih ekleme.';
+            }
+        }
+        if ($target === 'showcase') {
+            $g = $this->references->combinedGuidance();
+            if ($g) $parts[] = $g;
+        }
+        return implode("\n\n", $parts);
+    }
+}

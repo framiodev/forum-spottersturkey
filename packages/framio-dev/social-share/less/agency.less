@@ -1,0 +1,72 @@
+// Ajans Masası
+@agency-red: #c8102e;
+
+.AgencyDesk { padding-top: 20px; padding-bottom: 60px; }
+.AgencyDesk-head h1 { font-size: 22px; margin: 0 0 12px; i { color: @agency-red; } }
+.AgencyAccounts { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 12px; }
+.AgencyAccount {
+  flex: 1 1 280px; background: var(--control-bg); border-radius: 10px; padding: 12px 14px;
+  display: flex; flex-wrap: wrap; gap: 6px; align-items: baseline;
+  small { flex-basis: 100%; color: var(--muted-color); }
+  em.up { color: #2e7d32; } em.down { color: @agency-red; }
+}
+.AgencyToday { background: fade(@agency-red, 8%); border-left: 3px solid @agency-red; padding: 10px 14px; border-radius: 6px; margin-bottom: 12px;
+  span { display: block; } i { color: @agency-red; margin-right: 6px; } }
+.AgencyTabs { display: flex; flex-wrap: wrap; gap: 4px; border-bottom: 1px solid var(--control-bg); margin-bottom: 16px;
+  a { padding: 9px 12px; color: var(--muted-color); border-bottom: 2px solid transparent; text-decoration: none !important;
+    &.active { color: var(--heading-color); border-color: @agency-red; } } }
+.AgencyBadge { background: @agency-red; color: #fff; border-radius: 9px; font-size: 11px; padding: 1px 6px; margin-left: 4px; }
+.AgencyTab h3 { margin: 22px 0 10px; font-size: 16px; }
+.AgencyTab-toolbar { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; align-items: center; .FormControl { max-width: 240px; } }
+.AgencyEmpty, .AgencyHelp { color: var(--muted-color); }
+.AgencyHelp { font-size: 13px; }
+.AgencySelect { width: auto; display: inline-block; }
+.AgencyTag { display: inline-block; font-size: 11px; padding: 2px 7px; border-radius: 10px; background: var(--control-bg); margin-right: 4px;
+  &--hot { background: fade(@agency-red, 15%); color: @agency-red; } &--ok { background: fade(#2e7d32, 15%); color: #2e7d32; } }
+.AgencyMeta { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; margin: 6px 0; }
+.AgencyActions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 8px; .FormControl { flex: 1 1 220px; } }
+
+.AgencyCards { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 14px; }
+.AgencyCard { background: var(--body-bg); border: 1px solid var(--control-bg); border-radius: 10px; overflow: hidden;
+  &.is-showcase { border-color: @agency-red; }
+  &-img { display: block; height: 190px; background-size: cover; background-position: center; position: relative; }
+  &-body { padding: 10px 12px; strong { display: block; } } }
+.AgencyScore { position: absolute; top: 8px; right: 8px; background: @agency-red; color: #fff; font-weight: bold; border-radius: 50%;
+  width: 38px; height: 38px; line-height: 38px; text-align: center; }
+.AgencyStory { font-size: 13px; margin: 4px 0; }
+.AgencyBreak { font-size: 11px; color: var(--muted-color); margin: 4px 0; }
+
+.AgencyDraft { display: flex; gap: 14px; border: 1px solid var(--control-bg); border-radius: 10px; padding: 12px; margin-bottom: 12px;
+  &-imgs { flex: 0 0 220px; display: grid; grid-template-columns: 1fr 1fr; gap: 4px; align-content: start;
+    img { width: 100%; height: 80px; object-fit: cover; border-radius: 4px; } img:first-child { grid-column: span 2; height: 150px; } }
+  &-body { flex: 1; textarea { width: 100%; } } }
+.AgencyDate { max-width: 230px; }
+@media (max-width: 700px) { .AgencyDraft { flex-direction: column; &-imgs { flex-basis: auto; } } }
+
+.AgencyTable { width: 100%; border-collapse: collapse; font-size: 13px;
+  th, td { padding: 6px 8px; border-bottom: 1px solid var(--control-bg); text-align: left; vertical-align: middle; }
+  th.is-sortable { cursor: pointer; } th.is-active { color: @agency-red; }
+  tr.is-success td { opacity: .7; } tr.is-failed td { color: @agency-red; }
+  &--media img { width: 44px; height: 44px; object-fit: cover; border-radius: 4px; } }
+.AgencyCols { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; @media (max-width: 800px) { grid-template-columns: 1fr; } }
+.AgencyKpis { display: flex; flex-wrap: wrap; gap: 10px; }
+.AgencyKpi { flex: 1 1 110px; background: var(--control-bg); border-radius: 8px; padding: 10px; text-align: center;
+  b { display: block; font-size: 20px; } span { font-size: 12px; color: var(--muted-color); } }
+.AgencyHeat { display: inline-block; font-size: 11px;
+  &-row { display: flex; gap: 2px; margin-bottom: 2px; span { width: 26px; text-align: center; } span:first-child { width: 34px; text-align: left; } }
+  &-cell { height: 18px; border-radius: 3px; } }
+.AgencyGrowth { width: 100%; height: 120px; background: var(--control-bg); border-radius: 8px; }
+
+.AgencyRec { display: flex; gap: 12px; padding: 12px; border: 1px solid var(--control-bg); border-radius: 10px; margin-bottom: 10px;
+  > i { font-size: 20px; color: @agency-red; padding-top: 4px; width: 24px; text-align: center; }
+  &-body { flex: 1; small { color: var(--muted-color); text-transform: uppercase; font-size: 11px; } strong { display: block; } p { margin: 4px 0; } }
+  &--gunun_onerisi { border-color: @agency-red; } }
+.AgencyInbox { border: 1px solid var(--control-bg); border-radius: 10px; padding: 10px 12px; margin-bottom: 8px;
+  &.is-marka { border-color: #f9a825; } &.is-bilgi { border-color: #2e7d32; } &.is-spam { opacity: .6; } p { margin: 4px 0; } }
+.AgencyRef { border: 1px solid var(--control-bg); border-radius: 10px; padding: 10px 12px; margin-bottom: 10px;
+  &.is-off { opacity: .55; } &-head { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+  &-top { margin: 6px 0 0; padding-left: 18px; font-size: 13px; } }
+.AgencyReport { border: 1px solid var(--control-bg); border-radius: 10px; padding: 12px; margin-bottom: 12px; &-acc { margin-bottom: 10px; } }
+.AgencySettings .Form-group { max-width: 560px; small { color: var(--muted-color); } }
+.AgencyHeroBadge { display: inline-block; margin-top: 8px; background: rgba(255,255,255,.9); color: @agency-red !important; font-weight: bold;
+  border-radius: 14px; padding: 3px 12px; font-size: 13px; &.is-feed { color: #555 !important; } }

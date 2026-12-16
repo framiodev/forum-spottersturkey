@@ -5,7 +5,7 @@ import GroupedAccountCards from './GroupedAccountCards';
 import ForumFeedPickerModal from './ForumFeedPickerModal';
 import ShareModal from './ShareModal';
 import StoryModal from './StoryModal';
-import WatermarkModal from '../../../../../upload-exif/js/src/forum/components/WatermarkModal';
+import WatermarkModal from '../../../../../../upload-exif/js/src/forum/components/WatermarkModal';
 import { openSocialOAuthPopup } from '../utils/oauthPopup';
 
 export default class UserShareModal extends Modal {
