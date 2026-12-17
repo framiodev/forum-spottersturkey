@@ -18,14 +18,13 @@ app.initializers.add('framio-social-share', () => {
   // ── Sosyal Yönetim ───────────────────────────────────────────
   app.routes['framio.agency-desk'] = { path: '/sosyal-yonetim', component: AgencyDeskPage };
 
-  // Üst menü bağlantısı (yalnızca yetkili kullanıcılar)
-  extend('flarum/forum/components/HeaderSecondary', 'items', function (items) {
+  // Profil fotoğrafı altındaki menüde bağlantı (yalnızca yetkili kullanıcılar)
+  extend('flarum/forum/components/SessionDropdown', 'items', function (items) {
     if (!isPlannerUser()) return;
     items.add('framio-agency-desk', LinkButton.component({
       href: app.route('framio.agency-desk'),
       icon: 'fas fa-bullhorn',
-      className: 'Button Button--link',
-    }, 'Sosyal Yönetim'), 15);
+    }, 'Sosyal Yönetim'), 5);
   });
 
   // Konu sayfasında "vitrin adayı" rozeti ve puan (yalnızca Ajans Masası kullanıcıları)

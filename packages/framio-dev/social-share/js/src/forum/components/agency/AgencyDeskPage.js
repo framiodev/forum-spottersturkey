@@ -47,7 +47,7 @@ export default class AgencyDeskPage extends Page {
     };
     return (
       <div className="AgencyDesk container">
-        <header className="AgencyDesk-head">
+        <header key="head" className="AgencyDesk-head">
           <h1><i className="fas fa-bullhorn" /> Sosyal Yönetim</h1>
           {s ? (
             <div className="AgencyAccounts">
@@ -68,7 +68,7 @@ export default class AgencyDeskPage extends Page {
             </div>
           ) : null}
         </header>
-        <nav className="AgencyTabs">
+        <nav key="tabs" className="AgencyTabs">
           {TABS.map(([k, icon, label]) => (
             <a className={this.tab === k ? 'active' : ''} href={app.route('framio.agency-desk') + '?tab=' + k}
               onclick={(e) => { e.preventDefault(); this.tab = k; m.route.set(app.route('framio.agency-desk'), { tab: k }, { replace: true }); }}>
