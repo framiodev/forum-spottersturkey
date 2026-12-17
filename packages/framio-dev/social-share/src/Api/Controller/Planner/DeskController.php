@@ -15,6 +15,7 @@ use Framio\SocialShare\Services\Planner\ReferenceAnalyzer;
 use Framio\SocialShare\Services\Planner\ReportService;
 use Framio\SocialShare\Services\Planner\CandidateScanner;
 use Framio\SocialShare\Services\Planner\VehicleIntelService;
+use Framio\SocialShare\Services\Planner\GrowthAdvisorService;
 use Illuminate\Database\ConnectionInterface;
 use Laminas\Diactoros\Response\JsonResponse;
 use Psr\Http\Message\ResponseInterface;
@@ -67,6 +68,7 @@ class DeskController implements RequestHandlerInterface
                     $body['model'] ?? $q['model'] ?? null,
                     $body['title'] ?? $q['title'] ?? null
                 ),
+                'advise' => resolve(GrowthAdvisorService::class)->advise(),
                 'run' => $this->run((string) ($body['task'] ?? '')),
                 default => throw new \InvalidArgumentException('Bilinmeyen bölüm'),
             };
@@ -294,6 +296,7 @@ class DeskController implements RequestHandlerInterface
             'insights' => resolve(InsightsCollector::class)->collectAll(),
             'inbox' => ['new' => resolve(InboxService::class)->sync()],
             'actions' => ['new' => resolve(ActionEngine::class)->run()],
+            'advise' => ['items' => resolve(GrowthAdvisorService::class)->advise()],
             'references' => resolve(ReferenceAnalyzer::class)->run(),
             default => throw new \InvalidArgumentException('Bilinmeyen görev'),
         };

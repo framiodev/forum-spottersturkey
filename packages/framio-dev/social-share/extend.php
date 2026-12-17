@@ -113,6 +113,9 @@ $extenders = [
         ->schedule(Command\ScanCandidatesCommand::class, function (\Illuminate\Console\Scheduling\Event $event) {
             $event->dailyAt('03:30');
         })
+        ->schedule(Command\ImportPublishedHistoryCommand::class, function (\Illuminate\Console\Scheduling\Event $event) {
+            $event->everyFourHours();
+        })
         ->schedule(Command\AgencyCommand::class, function (\Illuminate\Console\Scheduling\Event $event) {
             $event->everySixHours();
         }, ['insights'])

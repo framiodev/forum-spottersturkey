@@ -171,10 +171,23 @@ class DraftController implements RequestHandlerInterface
         return new JsonResponse(['data' => ['queue_id' => $queueId, 'status' => 'pending', 'scheduled_at' => $scheduled->toDateTimeString()]]);
     }
 
-    /** Hesap tonu + plaka geçmişi + referans stil yönergesi */
+    /** Hesap tonu + forum gönderi metni/trivia + plaka geçmişi + referans stil yönergesi */
     protected function prompt(string $target, object $c): string
     {
         $parts = [self::TONES[$target]];
+        // Forum gönderisinin kendi metnini (trivia, hikâye, konum notları) ekle
+        if (!empty($c->post_id)) {
+            $rawPost = (string) $this->db->table('posts')->where('id', $c->post_id)->value('content');
+            if ($rawPost !== '') {
+                $clean = html_entity_decode(strip_tags($rawPost), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+                $clean = preg_replace('/\[(?:framio-image|spotter-image|upl-image-preview|img|url)[^\]]*\]/iu', ' ', $clean);
+                $clean = preg_replace('/\[\/?[a-z0-9=_"#\-\s]{1,30}\]/iu', '', $clean);
+                $clean = trim(preg_replace('/\s+/', ' ', $clean));
+                if (mb_strlen($clean) >= 15) {
+                    $parts[] = 'FORUM GÖNDERİSİNDEKİ GERÇEK BİLGİ / TRIVIA: ' . mb_substr($clean, 0, 800);
+                }
+            }
+        }
         if ($c->plate) {
             $h = $this->history->history($c->plate);
             if (count($h['firms']) >= 2) {
