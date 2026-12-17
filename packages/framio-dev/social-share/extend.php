@@ -132,6 +132,15 @@ $extenders = [
             $event->weeklyOn(1, '08:00');
         }, ['report', '--email'])
         ->schedule(Command\AgencyCommand::class, function (\Illuminate\Console\Scheduling\Event $event) {
+            $event->dailyAt('08:30');
+        }, ['digest', '--period=daily'])
+        ->schedule(Command\AgencyCommand::class, function (\Illuminate\Console\Scheduling\Event $event) {
+            $event->weeklyOn(1, '08:30');
+        }, ['digest', '--period=weekly'])
+        ->schedule(Command\AgencyCommand::class, function (\Illuminate\Console\Scheduling\Event $event) {
+            $event->monthlyOn(1, '09:00');
+        }, ['digest', '--period=monthly'])
+        ->schedule(Command\AgencyCommand::class, function (\Illuminate\Console\Scheduling\Event $event) {
             $event->monthlyOn(1, '04:00');
         }, ['learn'])
         ->schedule(Command\ProcessQueueCommand::class, function (\Illuminate\Console\Scheduling\Event $event) {
