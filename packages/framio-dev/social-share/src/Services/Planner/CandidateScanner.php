@@ -27,19 +27,18 @@ class CandidateScanner
         $since = Carbon::now()->subDays($days);
         $stats = ['scanned' => 0, 'created' => 0, 'updated' => 0, 'skipped' => 0];
 
-        $rows = $this->db->table('discussions as d')
-            ->join('posts as p', function ($j) {
-                $j->on('p.discussion_id', '=', 'd.id')->where('p.number', '=', 1);
-            })
+        $rows = $this->db->table('posts as p')
+            ->join('discussions as d', 'd.id', '=', 'p.discussion_id')
+            ->where('p.type', 'comment')
             ->whereNull('d.hidden_at')
             ->whereNull('p.hidden_at')
-            ->where('d.created_at', '>=', $since)
-            ->orderBy('d.id', 'desc')
+            ->where('p.created_at', '>=', $since)
+            ->orderBy('p.id', 'desc')
             ->limit($limit)
             ->get([
-                'd.id as discussion_id', 'd.title', 'd.comment_count', 'd.created_at',
+                'd.id as discussion_id', 'd.title', 'd.comment_count',
                 'd.crosspost_source_platform', 'd.crosspost_sync_key',
-                'p.id as post_id', 'p.user_id', 'p.content',
+                'p.id as post_id', 'p.user_id', 'p.content', 'p.created_at',
             ]);
 
         foreach ($rows as $r) {
