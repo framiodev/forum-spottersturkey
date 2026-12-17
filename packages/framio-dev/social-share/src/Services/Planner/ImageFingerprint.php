@@ -147,6 +147,86 @@ class ImageFingerprint
         }
     }
 
+    /**
+     * Gemini 2.5 Flash Vision "Fotoğrafçı Gözü" değerlendirmesi (0–100).
+     * Tele-zoom pusluluğu, sert öğle ışığı, cam yansıması, bariyer/direk engeli ve spotter kompozisyonunu değerlendirir.
+     * HTTP 429 (rate limit) durumunda ['rate_limited' => true] döner.
+     */
+    public function visionQuality(string $url, string $apiKey): ?array
+    {
+        if ($apiKey === '') return null;
+        try {
+            $raw = $this->client->get($url)->getBody()->getContents();
+            $mime = 'image/jpeg';
+            $payloadBytes = $raw;
+
+            // Token ve hız için 768px genişliğe küçült
+            if (function_exists('imagecreatefromstring')) {
+                $src = @imagecreatefromstring($raw);
+                if ($src) {
+                    $ow = imagesx($src);
+                    $oh = imagesy($src);
+                    if ($ow > 768) {
+                        $nw = 768;
+                        $nh = (int) round($oh * (768 / $ow));
+                        $dst = imagecreatetruecolor($nw, $nh);
+                        imagecopyresampled($dst, $src, 0, 0, 0, 0, $nw, $nh, $ow, $oh);
+                        imagedestroy($src);
+                        $src = $dst;
+                    }
+                    ob_start();
+                    imagejpeg($src, null, 82);
+                    $payloadBytes = ob_get_clean();
+                    imagedestroy($src);
+                }
+            }
+
+            $prompt = "Sen profesyonel bir otomotiv ve otobüs/ağır vasıta (spotting) fotoğrafçısısın. Bu fotoğrafı SERT ve GERÇEKÇİ bir gözle 0-100 arası puanla:\n"
+                . "1) Optik keskinlik & netlik: Uzaktan aşırı zoom/crop pusluluğu (heat haze), hareket bulanıklığı veya detay kaybı varsa puanı ciddi kır.\n"
+                . "2) Işık & atmosfer: Altın saat, mavi saat, gece veya temiz ışık yüksek puan alır; sert öğle güneşi, düz ışık, patlak cam yansıması puan kırar.\n"
+                . "3) Kadraj & fon: Temiz 3/4 açı ve kenarlarda nefes payı yüksek puan alır; araç kenarlara aşırı yapışıksa (tight_crop=true), önünde bariyer/direk/kalabalık engel varsa veya arka plan karmaşıksa puan kır.\n"
+                . "SADECE geçerli JSON döndür: {\"score\":0-100,\"tight_crop\":true|false,\"note\":\"En fazla 12 kelimelik net Türkçe fotoğrafçı eleştirisi\"}";
+
+            $res = $this->client->post("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key={$apiKey}", [
+                'http_errors' => false,
+                'json' => [
+                    'contents' => [[
+                        'parts' => [
+                            ['text' => $prompt],
+                            ['inline_data' => ['mime_type' => $mime, 'data' => base64_encode($payloadBytes)]],
+                        ],
+                    ]],
+                    'generationConfig' => ['responseMimeType' => 'application/json'],
+                ],
+            ]);
+
+            if ($res->getStatusCode() === 429) {
+                return ['rate_limited' => true];
+            }
+            if ($res->getStatusCode() >= 400) {
+                return null;
+            }
+
+            $data = json_decode((string) $res->getBody(), true);
+            $txt = (string) ($data['candidates'][0]['content']['parts'][0]['text'] ?? '');
+            $parsed = json_decode($txt, true);
+            if (!is_array($parsed) || !isset($parsed['score'])) {
+                return null;
+            }
+
+            $score = max(0, min(100, (int) $parsed['score']));
+            return [
+                'score' => $score,
+                'tier' => $score >= 80 ? 'green' : ($score >= 50 ? 'yellow' : 'red'),
+                'tight_crop' => !empty($parsed['tight_crop']),
+                'note' => trim((string) ($parsed['note'] ?? '')),
+                'engine' => 'vision',
+            ];
+        } catch (\Throwable $e) {
+            return null;
+        }
+    }
+
     public function isTightCrop(string $url): bool
     {
         return $this->opticalQuality($url)['tight_crop'];

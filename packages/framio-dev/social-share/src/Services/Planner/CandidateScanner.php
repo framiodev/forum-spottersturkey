@@ -317,6 +317,74 @@ class CandidateScanner
         return $prefix . ($reasons ? ucfirst(implode(' · ', $reasons)) : 'Arşiv/yayın potansiyeli taşıyor.');
     }
 
+    /**
+     * Gemini Vision ile henüz değerlendirilmemiş adayları kademeli (rate-limit dostu) olarak puanlar.
+     * Değerlendirilen her fotoğraf DB'de işaretlenir (optical_engine=vision), bir daha API çağrısı yapılmaz.
+     */
+    public function evaluateVisionBatch(string $apiKey, int $limit = 25): array
+    {
+        $rows = $this->db->table('framio_social_candidates')
+            ->where('status', 'new')
+            ->where(function ($q) {
+                $q->whereNull('score_breakdown')
+                  ->orWhere('score_breakdown', 'not like', '%"optical_engine":"vision"%');
+            })
+            ->orderBy('score', 'desc')
+            ->limit($limit)
+            ->get();
+
+        $done = 0;
+        $rateLimited = false;
+        foreach ($rows as $c) {
+            $imgs = json_decode((string) $c->images, true) ?: [];
+            if (empty($imgs[0])) continue;
+
+            $v = $this->fingerprint->visionQuality($imgs[0], $apiKey);
+            if (!empty($v['rate_limited'])) {
+                $rateLimited = true;
+                break; // 429 gelirse hemen dur, sonraki cron diliminde devam eder
+            }
+            if (!$v || !isset($v['score'])) {
+                continue;
+            }
+
+            $bd = json_decode((string) $c->score_breakdown, true) ?: [];
+            $bd['optical_score'] = $v['score'];
+            $bd['optical_tier'] = $v['tier'];
+            $bd['optical_note'] = $v['note'];
+            $bd['optical_engine'] = 'vision';
+            $bd['tight_crop'] = (bool) $v['tight_crop'];
+
+            $result = $this->scorer->score([
+                'plate_firms' => $c->plate_firms,
+                'plate_records' => $c->plate_records,
+                'story_signals' => json_decode((string) $c->story_signals, true) ?: [],
+                'showcase_flag' => (bool) $c->showcase_flag,
+                'in_portfolio' => (bool) $c->in_portfolio,
+                'image_count' => count($imgs),
+                'forum_likes' => $c->forum_likes,
+                'forum_replies' => $c->forum_replies,
+                'age_days' => $c->post_created_at ? Carbon::parse($c->post_created_at)->diffInDays(Carbon::now()) : 30,
+                'is_urban' => !empty($bd['is_urban']),
+                'outdated_firm' => !empty($bd['outdated_firm']),
+                'optical_score' => $v['score'],
+                'tight_crop' => (bool) $v['tight_crop'],
+            ]);
+
+            $merged = array_merge($bd, $result['breakdown']);
+            $this->db->table('framio_social_candidates')->where('id', $c->id)->update([
+                'score' => $result['score'],
+                'target' => $result['target'],
+                'score_breakdown' => json_encode($merged, JSON_UNESCAPED_UNICODE),
+                'updated_at' => Carbon::now(),
+            ]);
+            $done++;
+            usleep(1200000); // 1.2 sn bekleme → Gemini ücretsiz/ücretli limitine takılmaz
+        }
+
+        return ['evaluated' => $done, 'rate_limited' => $rateLimited];
+    }
+
     public function rescore(int $candidateId): void
     {
         $c = $this->db->table('framio_social_candidates')->where('id', $candidateId)->first();

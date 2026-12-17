@@ -123,6 +123,9 @@ $extenders = [
             $event->everyFifteenMinutes();
         }, ['inbox'])
         ->schedule(Command\AgencyCommand::class, function (\Illuminate\Console\Scheduling\Event $event) {
+            $event->everyFifteenMinutes();
+        }, ['vision', '--limit=25'])
+        ->schedule(Command\AgencyCommand::class, function (\Illuminate\Console\Scheduling\Event $event) {
             $event->dailyAt('06:30');
         }, ['actions'])
         ->schedule(Command\AgencyCommand::class, function (\Illuminate\Console\Scheduling\Event $event) {

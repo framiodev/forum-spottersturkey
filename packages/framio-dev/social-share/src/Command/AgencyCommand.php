@@ -2,7 +2,9 @@
 
 namespace Framio\SocialShare\Command;
 
+use Flarum\Settings\SettingsRepositoryInterface;
 use Framio\SocialShare\Services\Planner\ActionEngine;
+use Framio\SocialShare\Services\Planner\CandidateScanner;
 use Framio\SocialShare\Services\Planner\GrowthAdvisorService;
 use Framio\SocialShare\Services\Planner\InboxService;
 use Framio\SocialShare\Services\Planner\InsightsCollector;
@@ -16,7 +18,7 @@ use Illuminate\Console\Command;
  */
 class AgencyCommand extends Command
 {
-    protected $signature = 'framio:social:agency {task : insights|references|inbox|actions|report|learn|digest|all} {--email : Raporu e-postayla da gönder} {--period=daily : digest için daily|weekly|monthly}';
+    protected $signature = 'framio:social:agency {task : insights|references|inbox|actions|report|learn|digest|vision|all} {--email : Raporu e-postayla da gönder} {--period=daily : digest için daily|weekly|monthly} {--limit=25 : vision için tek seferde kaç fotoğraf}';
     protected $description = 'Sosyal Yönetim görevleri: istatistik, referans, gelen kutusu, öneriler, rapor, öğrenme, AI Reels e-posta bülteni.';
 
     public function handle(): int
@@ -51,6 +53,12 @@ class AgencyCommand extends Command
                 case 'digest':
                     $d = resolve(GrowthAdvisorService::class)->sendDigest((string) $this->option('period'));
                     $this->info("{$d['subject']} → {$d['sent_to']} alıcıya gönderildi.");
+                    break;
+                case 'vision':
+                    $settings = resolve(SettingsRepositoryInterface::class);
+                    $key = trim((string) ($settings->get('framio-social-share.gemini_api_key', '') ?: $settings->get('framio-social-share.ai_api_key', '')));
+                    $r = resolve(CandidateScanner::class)->evaluateVisionBatch($key, (int) $this->option('limit'));
+                    $this->info("Vision optik kalite: {$r['evaluated']} fotoğraf değerlendirildi" . ($r['rate_limited'] ? ' (rate limit nedeniyle duraklatıldı, sonraki turda devam edecek)' : '') . '.');
                     break;
                 default:
                     $this->error("Bilinmeyen görev: {$t}");
