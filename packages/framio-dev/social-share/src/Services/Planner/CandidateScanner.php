@@ -85,7 +85,7 @@ class CandidateScanner
             return;
         }
 
-        $plainPost = trim(preg_replace('/\s+/', ' ', strip_tags((string) $r->content)));
+        $plainPost = $this->cleanText((string) $r->content);
         $text = $r->title . ' ' . $plainPost;
         $plates = PlateExtractor::plates($text);
         $plate = $plates[0] ?? null;
@@ -183,21 +183,39 @@ class CandidateScanner
         return false;
     }
 
+    protected function cleanText(string $html): string
+    {
+        $t = preg_replace('/<(?:br|\/p|\/li|\/div)[^>]*>/i', "\n", $html);
+        $t = strip_tags($t);
+        $t = html_entity_decode($t, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+        // BBCode etiketlerini ve [spotter-image ...] / [upl-image-preview ...] bloklarını temizle
+        $t = preg_replace('/\[(?:spotter-image|upl-image-preview|img|url)[^\]]*\]/iu', ' ', $t);
+        $t = preg_replace('/\[\/?[a-z0-9=_"#\-\s]{1,30}\]/iu', '', $t);
+        $t = preg_replace('/https?:\/\/\S+/iu', '', $t);
+        $t = preg_replace('/[ \t]+/', ' ', $t);
+        return trim($t);
+    }
+
     protected function buildVehicleTitle(string $postHtml, string $discussionTitle, ?string $company, ?string $plate, ?string $model): string
     {
-        $parts = array_filter([$company, $plate, $model]);
+        $cleanComp = $company ? trim($this->cleanText($company), " -•|*#_>") : null;
+        $cleanModel = $model ? trim($this->cleanText($model), " -•|*#_>") : null;
+        if ($cleanComp && mb_strlen($cleanComp) > 50) $cleanComp = null;
+        if ($cleanModel && mb_strlen($cleanModel) > 50) $cleanModel = null;
+
+        $parts = array_filter([$cleanComp, $plate, $cleanModel]);
         if (count($parts) >= 2) {
             return implode(' · ', $parts);
         }
-        $lines = preg_split('/\r?\n/', strip_tags(preg_replace('/<(?:br|\/p|\/li|\/div)[^>]*>/i', "\n", $postHtml)));
-        foreach ($lines as $line) {
-            $clean = trim(preg_replace('/https?:\/\/\S+/', '', $line));
-            $clean = trim(preg_replace('/\s+/', ' ', $clean), " -•|*#");
-            if (mb_strlen($clean) >= 6 && mb_strlen($clean) <= 120) {
-                return $plate && !str_contains($clean, $plate) ? "{$clean} ({$plate})" : $clean;
+
+        $cleanPost = $this->cleanText($postHtml);
+        foreach (preg_split('/\r?\n/', $cleanPost) as $line) {
+            $line = trim($line, " \t\n\r\0\x0B-•|*#_>:");
+            if (mb_strlen($line) >= 6 && mb_strlen($line) <= 100 && !preg_match('/^(?:t\s*r\s*i\s*v\s*i\s*a)$/iu', $line)) {
+                return $plate && !str_contains(mb_strtoupper($line, 'UTF-8'), $plate) ? "{$plate} · {$line}" : $line;
             }
         }
-        return $plate ? "{$discussionTitle} · {$plate}" : $discussionTitle;
+        return $plate ? "{$plate} · {$discussionTitle}" : $discussionTitle;
     }
 
     public function rescore(int $candidateId): void

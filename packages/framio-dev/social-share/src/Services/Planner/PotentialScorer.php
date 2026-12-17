@@ -99,7 +99,12 @@ class PotentialScorer
         }
 
         $target = 'skip';
-        if ($total >= 75 && (!empty($c['showcase_flag']) || !empty($c['in_portfolio'])) && (!$isUrban || !empty($c['showcase_flag']))) {
+        $hasStrongStory = $firms >= 2 || count($signals) >= 2;
+        if (!$isUrban && (
+            ($total >= 70 && (!empty($c['showcase_flag']) || !empty($c['in_portfolio'])))
+            || ($total >= 55 && $hasStrongStory)
+            || !empty($c['showcase_flag'])
+        )) {
             $target = 'showcase';
         } elseif ($total >= 35) {
             $target = 'feed';

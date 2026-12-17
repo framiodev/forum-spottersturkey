@@ -144,7 +144,7 @@ class ActionEngine
                 if ($recentShowcase) continue;
             }
             $c = $this->db->table('framio_social_candidates')->where('status', 'new')->where('target', $role)
-                ->when($role === 'showcase', fn ($q) => $q->where('score', '>=', 75))
+                ->when($role === 'showcase', fn ($q) => $q->where('score', '>=', 55))
                 ->orderBy('score', 'desc')->first();
             if (!$c) continue;
             $slot = $this->heatmap->nextSlot($acc['ig_id'], $role, $c->company);

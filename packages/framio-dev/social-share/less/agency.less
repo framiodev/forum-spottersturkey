@@ -520,6 +520,16 @@
     padding: 10px 12px;
     border-bottom: 1px solid var(--control-bg);
     text-align: left;
+    vertical-align: middle;
+  }
+
+  td img {
+    width: 52px;
+    height: 52px;
+    object-fit: cover;
+    border-radius: 8px;
+    display: block;
+    background: #111;
   }
 
   th {
@@ -561,35 +571,127 @@
 .AgencyInbox {
   background: var(--body-bg);
   border: 1px solid var(--control-bg);
-  border-radius: 12px;
-  padding: 14px 16px;
-  margin-bottom: 10px;
+  border-radius: 14px;
+  padding: 16px 18px;
+  margin-bottom: 12px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, .03);
+  transition: border-color .2s ease, box-shadow .2s ease;
 
-  &-head { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 13px; margin-bottom: 6px; }
-  p { margin: 0 0 8px; }
-  &-reply { display: flex; gap: 8px; margin-top: 8px; input { flex: 1; } }
+  &:hover {
+    border-color: var(--primary-color);
+    box-shadow: 0 6px 18px rgba(0, 0, 0, .06);
+  }
+
+  &-head {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+    font-size: 13px;
+    margin-bottom: 8px;
+
+    a { margin-left: auto; font-size: 12px; font-weight: 600; }
+  }
+
+  p {
+    margin: 0 0 10px;
+    font-size: 13.5px;
+    line-height: 1.5;
+    color: var(--heading-color);
+  }
+
+  .AgencyActions {
+    align-items: center;
+    padding-top: 6px;
+    border-top: 1px solid var(--control-bg);
+
+    .FormControl {
+      width: auto;
+      min-width: 140px;
+      height: 32px;
+      padding: 4px 10px;
+      font-size: 12px;
+    }
+  }
+
+  &-reply { display: flex; gap: 8px; margin-top: 10px; input { flex: 1; } }
 }
 
 .AgencyRef {
   background: var(--body-bg);
   border: 1px solid var(--control-bg);
   border-radius: 14px;
-  padding: 16px;
-  margin-bottom: 12px;
+  padding: 18px;
+  margin-bottom: 14px;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, .04);
 
-  &-head { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 8px; }
-  &-style { font-size: 12.5px; color: var(--muted-color); margin-bottom: 8px; }
-  &-media { margin: 0; padding-left: 18px; font-size: 13px; li { margin-bottom: 5px; } }
+  &-head {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    align-items: center;
+    margin-bottom: 10px;
+
+    strong { font-size: 16px; color: var(--heading-color); }
+    span { font-size: 12.5px; color: var(--muted-color); background: var(--control-bg); padding: 3px 10px; border-radius: 999px; }
+  }
+
+  &-style {
+    font-size: 13px;
+    color: var(--heading-color);
+    background: var(--control-bg);
+    padding: 10px 14px;
+    border-radius: 10px;
+    margin-bottom: 12px;
+    line-height: 1.5;
+  }
+
+  &-media {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    font-size: 13px;
+
+    li {
+      margin: 0;
+      padding: 8px 12px;
+      background: var(--control-bg);
+      border-radius: 9px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+
+      a { font-weight: 600; color: var(--heading-color); text-decoration: none; &:hover { color: var(--primary-color); } }
+    }
+  }
 }
 
 .AgencyReport {
   background: var(--body-bg);
   border: 1px solid var(--control-bg);
   border-radius: 14px;
-  padding: 16px;
-  margin-bottom: 14px;
+  padding: 18px;
+  margin-bottom: 16px;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, .04);
 
-  &-acc { padding: 10px 0; border-top: 1px solid var(--control-bg); font-size: 13px; p { margin: 4px 0 0; } }
+  h3 { margin: 0 0 12px; font-size: 16px; color: var(--heading-color); }
+
+  &-acc {
+    padding: 12px 14px;
+    margin-bottom: 10px;
+    background: var(--control-bg);
+    border-radius: 10px;
+    font-size: 13px;
+    line-height: 1.55;
+
+    strong { font-size: 14px; color: var(--heading-color); }
+    p { margin: 5px 0 0; }
+  }
 }
 
 .AgencySettings {
