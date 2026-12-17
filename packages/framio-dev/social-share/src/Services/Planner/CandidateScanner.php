@@ -55,7 +55,7 @@ class CandidateScanner
                 ->get([
                     'd.id as discussion_id', 'd.title', 'd.comment_count',
                     'd.crosspost_source_platform', 'd.crosspost_sync_key',
-                    'p.id as post_id', 'p.user_id', 'p.content', 'p.created_at',
+                    'p.id as post_id', 'p.number as post_number', 'p.user_id', 'p.content', 'p.created_at',
                 ]);
 
             if ($rows->isEmpty()) {
@@ -102,7 +102,13 @@ class CandidateScanner
         $inPortfolio = $this->isPortfolio($r);
 
         $likes = $this->postLikes((int) $r->post_id);
+        $replies = ((int) ($r->post_number ?? 1) === 1) ? max(0, (int) $r->comment_count - 1) : 0;
         $ageDays = Carbon::parse($r->created_at)->diffInDays(Carbon::now());
+        $isArchive = $ageDays > 30;
+
+        // Optik kalite ve dar kadraj analizi
+        $optical = $withHash ? $this->fingerprint->opticalQuality($images[0]) : ['score' => null, 'tier' => null, 'tight_crop' => false, 'note' => null];
+        $tightCrop = (bool) $optical['tight_crop'];
 
         $result = $this->scorer->score([
             'plate_firms' => count($hist['firms']),
@@ -112,9 +118,11 @@ class CandidateScanner
             'in_portfolio' => $inPortfolio,
             'image_count' => count($images),
             'forum_likes' => $likes,
-            'forum_replies' => max(0, (int) $r->comment_count - 1),
+            'forum_replies' => $replies,
             'age_days' => $ageDays,
             'is_urban' => $isUrban,
+            'optical_score' => $optical['score'],
+            'tight_crop' => $tightCrop,
         ]);
 
         // Yalnızca paylaşım eşiği geçen adaylarda görsel parmak izi hesapla (1800+ arşivde hız için)
@@ -158,14 +166,8 @@ class CandidateScanner
             }
         }
 
-        // Dar kadraj kontrolü (yalnızca yüksek puanlı adaylarda, hız için)
-        $tightCrop = false;
-        if ($withHash && $result['score'] >= 40) {
-            $tightCrop = $this->fingerprint->isTightCrop($images[0]);
-        }
-
-        // Eski firma veya dar kadraj varsa puanı yeniden hesapla
-        if ($outdatedFirm || $tightCrop) {
+        // Eski firma varsa puanı yeniden hesapla
+        if ($outdatedFirm) {
             $result = $this->scorer->score([
                 'plate_firms' => count($hist['firms']),
                 'plate_records' => $hist['records'],
@@ -174,15 +176,16 @@ class CandidateScanner
                 'in_portfolio' => $inPortfolio,
                 'image_count' => count($images),
                 'forum_likes' => $likes,
-                'forum_replies' => max(0, (int) $r->comment_count - 1),
+                'forum_replies' => $replies,
                 'age_days' => $ageDays,
                 'is_urban' => $isUrban,
+                'optical_score' => $optical['score'],
                 'outdated_firm' => $outdatedFirm,
                 'tight_crop' => $tightCrop,
             ]);
         }
 
-        $why = $this->buildReason($hist['firms'], $signals, $likes, max(0, (int) $r->comment_count - 1), $inPortfolio, $outdatedFirm, $latestFirm, $tightCrop);
+        $why = $this->buildReason($plainPost, $hist['firms'], $signals, $likes, $replies, $inPortfolio, $outdatedFirm, $latestFirm, $optical, $isArchive);
 
         $displayTitle = $this->buildVehicleTitle((string) $r->content, (string) $r->title, $cm['company'] ?? null, $plate, $cm['model'] ?? null);
 
@@ -205,9 +208,13 @@ class CandidateScanner
             'score_breakdown' => json_encode($result['breakdown'] + [
                 'firms' => $hist['firms'],
                 'is_urban' => $isUrban,
+                'is_archive' => $isArchive,
                 'outdated_firm' => $outdatedFirm,
                 'latest_firm' => $latestFirm,
                 'tight_crop' => $tightCrop,
+                'optical_score' => $optical['score'],
+                'optical_tier' => $optical['tier'],
+                'optical_note' => $optical['note'],
                 'why' => $why,
             ], JSON_UNESCAPED_UNICODE),
             'target' => $result['target'],
@@ -276,30 +283,38 @@ class CandidateScanner
         return $plate ? "{$plate} · {$discussionTitle}" : $discussionTitle;
     }
 
-    protected function buildReason(array $firms, array $signals, int $likes, int $replies, bool $inPortfolio, bool $outdatedFirm, ?string $latestFirm, bool $tightCrop): string
+    protected function buildReason(string $plainPost, array $firms, array $signals, int $likes, int $replies, bool $inPortfolio, bool $outdatedFirm, ?string $latestFirm, array $optical, bool $isArchive): string
     {
         $reasons = [];
         if (count($firms) >= 2) {
-            $reasons[] = count($firms) . ' farklı firmada (' . implode(' → ', $firms) . ') el değiştirme hikâyesi var';
+            $reasons[] = count($firms) . ' farklı firmada (' . implode(' → ', $firms) . ') el değiştirme geçmişi var';
         }
-        $sigLabels = ['first' => 'ilk/teslimat', 'last' => 'son/veda', 'rare' => 'nadir/özel konfigürasyon', 'transfer' => 'filo transferi', 'milestone' => 'dönüm noktası'];
+        $sigLabels = ['first' => 'ilk/teslimat', 'last' => 'son/veda', 'rare' => 'özel/nadir donanım', 'transfer' => 'filo transferi', 'milestone' => 'dönüm noktası'];
         $matched = array_values(array_intersect_key($sigLabels, array_flip($signals)));
         if ($matched) {
-            $reasons[] = implode(', ', $matched) . ' hikâye sinyalleri taşıyor';
+            $reasons[] = implode(', ', $matched) . ' detayı içeriyor';
         }
         if ($inPortfolio) {
-            $reasons[] = 'portfolyo seçkisinde yer alıyor';
+            $reasons[] = 'portfolyo seçkisinde';
         }
-        if ($likes >= 3 || $replies >= 3) {
-            $reasons[] = "forumda yüksek ilgi gördü ({$likes} beğeni, {$replies} yanıt)";
+        if ($likes >= 2 || $replies >= 3) {
+            $reasons[] = "forumda ilgi gördü ({$likes} beğeni" . ($replies ? ", {$replies} yanıt" : '') . ')';
+        }
+        if ($optical['score'] !== null && $optical['score'] >= 80) {
+            $reasons[] = "optik kalitesi yüksek ({$optical['score']}/100)";
+        } elseif ($optical['score'] !== null && $optical['score'] < 50) {
+            $reasons[] = "optik kalite düşük ({$optical['score']}/100: {$optical['note']})";
         }
         if ($outdatedFirm && $latestFirm) {
-            $reasons[] = "dikkat: bu araç daha güncel kayıtlarda {$latestFirm} bünyesinde görünüyor";
+            $reasons[] = "dikkat: güncel kayıtlarda {$latestFirm} bünyesinde";
         }
-        if ($tightCrop) {
-            $reasons[] = 'kadraj biraz dar görünüyor';
+        // Gönderinin kendi kısa notunu da ekle (her kart birbirinden farklı ve özel olsun)
+        $snippet = mb_substr(trim(preg_replace('/\s+/', ' ', $plainPost)), 0, 110);
+        if (mb_strlen($snippet) >= 20) {
+            $reasons[] = 'Not: "' . $snippet . (mb_strlen($plainPost) > 110 ? '…' : '') . '"';
         }
-        return $reasons ? ucfirst(implode('; ', $reasons)) . '.' : 'Arşiv ve etkileşim potansiyeli açısından öne çıkıyor.';
+        $prefix = $isArchive ? '[Arşiv] ' : '[Güncel] ';
+        return $prefix . ($reasons ? ucfirst(implode(' · ', $reasons)) : 'Arşiv/yayın potansiyeli taşıyor.');
     }
 
     public function rescore(int $candidateId): void

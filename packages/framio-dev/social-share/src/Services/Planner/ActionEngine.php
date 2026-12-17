@@ -128,9 +128,21 @@ class ActionEngine
         }
     }
 
-    /** Her gün, her hesap için en yüksek puanlı aday + en iyi saat */
+    /** Her gün, her hesap için en yüksek puanlı aday + en iyi saat (bayat/duplicate önerileri temizler) */
     protected function dailySuggestion(): void
     {
+        // Daha önce önerilip sonradan duplicate/published olmuş veya başlığı eski olan önerileri temizle
+        $openDaily = $this->db->table('framio_social_recommendations')
+            ->where('status', 'new')->where('type', 'gunun_onerisi')->get();
+        foreach ($openDaily as $rec) {
+            $p = json_decode((string) $rec->payload, true) ?: [];
+            $cid = (int) ($p['candidate_id'] ?? 0);
+            $cand = $cid ? $this->db->table('framio_social_candidates')->where('id', $cid)->first() : null;
+            if (!$cand || $cand->status !== 'new' || str_contains((string) $rec->title, '[framio-image') || str_contains((string) $rec->title, '[spotter-image')) {
+                $this->db->table('framio_social_recommendations')->where('id', $rec->id)->delete();
+            }
+        }
+
         foreach (['showcase', 'feed'] as $role) {
             $acc = collect($this->graph->accounts())->firstWhere('role', $role);
             if (!$acc) continue;

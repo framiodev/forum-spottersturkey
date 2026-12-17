@@ -70,37 +70,86 @@ class ImageFingerprint
     }
 
     /**
-     * Vasıtanın kadrajı kenardan kenara aşırı doldurup doldurmadığını (dar kadraj) tahmin eder.
-     * Sol ve sağ %6 kenar şeritlerindeki orta dikey bölgede yüksek kontrast/detay varsa dar kadraj sayılır.
+     * Optik imaj kalitesi motoru (0–100):
+     * Çözünürlük, netlik (Laplacian odak), pozlama/dinamik aralık ve kadraj (dar kadraj) analizi.
+     * 80+ yeşil, 50–79 sarı ikaz, <50 kırmızı ikaz.
      */
-    public function isTightCrop(string $url): bool
+    public function opticalQuality(string $url): array
     {
         if (!function_exists('imagecreatefromstring')) {
-            return false;
+            return ['score' => 70, 'tier' => 'yellow', 'tight_crop' => false, 'note' => 'GD yok'];
         }
         try {
             $data = $this->client->get($url)->getBody()->getContents();
             $src = @imagecreatefromstring($data);
-            if (!$src) return false;
+            if (!$src) {
+                return ['score' => 50, 'tier' => 'yellow', 'tight_crop' => false, 'note' => 'Görsel okunamadı'];
+            }
+
+            $origW = imagesx($src);
+            $origH = imagesy($src);
+
+            // 1) Çözünürlük puanı (max 30)
+            $px = $origW * $origH;
+            $resScore = $px >= 1200000 ? 30 : ($px >= 600000 ? 24 : ($px >= 250000 ? 16 : 8));
 
             $w = 64;
             $h = 48;
             $small = imagecreatetruecolor($w, $h);
-            imagecopyresampled($small, $src, 0, 0, 0, 0, $w, $h, imagesx($src), imagesy($src));
+            imagecopyresampled($small, $src, 0, 0, 0, 0, $w, $h, $origW, $origH);
             imagedestroy($src);
 
-            // Orta dikey bant (y: 12..38) üzerinde sol (x: 0..3) ve sağ (x: 60..63) kenar gradyanı
+            // 2) Netlik / odak puanı (max 30)
+            $centerGrad = $this->stripGradient($small, 12, 52, 10, 38);
+            $sharpScore = min(30, (int) round($centerGrad * 1.15));
+
+            // 3) Pozlama / kontrast dengesi (max 20)
+            $vals = [];
+            for ($y = 6; $y < 42; $y += 2) {
+                for ($x = 6; $x < 58; $x += 2) {
+                    $vals[] = $this->gray($small, $x, $y);
+                }
+            }
+            $mean = array_sum($vals) / max(1, count($vals));
+            $var = 0.0;
+            foreach ($vals as $v) $var += ($v - $mean) ** 2;
+            $std = sqrt($var / max(1, count($vals)));
+            $expScore = 20;
+            if ($mean < 45 || $mean > 215) $expScore -= 8;
+            if ($std < 30) $expScore -= 7;
+            $expScore = max(4, $expScore);
+
+            // 4) Kadraj / nefes payı (max 20)
             $leftGrad = $this->stripGradient($small, 0, 3, 12, 38);
             $rightGrad = $this->stripGradient($small, 60, 63, 12, 38);
-            $centerGrad = $this->stripGradient($small, 16, 48, 12, 38);
             imagedestroy($small);
 
-            if ($centerGrad < 8) return false;
-            // Hem sol hem sağ kenar ortadaki araç detayına yakın yoğunluktaysa araç kenarlara dayanmıştır
-            return ($leftGrad >= $centerGrad * 0.78) && ($rightGrad >= $centerGrad * 0.78);
+            $tightCrop = ($centerGrad >= 8) && ($leftGrad >= $centerGrad * 0.78) && ($rightGrad >= $centerGrad * 0.78);
+            $frameScore = $tightCrop ? 6 : 20;
+
+            $total = max(0, min(100, $resScore + $sharpScore + $expScore + $frameScore));
+            $tier = $total >= 80 ? 'green' : ($total >= 50 ? 'yellow' : 'red');
+
+            $notes = [];
+            if ($origW < 900) $notes[] = 'düşük çözünürlük';
+            if ($sharpScore < 16) $notes[] = 'odak/netlik zayıf';
+            if ($expScore < 13) $notes[] = 'pozlama/kontrast dengesiz';
+            if ($tightCrop) $notes[] = 'dar kadraj';
+
+            return [
+                'score' => $total,
+                'tier' => $tier,
+                'tight_crop' => $tightCrop,
+                'note' => $notes ? implode(', ', $notes) : 'optik kalite yüksek',
+            ];
         } catch (\Throwable $e) {
-            return false;
+            return ['score' => 65, 'tier' => 'yellow', 'tight_crop' => false, 'note' => 'analiz edilemedi'];
         }
+    }
+
+    public function isTightCrop(string $url): bool
+    {
+        return $this->opticalQuality($url)['tight_crop'];
     }
 
     protected function stripGradient($img, int $x0, int $x1, int $y0, int $y1): float

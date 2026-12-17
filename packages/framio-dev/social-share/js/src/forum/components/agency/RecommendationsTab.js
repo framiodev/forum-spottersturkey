@@ -6,6 +6,7 @@ import { api, errorText } from './api';
 
 const TYPE = {
   danisman: ['fas fa-robot', 'AI Büyüme Danışmanı'],
+  cekim_gorevi: ['fas fa-camera', 'Çekim Görevi (Gündem)'],
   gunun_onerisi: ['fas fa-sun', 'Günün önerisi'], seri: ['fas fa-layer-group', 'Seri'], takip: ['fas fa-comments', 'Takip gönderisi'],
   vitrine_tasi: ['fas fa-arrow-up', 'Vitrine taşı'], format: ['fas fa-film', 'Format'], profil: ['fas fa-user-check', 'Profil'],
   dusuk: ['fas fa-chart-line', 'Düşük performans'], isbirligi: ['fas fa-handshake', 'İş birliği'], gundem: ['fas fa-bolt', 'Gündem'],
@@ -49,6 +50,9 @@ export default class RecommendationsTab extends Component {
         <div className="AgencyTab-toolbar">
           <Button className="Button Button--primary" icon="fas fa-robot" loading={this.advising} onclick={() => this.runAdvisor()}>
             AI Büyüme Danışmanını Çalıştır
+          </Button>
+          <Button className="Button" icon="fas fa-bolt" loading={this.trending} onclick={() => this.runTrends()}>
+            Sektör Gündemi & Çekim Radarı
           </Button>
           <Button className="Button" icon="fas fa-sync" onclick={() => api.post('/desk/run', { task: 'actions' }).then(() => this.load())}>Önerileri şimdi üret</Button>
         </div>
@@ -130,6 +134,22 @@ export default class RecommendationsTab extends Component {
       })
       .catch((e) => {
         this.advising = false;
+        app.alerts.show({ type: 'error' }, errorText(e));
+        m.redraw();
+      });
+  }
+
+  runTrends() {
+    this.trending = true;
+    m.redraw();
+    api.post('/desk/trends')
+      .then((res) => {
+        this.trending = false;
+        app.alerts.show({ type: 'success' }, `Sektör gündem radarı ${(res || []).length} gündem maddesi / çekim görevi tespit etti.`);
+        this.load();
+      })
+      .catch((e) => {
+        this.trending = false;
         app.alerts.show({ type: 'error' }, errorText(e));
         m.redraw();
       });

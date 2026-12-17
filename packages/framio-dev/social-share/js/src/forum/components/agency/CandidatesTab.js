@@ -10,6 +10,7 @@ export default class CandidatesTab extends Component {
   oninit(vnode) {
     super.oninit(vnode);
     this.target = 'showcase';
+    this.era = 'all'; // all | fresh | archive
     this.intelMap = {};
     this.scanning = false;
     this.load();
@@ -53,13 +54,23 @@ export default class CandidatesTab extends Component {
           {[['showcase', 'Vitrin (@spottersturkey)'], ['feed', 'Yayın (@spottersturkeycom)']].map(([k, l]) => (
             <Button className={'Button' + (this.target === k ? ' Button--primary' : '')} onclick={() => { this.target = k; this.load(); }}>{l}</Button>
           ))}
+          {[['all', 'Tümü'], ['fresh', 'Güncel (≤30g)'], ['archive', 'Arşiv (>30g)']].map(([k, l]) => (
+            <Button className={'Button Button--small' + (this.era === k ? ' Button--primary' : '')} onclick={() => { this.era = k; m.redraw(); }}>{l}</Button>
+          ))}
           <Button className="Button" icon="fas fa-sync" loading={this.scanning} onclick={() => this.scan('scan')}>Son 30 Günü Tara</Button>
           <Button className="Button" icon="fas fa-database" loading={this.scanning} onclick={() => this.scan('scan_all')}>Tüm Arşivi Tara (1800+)</Button>
         </div>
-        {this.loading ? <LoadingIndicator /> : (
-          this.items.length === 0 ? <p className="AgencyEmpty">Bu hesap için bekleyen aday yok. "Tüm Arşivi Tara" ile forumdaki tüm görselleri tarayabilirsin.</p> :
-          <div className="AgencyCards">{this.items.map((c) => this.card(c))}</div>
-        )}
+        {this.loading ? <LoadingIndicator /> : (() => {
+          const filtered = (this.items || []).filter((c) => {
+            const isArch = !!(c.score_breakdown && c.score_breakdown.is_archive);
+            if (this.era === 'fresh') return !isArch;
+            if (this.era === 'archive') return isArch;
+            return true;
+          });
+          return filtered.length === 0
+            ? <p className="AgencyEmpty">Bu filtrede bekleyen aday yok. "Tüm Arşivi Tara" ile forumdaki tüm görselleri tarayabilirsin.</p>
+            : <div className="AgencyCards">{filtered.map((c) => this.card(c))}</div>;
+        })()}
       </div>
     );
   }
@@ -76,6 +87,12 @@ export default class CandidatesTab extends Component {
           <strong>{c.title}</strong>
           <div className="AgencyMeta">
             {c.plate ? <span className="AgencyTag">{c.plate}</span> : null}
+            <span className={'AgencyTag ' + (b.is_archive ? 'AgencyTag--archive' : 'AgencyTag--fresh')}>{b.is_archive ? 'Arşiv' : 'Güncel'}</span>
+            {b.optical_score !== undefined && b.optical_score !== null ? (
+              <span className={'AgencyTag AgencyTag--opt-' + (b.optical_tier || 'yellow')} title={b.optical_note || ''}>
+                <i className="fas fa-camera" /> Optik {b.optical_score}{b.optical_score < 50 ? ' (!)' : b.optical_score < 80 ? ' (İkaz)' : ''}
+              </span>
+            ) : null}
             {c.plate_firms > 1 ? <span className="AgencyTag AgencyTag--hot">{c.plate_firms} firma geçmişi</span> : null}
             {c.in_portfolio ? <span className="AgencyTag AgencyTag--ok">Portfolyoda</span> : null}
             {b.is_urban ? <span className="AgencyTag AgencyTag--urban">Şehiriçi</span> : null}

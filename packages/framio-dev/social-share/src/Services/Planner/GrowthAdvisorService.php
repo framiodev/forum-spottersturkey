@@ -161,6 +161,89 @@ class GrowthAdvisorService
         return ['period' => $period, 'subject' => $subject, 'sent_to' => $sent, 'preview' => mb_substr($text, 0, 500)];
     }
 
+    /**
+     * Sektör Gündemi & Çekim Radarı:
+     * Türkiye ağır vasıta / otobüs / tır sektöründe güncel gündem maddelerini (teslimatlar, yeni hatlar,
+     * yeni modeller, fuarlar, filo transferleri) tarar; forumda fotoğrafı varsa paylaşım, yoksa "Çekim Yapılmalı" uyarısı üretir.
+     */
+    public function scanSectorTrends(): array
+    {
+        $apiKey = trim((string) (
+            $this->settings->get('framio-social-share.gemini_api_key', '')
+            ?: $this->settings->get('framio-social-share.ai_api_key', '')
+        ));
+        if ($apiKey === '') {
+            throw new \InvalidArgumentException('Gemini API anahtarı tanımlı değil.');
+        }
+
+        $prompt = "Türkiye karayolu yolcu taşımacılığı (şehirlerarası otobüs firmaları: Varan, Kâmil Koç, Pamukkale, Metro, Kale, Ali Osman Ulusoy, Vib, Efe Tur vb.) ve ağır vasıta/tır (Mercedes-Benz Travego/Tourismo/Actros, MAN Lion's Coach/TGX, Setra, Neoplan, Scania, Volvo FH, TEMSA, Ford F-MAX) sektöründe SON 14 GÜNÜN en çok konuşulan 4 gündem maddesini (yeni filo teslimatı, yeni model, hat açılışı, devir sonu, fuar) Google'da ara.\n"
+            . "SADECE geçerli bir JSON dizisi döndür:\n"
+            . "[{\"topic\":\"Kısa gündem başlığı\",\"keywords\":[\"firma veya model kelimesi 1\",\"kelime 2\"],\"why_trending\":\"Neden şu an sosyal medyada yüksek etkileşim alır (1-2 cümle)\",\"shoot_brief\":\"Eğer elimizde fotoğrafı yoksa nerede/nasıl çekim yapılmalı veya hangi açı/Reels denenmeli\"}]";
+
+        $client = new Client(['timeout' => 30]);
+        $res = $client->post("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key={$apiKey}", [
+            'json' => [
+                'contents' => [['parts' => [['text' => $prompt]]]],
+                'tools' => [['google_search' => (object) []]],
+            ],
+        ]);
+        $data = json_decode((string) $res->getBody(), true);
+        $raw = (string) ($data['candidates'][0]['content']['parts'][0]['text'] ?? '');
+        if (preg_match('/\[[\s\S]*\]/', $raw, $m)) {
+            $raw = $m[0];
+        }
+        $trends = json_decode($raw, true);
+        if (!is_array($trends)) {
+            return [];
+        }
+
+        $out = [];
+        $today = Carbon::now('Europe/Istanbul')->toDateString();
+        foreach (array_slice($trends, 0, 5) as $idx => $tr) {
+            $topic = trim((string) ($tr['topic'] ?? ''));
+            if ($topic === '') continue;
+            $kws = array_filter(array_map('trim', (array) ($tr['keywords'] ?? [])));
+
+            // Forum adaylarında eşleşen içerik var mı kontrol et
+            $match = null;
+            if ($kws) {
+                $q = $this->db->table('framio_social_candidates')->where('status', 'new');
+                $q->where(function ($w) use ($kws) {
+                    foreach (array_slice($kws, 0, 3) as $kw) {
+                        $w->orWhere('title', 'like', '%' . $kw . '%')->orWhere('company', 'like', '%' . $kw . '%');
+                    }
+                });
+                $match = $q->orderBy('score', 'desc')->first();
+            }
+
+            if ($match) {
+                $imgs = json_decode((string) $match->images, true) ?: [];
+                $this->recs->add(
+                    'gundem',
+                    "Sektör Gündemi (Forumda Var): {$topic}",
+                    ($tr['why_trending'] ?? '') . " Forumda eşleşen aday: {$match->title} (Puan {$match->score}). Hemen taslak oluşturup gündemden yararlanın.",
+                    ['candidate_id' => $match->id, 'discussion_id' => $match->discussion_id, 'image' => $imgs[0] ?? null, 'plate' => $match->plate],
+                    null,
+                    92,
+                    "sektor_gundem:{$today}:{$idx}"
+                );
+                $out[] = ['topic' => $topic, 'has_forum_match' => true, 'candidate_id' => $match->id];
+            } else {
+                $this->recs->add(
+                    'cekim_gorevi',
+                    "Çekim Görevi (Gündemde, Forumda Yok): {$topic}",
+                    ($tr['why_trending'] ?? '') . ' Çekim önerisi: ' . ($tr['shoot_brief'] ?? 'Bu konuda ilk kaliteli kare/Reels çekilip foruma ve Instagrama yüklenmeli.'),
+                    ['keywords' => $kws],
+                    null,
+                    88,
+                    "cekim_gorevi:{$today}:{$idx}"
+                );
+                $out[] = ['topic' => $topic, 'has_forum_match' => false];
+            }
+        }
+        return $out;
+    }
+
     protected function buildContext(): array
     {
         $accounts = [];

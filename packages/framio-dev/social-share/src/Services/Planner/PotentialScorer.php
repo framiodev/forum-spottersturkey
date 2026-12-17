@@ -22,7 +22,7 @@ class PotentialScorer
     const STORY_KEYWORDS = [
         'first' => ['ilk ', 'türkiye\'de ilk', 'ilk defa', 'ilk kez', 'lansman', 'teslim'],
         'last' => ['son ', 'veda', 'emekli', 'filodan ayrıl', 'devrin', 'hurda', 'satıldı'],
-        'rare' => ['nadir', 'tek ', 'özel sipariş', 'sınırlı', 'prestige', 'egzotik', 'mirrorcam', 'cms', 'mercekli'],
+        'rare' => ['nadir', 'tek ', 'özel sipariş', 'sınırlı', 'prestige', 'egzotik', 'mirrorcam', 'kamera ayna', 'mercekli'],
         'transfer' => ['geçti', 'transfer', 'el değiştir', 'bünyesine katıldı', 'filosuna katıl', 'bireysel'],
         'milestone' => ['100. yıl', 'yıl dönümü', 'kuşağı', 'yatırım'],
     ];
@@ -66,10 +66,14 @@ class PotentialScorer
         $story = min(1, max(0, ($firms - 1) / 4)) * 0.55
             + min(1, count($signals) / 2) * 0.45;
 
-        // Görsel: editör işareti belirleyici, portfolyo ikinci kalite işareti
-        $visual = (!empty($c['showcase_flag']) ? 0.7 : 0) + (!empty($c['in_portfolio']) ? 0.3 : 0);
-        if (empty($c['showcase_flag']) && empty($c['in_portfolio'])) {
-            $visual = min(0.3, 0.1 * (int) ($c['image_count'] ?? 1));
+        // Görsel: optik kalite motoru (0-100) + editör işareti + portfolyo
+        $optical = isset($c['optical_score']) ? max(0, min(100, (int) $c['optical_score'])) / 100 : null;
+        if (!empty($c['showcase_flag'])) {
+            $visual = 1.0;
+        } elseif ($optical !== null) {
+            $visual = min(1.0, $optical * 0.85 + (!empty($c['in_portfolio']) ? 0.25 : 0));
+        } else {
+            $visual = (!empty($c['in_portfolio']) ? 0.65 : min(0.55, 0.35 + 0.1 * (int) ($c['image_count'] ?? 1)));
         }
 
         // Kalıp uyumu: referans analizine kadar, referanslarda iyi giden tiplere sabit ön değer

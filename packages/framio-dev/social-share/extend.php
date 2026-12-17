@@ -114,10 +114,10 @@ $extenders = [
             $event->dailyAt('03:30');
         })
         ->schedule(Command\ImportPublishedHistoryCommand::class, function (\Illuminate\Console\Scheduling\Event $event) {
-            $event->everyFourHours();
+            $event->hourly();
         })
         ->schedule(Command\AgencyCommand::class, function (\Illuminate\Console\Scheduling\Event $event) {
-            $event->everySixHours();
+            $event->everyTwoHours();
         }, ['insights'])
         ->schedule(Command\AgencyCommand::class, function (\Illuminate\Console\Scheduling\Event $event) {
             $event->everyFifteenMinutes();
