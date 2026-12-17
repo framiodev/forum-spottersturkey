@@ -79,9 +79,11 @@ export default class CandidatesTab extends Component {
             {c.plate_firms > 1 ? <span className="AgencyTag AgencyTag--hot">{c.plate_firms} firma geçmişi</span> : null}
             {c.in_portfolio ? <span className="AgencyTag AgencyTag--ok">Portfolyoda</span> : null}
             {b.is_urban ? <span className="AgencyTag AgencyTag--urban">Şehiriçi</span> : null}
+            {b.outdated_firm ? <span className="AgencyTag AgencyTag--hot">Eski firma{b.latest_firm ? ` · Güncel: ${b.latest_firm}` : ''}</span> : null}
+            {b.tight_crop ? <span className="AgencyTag AgencyTag--urban">Dar kadraj</span> : null}
             {(c.story_signals || []).map((s) => <span className="AgencyTag">{SIGNAL[s] || s}</span>)}
           </div>
-          {Array.isArray(b.firms) && b.firms.length > 1 ? <p className="AgencyStory">Hikâye: {b.firms.join(' → ')}</p> : null}
+          {b.why ? <p className="AgencyStory">{b.why}</p> : (Array.isArray(b.firms) && b.firms.length > 1 ? <p className="AgencyStory">Hikâye: {b.firms.join(' → ')}</p> : null)}
           <p className="AgencyBreak">Hikâye {b.story} · Görsel {b.visual} · Kalıp {b.pattern} · Forum {b.forum} · Güncellik {b.fresh}</p>
           <div className="AgencyActions">
             <Button className={'Button Button--small' + (c.showcase_flag ? ' Button--primary' : '')} icon="fas fa-star"

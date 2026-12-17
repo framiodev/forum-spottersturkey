@@ -149,9 +149,11 @@ class ActionEngine
             if (!$c) continue;
             $slot = $this->heatmap->nextSlot($acc['ig_id'], $role, $c->company);
             $imgs = json_decode((string) $c->images, true) ?: [];
+            $bd = json_decode((string) $c->score_breakdown, true) ?: [];
+            $why = !empty($bd['why']) ? (' ' . $bd['why']) : '';
             $this->recs->add('gunun_onerisi',
                 ($role === 'showcase' ? 'Vitrin' : 'Yayın') . " hesabı için önerilen: " . ($c->title ?: '#' . $c->post_id),
-                "Puan {$c->score}. Önerilen paylaşım zamanı: " . $slot->locale('tr')->isoFormat('dddd HH:mm') . '.',
+                "Puan {$c->score}. Önerilen zaman: " . $slot->locale('tr')->isoFormat('dddd HH:mm') . ".{$why}",
                 [
                     'candidate_id' => $c->id,
                     'discussion_id' => $c->discussion_id,

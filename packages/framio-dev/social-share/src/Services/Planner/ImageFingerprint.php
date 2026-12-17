@@ -69,6 +69,56 @@ class ImageFingerprint
         return $d;
     }
 
+    /**
+     * Vasıtanın kadrajı kenardan kenara aşırı doldurup doldurmadığını (dar kadraj) tahmin eder.
+     * Sol ve sağ %6 kenar şeritlerindeki orta dikey bölgede yüksek kontrast/detay varsa dar kadraj sayılır.
+     */
+    public function isTightCrop(string $url): bool
+    {
+        if (!function_exists('imagecreatefromstring')) {
+            return false;
+        }
+        try {
+            $data = $this->client->get($url)->getBody()->getContents();
+            $src = @imagecreatefromstring($data);
+            if (!$src) return false;
+
+            $w = 64;
+            $h = 48;
+            $small = imagecreatetruecolor($w, $h);
+            imagecopyresampled($small, $src, 0, 0, 0, 0, $w, $h, imagesx($src), imagesy($src));
+            imagedestroy($src);
+
+            // Orta dikey bant (y: 12..38) üzerinde sol (x: 0..3) ve sağ (x: 60..63) kenar gradyanı
+            $leftGrad = $this->stripGradient($small, 0, 3, 12, 38);
+            $rightGrad = $this->stripGradient($small, 60, 63, 12, 38);
+            $centerGrad = $this->stripGradient($small, 16, 48, 12, 38);
+            imagedestroy($small);
+
+            if ($centerGrad < 8) return false;
+            // Hem sol hem sağ kenar ortadaki araç detayına yakın yoğunluktaysa araç kenarlara dayanmıştır
+            return ($leftGrad >= $centerGrad * 0.78) && ($rightGrad >= $centerGrad * 0.78);
+        } catch (\Throwable $e) {
+            return false;
+        }
+    }
+
+    protected function stripGradient($img, int $x0, int $x1, int $y0, int $y1): float
+    {
+        $sum = 0;
+        $n = 0;
+        for ($y = $y0; $y < $y1; $y++) {
+            for ($x = $x0; $x < $x1; $x++) {
+                $g = $this->gray($img, $x, $y);
+                $gx = abs($g - $this->gray($img, $x + 1, $y));
+                $gy = abs($g - $this->gray($img, $x, $y + 1));
+                $sum += $gx + $gy;
+                $n++;
+            }
+        }
+        return $n > 0 ? $sum / $n : 0.0;
+    }
+
     protected function gray($img, int $x, int $y): int
     {
         $rgb = imagecolorat($img, $x, $y);

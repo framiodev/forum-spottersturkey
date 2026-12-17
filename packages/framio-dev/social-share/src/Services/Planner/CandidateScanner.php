@@ -124,15 +124,65 @@ class CandidateScanner
         }
 
         $status = $existing->status ?? 'new';
-        if ($status === 'new' && $hash) {
-            $dup = $this->db->table('framio_social_published')->whereNotNull('image_hash')->get(['image_hash']);
-            foreach ($dup as $d) {
-                if (ImageFingerprint::distance($hash, $d->image_hash) <= DuplicateGuard::HASH_THRESHOLD) {
-                    $status = 'duplicate';
-                    break;
+        if ($status === 'new') {
+            // 1) Görsel parmak izi ile tekrar kontrolü
+            if ($hash) {
+                $dup = $this->db->table('framio_social_published')->whereNotNull('image_hash')->get(['image_hash']);
+                foreach ($dup as $d) {
+                    if (ImageFingerprint::distance($hash, $d->image_hash) <= DuplicateGuard::HASH_THRESHOLD) {
+                        $status = 'duplicate';
+                        break;
+                    }
+                }
+            }
+            // 2) Plaka ile tekrar kontrolü (Instagram'da daha önce paylaşılmış plaka)
+            if ($status === 'new' && $plate) {
+                $normPlate = preg_replace('/\s+/', '', mb_strtoupper($plate, 'UTF-8'));
+                $pubPlates = $this->db->table('framio_social_published')->whereNotNull('plate')->pluck('plate');
+                foreach ($pubPlates as $pp) {
+                    if (preg_replace('/\s+/', '', mb_strtoupper((string) $pp, 'UTF-8')) === $normPlate) {
+                        $status = 'duplicate';
+                        break;
+                    }
                 }
             }
         }
+
+        // Güncel firma kontrolü: aynı plaka daha yeni bir gönderide farklı bir firmada geçtiyse bu gönderinin firması eskimiştir
+        $outdatedFirm = false;
+        $latestFirm = null;
+        if ($plate && !empty($hist['firms']) && count($hist['firms']) > 1 && !empty($cm['company'])) {
+            $latestFirm = end($hist['firms']);
+            if ($latestFirm && mb_strtolower($latestFirm, 'UTF-8') !== mb_strtolower($cm['company'], 'UTF-8')) {
+                $outdatedFirm = true;
+            }
+        }
+
+        // Dar kadraj kontrolü (yalnızca yüksek puanlı adaylarda, hız için)
+        $tightCrop = false;
+        if ($withHash && $result['score'] >= 40) {
+            $tightCrop = $this->fingerprint->isTightCrop($images[0]);
+        }
+
+        // Eski firma veya dar kadraj varsa puanı yeniden hesapla
+        if ($outdatedFirm || $tightCrop) {
+            $result = $this->scorer->score([
+                'plate_firms' => count($hist['firms']),
+                'plate_records' => $hist['records'],
+                'story_signals' => $signals,
+                'showcase_flag' => $showcase,
+                'in_portfolio' => $inPortfolio,
+                'image_count' => count($images),
+                'forum_likes' => $likes,
+                'forum_replies' => max(0, (int) $r->comment_count - 1),
+                'age_days' => $ageDays,
+                'is_urban' => $isUrban,
+                'outdated_firm' => $outdatedFirm,
+                'tight_crop' => $tightCrop,
+            ]);
+        }
+
+        $why = $this->buildReason($hist['firms'], $signals, $likes, max(0, (int) $r->comment_count - 1), $inPortfolio, $outdatedFirm, $latestFirm, $tightCrop);
 
         $displayTitle = $this->buildVehicleTitle((string) $r->content, (string) $r->title, $cm['company'] ?? null, $plate, $cm['model'] ?? null);
 
@@ -152,7 +202,14 @@ class CandidateScanner
             'forum_replies' => max(0, (int) $r->comment_count - 1),
             'story_signals' => json_encode($signals),
             'score' => $result['score'],
-            'score_breakdown' => json_encode($result['breakdown'] + ['firms' => $hist['firms'], 'is_urban' => $isUrban], JSON_UNESCAPED_UNICODE),
+            'score_breakdown' => json_encode($result['breakdown'] + [
+                'firms' => $hist['firms'],
+                'is_urban' => $isUrban,
+                'outdated_firm' => $outdatedFirm,
+                'latest_firm' => $latestFirm,
+                'tight_crop' => $tightCrop,
+                'why' => $why,
+            ], JSON_UNESCAPED_UNICODE),
             'target' => $result['target'],
             'status' => $status,
             'post_created_at' => $r->created_at,
@@ -188,8 +245,9 @@ class CandidateScanner
         $t = preg_replace('/<(?:br|\/p|\/li|\/div)[^>]*>/i', "\n", $html);
         $t = strip_tags($t);
         $t = html_entity_decode($t, ENT_QUOTES | ENT_HTML5, 'UTF-8');
-        // BBCode etiketlerini ve [spotter-image ...] / [upl-image-preview ...] bloklarını temizle
-        $t = preg_replace('/\[(?:spotter-image|upl-image-preview|img|url)[^\]]*\]/iu', ' ', $t);
+        // BBCode etiketlerini ve [framio-image ...] / [spotter-image ...] / [upl-image-preview ...] bloklarını temizle
+        $t = preg_replace('/\[(?:framio-image|spotter-image|upl-image-preview|img|url)[^\]]*\]/iu', ' ', $t);
+        $t = preg_replace('/\[[a-z0-9\-_]+=[^\]]*\]/iu', ' ', $t);
         $t = preg_replace('/\[\/?[a-z0-9=_"#\-\s]{1,30}\]/iu', '', $t);
         $t = preg_replace('/https?:\/\/\S+/iu', '', $t);
         $t = preg_replace('/[ \t]+/', ' ', $t);
@@ -216,6 +274,32 @@ class CandidateScanner
             }
         }
         return $plate ? "{$plate} · {$discussionTitle}" : $discussionTitle;
+    }
+
+    protected function buildReason(array $firms, array $signals, int $likes, int $replies, bool $inPortfolio, bool $outdatedFirm, ?string $latestFirm, bool $tightCrop): string
+    {
+        $reasons = [];
+        if (count($firms) >= 2) {
+            $reasons[] = count($firms) . ' farklı firmada (' . implode(' → ', $firms) . ') el değiştirme hikâyesi var';
+        }
+        $sigLabels = ['first' => 'ilk/teslimat', 'last' => 'son/veda', 'rare' => 'nadir/özel konfigürasyon', 'transfer' => 'filo transferi', 'milestone' => 'dönüm noktası'];
+        $matched = array_values(array_intersect_key($sigLabels, array_flip($signals)));
+        if ($matched) {
+            $reasons[] = implode(', ', $matched) . ' hikâye sinyalleri taşıyor';
+        }
+        if ($inPortfolio) {
+            $reasons[] = 'portfolyo seçkisinde yer alıyor';
+        }
+        if ($likes >= 3 || $replies >= 3) {
+            $reasons[] = "forumda yüksek ilgi gördü ({$likes} beğeni, {$replies} yanıt)";
+        }
+        if ($outdatedFirm && $latestFirm) {
+            $reasons[] = "dikkat: bu araç daha güncel kayıtlarda {$latestFirm} bünyesinde görünüyor";
+        }
+        if ($tightCrop) {
+            $reasons[] = 'kadraj biraz dar görünüyor';
+        }
+        return $reasons ? ucfirst(implode('; ', $reasons)) . '.' : 'Arşiv ve etkileşim potansiyeli açısından öne çıkıyor.';
     }
 
     public function rescore(int $candidateId): void

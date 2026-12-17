@@ -93,14 +93,25 @@ class PotentialScorer
         ];
         $total = (int) round(min(100, array_sum($parts) * 100 / max(1, array_sum($w))));
         $isUrban = !empty($c['is_urban']);
+        $outdatedFirm = !empty($c['outdated_firm']);
+        $tightCrop = !empty($c['tight_crop']);
+
         if ($isUrban) {
             $total = max(0, $total - 35);
             $parts['urban_penalty'] = -35;
         }
+        if ($outdatedFirm) {
+            $total = max(0, $total - 20);
+            $parts['outdated_firm_penalty'] = -20;
+        }
+        if ($tightCrop) {
+            $total = max(0, $total - 15);
+            $parts['tight_crop_penalty'] = -15;
+        }
 
         $target = 'skip';
         $hasStrongStory = $firms >= 2 || count($signals) >= 2;
-        if (!$isUrban && (
+        if (!$isUrban && !$tightCrop && (
             ($total >= 70 && (!empty($c['showcase_flag']) || !empty($c['in_portfolio'])))
             || ($total >= 55 && $hasStrongStory)
             || !empty($c['showcase_flag'])
