@@ -224,20 +224,35 @@ class RewatermarkImageController implements RequestHandlerInterface
     protected function applyWatermarkFile(ImageManager $manager, $img, string $wmPath): void
     {
         $wm = $manager->read($wmPath);
-        $imgW = $img->width();
-        $imgH = $img->height();
+        $targetWidth = $img->width();
+        $targetHeight = $img->height();
+        $wmWidth = $wm->width();
+        $wmHeight = $wm->height();
 
-        // İmza genişliğini fotoğraf boyutuna orantılı ölçekle
-        $targetWmW = (int) round($imgW * 0.28);
-        if ($targetWmW > 0 && $wm->width() > 0) {
-            $wm->scale(width: $targetWmW);
-        }
-        if ($wm->height() > (int) round($imgH * 0.25)) {
-            $wm->scale(height: (int) round($imgH * 0.25));
+        if ($wmWidth <= 0 || $wmHeight <= 0) {
+            return;
         }
 
-        $offsetY = max(12, (int) round($imgH * 0.03));
-        $img->place($wm, 'bottom', 0, $offsetY, 90);
+        // Tam tuval filigran (Spotters Turkey gibi 3:2 şeffaf tuval): en-boy oranını koruyarak tam tuvale ölçekle, kırp ve yerleştir
+        if (($wmHeight / $wmWidth) > 0.3) {
+            $targetRatio = $targetWidth / $targetHeight;
+            $wmRatio = $wmWidth / $wmHeight;
+
+            if ($targetRatio > $wmRatio) {
+                $wm->scale(width: $targetWidth);
+            } else {
+                $wm->scale(height: $targetHeight);
+            }
+
+            $cropX = (int) max(0, ($wm->width() - $targetWidth) / 2);
+            $cropY = (int) max(0, $wm->height() - $targetHeight);
+            $wm->crop($targetWidth, $targetHeight, $cropX, $cropY);
+            $img->place($wm, 'center');
+        } else {
+            // Alt şerit filigran (Ulaşım Arşiv gibi): tam fotoğraf genişliğine ölçekle ve alta sıfır yerleştir
+            $wm->scale(width: $targetWidth);
+            $img->place($wm, 'bottom');
+        }
     }
 
     protected function resolveWatermarkFile(string $wmId, ?string $username): ?string
