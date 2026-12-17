@@ -92,9 +92,14 @@ class PotentialScorer
             'fresh' => round($fresh * $w['fresh'], 1),
         ];
         $total = (int) round(min(100, array_sum($parts) * 100 / max(1, array_sum($w))));
+        $isUrban = !empty($c['is_urban']);
+        if ($isUrban) {
+            $total = max(0, $total - 35);
+            $parts['urban_penalty'] = -35;
+        }
 
         $target = 'skip';
-        if ($total >= 75 && (!empty($c['showcase_flag']) || !empty($c['in_portfolio']))) {
+        if ($total >= 75 && (!empty($c['showcase_flag']) || !empty($c['in_portfolio'])) && (!$isUrban || !empty($c['showcase_flag']))) {
             $target = 'showcase';
         } elseif ($total >= 35) {
             $target = 'feed';

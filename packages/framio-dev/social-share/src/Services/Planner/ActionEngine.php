@@ -148,10 +148,21 @@ class ActionEngine
                 ->orderBy('score', 'desc')->first();
             if (!$c) continue;
             $slot = $this->heatmap->nextSlot($acc['ig_id'], $role, $c->company);
+            $imgs = json_decode((string) $c->images, true) ?: [];
             $this->recs->add('gunun_onerisi',
                 ($role === 'showcase' ? 'Vitrin' : 'Yayın') . " hesabı için önerilen: " . ($c->title ?: '#' . $c->post_id),
                 "Puan {$c->score}. Önerilen paylaşım zamanı: " . $slot->locale('tr')->isoFormat('dddd HH:mm') . '.',
-                ['candidate_id' => $c->id, 'target' => $role, 'scheduled_at' => $slot->toDateTimeString()],
+                [
+                    'candidate_id' => $c->id,
+                    'discussion_id' => $c->discussion_id,
+                    'target' => $role,
+                    'scheduled_at' => $slot->toDateTimeString(),
+                    'image' => $imgs[0] ?? null,
+                    'plate' => $c->plate,
+                    'company' => $c->company,
+                    'model' => $c->model,
+                    'score' => $c->score,
+                ],
                 $acc['ig_id'], 90, "gunun:{$role}:" . Carbon::now('Europe/Istanbul')->toDateString());
         }
     }

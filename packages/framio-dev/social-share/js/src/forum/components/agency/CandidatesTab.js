@@ -10,6 +10,8 @@ export default class CandidatesTab extends Component {
   oninit(vnode) {
     super.oninit(vnode);
     this.target = 'showcase';
+    this.intelMap = {};
+    this.scanning = false;
     this.load();
   }
 
@@ -22,6 +24,28 @@ export default class CandidatesTab extends Component {
     });
   }
 
+  scan(task) {
+    this.scanning = true;
+    m.redraw();
+    api.post('/desk/run', { task }).then((res) => {
+      this.scanning = false;
+      app.alerts.show({ type: 'success' }, `Tarama tamamlandı: ${res.scanned || 0} gönderi (${res.created || 0} yeni).`);
+      this.load();
+    }).catch((e) => {
+      this.scanning = false;
+      app.alerts.show({ type: 'error' }, errorText(e));
+      m.redraw();
+    });
+  }
+
+  lookupIntel(c) {
+    this.intelMap[c.id] = { loading: true };
+    m.redraw();
+    api.post('/desk/intel', { candidate_id: c.id })
+      .then((d) => { this.intelMap[c.id] = { loading: false, data: d }; m.redraw(); })
+      .catch((e) => { this.intelMap[c.id] = { loading: false, error: errorText(e) }; m.redraw(); });
+  }
+
   view() {
     return (
       <div className="AgencyTab">
@@ -29,10 +53,11 @@ export default class CandidatesTab extends Component {
           {[['showcase', 'Vitrin (@spottersturkey)'], ['feed', 'Yayın (@spottersturkeycom)']].map(([k, l]) => (
             <Button className={'Button' + (this.target === k ? ' Button--primary' : '')} onclick={() => { this.target = k; this.load(); }}>{l}</Button>
           ))}
-          <Button className="Button" icon="fas fa-sync" onclick={() => api.post('/desk/run', { task: 'scan' }).then(() => this.load())}>Forumu şimdi tara</Button>
+          <Button className="Button" icon="fas fa-sync" loading={this.scanning} onclick={() => this.scan('scan')}>Son 30 Günü Tara</Button>
+          <Button className="Button" icon="fas fa-database" loading={this.scanning} onclick={() => this.scan('scan_all')}>Tüm Arşivi Tara (1800+)</Button>
         </div>
         {this.loading ? <LoadingIndicator /> : (
-          this.items.length === 0 ? <p className="AgencyEmpty">Bu hesap için bekleyen aday yok.</p> :
+          this.items.length === 0 ? <p className="AgencyEmpty">Bu hesap için bekleyen aday yok. "Tüm Arşivi Tara" ile forumdaki tüm görselleri tarayabilirsin.</p> :
           <div className="AgencyCards">{this.items.map((c) => this.card(c))}</div>
         )}
       </div>
@@ -41,6 +66,7 @@ export default class CandidatesTab extends Component {
 
   card(c) {
     const b = c.score_breakdown || {};
+    const intel = this.intelMap[c.id];
     return (
       <div className={'AgencyCard' + (c.showcase_flag ? ' is-showcase' : '')}>
         <a href={app.route('discussion', { id: c.discussion_id })} className="AgencyCard-img" style={{ backgroundImage: `url(${c.images[0]})` }}>
@@ -52,6 +78,7 @@ export default class CandidatesTab extends Component {
             {c.plate ? <span className="AgencyTag">{c.plate}</span> : null}
             {c.plate_firms > 1 ? <span className="AgencyTag AgencyTag--hot">{c.plate_firms} firma geçmişi</span> : null}
             {c.in_portfolio ? <span className="AgencyTag AgencyTag--ok">Portfolyoda</span> : null}
+            {b.is_urban ? <span className="AgencyTag AgencyTag--urban">Şehiriçi</span> : null}
             {(c.story_signals || []).map((s) => <span className="AgencyTag">{SIGNAL[s] || s}</span>)}
           </div>
           {Array.isArray(b.firms) && b.firms.length > 1 ? <p className="AgencyStory">Hikâye: {b.firms.join(' → ')}</p> : null}
@@ -62,9 +89,43 @@ export default class CandidatesTab extends Component {
               {c.showcase_flag ? 'Vitrin adayı' : 'Vitrin adayı yap'}
             </Button>
             <Button className="Button Button--small Button--primary" icon="fas fa-magic" loading={c._busy} onclick={() => this.draft(c)}>Taslak oluştur</Button>
+            <Button className="Button Button--small" icon="fas fa-globe" loading={intel && intel.loading} onclick={() => this.lookupIntel(c)}>Künye Ara</Button>
             <Button className="Button Button--small" icon="fas fa-times"
               onclick={() => api.patch('/candidates/' + c.id, { status: 'dismissed' }).then(() => this.load())}>Geç</Button>
           </div>
+
+          {intel && intel.data ? (
+            <div className="AgencyIntel">
+              <div className="AgencyIntel-head">
+                <span><i className="fas fa-globe" /> Künye & Sosyal Medya</span>
+              </div>
+              {intel.data.web_summary ? <div className="AgencyIntel-summary">{intel.data.web_summary}</div> : null}
+              {intel.data.social_matches && intel.data.social_matches.length > 0 ? (
+                <div className="AgencyIntel-matches">
+                  <strong>Referans Hesaplarda Paylaşılmış:</strong>
+                  {intel.data.social_matches.map((m) => (
+                    <a href={m.permalink} target="_blank" rel="noopener">
+                      <span>@{m.username} · {m.match_type}</span>
+                      <span>♥ {m.likes} · 💬 {m.comments}</span>
+                    </a>
+                  ))}
+                </div>
+              ) : <small>Referans Instagram hesaplarında eşleşme yok.</small>}
+              {intel.data.web_sources && intel.data.web_sources.length > 0 ? (
+                <div className="AgencyIntel-matches">
+                  <strong>Web Kaynakları:</strong>
+                  {intel.data.web_sources.map((s) => (
+                    <a href={s.url} target="_blank" rel="noopener"><span>{s.title}</span><i className="fas fa-external-link-alt" /></a>
+                  ))}
+                </div>
+              ) : null}
+              <div className="AgencyIntel-links">
+                <a className="Button Button--small" href={intel.data.quick_links.google} target="_blank" rel="noopener"><i className="fab fa-google" /> Google</a>
+                <a className="Button Button--small" href={intel.data.quick_links.instagram} target="_blank" rel="noopener"><i className="fab fa-instagram" /> Instagram</a>
+                <a className="Button Button--small" href={intel.data.quick_links.youtube} target="_blank" rel="noopener"><i className="fab fa-youtube" /> YouTube</a>
+              </div>
+            </div>
+          ) : null}
         </div>
       </div>
     );

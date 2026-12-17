@@ -14,6 +14,7 @@ use Framio\SocialShare\Services\Planner\InsightsCollector;
 use Framio\SocialShare\Services\Planner\ReferenceAnalyzer;
 use Framio\SocialShare\Services\Planner\ReportService;
 use Framio\SocialShare\Services\Planner\CandidateScanner;
+use Framio\SocialShare\Services\Planner\VehicleIntelService;
 use Illuminate\Database\ConnectionInterface;
 use Laminas\Diactoros\Response\JsonResponse;
 use Psr\Http\Message\ResponseInterface;
@@ -59,6 +60,13 @@ class DeskController implements RequestHandlerInterface
                 'references' => $post ? $this->referenceAction($body) : $this->references(),
                 'reports' => $post ? resolve(ReportService::class)->build() : $this->reports(),
                 'settings' => $post ? $this->saveSettings($body, $actor->isAdmin()) : $this->getSettings(),
+                'intel' => resolve(VehicleIntelService::class)->lookup(
+                    (int) ($body['candidate_id'] ?? $q['candidate_id'] ?? 0),
+                    $body['plate'] ?? $q['plate'] ?? null,
+                    $body['company'] ?? $q['company'] ?? null,
+                    $body['model'] ?? $q['model'] ?? null,
+                    $body['title'] ?? $q['title'] ?? null
+                ),
                 'run' => $this->run((string) ($body['task'] ?? '')),
                 default => throw new \InvalidArgumentException('Bilinmeyen bölüm'),
             };
@@ -282,6 +290,7 @@ class DeskController implements RequestHandlerInterface
     {
         return match ($task) {
             'scan' => resolve(CandidateScanner::class)->scan(30, 300, true),
+            'scan_all' => resolve(CandidateScanner::class)->scanAll(false),
             'insights' => resolve(InsightsCollector::class)->collectAll(),
             'inbox' => ['new' => resolve(InboxService::class)->sync()],
             'actions' => ['new' => resolve(ActionEngine::class)->run()],

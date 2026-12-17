@@ -1,5 +1,6 @@
 import app from 'flarum/forum/app';
 import Page from 'flarum/common/components/Page';
+import Button from 'flarum/common/components/Button';
 import LoadingIndicator from 'flarum/common/components/LoadingIndicator';
 import { api, isPlannerUser, DAYS } from './api';
 import CandidatesTab from './CandidatesTab';
@@ -28,9 +29,33 @@ export default class AgencyDeskPage extends Page {
     this.bodyClass = 'App--agencyDesk';
     app.setTitle('Sosyal Yönetim');
     this.tab = m.route.param('tab') || 'recommendations';
+    this.syncing = false;
     if (isPlannerUser()) {
-      api.get('/desk/summary').then((d) => { this.summary = d; m.redraw(); });
+      this.loadSummary();
     }
+  }
+
+  loadSummary() {
+    api.get('/desk/summary').then((d) => { this.summary = d; m.redraw(); });
+  }
+
+  runQuick(task, label) {
+    this.syncing = true;
+    m.redraw();
+    api.post('/desk/run', { task })
+      .then((res) => {
+        this.syncing = false;
+        const msg = res && res.scanned !== undefined
+          ? `${label}: ${res.scanned} gönderi tarandı (${res.created} yeni, ${res.updated} güncellendi).`
+          : `${label} tamamlandı.`;
+        app.alerts.show({ type: 'success' }, msg);
+        this.loadSummary();
+      })
+      .catch(() => {
+        this.syncing = false;
+        app.alerts.show({ type: 'error' }, `${label} sırasında hata oluştu.`);
+        m.redraw();
+      });
   }
 
   view() {
@@ -48,26 +73,49 @@ export default class AgencyDeskPage extends Page {
     return (
       <div className="AgencyDesk container">
         <header key="head" className="AgencyDesk-head">
-          <h1><i className="fas fa-bullhorn" /> Sosyal Yönetim</h1>
+          <div className="AgencyDesk-top">
+            <h1><i className="fas fa-bullhorn" /> Sosyal Yönetim</h1>
+            <div className="AgencyDesk-quickActions">
+              <Button className="Button Button--small" icon="fas fa-search" loading={this.syncing}
+                onclick={() => this.runQuick('scan_all', 'Tüm arşiv taraması')}>
+                Tüm Arşivi Tara
+              </Button>
+              <Button className="Button Button--small" icon="fas fa-sync-alt" loading={this.syncing}
+                onclick={() => this.runQuick('actions', 'Öneri güncelleme')}>
+                Önerileri Yenile
+              </Button>
+            </div>
+          </div>
+
           {s ? (
             <div className="AgencyAccounts">
               {s.accounts.map((a) => (
                 <div className="AgencyAccount">
-                  <strong>@{a.name}</strong>
-                  <span className="AgencyTag">{a.role === 'showcase' ? 'Vitrin' : a.role === 'feed' ? 'Yayın' : 'Rol atanmadı'}</span>
-                  <b>{(a.followers || 0).toLocaleString('tr-TR')}</b> takipçi
-                  {a.followers_30d !== null ? <em className={a.followers_30d >= 0 ? 'up' : 'down'}> ({a.followers_30d >= 0 ? '+' : ''}{a.followers_30d} / 30 gün)</em> : null}
-                  <small>En iyi: {(a.best_slots || []).map((x) => `${DAYS[x.day]} ${x.hour}:00`).join(' · ')}</small>
+                  <div className="AgencyAccount-row">
+                    <span className="AgencyAccount-name">
+                      <i className="fab fa-instagram" /> @{a.name}
+                    </span>
+                    <span className={'AgencyTag ' + (a.role === 'showcase' ? 'AgencyTag--showcase' : a.role === 'feed' ? 'AgencyTag--feed' : '')}>
+                      {a.role === 'showcase' ? 'Vitrin' : a.role === 'feed' ? 'Yayın' : 'Rol atanmadı'}
+                    </span>
+                  </div>
+                  <div className="AgencyAccount-row">
+                    <div className="AgencyAccount-stat">
+                      {(a.followers || 0).toLocaleString('tr-TR')}<span>takipçi</span>
+                    </div>
+                    {a.followers_30d !== null ? (
+                      <em className={a.followers_30d >= 0 ? 'up' : 'down'}>
+                        {a.followers_30d >= 0 ? '+' : ''}{a.followers_30d} / 30g
+                      </em>
+                    ) : null}
+                  </div>
+                  <small><i className="far fa-clock" /> En iyi saatler: {(a.best_slots || []).map((x) => `${DAYS[x.day]} ${x.hour}:00`).join(' · ') || 'Veri toplanıyor'}</small>
                 </div>
               ))}
             </div>
           ) : <LoadingIndicator display="inline" />}
-          {s && s.today.length ? (
-            <div className="AgencyToday">
-              <i className="fas fa-sun" /> {s.today.map((t) => <span>{t.title} — {t.body}</span>)}
-            </div>
-          ) : null}
         </header>
+
         <nav key="tabs" className="AgencyTabs">
           {TABS.map(([k, icon, label]) => (
             <a className={this.tab === k ? 'active' : ''} href={app.route('framio.agency-desk') + '?tab=' + k}
@@ -76,6 +124,7 @@ export default class AgencyDeskPage extends Page {
             </a>
           ))}
         </nav>
+
         <Tab key={this.tab} />
       </div>
     );

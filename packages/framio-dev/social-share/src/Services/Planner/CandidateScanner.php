@@ -22,113 +22,182 @@ class CandidateScanner
     ) {
     }
 
+    const URBAN_KEYWORDS = [
+        'şehiriçi', 'şehir içi', 'belediye otobüs', 'halk otobüs', 'öho', 'özel halk',
+        'iett', 'otobüs aş', 'otobüs a.ş', 'ego ', 'eshot', 'burulaş', 'büyükşehir belediyesi',
+        'conecto', 'citaro', 'otokar kent', 'bmc procity', 'temsa avenue', 'karsan atak',
+        'karsan jest', 'güleryüz cobra', 'lion\'s city', 'lions city', 'citiport', 'novociti', 'akia ultra',
+    ];
+
+    public function scanAll(bool $withHash = true): array
+    {
+        return $this->scan(3650, 5000, $withHash);
+    }
+
     public function scan(int $days = 30, int $limit = 300, bool $withHash = true): array
     {
         $since = Carbon::now()->subDays($days);
         $stats = ['scanned' => 0, 'created' => 0, 'updated' => 0, 'skipped' => 0];
+        $lastId = PHP_INT_MAX;
+        $remaining = max(1, $limit);
 
-        $rows = $this->db->table('posts as p')
-            ->join('discussions as d', 'd.id', '=', 'p.discussion_id')
-            ->where('p.type', 'comment')
-            ->whereNull('d.hidden_at')
-            ->whereNull('p.hidden_at')
-            ->where('p.created_at', '>=', $since)
-            ->orderBy('p.id', 'desc')
-            ->limit($limit)
-            ->get([
-                'd.id as discussion_id', 'd.title', 'd.comment_count',
-                'd.crosspost_source_platform', 'd.crosspost_sync_key',
-                'p.id as post_id', 'p.user_id', 'p.content', 'p.created_at',
-            ]);
-
-        foreach ($rows as $r) {
-            $stats['scanned']++;
-            $images = $this->extractImages((string) $r->content);
-            if (!$images) {
-                $stats['skipped']++;
-                continue;
-            }
-
-            $text = $r->title . ' ' . strip_tags((string) $r->content);
-            $plates = PlateExtractor::plates($text);
-            $plate = $plates[0] ?? null;
-            $cm = PlateExtractor::companyAndModel((string) $r->title);
-            $hist = $plate ? $this->history->history($plate) : ['firms' => [], 'records' => 0];
-            $signals = $this->scorer->storySignals($text);
-
-            $existing = $this->db->table('framio_social_candidates')->where('post_id', $r->post_id)->first();
-            $showcase = $existing ? (bool) $existing->showcase_flag : false;
-            $inPortfolio = $this->isPortfolio($r);
-
-            $likes = $this->postLikes((int) $r->post_id);
-            $ageDays = Carbon::parse($r->created_at)->diffInDays(Carbon::now());
-
-            $result = $this->scorer->score([
-                'plate_firms' => count($hist['firms']),
-                'plate_records' => $hist['records'],
-                'story_signals' => $signals,
-                'showcase_flag' => $showcase,
-                'in_portfolio' => $inPortfolio,
-                'image_count' => count($images),
-                'forum_likes' => $likes,
-                'forum_replies' => max(0, (int) $r->comment_count - 1),
-                'age_days' => $ageDays,
-            ]);
-
-            $hash = $existing->image_hash ?? null;
-            if (!$hash && $withHash) {
-                $hash = $this->fingerprint->hashUrl($images[0]);
-            }
-
-            $status = $existing->status ?? 'new';
-            if ($status === 'new' && $hash) {
-                // Herhangi bir hesapta aynı görsel paylaşıldıysa aday "duplicate" işaretlenir
-                $dup = $this->db->table('framio_social_published')->whereNotNull('image_hash')->get(['image_hash']);
-                foreach ($dup as $d) {
-                    if (ImageFingerprint::distance($hash, $d->image_hash) <= DuplicateGuard::HASH_THRESHOLD) {
-                        $status = 'duplicate';
-                        break;
-                    }
-                }
-            }
-
-            $data = [
-                'discussion_id' => $r->discussion_id,
-                'author_id' => $r->user_id,
-                'title' => mb_substr((string) $r->title, 0, 255),
-                'plate' => $plate,
-                'company' => $cm['company'],
-                'model' => $cm['model'],
-                'images' => json_encode($images, JSON_UNESCAPED_SLASHES),
-                'image_hash' => $hash,
-                'in_portfolio' => $inPortfolio,
-                'plate_firms' => count($hist['firms']),
-                'plate_records' => $hist['records'],
-                'forum_likes' => $likes,
-                'forum_replies' => max(0, (int) $r->comment_count - 1),
-                'story_signals' => json_encode($signals),
-                'score' => $result['score'],
-                'score_breakdown' => json_encode($result['breakdown'] + ['firms' => $hist['firms']], JSON_UNESCAPED_UNICODE),
-                'target' => $result['target'],
-                'status' => $status,
-                'post_created_at' => $r->created_at,
-                'scanned_at' => Carbon::now(),
-                'updated_at' => Carbon::now(),
-            ];
-
-            if ($existing) {
-                $this->db->table('framio_social_candidates')->where('id', $existing->id)->update($data);
-                $stats['updated']++;
-            } else {
-                $this->db->table('framio_social_candidates')->insert($data + [
-                    'post_id' => $r->post_id,
-                    'created_at' => Carbon::now(),
+        while ($remaining > 0) {
+            $batchSize = min(200, $remaining);
+            $rows = $this->db->table('posts as p')
+                ->join('discussions as d', 'd.id', '=', 'p.discussion_id')
+                ->where('p.type', 'comment')
+                ->whereNull('d.hidden_at')
+                ->whereNull('p.hidden_at')
+                ->where('p.created_at', '>=', $since)
+                ->where('p.id', '<', $lastId)
+                ->orderBy('p.id', 'desc')
+                ->limit($batchSize)
+                ->get([
+                    'd.id as discussion_id', 'd.title', 'd.comment_count',
+                    'd.crosspost_source_platform', 'd.crosspost_sync_key',
+                    'p.id as post_id', 'p.user_id', 'p.content', 'p.created_at',
                 ]);
-                $stats['created']++;
+
+            if ($rows->isEmpty()) {
+                break;
+            }
+
+            foreach ($rows as $r) {
+                $lastId = (int) $r->post_id;
+                $remaining--;
+                $this->processRow($r, $withHash, $stats);
+            }
+
+            if ($rows->count() < $batchSize) {
+                break;
             }
         }
 
         return $stats;
+    }
+
+    protected function processRow(object $r, bool $withHash, array &$stats): void
+    {
+        $stats['scanned']++;
+        $images = $this->extractImages((string) $r->content);
+        if (!$images) {
+            $stats['skipped']++;
+            return;
+        }
+
+        $plainPost = trim(preg_replace('/\s+/', ' ', strip_tags((string) $r->content)));
+        $text = $r->title . ' ' . $plainPost;
+        $plates = PlateExtractor::plates($text);
+        $plate = $plates[0] ?? null;
+        $cm = PlateExtractor::companyAndModel($plainPost !== '' ? $plainPost : (string) $r->title);
+        if (empty($cm['company']) && empty($cm['model'])) {
+            $cm = PlateExtractor::companyAndModel((string) $r->title);
+        }
+        $hist = $plate ? $this->history->history($plate) : ['firms' => [], 'records' => 0];
+        $signals = $this->scorer->storySignals($text);
+        $isUrban = $this->isUrban($text);
+
+        $existing = $this->db->table('framio_social_candidates')->where('post_id', $r->post_id)->first();
+        $showcase = $existing ? (bool) $existing->showcase_flag : false;
+        $inPortfolio = $this->isPortfolio($r);
+
+        $likes = $this->postLikes((int) $r->post_id);
+        $ageDays = Carbon::parse($r->created_at)->diffInDays(Carbon::now());
+
+        $result = $this->scorer->score([
+            'plate_firms' => count($hist['firms']),
+            'plate_records' => $hist['records'],
+            'story_signals' => $signals,
+            'showcase_flag' => $showcase,
+            'in_portfolio' => $inPortfolio,
+            'image_count' => count($images),
+            'forum_likes' => $likes,
+            'forum_replies' => max(0, (int) $r->comment_count - 1),
+            'age_days' => $ageDays,
+            'is_urban' => $isUrban,
+        ]);
+
+        // Yalnızca paylaşım eşiği geçen adaylarda görsel parmak izi hesapla (1800+ arşivde hız için)
+        $hash = $existing->image_hash ?? null;
+        if (!$hash && $withHash && $result['score'] >= 35) {
+            $hash = $this->fingerprint->hashUrl($images[0]);
+        }
+
+        $status = $existing->status ?? 'new';
+        if ($status === 'new' && $hash) {
+            $dup = $this->db->table('framio_social_published')->whereNotNull('image_hash')->get(['image_hash']);
+            foreach ($dup as $d) {
+                if (ImageFingerprint::distance($hash, $d->image_hash) <= DuplicateGuard::HASH_THRESHOLD) {
+                    $status = 'duplicate';
+                    break;
+                }
+            }
+        }
+
+        $displayTitle = $this->buildVehicleTitle((string) $r->content, (string) $r->title, $cm['company'] ?? null, $plate, $cm['model'] ?? null);
+
+        $data = [
+            'discussion_id' => $r->discussion_id,
+            'author_id' => $r->user_id,
+            'title' => mb_substr($displayTitle, 0, 255),
+            'plate' => $plate,
+            'company' => $cm['company'],
+            'model' => $cm['model'],
+            'images' => json_encode($images, JSON_UNESCAPED_SLASHES),
+            'image_hash' => $hash,
+            'in_portfolio' => $inPortfolio,
+            'plate_firms' => count($hist['firms']),
+            'plate_records' => $hist['records'],
+            'forum_likes' => $likes,
+            'forum_replies' => max(0, (int) $r->comment_count - 1),
+            'story_signals' => json_encode($signals),
+            'score' => $result['score'],
+            'score_breakdown' => json_encode($result['breakdown'] + ['firms' => $hist['firms'], 'is_urban' => $isUrban], JSON_UNESCAPED_UNICODE),
+            'target' => $result['target'],
+            'status' => $status,
+            'post_created_at' => $r->created_at,
+            'scanned_at' => Carbon::now(),
+            'updated_at' => Carbon::now(),
+        ];
+
+        if ($existing) {
+            $this->db->table('framio_social_candidates')->where('id', $existing->id)->update($data);
+            $stats['updated']++;
+        } else {
+            $this->db->table('framio_social_candidates')->insert($data + [
+                'post_id' => $r->post_id,
+                'created_at' => Carbon::now(),
+            ]);
+            $stats['created']++;
+        }
+    }
+
+    protected function isUrban(string $text): bool
+    {
+        $low = mb_strtolower($text, 'UTF-8');
+        foreach (self::URBAN_KEYWORDS as $kw) {
+            if (str_contains($low, $kw)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    protected function buildVehicleTitle(string $postHtml, string $discussionTitle, ?string $company, ?string $plate, ?string $model): string
+    {
+        $parts = array_filter([$company, $plate, $model]);
+        if (count($parts) >= 2) {
+            return implode(' · ', $parts);
+        }
+        $lines = preg_split('/\r?\n/', strip_tags(preg_replace('/<(?:br|\/p|\/li|\/div)[^>]*>/i', "\n", $postHtml)));
+        foreach ($lines as $line) {
+            $clean = trim(preg_replace('/https?:\/\/\S+/', '', $line));
+            $clean = trim(preg_replace('/\s+/', ' ', $clean), " -•|*#");
+            if (mb_strlen($clean) >= 6 && mb_strlen($clean) <= 120) {
+                return $plate && !str_contains($clean, $plate) ? "{$clean} ({$plate})" : $clean;
+            }
+        }
+        return $plate ? "{$discussionTitle} · {$plate}" : $discussionTitle;
     }
 
     public function rescore(int $candidateId): void
