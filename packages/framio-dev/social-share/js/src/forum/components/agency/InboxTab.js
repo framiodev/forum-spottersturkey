@@ -4,7 +4,7 @@ import Button from 'flarum/common/components/Button';
 import LoadingIndicator from 'flarum/common/components/LoadingIndicator';
 import { api, fmtDate, errorText } from './api';
 
-const CATS = [['', 'Tümü'], ['marka', 'Marka / firma'], ['bilgi', 'Bilgi katkısı'], ['soru', 'Soru'], ['diger', 'Diğer'], ['spam', 'Spam']];
+const CATS = [['', 'Tümü'], ['marka', 'Firma / Marka / Kaptan'], ['bilgi', 'Bilgi / Künye Katkısı'], ['soru', 'Cevap Bekleyen Soru'], ['diger', 'Spotter / Topluluk'], ['spam', 'Spam']];
 const CAT_LABEL = Object.fromEntries(CATS.slice(1));
 
 export default class InboxTab extends Component {

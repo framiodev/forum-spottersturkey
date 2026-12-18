@@ -81,25 +81,28 @@ class InboxService
         if ($t === '' || mb_strlen($t) < 4) return 'diger';
         if (preg_match('/(https?:\/\/|takip et|takibe|dm at|kazan|bit\.ly|çekiliş)/u', $t) && !PlateExtractor::plates($text)) return 'spam';
 
-        // Metnin gerçek anlamını AI ile değerlendir (sadece plaka/kelime eşleşmesine göre değil)
+        // Hesap adı + metnin gerçek anlamını AI ile değerlendir (Spotters Turkey'e özel)
         $apiKey = GeminiKeys::first($this->settings);
         if ($apiKey !== '') {
             try {
-                $prompt = "Spotters Turkey Instagram hesabına gelen şu " . ($kind === 'mention' ? 'etiketli gönderi açıklamasını' : 'yorumu') . " sınıflandır:\n\"{$text}\"\n\n"
-                    . "Kategoriler:\n"
-                    . "- bilgi: SADECE gerçekten yeni, değerli bir araç/filo geçmişi, el değiştirme, teknik/tarihi bilgi veya düzeltme içeriyorsa. (Sadece 'Firma Model Plaka Şehir' künyesi veya 'Eline sağlık / Maşallah' gibi normal metinler bilgi DEĞİLDİR, diger'dir.)\n"
-                    . "- soru: SADECE takipçi bize doğrudan bir soru soruyorsa. ('Setra S517 HD / ?' gibi bilinmeyen model yılı için konulan '?' soru DEĞİLDİR!)\n"
-                    . "- spam: Reklam/spam ise.\n"
-                    . "- diger: Normal paylaşım künyesi, övgü, selam, emoji veya genel etiket.\n"
-                    . "Sadece tek kelime döndür: bilgi, soru, spam veya diger";
+                $prompt = "Spotters Turkey (Türkiye otobüs, tır, kamyon ve ağır vasıta fotoğrafçılık/arşiv platformu) Instagram hesabına gelen şu etkileşimi HESAP ADINA (@{$user}) ve METNE birlikte bakarak sınıflandır:\n"
+                    . "Tür: " . ($kind === 'mention' ? 'Etiketli Gönderi (Mention)' : 'Yorum') . "\n"
+                    . "Hesap: @{$user}\n"
+                    . "Metin: \"{$text}\"\n\n"
+                    . "Kategoriler (sadece tek kelime döndür):\n"
+                    . "- marka: Hesap bir otobüs/turizm/lojistik firması, üretici, bayi, filo sahibi veya kaptan/şoför hesabıysa ya da iş birliği/çekim teklifi içeriyorsa.\n"
+                    . "- bilgi: Metin gerçekten yeni, değerli bir araç/filo geçmişi, el değiştirme, plaka düzeltmesi veya hat/tarih bilgisi veriyorsa. (Sadece normal fotoğraf künyesi veya övgü bilgi DEĞİLDİR.)\n"
+                    . "- soru: Takipçi bizden doğrudan cevap veya çekim/içerik isteği bekleyen gerçek bir soru soruyorsa. (Retorik sorular veya 'Setra / ?' gibi bilinmeyen model yılı işaretleri soru DEĞİLDİR.)\n"
+                    . "- spam: Reklam, bot veya alakasız bağlantı.\n"
+                    . "- diger: Diğer spotter hesaplarının etiketleri, takipçi övgüleri, selamlar, emojiler.\n"
+                    . "Sadece tek kelime döndür: marka, bilgi, soru, spam veya diger";
                 $client = new \GuzzleHttp\Client(['timeout' => 10]);
                 $res = $client->post("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key={$apiKey}", [
                     'json' => ['contents' => [['parts' => [['text' => $prompt]]]]],
                 ]);
                 $data = json_decode((string) $res->getBody(), true);
                 $ans = mb_strtolower(trim((string) ($data['candidates'][0]['content']['parts'][0]['text'] ?? '')), 'UTF-8');
-                if (preg_match('/\b(bilgi|soru|spam|diger)\b/', $ans, $m)) {
-                    // Etiketli gönderilerde '?' genellikle bilinmeyen model yılıdır, soru sayma
+                if (preg_match('/\b(marka|bilgi|soru|spam|diger)\b/', $ans, $m)) {
                     if ($kind === 'mention' && $m[1] === 'soru') return 'diger';
                     return $m[1];
                 }
