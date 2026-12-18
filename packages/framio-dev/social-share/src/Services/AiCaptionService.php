@@ -677,12 +677,11 @@ class AiCaptionService
             'generationConfig' => [
                 'temperature' => 0.45,
                 'maxOutputTokens' => 1500,
-                'thinkingConfig' => ['thinkingLevel' => 'minimal'],
             ]
         ];
 
         $lastError = 'Gemini boş yanıt döndürdü';
-        foreach (['gemini-flash-latest', 'gemini-3.8-flash', 'gemini-4-hydrogen', 'gemini-3.6-flash', 'gemini-3.5-flash-lite'] as $geminiModel) {
+        foreach (['gemini-3.5-flash-lite', 'gemini-flash-latest'] as $geminiModel) {
             try {
                 $url = "https://generativelanguage.googleapis.com/v1beta/models/{$geminiModel}:generateContent";
                 $response = $this->client->post($url, [

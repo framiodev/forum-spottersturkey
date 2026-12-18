@@ -76,23 +76,30 @@ class DraftController implements RequestHandlerInterface
         }
 
         $images = json_decode((string) $c->images, true) ?: [];
+        $cleanCompany = trim(ltrim((string) ($c->company ?? ''), "-•* \t\n\r\0\x0B"));
+        $cleanModel = trim(ltrim((string) ($c->model ?? ''), "-•* \t\n\r\0\x0B"));
         $caption = '';
+        $aiError = null;
         try {
             $gen = $this->ai->generate([
-                'sirket' => $c->company ?? '',
+                'sirket' => $cleanCompany,
                 'plaka' => $c->plate ?? '',
-                'model' => $c->model ?? '',
+                'model' => $cleanModel,
                 'images' => array_slice($images, 0, 1),
                 'length' => $target === 'showcase' ? 'long' : 'short',
                 'custom_prompt' => $this->prompt($target, $c),
             ]);
             $caption = !empty($gen['success']) ? (string) ($gen['caption'] ?? '') : '';
+            if ($caption === '' && !empty($gen['error'])) {
+                $aiError = (string) $gen['error'];
+            }
         } catch (\Throwable $e) {
             $caption = '';
+            $aiError = $e->getMessage();
         }
         if ($caption === '') {
             // Yapay zekâ erişilemezse editörün dolduracağı sade bir başlık bırakılır
-            $caption = trim(($c->company ? $c->company . ' & ' : '') . ($c->model ?? '') . ($c->plate ? ' | ' . $c->plate : ''));
+            $caption = trim(($cleanCompany ? $cleanCompany . ($cleanModel ? ' & ' : '') : '') . $cleanModel . ($c->plate ? ' | ' . $c->plate : ''));
         }
 
         // Zaman verilmediyse ısı haritası + kadans kurallarına göre en iyi boş dilim önerilir
