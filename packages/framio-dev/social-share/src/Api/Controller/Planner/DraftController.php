@@ -80,10 +80,17 @@ class DraftController implements RequestHandlerInterface
         $images = json_decode((string) $c->images, true) ?: [];
         $cleanCompany = trim(ltrim((string) ($c->company ?? ''), "-•* \t\n\r\0\x0B"));
         $cleanModel = trim(ltrim((string) ($c->model ?? ''), "-•* \t\n\r\0\x0B"));
-        if ($cleanModel === '' && !empty($c->title)) {
-            if (preg_match('/(?:Neoplan|Mercedes-Benz|Mercedes|MAN|Setra|Temsa|Otokar|Scania|Volvo|DAF|Iveco|Ford|BMC|Isuzu|Karsan)[^|\n]{2,45}/iu', (string) $c->title, $mm)) {
-                $cleanModel = trim($mm[0], " -–—|•");
+        $rawPostContent = !empty($c->post_id) ? (string) $this->db->table('posts')->where('id', $c->post_id)->value('content') : '';
+        $cleanPostText = trim(preg_replace('/\s+/', ' ', html_entity_decode(strip_tags($rawPostContent), ENT_QUOTES | ENT_HTML5, 'UTF-8')));
+        if ($cleanModel === '') {
+            $haystack = (string) ($c->title ?? '') . ' ' . $cleanPostText;
+            if (preg_match('/(?:Neoplan|Mercedes-Benz|Mercedes|MAN|Setra|Temsa|Otokar|Scania|Volvo|DAF|Iveco|Ford|BMC|Isuzu|Karsan)\s+[A-Za-z0-9\'\-\s]{2,32}/iu', $haystack, $mm)) {
+                $cleanModel = trim(preg_split('/[|\n•📍]/u', $mm[0])[0], " -–—|•.,");
             }
+        }
+        $cleanLocation = '';
+        if (preg_match('/📍\s*([^\n\r<]{2,40})/u', $rawPostContent, $lm)) {
+            $cleanLocation = trim(strip_tags($lm[1]));
         }
         // 1. Aşama: Fotoğrafı Vision (Gemini Vision -> Groq Llama 4 Scout Vision) ile inceleyip nesnel görsel bilgi fişi çıkar
         $visualFactSheet = !empty($images[0]) ? $this->analyzeVisual((string) $images[0]) : null;
@@ -91,7 +98,7 @@ class DraftController implements RequestHandlerInterface
         $webResearch = ($target === 'showcase' && ($cleanCompany !== '' || $cleanModel !== ''))
             ? $this->researchWeb($cleanCompany, $cleanModel, (string) ($c->plate ?? ''))
             : null;
-        $fullPrompt = $this->prompt($target, $c, $cleanCompany, $cleanModel, $visualFactSheet, $webResearch);
+        $fullPrompt = $this->prompt($target, $c, $cleanCompany, $cleanModel, $visualFactSheet, $webResearch, $cleanLocation);
         $caption = '';
         $aiError = null;
         $errors = [];
@@ -566,13 +573,14 @@ class DraftController implements RequestHandlerInterface
     }
 
     /** Hesap tonu + görsel analiz fişi + web araştırması + forum gönderi metni/trivia + plaka geçmişi + referans stil yönergesi */
-    protected function prompt(string $target, object $c, string $cleanCompany = '', string $cleanModel = '', ?string $visualFactSheet = null, ?string $webResearch = null): string
+    protected function prompt(string $target, object $c, string $cleanCompany = '', string $cleanModel = '', ?string $visualFactSheet = null, ?string $webResearch = null, string $cleanLocation = ''): string
     {
         $parts = [self::TONES[$target]];
         $parts[] = 'ARAÇ BİLGİLERİ: Başlık=' . (string) ($c->title ?? '')
             . ' | Firma=' . ($cleanCompany ?: (string) ($c->company ?? ''))
             . ' | Model=' . ($cleanModel ?: (string) ($c->model ?? ''))
-            . ' | Plaka=' . (string) ($c->plate ?? '');
+            . ' | Plaka=' . (string) ($c->plate ?? '')
+            . ($cleanLocation !== '' ? ' | Konum/Yıl=📍 ' . $cleanLocation : '');
         if ($visualFactSheet) {
             $parts[] = "FOTOĞRAFTAN DOĞRULANMIŞ GÖRSEL BİLGİ FİŞİ (buna sadık kal):\n" . $visualFactSheet;
         }
