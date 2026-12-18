@@ -143,7 +143,7 @@ class CandidateScanner
                     }
                 }
             }
-            // 2) Plaka ile tekrar kontrolü (Instagram'da daha önce paylaşılmış plaka)
+            // 2) Plaka ile tekrar kontrolü (framio_social_published + framio_social_media_insights caption'ları)
             if ($status === 'new' && $plate) {
                 $normPlate = preg_replace('/\s+/', '', mb_strtoupper($plate, 'UTF-8'));
                 $pubPlates = $this->db->table('framio_social_published')->whereNotNull('plate')->pluck('plate');
@@ -151,6 +151,15 @@ class CandidateScanner
                     if (preg_replace('/\s+/', '', mb_strtoupper((string) $pp, 'UTF-8')) === $normPlate) {
                         $status = 'duplicate';
                         break;
+                    }
+                }
+                if ($status === 'new') {
+                    $captions = $this->db->table('framio_social_media_insights')->whereNotNull('caption')->pluck('caption');
+                    foreach ($captions as $cap) {
+                        if (str_contains(preg_replace('/\s+/', '', mb_strtoupper((string) $cap, 'UTF-8')), $normPlate)) {
+                            $status = 'duplicate';
+                            break;
+                        }
                     }
                 }
             }
@@ -325,11 +334,16 @@ class CandidateScanner
     }
 
     /**
-     * Gemini Vision ile henüz değerlendirilmemiş adayları kademeli (rate-limit dostu) olarak puanlar.
-     * Değerlendirilen her fotoğraf DB'de işaretlenir (optical_engine=vision), bir daha API çağrısı yapılmaz.
+     * Gemini Vision ile henüz değerlendirilmemiş adayları kademeli (rate-limit dostu, çoklu anahtar rotasyonlu) puanlar.
+     * Hem gerçek optik puanı hem de insan gibi 2 cümlelik editör açıklamasını ve hedef hesap önerisini kaydeder.
      */
-    public function evaluateVisionBatch(string $apiKey, int $limit = 25): array
+    public function evaluateVisionBatch(array|string $apiKeys, int $limit = 25): array
     {
+        $keys = is_array($apiKeys) ? array_values(array_filter($apiKeys)) : ($apiKeys !== '' ? [$apiKeys] : []);
+        if (!$keys) {
+            return ['evaluated' => 0, 'rate_limited' => false, 'error' => 'Gemini API anahtarı bulunamadı.'];
+        }
+
         $rows = $this->db->table('framio_social_candidates')
             ->where('status', 'new')
             ->where(function ($q) {
@@ -342,14 +356,28 @@ class CandidateScanner
 
         $done = 0;
         $rateLimited = false;
+        $keyIdx = 0;
+
         foreach ($rows as $c) {
             $imgs = json_decode((string) $c->images, true) ?: [];
             if (empty($imgs[0])) continue;
 
-            $v = $this->fingerprint->visionQuality($imgs[0], $apiKey);
-            if (!empty($v['rate_limited'])) {
+            // Gönderinin temiz metnini bağlam olarak ver (editör gibi yorumlayabilsin)
+            $rawPost = (string) $this->db->table('posts')->where('id', $c->post_id)->value('content');
+            $ctx = trim($c->title . ' — ' . $this->cleanText($rawPost));
+
+            $v = null;
+            while ($keyIdx < count($keys)) {
+                $v = $this->fingerprint->visionQuality($imgs[0], $keys[$keyIdx], $ctx);
+                if (!empty($v['rate_limited'])) {
+                    $keyIdx++;
+                    continue;
+                }
+                break;
+            }
+            if ($keyIdx >= count($keys)) {
                 $rateLimited = true;
-                break; // 429 gelirse hemen dur, sonraki cron diliminde devam eder
+                break;
             }
             if (!$v || !isset($v['score'])) {
                 continue;
@@ -361,6 +389,10 @@ class CandidateScanner
             $bd['optical_note'] = $v['note'];
             $bd['optical_engine'] = 'vision';
             $bd['tight_crop'] = (bool) $v['tight_crop'];
+            if (!empty($v['why'])) {
+                $prefix = !empty($bd['is_archive']) ? '[Arşiv] ' : '[Güncel] ';
+                $bd['why'] = $prefix . $v['why'];
+            }
 
             $result = $this->scorer->score([
                 'plate_firms' => $c->plate_firms,
@@ -378,15 +410,27 @@ class CandidateScanner
                 'tight_crop' => (bool) $v['tight_crop'],
             ]);
 
+            // Hedef hesap kararında editör Vision önerisini de dikkate al (optik < 75 ise vitrine çıkmasın)
+            $target = $result['target'];
+            if (!empty($v['recommended_target']) && empty($c->showcase_flag)) {
+                if ($v['recommended_target'] === 'showcase' && $v['score'] >= 78 && empty($bd['is_urban']) && empty($v['tight_crop'])) {
+                    $target = 'showcase';
+                } elseif ($v['recommended_target'] === 'feed' && $target === 'showcase') {
+                    $target = 'feed';
+                } elseif ($v['recommended_target'] === 'skip' && $v['score'] < 50) {
+                    $target = 'skip';
+                }
+            }
+
             $merged = array_merge($bd, $result['breakdown']);
             $this->db->table('framio_social_candidates')->where('id', $c->id)->update([
                 'score' => $result['score'],
-                'target' => $result['target'],
+                'target' => $target,
                 'score_breakdown' => json_encode($merged, JSON_UNESCAPED_UNICODE),
                 'updated_at' => Carbon::now(),
             ]);
             $done++;
-            usleep(1200000); // 1.2 sn bekleme → Gemini ücretsiz/ücretli limitine takılmaz
+            usleep(1200000);
         }
 
         return ['evaluated' => $done, 'rate_limited' => $rateLimited];

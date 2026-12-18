@@ -56,9 +56,9 @@ class AgencyCommand extends Command
                     break;
                 case 'vision':
                     $settings = resolve(SettingsRepositoryInterface::class);
-                    $key = trim((string) ($settings->get('framio-social-share.gemini_api_key', '') ?: $settings->get('framio-social-share.ai_api_key', '')));
-                    $r = resolve(CandidateScanner::class)->evaluateVisionBatch($key, (int) $this->option('limit'));
-                    $this->info("Vision optik kalite: {$r['evaluated']} fotoğraf değerlendirildi" . ($r['rate_limited'] ? ' (rate limit nedeniyle duraklatıldı, sonraki turda devam edecek)' : '') . '.');
+                    $keys = \Framio\SocialShare\Services\Planner\GeminiKeys::all($settings);
+                    $r = resolve(CandidateScanner::class)->evaluateVisionBatch($keys, (int) $this->option('limit'));
+                    $this->info("Vision optik kalite (" . count($keys) . " anahtar): {$r['evaluated']} fotoğraf değerlendirildi" . (!empty($r['error']) ? " ({$r['error']})" : '') . ($r['rate_limited'] ? ' (rate limit nedeniyle duraklatıldı)' : '') . '.');
                     break;
                 default:
                     $this->error("Bilinmeyen görev: {$t}");

@@ -110,10 +110,7 @@ class VehicleIntelService
 
     protected function searchWebWithGemini(string $query, ?string $plate, ?string $company, ?string $model): array
     {
-        $apiKey = trim((string) (
-            $this->settings->get('framio-social-share.gemini_api_key', '')
-            ?: $this->settings->get('framio-social-share.ai_api_key', '')
-        ));
+        $apiKey = GeminiKeys::first($this->settings);
 
         if ($apiKey === '') {
             return ['summary' => null, 'sources' => []];

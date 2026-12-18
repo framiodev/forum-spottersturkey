@@ -148,11 +148,10 @@ class ImageFingerprint
     }
 
     /**
-     * Gemini 2.5 Flash Vision "Fotoğrafçı Gözü" değerlendirmesi (0–100).
-     * Tele-zoom pusluluğu, sert öğle ışığı, cam yansıması, bariyer/direk engeli ve spotter kompozisyonunu değerlendirir.
-     * HTTP 429 (rate limit) durumunda ['rate_limited' => true] döner.
+     * Gemini 2.5 Flash Vision "Fotoğrafçı & Editör Gözü" değerlendirmesi (0–100).
+     * Hem gerçek optik/estetik puanı hem de insan gibi 2-3 cümlelik neden/hesap önerisi üretir.
      */
-    public function visionQuality(string $url, string $apiKey): ?array
+    public function visionQuality(string $url, string $apiKey, string $contextText = ''): ?array
     {
         if ($apiKey === '') return null;
         try {
@@ -160,7 +159,6 @@ class ImageFingerprint
             $mime = 'image/jpeg';
             $payloadBytes = $raw;
 
-            // Token ve hız için 768px genişliğe küçült
             if (function_exists('imagecreatefromstring')) {
                 $src = @imagecreatefromstring($raw);
                 if ($src) {
@@ -181,11 +179,12 @@ class ImageFingerprint
                 }
             }
 
-            $prompt = "Sen profesyonel bir otomotiv ve otobüs/ağır vasıta (spotting) fotoğrafçısısın. Bu fotoğrafı SERT ve GERÇEKÇİ bir gözle 0-100 arası puanla:\n"
-                . "1) Optik keskinlik & netlik: Uzaktan aşırı zoom/crop pusluluğu (heat haze), hareket bulanıklığı veya detay kaybı varsa puanı ciddi kır.\n"
-                . "2) Işık & atmosfer: Altın saat, mavi saat, gece veya temiz ışık yüksek puan alır; sert öğle güneşi, düz ışık, patlak cam yansıması puan kırar.\n"
-                . "3) Kadraj & fon: Temiz 3/4 açı ve kenarlarda nefes payı yüksek puan alır; araç kenarlara aşırı yapışıksa (tight_crop=true), önünde bariyer/direk/kalabalık engel varsa veya arka plan karmaşıksa puan kır.\n"
-                . "SADECE geçerli JSON döndür: {\"score\":0-100,\"tight_crop\":true|false,\"note\":\"En fazla 12 kelimelik net Türkçe fotoğrafçı eleştirisi\"}";
+            $ctx = $contextText !== '' ? ("\nGÖNDERİ BİLGİSİ: " . mb_substr($contextText, 0, 500)) : '';
+            $prompt = "Sen Spotters Turkey'nin profesyonel otomotiv/otobüs fotoğrafçısı ve sosyal medya editörüsün. Bu fotoğrafı SERT, GERÇEKÇİ ve İNSAN GİBİ değerlendir:{$ctx}\n"
+                . "1) Optik & Estetik Puan (0-100): Uzaktan zoom/crop pusluluğu (heat haze), hareket bulanıklığı, sert öğle güneşi, cam yansıması, bariyer/direk engeli veya dar kadraj (araç kenarlara yapışık) varsa puanı ciddi kır (40-65 arası). Sadece gerçekten keskin, iyi ışıklı (mavi saat, altın saat, gece veya temiz ışık) ve temiz kadrajlı kareler 80+ alır.\n"
+                . "2) Hesap Seçimi: 'showcase' (@spottersturkey — sadece en iyi görsel + güçlü hikâye), 'feed' (@spottersturkeycom — düzenli arşiv/haber akışı), 'skip' (paylaşılmamalı).\n"
+                . "3) İnsan Gibi Açıklama (why): 2 cümlelik akıcı Türkçe ile bu karenin neden iyi/zayıf olduğunu, hikâyesinin neden ilgi çekebileceğini ve neden seçtiğin hesaba uygun olduğunu bir editör gibi anlat.\n"
+                . "SADECE geçerli JSON döndür: {\"score\":0-100,\"tight_crop\":true|false,\"recommended_target\":\"showcase|feed|skip\",\"note\":\"Kısa 5-8 kelimelik optik özet\",\"why\":\"2 cümlelik doğal Türkçe editör açıklaması\"}";
 
             $res = $this->client->post("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key={$apiKey}", [
                 'http_errors' => false,
@@ -219,7 +218,9 @@ class ImageFingerprint
                 'score' => $score,
                 'tier' => $score >= 80 ? 'green' : ($score >= 50 ? 'yellow' : 'red'),
                 'tight_crop' => !empty($parsed['tight_crop']),
+                'recommended_target' => in_array($parsed['recommended_target'] ?? '', ['showcase', 'feed', 'skip'], true) ? $parsed['recommended_target'] : null,
                 'note' => trim((string) ($parsed['note'] ?? '')),
+                'why' => trim((string) ($parsed['why'] ?? '')),
                 'engine' => 'vision',
             ];
         } catch (\Throwable $e) {

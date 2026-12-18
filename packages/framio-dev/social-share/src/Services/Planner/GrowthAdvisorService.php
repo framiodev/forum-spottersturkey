@@ -26,10 +26,7 @@ class GrowthAdvisorService
 
     public function advise(): array
     {
-        $apiKey = trim((string) (
-            $this->settings->get('framio-social-share.gemini_api_key', '')
-            ?: $this->settings->get('framio-social-share.ai_api_key', '')
-        ));
+        $apiKey = GeminiKeys::first($this->settings);
 
         if ($apiKey === '') {
             throw new \InvalidArgumentException('AI Büyüme Danışmanı için Admin → Framio Social Share ayarlarında Gemini API anahtarı tanımlı olmalı.');
@@ -90,10 +87,7 @@ class GrowthAdvisorService
     public function sendDigest(string $period = 'daily'): array
     {
         $period = in_array($period, ['daily', 'weekly', 'monthly'], true) ? $period : 'daily';
-        $apiKey = trim((string) (
-            $this->settings->get('framio-social-share.gemini_api_key', '')
-            ?: $this->settings->get('framio-social-share.ai_api_key', '')
-        ));
+        $apiKey = GeminiKeys::first($this->settings);
         if ($apiKey === '') {
             throw new \InvalidArgumentException('Gemini API anahtarı tanımlı değil.');
         }
@@ -168,10 +162,7 @@ class GrowthAdvisorService
      */
     public function scanSectorTrends(): array
     {
-        $apiKey = trim((string) (
-            $this->settings->get('framio-social-share.gemini_api_key', '')
-            ?: $this->settings->get('framio-social-share.ai_api_key', '')
-        ));
+        $apiKey = GeminiKeys::first($this->settings);
         if ($apiKey === '') {
             throw new \InvalidArgumentException('Gemini API anahtarı tanımlı değil.');
         }
