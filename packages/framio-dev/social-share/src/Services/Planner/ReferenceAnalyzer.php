@@ -12,7 +12,7 @@ use Illuminate\Database\ConnectionInterface;
  */
 class ReferenceAnalyzer
 {
-    const DEFAULTS = ['busspotter_tr', 'tr_truckspotter', 'ulasimturkey', 'magazinulasim', 'ulasimarsiv'];
+    const DEFAULTS = ['busspotter_tr', 'tr_truckspotter', 'roadlifeturkey', 'ulasimturkey', 'magazinulasim'];
 
     public function __construct(
         protected ConnectionInterface $db,
@@ -48,7 +48,14 @@ class ReferenceAnalyzer
 
     protected function fetch(array $acc, string $username): int
     {
-        $fields = "business_discovery.username({$username}){followers_count,media.limit(50){id,caption,like_count,comments_count,media_type,media_product_type,timestamp,permalink}}";
+        // thumbnail sütunu yoksa sessizce ekle
+        try {
+            $prefix = $this->db->getTablePrefix();
+            $this->db->statement("ALTER TABLE `{$prefix}framio_social_reference_media` ADD COLUMN `thumbnail` TEXT NULL AFTER `permalink`");
+        } catch (\Throwable $e) {
+        }
+
+        $fields = "business_discovery.username({$username}){followers_count,media.limit(50){id,caption,like_count,comments_count,media_type,media_product_type,timestamp,permalink,media_url,thumbnail_url}}";
         $data = $this->graph->get($acc['ig_id'], ['fields' => $fields], $acc['token']);
         $bd = $data['business_discovery'] ?? null;
         if (!$bd) return 0;
@@ -61,17 +68,19 @@ class ReferenceAnalyzer
         foreach ($bd['media']['data'] ?? [] as $m) {
             $likes = (int) ($m['like_count'] ?? 0); // gizli beğeni sayısında API 0 döner
             $comments = (int) ($m['comments_count'] ?? 0);
-            $this->db->table('framio_social_reference_media')->updateOrInsert(['media_id' => $m['id']], [
+            $row = [
                 'username' => $username,
                 'media_type' => ($m['media_product_type'] ?? '') === 'REELS' ? 'REELS' : ($m['media_type'] ?? null),
                 'permalink' => $m['permalink'] ?? null,
+                'thumbnail' => $m['thumbnail_url'] ?? ($m['media_url'] ?? null),
                 'caption' => $m['caption'] ?? null,
                 'likes' => $likes,
                 'comments' => $comments,
                 'er' => round(100 * ($likes + $comments) / $followers, 4),
                 'posted_at' => isset($m['timestamp']) ? Carbon::parse($m['timestamp']) : null,
                 'fetched_at' => Carbon::now(),
-            ]);
+            ];
+            $this->db->table('framio_social_reference_media')->updateOrInsert(['media_id' => $m['id']], $row);
             $n++;
         }
         return $n;

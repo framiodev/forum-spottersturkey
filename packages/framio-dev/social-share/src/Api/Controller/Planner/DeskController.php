@@ -350,27 +350,51 @@ class DeskController implements RequestHandlerInterface
     protected function references(): array
     {
         resolve(ReferenceAnalyzer::class)->ensureDefaults();
-        $accounts = $this->db->table('framio_social_reference_accounts')->orderBy('followers', 'desc')->get()->map(function ($r) {
+        // Kendi diğer markamız olan ulasimarsiv'i referanslardan otomatik temizle
+        $this->db->table('framio_social_reference_accounts')->where('username', 'ulasimarsiv')->delete();
+        $this->db->table('framio_social_reference_media')->where('username', 'ulasimarsiv')->delete();
+
+        $accounts = $this->db->table('framio_social_reference_accounts')
+            ->orderByRaw("CASE WHEN label = 'priority' THEN 0 ELSE 1 END")
+            ->orderBy('followers', 'desc')->get()->map(function ($r) {
+            $r->is_priority = ($r->label === 'priority');
             $r->style_profile = json_decode((string) $r->style_profile, true);
             $r->top_media = $this->db->table('framio_social_reference_media')->where('username', $r->username)
-                ->orderBy('er', 'desc')->limit(5)->get(['permalink', 'likes', 'comments', 'er', 'media_type', 'posted_at', 'caption'])
+                ->orderBy('er', 'desc')->limit(6)->get()
                 ->map(function ($m) {
-                    $m->type = ContentTypeClassifier::label(ContentTypeClassifier::classify((string) $m->caption));
-                    $m->hook = mb_substr(trim((string) strtok((string) $m->caption, "\n")), 0, 90);
-                    unset($m->caption);
-                    return $m;
+                    return [
+                        'username' => $m->username,
+                        'permalink' => $m->permalink,
+                        'thumbnail' => $m->thumbnail ?? null,
+                        'likes' => (int) $m->likes,
+                        'comments' => (int) $m->comments,
+                        'er' => (float) $m->er,
+                        'media_type' => $m->media_type,
+                        'posted_at' => $m->posted_at,
+                        'type' => ContentTypeClassifier::label(ContentTypeClassifier::classify((string) $m->caption)),
+                        'hook' => mb_substr(trim((string) strtok((string) $m->caption, "\n")), 0, 90),
+                    ];
                 })->all();
             return $r;
         })->all();
 
+        $prioSet = array_flip(array_map(fn ($a) => $a->username, array_filter($accounts, fn ($a) => $a->is_priority)));
         $recent = $this->db->table('framio_social_reference_media')
-            ->orderBy('posted_at', 'desc')->limit(40)
-            ->get(['username', 'permalink', 'likes', 'comments', 'er', 'media_type', 'posted_at', 'caption'])
-            ->map(function ($m) {
-                $m->type = ContentTypeClassifier::label(ContentTypeClassifier::classify((string) $m->caption));
-                $m->hook = mb_substr(trim((string) strtok((string) $m->caption, "\n")), 0, 95);
-                unset($m->caption);
-                return $m;
+            ->orderBy('posted_at', 'desc')->limit(48)->get()
+            ->map(function ($m) use ($prioSet) {
+                return [
+                    'username' => $m->username,
+                    'is_priority' => isset($prioSet[$m->username]),
+                    'permalink' => $m->permalink,
+                    'thumbnail' => $m->thumbnail ?? null,
+                    'likes' => (int) $m->likes,
+                    'comments' => (int) $m->comments,
+                    'er' => (float) $m->er,
+                    'media_type' => $m->media_type,
+                    'posted_at' => $m->posted_at,
+                    'type' => ContentTypeClassifier::label(ContentTypeClassifier::classify((string) $m->caption)),
+                    'hook' => mb_substr(trim((string) strtok((string) $m->caption, "\n")), 0, 95),
+                ];
             })->all();
 
         return ['accounts' => $accounts, 'recent' => $recent];
@@ -383,6 +407,7 @@ class DeskController implements RequestHandlerInterface
         match ($b['action'] ?? 'add') {
             'remove' => $this->db->table('framio_social_reference_accounts')->where('username', $u)->delete(),
             'toggle' => $this->db->table('framio_social_reference_accounts')->where('username', $u)->update(['active' => (bool) ($b['active'] ?? true)]),
+            'priority' => $this->db->table('framio_social_reference_accounts')->where('username', $u)->update(['label' => !empty($b['priority']) ? 'priority' : null]),
             default => $this->db->table('framio_social_reference_accounts')->updateOrInsert(['username' => $u],
                 ['label' => $b['label'] ?? null, 'active' => true, 'updated_at' => Carbon::now(), 'created_at' => Carbon::now()]),
         };

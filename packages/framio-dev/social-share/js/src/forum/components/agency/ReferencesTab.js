@@ -8,19 +8,11 @@ const FMT = { IMAGE: 'Görsel', CAROUSEL_ALBUM: 'Albüm', REELS: 'Reels', VIDEO:
 export default class ReferencesTab extends Component {
   oninit(vnode) {
     super.oninit(vnode);
-    this.mode = 'recent'; // recent (tarihe göre) | accounts (hesaplara göre)
+    this.mode = 'recent'; // recent | priority | accounts
     this.preview = null;
     this.ideas = null;
     this.loadingIdeas = false;
     this.load();
-  }
-
-  generateIdeas() {
-    this.loadingIdeas = true;
-    m.redraw();
-    api.post('/desk/ref-ideas')
-      .then((res) => { this.ideas = res || []; this.loadingIdeas = false; m.redraw(); })
-      .catch((e) => { this.loadingIdeas = false; alert(errorText(e)); m.redraw(); });
   }
 
   load() {
@@ -33,25 +25,59 @@ export default class ReferencesTab extends Component {
     });
   }
 
+  generateIdeas() {
+    this.loadingIdeas = true;
+    m.redraw();
+    api.post('/desk/ref-ideas')
+      .then((res) => { this.ideas = res || []; this.loadingIdeas = false; m.redraw(); })
+      .catch((e) => { this.loadingIdeas = false; alert(errorText(e)); m.redraw(); });
+  }
+
+  tile(m2) {
+    return (
+      <div className="AgencyPostTile" onclick={() => { this.preview = m2; m.redraw(); }}>
+        <div className="AgencyPostTile-img" style={{ backgroundImage: m2.thumbnail ? `url(${m2.thumbnail})` : 'linear-gradient(135deg,#1e293b,#0f172a)' }}>
+          <span className="AgencyPostTile-type">@{m2.username} · {FMT[m2.media_type] || m2.media_type}</span>
+          <div className="AgencyPostTile-overlay">
+            <span><i className="fas fa-heart" /> {(m2.likes || 0).toLocaleString('tr-TR')}</span>
+            <span><i className="fas fa-comment" /> {m2.comments || 0}</span>
+            <span>{m2.type}</span>
+          </div>
+        </div>
+        <div className="AgencyPostTile-foot">
+          <strong>{m2.hook || '(açıklamasız)'}</strong>
+          <small>{fmtDate(m2.posted_at)}</small>
+        </div>
+      </div>
+    );
+  }
+
   view() {
     if (this.loading) return <LoadingIndicator />;
+    const recentList = this.mode === 'priority' ? (this.recent || []).filter((x) => x.is_priority) : (this.recent || []);
     return (
       <div className="AgencyTab">
-        <p className="AgencyHelp">Referans hesapların herkese açık gönderileri Instagram'ın resmi Business Discovery API'siyle okunur.
-          Açıklamalar kopyalanmaz; yalnızca kalıplar (kanca, uzunluk, soru, etiket, format, saat) çıkarılıp vitrin açıklamalarına yön verir.</p>
         <div className="AgencyTab-toolbar">
-          <Button className={'Button Button--small' + (this.mode === 'recent' ? ' Button--primary' : '')} icon="fas fa-clock" onclick={() => { this.mode = 'recent'; m.redraw(); }}>
-            Son Paylaşımlar (Tarihe Göre)
+          <Button className={'Button Button--small' + (this.mode === 'recent' ? ' Button--primary' : '')} icon="fas fa-th" onclick={() => { this.mode = 'recent'; m.redraw(); }}>
+            Görsel Akış (Tarihe Göre)
+          </Button>
+          <Button className={'Button Button--small' + (this.mode === 'priority' ? ' Button--primary' : '')} icon="fas fa-star" onclick={() => { this.mode = 'priority'; m.redraw(); }}>
+            ★ Öncelikli Hesaplar
           </Button>
           <Button className={'Button Button--small' + (this.mode === 'accounts' ? ' Button--primary' : '')} icon="fas fa-users" onclick={() => { this.mode = 'accounts'; m.redraw(); }}>
-            Hesaplara Göre ({this.items.length})
+            Hesap Yönetimi ({this.items.length})
           </Button>
-          <input className="FormControl" placeholder="@kullaniciadi" value={this.newU || ''} oninput={(e) => (this.newU = e.target.value)} />
-          <Button className="Button Button--primary" onclick={() => api.post('/desk/references', { username: this.newU }).then(() => { this.newU = ''; this.load(); })}>Ekle</Button>
           <Button className="Button Button--primary Button--small" icon="fas fa-lightbulb" loading={this.loadingIdeas} onclick={() => this.generateIdeas()}>
-            Referanslardan İçerik Fikri Üret
+            İçerik Fikri Üret
           </Button>
-          <Button className="Button" icon="fas fa-sync" onclick={() => api.post('/desk/run', { task: 'references' }).then(() => this.load())}>Şimdi analiz et</Button>
+          <Button className="Button Button--small" icon="fas fa-sync" onclick={() => api.post('/desk/run', { task: 'references' }).then(() => this.load())}>
+            Şimdi Analiz Et
+          </Button>
+        </div>
+
+        <div className="AgencyTab-toolbar">
+          <input className="FormControl" placeholder="@kullaniciadi ekle (ör. roadlifeturkey)" value={this.newU || ''} oninput={(e) => (this.newU = e.target.value)} />
+          <Button className="Button Button--small Button--primary" onclick={() => api.post('/desk/references', { username: this.newU }).then(() => { this.newU = ''; this.load(); })}>Ekle</Button>
         </div>
 
         {this.ideas && this.ideas.length > 0 ? (
@@ -75,26 +101,10 @@ export default class ReferencesTab extends Component {
           </div>
         ) : null}
 
-        {this.mode === 'recent' ? (
-          <div className="AgencyRef">
-            <ul className="AgencyRef-media">
-              {(this.recent || []).map((m2) => (
-                <li>
-                  <a href={m2.permalink} onclick={(e) => { e.preventDefault(); this.preview = m2; m.redraw(); }}>
-                    <strong style={{ marginRight: '6px' }}>@{m2.username}</strong>
-                    {m2.hook || '(açıklamasız)'}
-                  </a>
-                  <div className="AgencyMeta" style={{ alignItems: 'center' }}>
-                    <small>{fmtDate(m2.posted_at)}</small>
-                    <span className="AgencyTag">{m2.type}</span>
-                    <span className="AgencyTag AgencyTag--showcase">{FMT[m2.media_type] || m2.media_type}</span>
-                    <span className="AgencyTag">♥ {(m2.likes || 0).toLocaleString('tr-TR')} · 💬 {m2.comments}</span>
-                    <Button className="Button Button--small" icon="fas fa-eye" onclick={() => { this.preview = m2; m.redraw(); }}>İzle / Gör</Button>
-                  </div>
-                </li>
-              ))}
-            </ul>
-          </div>
+        {this.mode !== 'accounts' ? (
+          recentList.length === 0
+            ? <p className="AgencyEmpty">Gösterilecek paylaşım yok. "★ Öncelikli Hesaplar" için önce Hesap Yönetimi'nden yıldızlayabilir veya "Şimdi Analiz Et" diyebilirsin.</p>
+            : <div className="AgencyPostGrid">{recentList.map((m2) => this.tile(m2))}</div>
         ) : this.items.map((r) => {
           const p = r.style_profile || {};
           return (
@@ -102,31 +112,19 @@ export default class ReferencesTab extends Component {
               <div className="AgencyRef-head">
                 <a href={'https://instagram.com/' + r.username} target="_blank" rel="noopener"><strong>@{r.username}</strong></a>
                 <span>{(r.followers || 0).toLocaleString('tr-TR')} takipçi</span>
-                {p.avg_er ? <span>Ort. etkileşim %{p.avg_er} · En iyi %20: %{p.top_er}</span> : <span>Henüz analiz edilmedi</span>}
+                {p.avg_er ? <span>Ort. ER %{p.avg_er} · En iyi %20: %{p.top_er}</span> : <span>Henüz analiz edilmedi</span>}
+                <Button className={'Button Button--small' + (r.is_priority ? ' Button--primary' : '')} icon="fas fa-star"
+                  onclick={() => api.post('/desk/references', { username: r.username, action: 'priority', priority: !r.is_priority }).then(() => this.load())}>
+                  {r.is_priority ? 'Öncelikli' : 'Öncelikli Yap'}
+                </Button>
                 <Button className="Button Button--small" onclick={() => api.post('/desk/references', { username: r.username, action: 'toggle', active: !r.active }).then(() => this.load())}>{r.active ? 'Durdur' : 'Etkinleştir'}</Button>
                 <Button className="Button Button--small Button--icon" icon="fas fa-trash" aria-label="Sil" onclick={() => api.post('/desk/references', { username: r.username, action: 'remove' }).then(() => this.load())} />
               </div>
               {p.summary ? <p className="AgencyRef-style">{p.summary}</p> : null}
-              {p.best_hours && p.best_hours.length ? <small style={{ display: 'block', marginBottom: '8px' }}>En iyi saatleri: {p.best_hours.map((h) => h + ':00').join(', ')}</small> : null}
-              <ul className="AgencyRef-media">
-                {(r.top_media || []).map((m2) => (
-                  <li>
-                    <a href={m2.permalink} onclick={(e) => { e.preventDefault(); this.preview = Object.assign({ username: r.username }, m2); m.redraw(); }}>
-                      <i className="fab fa-instagram" style={{ marginRight: '6px' }} />
-                      {m2.hook || '(açıklamasız)'}
-                    </a>
-                    <div className="AgencyMeta" style={{ alignItems: 'center' }}>
-                      <span className="AgencyTag">{m2.type}</span>
-                      <span className="AgencyTag AgencyTag--showcase">{FMT[m2.media_type] || m2.media_type}</span>
-                      <span className="AgencyTag">♥ {(m2.likes || 0).toLocaleString('tr-TR')} · 💬 {m2.comments}</span>
-                      <Button className="Button Button--small" icon="fas fa-eye"
-                        onclick={() => { this.preview = Object.assign({ username: r.username }, m2); m.redraw(); }}>
-                        İzle / Gör
-                      </Button>
-                    </div>
-                  </li>
-                ))}
-              </ul>
+              {p.best_hours && p.best_hours.length ? <small style={{ display: 'block', marginBottom: '10px' }}>En iyi saatleri: {p.best_hours.map((h) => h + ':00').join(', ')}</small> : null}
+              <div className="AgencyPostGrid">
+                {(r.top_media || []).map((m2) => this.tile(m2))}
+              </div>
             </div>
           );
         })}
