@@ -96,66 +96,82 @@ export default class AnalyticsTab extends Component {
           </div>
         </div>
         {media.length === 0 ? <p className="AgencyEmpty">Seçili tarih aralığında gönderi bulunamadı. "Tüm zamanlar" seçebilirsin.</p> : (
-          <div className="AgencyPostList">
-            {media.map((m2) => {
-              const isOpen = this.openPost === m2.media_id;
-              const cm = this.commentsMap[m2.media_id];
-              return (
-                <div className={'AgencyPostCard' + (isOpen ? ' is-open' : '')}>
-                  <div className="AgencyPostCard-main">
-                    {m2.thumbnail ? <div className="AgencyPostCard-thumb" style={{ backgroundImage: `url(${m2.thumbnail})` }} /> : null}
-                    <div className="AgencyPostCard-info">
-                      <div className="AgencyMeta">
-                        <span className="AgencyTag AgencyTag--showcase">{FMT[m2.type] || m2.type}</span>
-                        <span className="AgencyTag">{m2.content_type}</span>
-                        {m2.er > 0 ? <span className="AgencyTag AgencyTag--ok">Etkileşim %{m2.er}</span> : null}
-                        {m2.from_desk ? <span className="AgencyTag AgencyTag--hot">Sosyal Yönetim</span> : null}
-                        <small>{fmtDate(m2.posted_at)}</small>
-                      </div>
-                      <strong>{m2.title || '(açıklamasız)'}</strong>
-                      <div className="AgencyPostCard-stats">
-                        <div><b>{(m2.views || 0).toLocaleString('tr-TR')}</b><span>Görüntüleme</span></div>
-                        <div><b>{(m2.reach || 0).toLocaleString('tr-TR')}</b><span>Erişim</span></div>
-                        <div><b>{(m2.likes || 0).toLocaleString('tr-TR')}</b><span>Beğeni</span></div>
-                        <div><b>{m2.comments || 0}</b><span>Yorum</span></div>
-                        <div><b>{m2.saves || 0}</b><span>Kayıt</span></div>
-                        <div><b>{m2.shares || 0}</b><span>Paylaşım</span></div>
-                        <div><b>{m2.profile_visits || 0}</b><span>Profil</span></div>
-                        <div><b>{m2.follows || 0}</b><span>Takip</span></div>
-                      </div>
-                      <div className="AgencyActions">
-                        <Button className={'Button Button--small' + (isOpen ? ' Button--primary' : '')} icon="fas fa-comments" onclick={() => this.togglePost(m2)}>
-                          {isOpen ? 'Detayı Kapat' : `Detay & Yorumlar (${m2.comments || 0})`}
-                        </Button>
-                        {m2.permalink ? <a className="Button Button--small" href={m2.permalink} target="_blank" rel="noopener"><i className="fab fa-instagram" /> Instagram'da Aç</a> : null}
-                      </div>
-                    </div>
+          <div className="AgencyPostGrid">
+            {media.map((m2) => (
+              <div className="AgencyPostTile" onclick={() => this.togglePost(m2)}>
+                <div className="AgencyPostTile-img" style={{ backgroundImage: m2.thumbnail ? `url(${m2.thumbnail})` : 'none' }}>
+                  <span className="AgencyPostTile-type">{FMT[m2.type] || m2.type}</span>
+                  <div className="AgencyPostTile-overlay">
+                    <span><i className="fas fa-eye" /> {(m2.views || 0).toLocaleString('tr-TR')}</span>
+                    <span><i className="fas fa-heart" /> {(m2.likes || 0).toLocaleString('tr-TR')}</span>
+                    <span><i className="fas fa-comment" /> {m2.comments || 0}</span>
+                    <span><i className="fas fa-bookmark" /> {m2.saves || 0}</span>
                   </div>
-                  {isOpen ? (
-                    <div className="AgencyPostCard-drawer">
-                      {m2.caption ? <div className="AgencyPostCard-caption">{m2.caption}</div> : null}
-                      {m2.reach_24h !== null && m2.reach_24h !== undefined ? (
-                        <small>24. saat anlık görüntüsü: <b>{m2.reach_24h}</b> erişim · <b>{m2.saves_24h || 0}</b> kayıt</small>
-                      ) : null}
-                      <div className="AgencyPostCard-comments">
-                        <strong>Instagram Yorumları</strong>
-                        {cm && cm.loading ? <LoadingIndicator size="small" display="inline" /> : (
-                          cm && cm.items.length > 0 ? cm.items.map((c) => (
-                            <div className="AgencyPostCard-comment">
-                              <b>@{c.username}</b> <small>{fmtDate(c.posted_at)}</small>
-                              {c.likes ? <span className="AgencyTag">♥ {c.likes}</span> : null}
-                              <p>{c.text}</p>
-                            </div>
-                          )) : <small>Bu gönderide henüz yorum yok.</small>
-                        )}
-                      </div>
-                    </div>
-                  ) : null}
                 </div>
-              );
-            })}
+                <div className="AgencyPostTile-foot">
+                  <strong>{m2.title || '(açıklamasız)'}</strong>
+                  <small>{fmtDate(m2.posted_at)} · Etkileşim %{m2.er}</small>
+                </div>
+              </div>
+            ))}
           </div>
         )}
+
+        {this.openPost ? (() => {
+          const m2 = media.find((x) => x.media_id === this.openPost);
+          if (!m2) return null;
+          const cm = this.commentsMap[m2.media_id];
+          return (
+            <div className="AgencyModalBackdrop" onclick={() => { this.openPost = null; m.redraw(); }}>
+              <div className="AgencyModal" onclick={(e) => e.stopPropagation()}>
+                <button className="AgencyModal-close" onclick={() => { this.openPost = null; m.redraw(); }} aria-label="Kapat">×</button>
+                <div className="AgencyModal-grid">
+                  <div className="AgencyModal-media">
+                    {m2.thumbnail ? <img src={m2.thumbnail} /> : null}
+                  </div>
+                  <div className="AgencyModal-body">
+                    <div className="AgencyMeta">
+                      <span className="AgencyTag AgencyTag--showcase">{FMT[m2.type] || m2.type}</span>
+                      <span className="AgencyTag">{m2.content_type}</span>
+                      {m2.er > 0 ? <span className="AgencyTag AgencyTag--ok">Etkileşim %{m2.er}</span> : null}
+                      <small>{fmtDate(m2.posted_at)}</small>
+                    </div>
+                    <h3>{m2.title || '(açıklamasız)'}</h3>
+                    <div className="AgencyPostCard-stats">
+                      <div><b>{(m2.views || 0).toLocaleString('tr-TR')}</b><span>Görüntüleme</span></div>
+                      <div><b>{(m2.reach || 0).toLocaleString('tr-TR')}</b><span>Erişim</span></div>
+                      <div><b>{(m2.likes || 0).toLocaleString('tr-TR')}</b><span>Beğeni</span></div>
+                      <div><b>{m2.comments || 0}</b><span>Yorum</span></div>
+                      <div><b>{m2.saves || 0}</b><span>Kayıt</span></div>
+                      <div><b>{m2.shares || 0}</b><span>Paylaşım</span></div>
+                      <div><b>{m2.profile_visits || 0}</b><span>Profil</span></div>
+                      <div><b>{m2.follows || 0}</b><span>Takip</span></div>
+                    </div>
+                    {m2.caption ? <div className="AgencyPostCard-caption">{m2.caption}</div> : null}
+                    {m2.reach_24h !== null && m2.reach_24h !== undefined ? (
+                      <small>24. saat anlık görüntüsü: <b>{m2.reach_24h}</b> erişim · <b>{m2.saves_24h || 0}</b> kayıt</small>
+                    ) : null}
+                    <div className="AgencyPostCard-comments">
+                      <strong>Instagram Yorumları ({m2.comments || 0})</strong>
+                      {cm && cm.loading ? <LoadingIndicator size="small" display="inline" /> : (
+                        cm && cm.items.length > 0 ? cm.items.map((c) => (
+                          <div className="AgencyPostCard-comment">
+                            <b>@{c.username}</b> <small>{fmtDate(c.posted_at)}</small>
+                            {c.likes ? <span className="AgencyTag">♥ {c.likes}</span> : null}
+                            <p>{c.text}</p>
+                          </div>
+                        )) : <small>Bu gönderide henüz yorum yok.</small>
+                      )}
+                    </div>
+                    <div className="AgencyActions">
+                      {m2.permalink ? <a className="Button Button--primary Button--small" href={m2.permalink} target="_blank" rel="noopener"><i className="fab fa-instagram" /> Instagram'da Aç</a> : null}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          );
+        })() : null}
       </div>
     );
   }
