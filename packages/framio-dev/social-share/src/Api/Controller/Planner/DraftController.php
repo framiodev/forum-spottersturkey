@@ -220,19 +220,21 @@ class DraftController implements RequestHandlerInterface
         $header = trim($company . ($company && $model ? ' & ' : '') . $model);
         if ($header === '') $header = $plate ?: 'Spotters Turkey';
 
-        return "Sen Türkiye'nin en seçkin otobüs ve ağır vasıta fotoğrafçılık topluluğu {$handle} için Instagram gönderi metni yazan gerçek bir spotter/editörsün.\n"
-            . "KURALLAR:\n"
-            . "1. Doğal, samimi, bilgili ve akıcı Türkçe kullan. Yapay zeka klişelerini ('göz kamaştırıyor', 'yollara damgasını vuruyor', 'efsanevi', 'büyüleyici', 'unutulmaz', 'dikkatleri üzerine çekiyor', 'objektiflerimize yansıdı') ASLA kullanma.\n"
-            . "2. Verilen forum metnindeki, künyedeki ve referans paylaşımlardaki GERÇEK bilgileri (araç modeli, yılı, firma, hat, hikâye) özgün cümlelerle anlat. Referans metinleri ASLA kelimesi kelimesine kopyalama.\n"
-            . "3. Verilmeyen hiçbir bilgiyi (uydurma hat, yıl, sahip adı) ekleme.\n"
-            . "4. Sadece doğrudan Instagram'da paylaşılacak nihai metni yaz; açıklama veya başlık etiketi ekleme.\n"
-            . "5. Şablon:\n"
+        return "Sen Türkiye'nin en seçkin karayolu ulaşım ve otobüs fotoğrafçılığı topluluğu {$handle} için Instagram gönderi metni yazan gerçek bir Türk otobüs spotterısın.\n"
+            . "KESİN KURALLAR (İHLAL EDİLEMEZ):\n"
+            . "1. ASLA BİLGİ UYDURMA: Verilmeyen hiçbir hat, sefer, eski firma veya teknik özellik uydurma. 'Ankara / 24' veya \"'24\" gibi ifadeler HAT NUMARASI DEĞİL, çekim yılıdır (2024).\n"
+            . "2. SEKTÖR BİLGİSİ: Neoplan Tourliner, Mercedes-Benz Travego/Tourismo, MAN Lion's Coach, Setra, Temsa Maraton/Safir gibi araçlar ŞEHİRLERARASI turizm/yolcu otobüsleridir; bunlara ASLA 'şehir içi' deme.\n"
+            . "3. ROBOTİK YAPAY ZEKA KALIPLARI KESİNLİKLE YASAKTIR: 'geniş iç hacmi', 'konforlu koltuklarıyla', 'modern otobüs portföyünü güçlendirdi', 'sıkça tercih ediliyor', 'göz kamaştırıyor', 'yollara damgasını vuruyor', 'objektiflerimize yansıdı', 'Siz bu modelin hangi özelliğini en çok beğeniyorsunuz?' gibi boş AI cümlelerini ASLA kullanma.\n"
+            . "4. GERÇEK SPOTTER ÜSLUBU: Tıpkı @spottersturkey ve @busspotter_tr gibi somut, bilgili, abartısız ve doğal yaz. Örnek doğru ton: '2023 yılında Kale Seyahat'in ilk Travego 16 yatırımlarından olan araç, Varan Turizm filosuna katılarak Çorum-Ankara-İstanbul hattında çalışmaya başladı.'\n"
+            . "5. Eğer verilen kaynaklarda (forum metni, plaka geçmişi, referanslar) ekstra hikâye yoksa lafı uzatıp doldurma; sadece eldeki somut bilgileri (firma, model, plaka, varsa çekim yeri/yılı) 1-2 net ve doğal cümleyle yaz.\n"
+            . "6. Sadece doğrudan Instagram'da paylaşılacak nihai metni yaz; başka hiçbir açıklama ekleme.\n"
+            . "7. Şablon:\n"
             . "{$header}\n\n"
-            . "[2-4 cümlelik doğal, bilgi dolu, kancalı spotter metni]\n\n"
+            . "[Doğal, somut, sıfır klişe spotter metni]\n\n"
             . "Daha fazlası için: forum.spottersturkey.com | {$handle}\n\n"
             . "> " . ($company ?: '-') . ($plate ? " | {$plate}" : '') . "\n"
             . ($model ? "> {$model}\n" : '')
-            . "\n[En fazla 4-5 adet ilgili Türkçe hashtag]";
+            . "\n[En fazla 4 adet ilgili hashtag]";
     }
 
     /** Doğrudan Groq API (Llama 3.3 70B / GPT-OSS 120B / Qwen 3) ile doğal spotter metni üretir */
@@ -365,15 +367,16 @@ class DraftController implements RequestHandlerInterface
         }
 
         // Referans hesaplarda aynı plaka veya aynı firma ile ilgili yüksek etkileşimli gönderileri bağlam olarak ekle
+        $searchCompany = $cleanCompany !== '' ? $cleanCompany : trim(ltrim((string) ($c->company ?? ''), "-•* \t\n\r\0\x0B"));
         $refQuery = $this->db->table('framio_social_reference_media');
         $hasFilter = false;
-        $refQuery->where(function ($w) use ($c, &$hasFilter) {
+        $refQuery->where(function ($w) use ($c, $searchCompany, &$hasFilter) {
             if (!empty($c->plate)) {
                 $w->orWhere('caption', 'like', '%' . $c->plate . '%');
                 $hasFilter = true;
             }
-            if (!empty($c->company) && mb_strlen((string) $c->company, 'UTF-8') >= 4) {
-                $firstWord = strtok((string) $c->company, ' ');
+            if ($searchCompany !== '' && mb_strlen($searchCompany, 'UTF-8') >= 4) {
+                $firstWord = strtok($searchCompany, ' ');
                 if ($firstWord && mb_strlen($firstWord, 'UTF-8') >= 4) {
                     $w->orWhere('caption', 'like', '%' . $firstWord . '%');
                     $hasFilter = true;
@@ -385,10 +388,22 @@ class DraftController implements RequestHandlerInterface
             if ($refMatches->isNotEmpty()) {
                 $lines = [];
                 foreach ($refMatches as $rm) {
-                    $lines[] = "- @{$rm->username} ({$rm->likes} beğeni): " . mb_substr(trim(preg_replace('/\s+/', ' ', (string) $rm->caption)), 0, 260);
+                    $lines[] = "- @{$rm->username} ({$rm->likes} beğeni): " . mb_substr(trim(preg_replace('/\s+/', ' ', (string) $rm->caption)), 0, 450);
                 }
-                $parts[] = "REFERANS HESAPLARDA BU FİRMA/ARAÇLA İLGİLİ İLGİ GÖREN PAYLAŞIMLAR (cümleleri ASLA kopyalama; sadece hangi açının/hikâyenin kitleyi yakaladığını ve doğal spotter tonunu gör):\n" . implode("\n", $lines);
+                $parts[] = "REFERANS HESAPLARDA BU FİRMA/ARAÇLA İLGİLİ PAYLAŞIMLAR (cümleleri kopyalamadan sadece gerçek bilgileri ve doğal spotter üslubunu referans al):\n" . implode("\n", $lines);
             }
+        }
+
+        // Kendi hesabımızın en çok etkileşim alan 2 gönderisini üslup örneği olarak ekle
+        $ownStyle = $this->db->table('framio_social_media_insights')
+            ->whereNotNull('caption')->where('caption', '!=', '')
+            ->orderBy('likes', 'desc')->limit(2)->pluck('caption');
+        if ($ownStyle->isNotEmpty()) {
+            $styleLines = [];
+            foreach ($ownStyle as $oc) {
+                $styleLines[] = '- ' . mb_substr(trim(preg_replace('/\s+/', ' ', (string) $oc)), 0, 260);
+            }
+            $parts[] = "KENDİ HESABIMIZIN GERÇEK ÜSLUP ÖRNEKLERİ (bu tonda ve ciddiyette yaz):\n" . implode("\n", $styleLines);
         }
 
         $parts[] = "DOĞAL İNSAN DİLİ KURALI: Yapay zeka tarafından yazıldığı belli olan klişe süslü ifadeleri ('göz kamaştırıyor', 'yollara damgasını vuruyor', 'efsanevi', 'büyüleyici', 'unutulmaz', 'dikkatleri üzerine çekiyor') ASLA kullanma. Gerçek bir Türk otobüs/ağır vasıta fotoğrafçısının (spotter) sade, bilgili, samimi ve özgün üslubuyla yaz.";
