@@ -103,7 +103,11 @@ class DeskController implements RequestHandlerInterface
             'counts' => [
                 'candidates_showcase' => $this->db->table('framio_social_candidates')->where('status', 'new')->where('target', 'showcase')->count(),
                 'candidates_feed' => $this->db->table('framio_social_candidates')->where('status', 'new')->where('target', 'feed')->count(),
-                'drafts' => $this->db->table('framio_social_queue')->where('status', 'draft')->count(),
+                'drafts' => $this->db->table('framio_social_queue')->where(function ($w) {
+                    $w->where('status', 'draft')->orWhere(function ($w2) {
+                        $w2->where('status', '')->where('payload', 'like', '%"planner":%');
+                    });
+                })->count(),
                 'scheduled' => $this->db->table('framio_social_queue')->where('status', 'pending')->count(),
                 'recommendations' => $this->db->table('framio_social_recommendations')->where('status', 'new')->count(),
                 'inbox' => $this->db->table('framio_social_inbox')->where('status', 'new')->whereIn('category', ['bilgi', 'soru', 'marka'])->count(),
@@ -172,16 +176,17 @@ class DeskController implements RequestHandlerInterface
 
     protected function calendar(): array
     {
-        $rows = $this->db->table('framio_social_queue')->whereIn('status', ['draft', 'pending', 'success', 'failed'])
+        $rows = $this->db->table('framio_social_queue')->whereIn('status', ['draft', 'pending', 'success', 'failed', ''])
             ->where(function ($w) {
-                $w->where('status', 'draft')->orWhereNull('scheduled_at')->orWhere('scheduled_at', '>=', Carbon::now()->subDays(7));
+                $w->whereIn('status', ['draft', ''])->orWhereNull('scheduled_at')->orWhere('scheduled_at', '>=', Carbon::now()->subDays(7));
             })->orderBy('scheduled_at')->limit(200)->get();
         return [
             'accounts' => $this->roleAccounts(),
             'items' => $rows->map(function ($r) {
                 $p = json_decode((string) $r->payload, true) ?: [];
+                $st = ($r->status === '' && !empty($p['planner'])) ? 'draft' : $r->status;
                 return [
-                    'id' => $r->id, 'status' => $r->status, 'scheduled_at' => $r->scheduled_at,
+                    'id' => $r->id, 'status' => $st, 'scheduled_at' => $r->scheduled_at,
                     'platform' => $p['platform'] ?? null, 'ig_id' => $p['igId'] ?? ($p['target_id'] ?? null),
                     'target' => $p['planner']['target'] ?? null, 'message' => (string) ($p['message'] ?? ''),
                     'images' => array_slice((array) ($p['images'] ?? ($p['image_url'] ?? [])), 0, 10),

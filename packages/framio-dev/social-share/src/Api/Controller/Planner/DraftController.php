@@ -100,6 +100,13 @@ class DraftController implements RequestHandlerInterface
             ? Carbon::parse($body['scheduled_at'], 'Europe/Istanbul')
             : $this->heatmap->nextSlot((string) $account['ig_id'], $target, $c->company);
 
+        // Canlı veritabanında status sütunu eski ENUM ise 'draft' değerinin boş stringe düşmesini önle
+        try {
+            $prefix = $this->db->getTablePrefix();
+            $this->db->statement("ALTER TABLE `{$prefix}framio_social_queue` MODIFY `status` VARCHAR(20) NOT NULL DEFAULT 'pending'");
+        } catch (\Throwable $e) {
+        }
+
         $id = $this->db->table('framio_social_queue')->insertGetId([
             'user_id' => $userId,
             'status' => 'draft',
@@ -135,7 +142,7 @@ class DraftController implements RequestHandlerInterface
 
     protected function approve(int $queueId, array $body): ResponseInterface
     {
-        $row = $this->db->table('framio_social_queue')->where('id', $queueId)->where('status', 'draft')->first();
+        $row = $this->db->table('framio_social_queue')->where('id', $queueId)->whereIn('status', ['draft', ''])->first();
         if (!$row) return new JsonResponse(['error' => 'Taslak bulunamadı veya zaten onaylandı.'], 404);
 
         $payload = json_decode((string) $row->payload, true) ?: [];
