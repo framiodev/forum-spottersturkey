@@ -155,8 +155,9 @@ class ImageFingerprint
     {
         if ($apiKey === '') return null;
         try {
-            $raw = $this->client->get($url)->getBody()->getContents();
-            $mime = 'image/jpeg';
+            $imgRes = $this->client->get($url, ['headers' => ['User-Agent' => 'SpottersTurkeyBot/1.0']]);
+            $raw = $imgRes->getBody()->getContents();
+            $mime = $this->detectMime($raw);
             $payloadBytes = $raw;
 
             if (function_exists('imagecreatefromstring')) {
@@ -174,8 +175,12 @@ class ImageFingerprint
                     }
                     ob_start();
                     imagejpeg($src, null, 82);
-                    $payloadBytes = ob_get_clean();
+                    $jpg = ob_get_clean();
                     imagedestroy($src);
+                    if ($jpg) {
+                        $payloadBytes = $jpg;
+                        $mime = 'image/jpeg';
+                    }
                 }
             }
 
@@ -203,14 +208,14 @@ class ImageFingerprint
                 return ['rate_limited' => true];
             }
             if ($res->getStatusCode() >= 400) {
-                return null;
+                return ['error' => 'HTTP ' . $res->getStatusCode() . ': ' . mb_substr((string) $res->getBody(), 0, 180)];
             }
 
             $data = json_decode((string) $res->getBody(), true);
             $txt = (string) ($data['candidates'][0]['content']['parts'][0]['text'] ?? '');
             $parsed = json_decode($txt, true);
             if (!is_array($parsed) || !isset($parsed['score'])) {
-                return null;
+                return ['error' => 'JSON parse: ' . mb_substr($txt, 0, 120)];
             }
 
             $score = max(0, min(100, (int) $parsed['score']));
@@ -224,8 +229,15 @@ class ImageFingerprint
                 'engine' => 'vision',
             ];
         } catch (\Throwable $e) {
-            return null;
+            return ['error' => $e->getMessage()];
         }
+    }
+
+    protected function detectMime(string $bytes): string
+    {
+        if (str_starts_with($bytes, 'RIFF') && substr($bytes, 8, 4) === 'WEBP') return 'image/webp';
+        if (str_starts_with($bytes, "\x89PNG")) return 'image/png';
+        return 'image/jpeg';
     }
 
     public function isTightCrop(string $url): bool

@@ -356,6 +356,7 @@ class CandidateScanner
 
         $done = 0;
         $rateLimited = false;
+        $lastError = null;
         $keyIdx = 0;
 
         foreach ($rows as $c) {
@@ -380,6 +381,7 @@ class CandidateScanner
                 break;
             }
             if (!$v || !isset($v['score'])) {
+                if (!empty($v['error'])) $lastError = $v['error'];
                 continue;
             }
 
@@ -433,7 +435,7 @@ class CandidateScanner
             usleep(1200000);
         }
 
-        return ['evaluated' => $done, 'rate_limited' => $rateLimited];
+        return ['evaluated' => $done, 'rate_limited' => $rateLimited, 'error' => $done === 0 ? $lastError : null];
     }
 
     public function rescore(int $candidateId): void
