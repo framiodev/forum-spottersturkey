@@ -62,6 +62,11 @@ export default class AgencyDeskPage extends Page {
     if (!isPlannerUser()) {
       return <div className="container"><p className="AgencyEmpty">Bu sayfaya erişim yetkiniz yok.</p></div>;
     }
+    const routeTab = m.route.param('tab');
+    if (routeTab && routeTab !== this.tab) {
+      this.tab = routeTab;
+      this.loadSummary();
+    }
     const s = this.summary;
     const Tab = (TABS.find((t) => t[0] === this.tab) || TABS[0])[3];
     const badge = (k) => {

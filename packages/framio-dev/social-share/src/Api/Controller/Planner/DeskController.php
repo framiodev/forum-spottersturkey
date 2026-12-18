@@ -174,7 +174,7 @@ class DeskController implements RequestHandlerInterface
     {
         $rows = $this->db->table('framio_social_queue')->whereIn('status', ['draft', 'pending', 'success', 'failed'])
             ->where(function ($w) {
-                $w->whereNull('scheduled_at')->orWhere('scheduled_at', '>=', Carbon::now()->subDays(7));
+                $w->where('status', 'draft')->orWhereNull('scheduled_at')->orWhere('scheduled_at', '>=', Carbon::now()->subDays(7));
             })->orderBy('scheduled_at')->limit(200)->get();
         return [
             'accounts' => $this->roleAccounts(),

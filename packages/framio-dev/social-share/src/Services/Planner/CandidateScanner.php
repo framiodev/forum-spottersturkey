@@ -259,13 +259,12 @@ class CandidateScanner
                 return $yr;
             }
         }
-        // 2) Künyedeki 4 haneli yıllar (ör. 2026, 2025, 2018, 1998) — varsa en son geçen çekim yılını al
+        // 2) Künyedeki 4 haneli yıllar (ör. 2026, 2025, 2018) — TRIVIA içindeki eski yıllar yerine en güncel çekim yılını al
         if (preg_match_all('/\b(19[5-9]\d|20[0-3]\d)\b/', $text, $ms)) {
             $years = array_map('intval', $ms[1]);
             $valid = array_filter($years, fn ($y) => $y <= $currentYear + 1);
             if ($valid) {
-                // Künyede genellikle en sonda çekim yılı yazar (ör. "Antalya / 2025")
-                return end($valid);
+                return max($valid);
             }
         }
         return (int) Carbon::parse($fallbackCreatedAt)->year;
