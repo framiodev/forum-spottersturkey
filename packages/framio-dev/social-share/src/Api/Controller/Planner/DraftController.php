@@ -80,7 +80,9 @@ class DraftController implements RequestHandlerInterface
         $images = json_decode((string) $c->images, true) ?: [];
         $cleanCompany = trim(ltrim((string) ($c->company ?? ''), "-•* \t\n\r\0\x0B"));
         $cleanModel = trim(ltrim((string) ($c->model ?? ''), "-•* \t\n\r\0\x0B"));
-        $fullPrompt = $this->prompt($target, $c, $cleanCompany, $cleanModel);
+        // 1. Aşama: Fotoğrafı Vision (Gemini Vision -> Groq Llama 4 Scout Vision) ile inceleyip nesnel görsel bilgi fişi çıkar
+        $visualFactSheet = !empty($images[0]) ? $this->analyzeVisual((string) $images[0]) : null;
+        $fullPrompt = $this->prompt($target, $c, $cleanCompany, $cleanModel, $visualFactSheet);
         $caption = '';
         $aiError = null;
         $errors = [];
@@ -332,14 +334,102 @@ class DraftController implements RequestHandlerInterface
         return ['caption' => '', 'error' => $lastErr];
     }
 
-    /** Hesap tonu + forum gönderi metni/trivia + plaka geçmişi + referans stil yönergesi */
-    protected function prompt(string $target, object $c, string $cleanCompany = '', string $cleanModel = ''): string
+    /**
+     * 1. Aşama: Fotoğrafı Vision modeliyle (Gemini Vision -> Groq Llama 4 Scout Vision)
+     * inceleyip nesnel bir araç & ortam bilgi fişi çıkarır.
+     */
+    protected function analyzeVisual(string $imageUrl): ?string
+    {
+        $visionPrompt = "Bu ulaşım/ağır vasıta fotoğrafını bir spotter gözüyle incele ve SADECE gördüğün somut gerçekleri 3 kısa maddede Türkçe yaz:\n"
+            . "1) Araç sınıfı ve tipi (ör. 3 dingilli şehirlerarası turizm otobüsü, 2 dingilli şehir içi otobüs, 4x2 çekici vb.)\n"
+            . "2) Görünen marka/model, dış renk, firma yazısı/giydirmesi ve belirgin donanım detayı (varsa)\n"
+            . "3) Çekim ortamı ve ışık (ör. otoyol/bölünmüş yol, otogar, açık güneşli hava, gece vb.)\n"
+            . "Emin olmadığın hiçbir şeyi tahmin etme, sadece fotoğrafta net gördüğünü yaz.";
+
+        $http = new Client(['timeout' => 18, 'http_errors' => false]);
+
+        // 1. Öncelik: Gemini Vision (inline base64)
+        $keys = GeminiKeys::all($this->settings);
+        if ($keys) {
+            try {
+                $imgRes = $http->get($imageUrl, ['timeout' => 10]);
+                if ($imgRes->getStatusCode() === 200) {
+                    $bytes = (string) $imgRes->getBody();
+                    if (strlen($bytes) > 500 && strlen($bytes) <= 6 * 1024 * 1024) {
+                        $mime = $imgRes->getHeaderLine('Content-Type') ?: 'image/jpeg';
+                        $mime = trim(explode(';', $mime)[0]);
+                        $b64 = base64_encode($bytes);
+                        foreach ($keys as $key) {
+                            $url = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=' . urlencode($key);
+                            $res = $http->post($url, [
+                                'json' => [
+                                    'contents' => [[
+                                        'parts' => [
+                                            ['text' => $visionPrompt],
+                                            ['inline_data' => ['mime_type' => $mime, 'data' => $b64]],
+                                        ],
+                                    ]],
+                                    'generationConfig' => ['temperature' => 0.2, 'maxOutputTokens' => 260],
+                                ],
+                            ]);
+                            if ($res->getStatusCode() < 400) {
+                                $data = json_decode((string) $res->getBody(), true);
+                                $txt = trim((string) ($data['candidates'][0]['content']['parts'][0]['text'] ?? ''));
+                                if (mb_strlen($txt) >= 25) return $txt;
+                            }
+                        }
+                    }
+                }
+            } catch (\Throwable $e) {
+            }
+        }
+
+        // 2. Yedek: Groq Llama 4 Scout Vision (doğrudan URL ile çok hızlı)
+        $rawGroq = (string) $this->settings->get('framio-social-share.groq_api_key', '');
+        $groqKeys = array_values(array_filter(array_map('trim', preg_split('/[\r\n,]+/', $rawGroq) ?: [])));
+        foreach ($groqKeys as $gKey) {
+            try {
+                $res = $http->post('https://api.groq.com/openai/v1/chat/completions', [
+                    'headers' => [
+                        'Authorization' => 'Bearer ' . $gKey,
+                        'Content-Type' => 'application/json',
+                    ],
+                    'json' => [
+                        'model' => 'meta-llama/llama-4-scout-17b-16e-instruct',
+                        'messages' => [[
+                            'role' => 'user',
+                            'content' => [
+                                ['type' => 'text', 'text' => $visionPrompt],
+                                ['type' => 'image_url', 'image_url' => ['url' => $imageUrl]],
+                            ],
+                        ]],
+                        'temperature' => 0.2,
+                        'max_tokens' => 260,
+                    ],
+                ]);
+                if ($res->getStatusCode() < 400) {
+                    $data = json_decode((string) $res->getBody(), true);
+                    $txt = trim((string) ($data['choices'][0]['message']['content'] ?? ''));
+                    if (mb_strlen($txt) >= 25) return $txt;
+                }
+            } catch (\Throwable $e) {
+            }
+        }
+
+        return null;
+    }
+
+    /** Hesap tonu + görsel analiz fişi + forum gönderi metni/trivia + plaka geçmişi + referans stil yönergesi */
+    protected function prompt(string $target, object $c, string $cleanCompany = '', string $cleanModel = '', ?string $visualFactSheet = null): string
     {
         $parts = [self::TONES[$target]];
         $parts[] = 'ARAÇ BİLGİLERİ: Başlık=' . (string) ($c->title ?? '')
             . ' | Firma=' . ($cleanCompany ?: (string) ($c->company ?? ''))
             . ' | Model=' . ($cleanModel ?: (string) ($c->model ?? ''))
             . ' | Plaka=' . (string) ($c->plate ?? '');
+        if ($visualFactSheet) {
+            $parts[] = "FOTOĞRAFTAN DOĞRULANMIŞ GÖRSEL BİLGİ FİŞİ (buna sadık kal):\n" . $visualFactSheet;
+        }
         // Forum gönderisinin kendi metnini (trivia, hikâye, konum notları) ekle
         if (!empty($c->post_id)) {
             $rawPost = (string) $this->db->table('posts')->where('id', $c->post_id)->value('content');
