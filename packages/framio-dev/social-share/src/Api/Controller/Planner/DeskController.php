@@ -354,6 +354,14 @@ class DeskController implements RequestHandlerInterface
         $this->db->table('framio_social_reference_accounts')->where('username', 'ulasimarsiv')->delete();
         $this->db->table('framio_social_reference_media')->where('username', 'ulasimarsiv')->delete();
 
+        $isRelevant = function (string $caption): bool {
+            $low = mb_strtolower($caption, 'UTF-8');
+            $hasVehicle = (bool) preg_match('/(otobüs|travego|tourismo|setra|neoplan|tourliner|starliner|scania|volvo|man |mercedes|temsa|maraton|daf|ford|f-max|iveco|renault|sitrak|otokar|karsan|bmc|çekici|tır\b|kamyon|filo|teslimat|turizm|seyahat|otogar|lojistik|nakliyat|dorse|v8|transport|truck|bus)/u', $low);
+            if ($hasVehicle) return true;
+            $offTopic = (bool) preg_match('/(filistin|gazze|regaip|kandil|mübarek|bayramınız|başsağlığı|vefat|şehit|stadyum|taraftar|üç aylar)/u', $low);
+            return !$offTopic;
+        };
+
         $vehicleKind = function (string $username, string $caption): string {
             $low = mb_strtolower($username . ' ' . $caption, 'UTF-8');
             $isBus = (bool) preg_match('/(busspotter|otobüs|travego|tourismo|setra|neoplan|tourliner|starliner|lion\'s coach|lions coach|temsa|maraton|safir|otokar|turizm|seyahat|otogar)/u', $low);
@@ -390,7 +398,10 @@ class DeskController implements RequestHandlerInterface
 
         $prioSet = array_flip(array_map(fn ($a) => $a->username, array_filter($accounts, fn ($a) => $a->is_priority)));
         $recent = $this->db->table('framio_social_reference_media')
-            ->orderBy('posted_at', 'desc')->limit(60)->get()
+            ->orderBy('posted_at', 'desc')->limit(80)->get()
+            ->filter(fn ($m) => $isRelevant((string) $m->caption))
+            ->take(60)
+            ->values()
             ->map(function ($m) use ($prioSet, $vehicleKind) {
                 return [
                     'username' => $m->username,

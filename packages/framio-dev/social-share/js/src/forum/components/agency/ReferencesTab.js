@@ -38,6 +38,7 @@ export default class ReferencesTab extends Component {
   }
 
   tile(m2) {
+    const isVideo = !!(m2.thumbnail && (m2.media_type === 'REELS' || m2.media_type === 'VIDEO' || String(m2.thumbnail).includes('.mp4')));
     const proxyUrl = m2.thumbnail
       ? app.forum.attribute('apiUrl') + '/framio/social-share/proxy-image?url=' + encodeURIComponent(m2.thumbnail)
       : null;
@@ -45,19 +46,29 @@ export default class ReferencesTab extends Component {
       <div className="AgencyPostTile" onclick={() => { this.preview = m2; m.redraw(); }}>
         <div className="AgencyPostTile-img" style={{ backgroundImage: 'linear-gradient(135deg,#1e293b,#0f172a)' }}>
           {m2.thumbnail ? (
-            <img
-              src={m2.thumbnail}
-              loading="lazy"
-              referrerpolicy="no-referrer"
-              onerror={(e) => { if (!e.target.dataset.proxied && proxyUrl) { e.target.dataset.proxied = '1'; e.target.src = proxyUrl; } }}
-              style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }}
-            />
-          ) : (
-            <div style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', color: 'rgba(255,255,255,.75)', gap: '6px' }}>
-              <i className="fas fa-play-circle" style={{ fontSize: '38px' }} />
-              <span style={{ fontSize: '11px', fontWeight: 600 }}>İzlemek için tıkla</span>
+            isVideo ? (
+              <video
+                src={m2.thumbnail + '#t=0.5'}
+                muted
+                playsinline
+                preload="metadata"
+                style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }}
+              />
+            ) : (
+              <img
+                src={m2.thumbnail}
+                loading="lazy"
+                referrerpolicy="no-referrer"
+                onerror={(e) => { if (!e.target.dataset.proxied && proxyUrl) { e.target.dataset.proxied = '1'; e.target.src = proxyUrl; } }}
+                style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }}
+              />
+            )
+          ) : null}
+          {isVideo || !m2.thumbnail ? (
+            <div style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'rgba(255,255,255,.88)', pointerEvents: 'none', textShadow: '0 2px 10px rgba(0,0,0,.6)' }}>
+              <i className="fas fa-play-circle" style={{ fontSize: '40px' }} />
             </div>
-          )}
+          ) : null}
           <span className="AgencyPostTile-type">@{m2.username} · {FMT[m2.media_type] || m2.media_type}</span>
           <div className="AgencyPostTile-overlay">
             <span><i className="fas fa-heart" /> {(m2.likes || 0).toLocaleString('tr-TR')}</span>

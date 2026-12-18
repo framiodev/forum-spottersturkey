@@ -71,7 +71,7 @@ class ReferenceAnalyzer
             $comments = (int) ($m['comments_count'] ?? 0);
             $mType = ($m['media_product_type'] ?? '') === 'REELS' ? 'REELS' : ($m['media_type'] ?? null);
             $mediaUrl = $m['media_url'] ?? ($m['children']['data'][0]['media_url'] ?? null);
-            $thumb = ($mediaUrl && !str_contains($mediaUrl, '.mp4')) ? $mediaUrl : null;
+            $thumb = $mediaUrl ?: null;
             $row = [
                 'username' => $username,
                 'media_type' => $mType,
