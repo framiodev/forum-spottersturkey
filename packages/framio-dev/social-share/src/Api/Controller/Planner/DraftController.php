@@ -232,11 +232,16 @@ class DraftController implements RequestHandlerInterface
         if ($header === '') $header = $plate ?: 'Spotters Turkey';
 
         $storyStructure = $target === 'showcase'
-            ? "VİTRİN HİKÂYE KURGUSU (GÖNDERİDE TUTMA SÜRESİNİ UZATAN 3-4 KISA PARAGRAF):\n"
-                . "- Paragraf 1 (Güçlü Kanca): Okuyucuyu ilk satırda durduran çarpıcı, somut bir giriş cümlesi.\n"
-                . "- Paragraf 2 (Tarihçe & Büyük Resim): Firma veya modelin Türkiye karayolu ulaşımındaki yeri, büyük filo yatırımları, geçmişte kullandığı araçlar veya dönüm noktaları (web araştırması ve kaynaklardan).\n"
-                . "- Paragraf 3 (Güncel Süreç & Fotoğraftaki Araç): Varsa firmanın/aracın güncel durumu (yeni yatırım, el değiştirme, ihale/kapanış vb.) ve bu fotoğraftaki araçla (plaka, çekim yeri/yılı) bağı.\n"
-                . "- Kapanış: Takipçiyi anı veya görüş paylaşmaya davet eden tek bir doğal, samimi soru (ör. 'Bu firmayla en unutulmaz yolculuğunuz hangi hatta oldu?')."
+            ? "VİTRİN HİKÂYE KURGUSU (GÖNDERİDE TUTMA SÜRESİNİ UZATAN 3 KISA PARAGRAF + 1 SORU):\n"
+                . "- Paragraf 1 (Güçlü Somut Kanca — 1 cümle): Edebi/masalsı hava durumu tasviri ('sisli sabah', 'farları deliyor' vb.) YASAK! Doğrudan çarpıcı bir sektör gerçeği, rakam veya zıtlıkla gir.\n"
+                . "- Paragraf 2 (Tarihçe & Büyük Resim — 2-3 cümle): Firmanın veya modelin Türkiye karayolu ulaşımındaki yeri, büyük filo yatırımları (kaynaklarda varsa adet, yıl, konsept). Kaynakta yoksa kuruluş yılı UYDURMA.\n"
+                . "- Paragraf 3 (Güncel Süreç & Fotoğraftaki Araç — 2-3 cümle): Varsa firmanın/aracın güncel durumu (ihale, TMSF, teslimat, el değiştirme) ve bu fotoğraftaki araçla (plaka, çekim yeri/yılı) bağı. Kapanmış veya ihale edilmiş firma için asla 'hâlâ rotalarda / hizmet veriyor' deme.\n"
+                . "- Kapanış: Takipçiyi anı veya görüş paylaşmaya davet eden tek bir doğal, samimi soru.\n\n"
+                . "HEDEF ÜSLUP VE KALİTE ÖRNEĞİ (bu üslubu, akıcılığı ve ciddiyeti birebir yakala — içeriği kopyalama, sadece yazım kalitesini örnek al):\n"
+                . "Bir zamanlar 32 milyon Euro’ya tek kalemde 111 adet Neoplan Tourliner L alan filo, bu yıl çekicilerin sırtında ve hurda fiyatına ihale masasında veda etti.\n\n"
+                . "2011’de \"Blue Bus\" konseptiyle 2+1 düzenini Türkiye’ye tanıtan Bursa merkezli Nilüfer Turizm, 111 araçlık o dev teslimatla Neoplan Tourliner L’nin ülkedeki en büyük müşterisi olmuştu. Yıllar boyunca Setra’dan Travego’ya, özellikle de 14 metrelik 3 dingilli Tourliner L’leriyle şehirlerarası yollarda ayrı bir standart koydu.\n\n"
+                . "Kayyum sürecinin ardından yıllarca garajlarda yatan filonun hikâyesi ise bu yıl acı bir finalle kapandı. Ağustos 2026’da TMSF tarafından 95 araçlık filo toplam 24,6 milyon TL muhammen bedelle satışa çıkarıldı. 2024 yılında Ankara’da yolda yakaladığımız 16 KN 477 plakalı bu Tourliner L ise o güçlü yıllardan geriye kalan son canlı karelerden biri.\n\n"
+                . "Nilüfer Turizm’le yaptığınız en unutulmaz yolculuk hangi hatta ve hangi araçlaydı?"
             : "YAYIN AKISI KURGUSU: 2 net, somut haber/arşiv cümlesi (firma, model, plaka, varsa güncel gelişme ve çekim yeri/yılı).";
 
         return "Sen Türkiye'nin en seçkin karayolu ulaşım ve otobüs fotoğrafçılığı topluluğu {$handle} için Instagram gönderi metni yazan gerçek bir Türk otobüs spotterı ve ulaşım editörüsün.\n"
@@ -283,8 +288,8 @@ class DraftController implements RequestHandlerInterface
                                 ['role' => 'system', 'content' => $sys],
                                 ['role' => 'user', 'content' => $prompt],
                             ],
-                            'temperature' => 0.55,
-                            'max_tokens' => 900,
+                            'temperature' => 0.3,
+                            'max_tokens' => 1100,
                         ],
                     ]);
                     $status = $res->getStatusCode();
@@ -328,7 +333,7 @@ class DraftController implements RequestHandlerInterface
                 $res = $http->post($url, [
                     'json' => [
                         'contents' => [['parts' => [['text' => $combinedPrompt]]]],
-                        'generationConfig' => ['temperature' => 0.55, 'maxOutputTokens' => 900],
+                        'generationConfig' => ['temperature' => 0.3, 'maxOutputTokens' => 1100],
                     ],
                 ]);
                 $status = $res->getStatusCode();
@@ -450,8 +455,8 @@ class DraftController implements RequestHandlerInterface
         // 0. Kotasız & Hızlı Canlı Haber/Arşiv Taraması (Google News TR RSS)
         if ($company !== '') {
             $queries = array_filter([
-                trim("\"{$company}\" " . ($model !== '' ? $model : 'otobüs') . ' filo OR yatırım OR teslimat'),
-                trim("\"{$company}\" otobüs OR TMSF OR ihale OR hurda OR yeni"),
+                trim("\"{$company}\" " . ($model !== '' ? "\"{$model}\"" : 'otobüs') . ' adet OR filo OR yatırım'),
+                trim("\"{$company}\" otobüs TMSF OR ihale OR hurda OR teslimat"),
             ]);
             $newsLines = [];
             $seenTitles = [];
