@@ -414,7 +414,7 @@ export default class ShareModal extends Modal {
         this.messageThreads = Stream(safeMessage);
         // Facebook metni fotoğraf başına modundaysa künyeleri fotoğraflara bırakır
         if (this.captionMode() === 'multi' && !this.attrs.initialMessage) this.applyCaptionMode();
-        this.activePlatformTab = Stream(this.attrs.initialMessage ? 'instagram' : 'facebook');
+        this.activePlatformTab = Stream('all');
         
         this.postToFb = Stream(true);
         this.postToIg = Stream(true);
@@ -469,7 +469,7 @@ export default class ShareModal extends Modal {
         this.messageFb = Stream("Hata oluştu: " + err.toString());
         this.messageIg = Stream("Hata oluştu: " + err.toString());
         this.messageThreads = Stream("Hata oluştu: " + err.toString());
-        this.activePlatformTab = Stream('facebook');
+        this.activePlatformTab = Stream('all');
         this.accounts = [];
         this.selectedAccountIndex = Stream(0);
         this.scheduleTime = Stream('');
@@ -1394,6 +1394,9 @@ export default class ShareModal extends Modal {
                     {selectedImagesArray.length > 1 && this.activePlatformTab() === 'facebook' && this.postToFb() ? this.renderCaptionModeSwitch() : null}
 
                     <div style={{ display: 'flex', background: '#f1f5f9', padding: '3px', borderRadius: '8px', gap: '2px' }}>
+                        <button onclick={(e) => { e.preventDefault(); this.activePlatformTab('all'); }} style={{ padding: '4px 10px', fontSize: '11px', border: 'none', background: this.activePlatformTab() === 'all' ? '#ffffff' : 'transparent', color: this.activePlatformTab() === 'all' ? '#4f46e5' : '#64748b', borderRadius: '6px', boxShadow: this.activePlatformTab() === 'all' ? '0 1px 3px rgba(0,0,0,0.08)' : 'none', cursor: 'pointer', fontWeight: '600' }} title="Yazdığınız metin FB, IG ve Threads'e aynı anda uygulanır">
+                            <i className="fas fa-layer-group" style={{ marginRight: '4px' }}></i> Ortak
+                        </button>
                         <button onclick={(e) => { e.preventDefault(); this.activePlatformTab('facebook'); }} style={{ padding: '4px 10px', fontSize: '11px', border: 'none', background: this.activePlatformTab() === 'facebook' ? '#ffffff' : 'transparent', color: this.activePlatformTab() === 'facebook' ? '#2563eb' : '#64748b', borderRadius: '6px', boxShadow: this.activePlatformTab() === 'facebook' ? '0 1px 3px rgba(0,0,0,0.08)' : 'none', cursor: 'pointer', fontWeight: '600', opacity: this.postToFb() ? 1 : 0.4 }} disabled={!this.postToFb()}>
                             <i className="fab fa-facebook" style={{ marginRight: '4px' }}></i> FB
                         </button>
@@ -1479,6 +1482,21 @@ export default class ShareModal extends Modal {
                     </div>
                 ) : null}
 
+                {this.activePlatformTab() === 'all' ? (
+                    <textarea
+                        className="FormControl"
+                        value={this.messageIg() || this.messageFb() || this.messageThreads() || ''}
+                        oninput={(e) => {
+                            const v = e.target.value;
+                            this.messageFb(v);
+                            this.messageIg(v);
+                            this.messageThreads(v);
+                        }}
+                        style="border-radius: 8px; border: 1.5px solid #4f46e5; min-height: 130px; resize: vertical; padding: 12px; font-size: 13px; line-height: 1.5; background: #ffffff;"
+                        placeholder="Ortak gönderi metni (FB, IG ve Threads için aynı anda geçerlidir)..."
+                    />
+                ) : null}
+
                 {this.activePlatformTab() === 'facebook' && this.postToFb() ? (
                     <textarea bidi={this.messageFb} className="FormControl" style="border-radius: 8px; border: 1.5px solid #3b82f6; min-height: 130px; resize: vertical; padding: 12px; font-size: 13px; line-height: 1.5; background: #ffffff;" placeholder="Facebook gönderi metni..." />
                 ) : null}
@@ -1491,7 +1509,7 @@ export default class ShareModal extends Modal {
                     <textarea bidi={this.messageThreads} className="FormControl" style="border-radius: 8px; border: 1.5px solid #0f172a; min-height: 130px; resize: vertical; padding: 12px; font-size: 13px; line-height: 1.5; background: #ffffff;" placeholder="Threads gönderi metni..." />
                 ) : null}
                 
-                {(([this.postToFb(), this.postToIg(), this.postToThreads()].filter(Boolean).length) > 1) ? (
+                {this.activePlatformTab() !== 'all' && (([this.postToFb(), this.postToIg(), this.postToThreads()].filter(Boolean).length) > 1) ? (
                     <div style={{ textAlign: 'right' }}>
                         <button type="button" onclick={() => {
                             let currentText = '';
