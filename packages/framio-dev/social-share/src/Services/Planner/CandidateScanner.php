@@ -524,9 +524,11 @@ class CandidateScanner
         $seen = [];
         $unique = [];
         foreach ($images as $u) {
-            $base = strtok($u, '?');
-            if (!isset($seen[$base])) {
-                $seen[$base] = true;
+            $path = strtok($u, '?');
+            $name = rawurldecode(basename((string) $path));
+            $key = mb_strtolower(preg_replace('/(_thumb|_wm|_preview|-1024|-1920)(?=\.\w+$)/i', '', $name), 'UTF-8');
+            if (!isset($seen[$key])) {
+                $seen[$key] = true;
                 $unique[] = $u;
             }
         }
