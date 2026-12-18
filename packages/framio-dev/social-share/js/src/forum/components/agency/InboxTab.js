@@ -132,11 +132,7 @@ export default class InboxTab extends Component {
           </div>
         </div>
 
-        {i.thumbnail ? (
-          <a href={i.permalink || '#'} target="_blank" rel="noopener" style={{ display: 'inline-block' }}>
-            <img src={i.thumbnail} style={{ width: '100%', maxWidth: '420px', maxHeight: '340px', borderRadius: '12px', objectFit: 'cover', display: 'block' }} loading="lazy" />
-          </a>
-        ) : (i.permalink && /instagram\.com\/(p|reel|tv)\//i.test(i.permalink) ? (
+        {i.permalink && /instagram\.com\/(p|reel|tv)\//i.test(i.permalink) ? (
           <div className="AgencyInboxDetail-embed">
             <iframe
               key={'ig-' + i.id}
@@ -147,6 +143,10 @@ export default class InboxTab extends Component {
               allowtransparency="true"
             />
           </div>
+        ) : (i.thumbnail ? (
+          <a href={i.permalink || '#'} target="_blank" rel="noopener" style={{ display: 'inline-block' }}>
+            <img src={i.thumbnail} style={{ width: '100%', maxWidth: '420px', maxHeight: '340px', borderRadius: '12px', objectFit: 'cover', display: 'block' }} loading="lazy" />
+          </a>
         ) : null)}
         {i.kind === 'comment' || !i.permalink || !/instagram\.com\/(p|reel|tv)\//i.test(i.permalink) ? (
           <div className="AgencyInboxDetail-text">
