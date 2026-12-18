@@ -244,9 +244,13 @@ class DeskController implements RequestHandlerInterface
 
     protected function inbox(array $q): array
     {
-        $b = $this->db->table('framio_social_inbox')->where('status', $q['status'] ?? 'new');
-        if (!empty($q['category'])) $b->where('category', $q['category']);
-        return $b->orderByRaw("FIELD(category,'marka','bilgi','soru','diger','spam')")->orderBy('posted_at', 'desc')->limit(150)->get()->all();
+        $b = $this->db->table('framio_social_inbox as i')
+            ->leftJoin('framio_social_media_insights as m', 'm.media_id', '=', 'i.media_id')
+            ->where('i.status', $q['status'] ?? 'new');
+        if (!empty($q['category'])) $b->where('i.category', $q['category']);
+        return $b->orderByRaw("FIELD(i.category,'marka','bilgi','soru','diger','spam')")
+            ->orderBy('i.posted_at', 'desc')->limit(150)
+            ->get(['i.*', 'm.thumbnail'])->all();
     }
 
     protected function inboxAction(array $b, int $userId): array

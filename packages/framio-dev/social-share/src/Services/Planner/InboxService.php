@@ -63,14 +63,15 @@ class InboxService
         return 1;
     }
 
-    public function classify(?string $user, string $text): string
+    public function classify(?string $user, string $text, string $kind = 'comment'): string
     {
         $t = mb_strtolower($text, 'UTF-8');
         $brands = array_filter(array_map('trim', explode(',', mb_strtolower((string) $this->settings->get('framio-social-share.planner_brand_accounts',
             'varanturkiye,kaleseyahat,kamilkoccom,pamukkaleturizm,metroturizm,mercedesbenzotobus,mercedesbenzturk,man_turkiye,mankamyonotobus,temsa,scaniatr,volvotrucksturkiye,dafturkiye,fordtrucks,neoplan,setra'), 'UTF-8'))));
         if ($user && in_array(mb_strtolower($user), $brands, true)) return 'marka';
         if (preg_match('/(https?:\/\/|takip et|takibe|dm at|kazan|bit\.ly|çekiliş)/u', $t) && !PlateExtractor::plates($text)) return 'spam';
-        if (PlateExtractor::plates($text) || preg_match('/(önce|eskiden|daha önce|plakası|filosunda|çalıştı|şoförü|muavin|model yılı|kasası)/u', $t)) return 'bilgi';
+        $hasInfoKw = (bool) preg_match('/(önce|eskiden|daha önce|plakası|filosunda|çalıştı|şoförü|muavin|model yılı|kasası|geçti|satıldı)/u', $t);
+        if (($kind === 'comment' && (PlateExtractor::plates($text) || $hasInfoKw)) || ($kind === 'mention' && $hasInfoKw)) return 'bilgi';
         if (str_contains($t, '?') || preg_match('/\b(neden|nasıl|hangi|kaç|ne zaman|nerede)\b/u', $t)) return 'soru';
         return 'diger';
     }

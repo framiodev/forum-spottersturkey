@@ -119,6 +119,11 @@ export default class InboxTab extends Component {
         </div>
 
         <div className="AgencyInboxDetail-text">{i.text}</div>
+        {i.thumbnail ? (
+          <a href={i.permalink || '#'} target="_blank" rel="noopener" style={{ display: 'inline-block' }}>
+            <img src={i.thumbnail} style={{ maxHeight: '180px', borderRadius: '10px', objectFit: 'cover', display: 'block' }} loading="lazy" />
+          </a>
+        ) : null}
 
         {i.kind === 'comment' ? (
           <div className="AgencyInboxDetail-replyBox">
