@@ -74,14 +74,38 @@ class InboxService
 
     public function classify(?string $user, string $text, string $kind = 'comment'): string
     {
-        $t = mb_strtolower($text, 'UTF-8');
+        $t = mb_strtolower(trim($text), 'UTF-8');
         $brands = array_filter(array_map('trim', explode(',', mb_strtolower((string) $this->settings->get('framio-social-share.planner_brand_accounts',
             'varanturkiye,kaleseyahat,kamilkoccom,pamukkaleturizm,metroturizm,mercedesbenzotobus,mercedesbenzturk,man_turkiye,mankamyonotobus,temsa,scaniatr,volvotrucksturkiye,dafturkiye,fordtrucks,neoplan,setra'), 'UTF-8'))));
         if ($user && in_array(mb_strtolower($user), $brands, true)) return 'marka';
+        if ($t === '' || mb_strlen($t) < 4) return 'diger';
         if (preg_match('/(https?:\/\/|takip et|takibe|dm at|kazan|bit\.ly|çekiliş)/u', $t) && !PlateExtractor::plates($text)) return 'spam';
-        $hasInfoKw = (bool) preg_match('/(önce|eskiden|daha önce|plakası|filosunda|çalıştı|şoförü|muavin|model yılı|kasası|geçti|satıldı)/u', $t);
-        if (($kind === 'comment' && (PlateExtractor::plates($text) || $hasInfoKw)) || ($kind === 'mention' && $hasInfoKw)) return 'bilgi';
-        if (str_contains($t, '?') || preg_match('/\b(neden|nasıl|hangi|kaç|ne zaman|nerede)\b/u', $t)) return 'soru';
+
+        // Metnin gerçek anlamını AI ile değerlendir (sadece plaka/kelime eşleşmesine göre değil)
+        $apiKey = GeminiKeys::first($this->settings);
+        if ($apiKey !== '') {
+            try {
+                $prompt = "Spotters Turkey Instagram hesabına gelen şu " . ($kind === 'mention' ? 'etiketli gönderi açıklamasını' : 'yorumu') . " sınıflandır:\n\"{$text}\"\n\n"
+                    . "Kategoriler:\n"
+                    . "- bilgi: SADECE gerçekten yeni, değerli bir araç/filo geçmişi, el değiştirme, teknik/tarihi bilgi veya düzeltme içeriyorsa. (Sadece 'Firma Model Plaka Şehir' künyesi veya 'Eline sağlık / Maşallah' gibi normal metinler bilgi DEĞİLDİR, diger'dir.)\n"
+                    . "- soru: Gerçek bir soru soruyorsa.\n"
+                    . "- spam: Reklam/spam ise.\n"
+                    . "- diger: Normal paylaşım künyesi, övgü, selam, emoji veya genel etiket.\n"
+                    . "Sadece tek kelime döndür: bilgi, soru, spam veya diger";
+                $client = new \GuzzleHttp\Client(['timeout' => 10]);
+                $res = $client->post("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key={$apiKey}", [
+                    'json' => ['contents' => [['parts' => [['text' => $prompt]]]]],
+                ]);
+                $data = json_decode((string) $res->getBody(), true);
+                $ans = mb_strtolower(trim((string) ($data['candidates'][0]['content']['parts'][0]['text'] ?? '')), 'UTF-8');
+                if (preg_match('/\b(bilgi|soru|spam|diger)\b/', $ans, $m)) {
+                    return $m[1];
+                }
+            } catch (\Throwable $e) {
+            }
+        }
+
+        if (str_contains($t, '?')) return 'soru';
         return 'diger';
     }
 
