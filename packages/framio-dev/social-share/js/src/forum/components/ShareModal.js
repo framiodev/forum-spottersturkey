@@ -415,6 +415,8 @@ export default class ShareModal extends Modal {
         // Facebook metni fotoğraf başına modundaysa künyeleri fotoğraflara bırakır
         if (this.captionMode() === 'multi' && !this.attrs.initialMessage) this.applyCaptionMode();
         this.activePlatformTab = Stream('all');
+        this.igUserTags = Stream('');
+        this.igCollaborators = Stream('');
         
         this.postToFb = Stream(true);
         this.postToIg = Stream(true);
@@ -470,6 +472,8 @@ export default class ShareModal extends Modal {
         this.messageIg = Stream("Hata oluştu: " + err.toString());
         this.messageThreads = Stream("Hata oluştu: " + err.toString());
         this.activePlatformTab = Stream('all');
+        this.igUserTags = Stream('');
+        this.igCollaborators = Stream('');
         this.accounts = [];
         this.selectedAccountIndex = Stream(0);
         this.scheduleTime = Stream('');
@@ -1433,7 +1437,7 @@ export default class ShareModal extends Modal {
                                 📖 Uzun
                             </button>
                             <button type="button" disabled={this.aiLoading()} onclick={(e) => { e.preventDefault(); this.generateAiCaption('web'); }} style={{ padding: '5px 11px', fontSize: '11px', borderRadius: '6px', border: 'none', background: 'linear-gradient(135deg, #6366f1 0%, #4f46e5 100%)', color: '#ffffff', cursor: this.aiLoading() ? 'not-allowed' : 'pointer', fontWeight: '600', transition: 'all 0.2s', outline: 'none', boxShadow: '0 2px 6px rgba(99,102,241,0.3)' }} title="Forum arşivi, görsel ve web kaynaklarını araştırarak derin arşiv metni üretir">
-                                🌐 Web / Filo Araştır
+                                🌐 Araştır
                             </button>
                             <button type="button" onclick={(e) => { e.preventDefault(); this.resetToOriginalCaption(); }} style={{ marginLeft: '4px', padding: '5px 9px', fontSize: '11px', borderRadius: '6px', border: '1px solid #e2e8f0', background: '#ffffff', color: '#64748b', cursor: 'pointer', fontWeight: '600', transition: 'all 0.2s', outline: 'none', display: 'flex', alignItems: 'center', gap: '4px' }} title="Orijinal şablon metnine geri dön">
                                 <i className="fas fa-undo"></i> Orijinal
@@ -1509,6 +1513,37 @@ export default class ShareModal extends Modal {
                     <textarea bidi={this.messageThreads} className="FormControl" style="border-radius: 8px; border: 1.5px solid #0f172a; min-height: 130px; resize: vertical; padding: 12px; font-size: 13px; line-height: 1.5; background: #ffffff;" placeholder="Threads gönderi metni..." />
                 ) : null}
                 
+                {this.postToIg() ? (
+                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', marginTop: '4px', padding: '8px 10px', background: '#fdf2f8', border: '1px solid #fbcfe8', borderRadius: '8px' }}>
+                        <div>
+                            <label style={{ display: 'block', fontSize: '11px', fontWeight: '600', color: '#9d174d', marginBottom: '4px' }}>
+                                <i className="fas fa-user-tag" style={{ marginRight: '4px' }}></i> IG Kişi Etiketle
+                            </label>
+                            <input
+                                type="text"
+                                className="FormControl"
+                                value={this.igUserTags()}
+                                oninput={(e) => this.igUserTags(e.target.value)}
+                                placeholder="@varanturkiye, @spotter..."
+                                style={{ fontSize: '11.5px', padding: '5px 8px', height: '30px', borderRadius: '6px', background: '#ffffff' }}
+                            />
+                        </div>
+                        <div>
+                            <label style={{ display: 'block', fontSize: '11px', fontWeight: '600', color: '#9d174d', marginBottom: '4px' }}>
+                                <i className="fas fa-handshake" style={{ marginRight: '4px' }}></i> IG Ortak Gönderi (Collab)
+                            </label>
+                            <input
+                                type="text"
+                                className="FormControl"
+                                value={this.igCollaborators()}
+                                oninput={(e) => this.igCollaborators(e.target.value)}
+                                placeholder="@spottersturkeycom (en fazla 3)"
+                                style={{ fontSize: '11.5px', padding: '5px 8px', height: '30px', borderRadius: '6px', background: '#ffffff' }}
+                            />
+                        </div>
+                    </div>
+                ) : null}
+
                 {this.activePlatformTab() !== 'all' && (([this.postToFb(), this.postToIg(), this.postToThreads()].filter(Boolean).length) > 1) ? (
                     <div style={{ textAlign: 'right' }}>
                         <button type="button" onclick={() => {
@@ -1875,6 +1910,8 @@ export default class ShareModal extends Modal {
           threadsId: account.threads_id,
           // jeton sunucuda kimliğe göre bulunur
           scheduleTime: this.scheduleTime(),
+          igUserTags: this.igUserTags(),
+          igCollaborators: this.igCollaborators(),
           aiOriginal: this.lastAiCaption || '',
           postMeta: this.postMeta ? {
             sirket: this.postMeta.sirket || '',

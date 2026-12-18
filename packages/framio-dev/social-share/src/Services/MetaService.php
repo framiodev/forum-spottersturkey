@@ -22,7 +22,7 @@ class MetaService
         $this->logger = $logger;
     }
 
-    public function publish($messageFb, $messageIg, $images, $pageId, $igId, $userToken, $scheduleTime = null, $userId = 1, $isCronJob = false, $messageThreads = '', $threadsId = null)
+    public function publish($messageFb, $messageIg, $images, $pageId, $igId, $userToken, $scheduleTime = null, $userId = 1, $isCronJob = false, $messageThreads = '', $threadsId = null, $threadsToken = null, array $igOptions = [])
     {
         // Görsel öğesi düz adres ya da ['url' => …, 'caption' => …] olabilir.
         // Fotoğraf başına açıklama yalnızca Facebook'ta desteklenir (Instagram
@@ -45,7 +45,7 @@ class MetaService
             // Planlandı: hazırlanmış görseller paylaşım saatine kadar korunur
             $preparer->markQueued($images);
 
-            return $this->saveToQueue($userId, $messageFb, $messageIg, $images, $pageId, $igId, $userToken, $scheduleTime, $messageThreads, $threadsId, $fbImages);
+            return $this->saveToQueue($userId, $messageFb, $messageIg, $images, $pageId, $igId, $userToken, $scheduleTime, $messageThreads, $threadsId, $fbImages, $igOptions);
         }
 
         $this->log("--- ANLIK PAYLAŞIM BAŞLADI ---");
@@ -70,7 +70,7 @@ class MetaService
         // --- INSTAGRAM ---
         if ($igId && !empty($messageIg)) {
             try {
-                $igResult = $this->postToInstagram($igId, $messageIg, $images, $finalToken);
+                $igResult = $this->postToInstagram($igId, $messageIg, $images, $finalToken, $igOptions);
                 $successData['instagram'] = $igResult;
                 $this->log("IG Başarılı ID: " . ($igResult['id'] ?? 'Yok'));
             } catch (\Exception $e) {
@@ -103,7 +103,7 @@ class MetaService
         return $successData;
     }
 
-    protected function saveToQueue($userId, $messageFb, $messageIg, $images, $pageId, $igId, $userToken, $scheduleTime, $messageThreads = '', $threadsId = null, $fbImages = null)
+    protected function saveToQueue($userId, $messageFb, $messageIg, $images, $pageId, $igId, $userToken, $scheduleTime, $messageThreads = '', $threadsId = null, $fbImages = null, array $igOptions = [])
     {
         try {
             $date = new \DateTime($scheduleTime, new \DateTimeZone('Europe/Istanbul'));
@@ -136,7 +136,8 @@ class MetaService
                     'message' => $messageIg,
                     'images' => $images,
                     'igId' => $igId,
-                    'userToken' => $userToken
+                    'userToken' => $userToken,
+                    'igOptions' => $igOptions,
                 ]);
                 $this->db->table('framio_social_queue')->insert([
                     'user_id' => $userId,

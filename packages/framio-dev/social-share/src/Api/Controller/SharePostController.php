@@ -93,6 +93,32 @@ class SharePostController implements RequestHandlerInterface
         }
 
         // 4. Servisi Çalıştır
+        $igOptions = [];
+        $rawTags = trim((string) ($data['igUserTags'] ?? ''));
+        if ($rawTags !== '') {
+            $tagList = array_values(array_filter(array_map(
+                fn ($u) => ltrim(trim($u), '@'),
+                preg_split('/[\s,]+/', $rawTags) ?: []
+            )));
+            $userTags = [];
+            foreach (array_slice($tagList, 0, 20) as $idx => $uname) {
+                if ($uname !== '') {
+                    $x = min(0.85, max(0.15, 0.25 + ($idx % 4) * 0.18));
+                    $y = min(0.85, max(0.2, 0.45 + intdiv($idx, 4) * 0.12));
+                    $userTags[] = ['username' => $uname, 'x' => round($x, 2), 'y' => round($y, 2)];
+                }
+            }
+            if ($userTags) $igOptions['user_tags'] = $userTags;
+        }
+        $rawCollabs = trim((string) ($data['igCollaborators'] ?? ''));
+        if ($rawCollabs !== '') {
+            $collabList = array_values(array_filter(array_map(
+                fn ($u) => ltrim(trim($u), '@'),
+                preg_split('/[\s,]+/', $rawCollabs) ?: []
+            )));
+            if ($collabList) $igOptions['collaborators'] = array_slice($collabList, 0, 3);
+        }
+
         try {
             $results = $this->metaService->publish(
                 $messageFb,
@@ -106,7 +132,8 @@ class SharePostController implements RequestHandlerInterface
                 false,
                 $messageThreads,
                 $threadsId,
-                $threadsToken
+                $threadsToken,
+                $igOptions
             );
             return new JsonResponse(['success' => true, 'data' => $results]);
         } catch (\Exception $e) {
