@@ -7,9 +7,11 @@ use Flarum\Http\RequestUtil;
 use Flarum\Settings\SettingsRepositoryInterface;
 use Framio\SocialShare\Services\AiCaptionService;
 use Framio\SocialShare\Services\Planner\DuplicateGuard;
+use Framio\SocialShare\Services\Planner\GeminiKeys;
 use Framio\SocialShare\Services\Planner\HeatmapService;
 use Framio\SocialShare\Services\Planner\PlateHistoryService;
 use Framio\SocialShare\Services\Planner\ReferenceAnalyzer;
+use GuzzleHttp\Client;
 use Illuminate\Database\ConnectionInterface;
 use Laminas\Diactoros\Response\JsonResponse;
 use Psr\Http\Message\ResponseInterface;
@@ -78,24 +80,34 @@ class DraftController implements RequestHandlerInterface
         $images = json_decode((string) $c->images, true) ?: [];
         $cleanCompany = trim(ltrim((string) ($c->company ?? ''), "-•* \t\n\r\0\x0B"));
         $cleanModel = trim(ltrim((string) ($c->model ?? ''), "-•* \t\n\r\0\x0B"));
+        $fullPrompt = $this->prompt($target, $c, $cleanCompany, $cleanModel);
         $caption = '';
         $aiError = null;
-        try {
-            $gen = $this->ai->generate([
-                'sirket' => $cleanCompany,
-                'plaka' => $c->plate ?? '',
-                'model' => $cleanModel,
-                'images' => array_slice($images, 0, 1),
-                'length' => $target === 'showcase' ? 'long' : 'short',
-                'custom_prompt' => $this->prompt($target, $c),
-            ]);
-            $caption = !empty($gen['success']) ? (string) ($gen['caption'] ?? '') : '';
-            if ($caption === '' && !empty($gen['error'])) {
-                $aiError = (string) $gen['error'];
+
+        // 1. Doğrudan Gemini 3.5 Flash Lite (hızlı, görsel indirme takılması olmadan, referans + künye + forum metni ile)
+        $direct = $this->generateWithGemini($fullPrompt, $cleanCompany, $cleanModel, (string) ($c->plate ?? ''), $target);
+        if (!empty($direct['caption'])) {
+            $caption = $direct['caption'];
+        } else {
+            $aiError = $direct['error'] ?? null;
+            // 2. Yedek: AiCaptionService (Groq / OpenRouter dahil)
+            try {
+                $gen = $this->ai->generate([
+                    'sirket' => $cleanCompany,
+                    'plaka' => $c->plate ?? '',
+                    'model' => $cleanModel,
+                    'images' => [],
+                    'length' => $target === 'showcase' ? 'long' : 'short',
+                    'custom_prompt' => $fullPrompt,
+                ]);
+                $caption = !empty($gen['success']) ? (string) ($gen['caption'] ?? '') : '';
+                if ($caption === '' && !empty($gen['error'])) {
+                    $aiError = trim(($aiError ? $aiError . ' | ' : '') . (string) $gen['error']);
+                }
+            } catch (\Throwable $e) {
+                $caption = '';
+                $aiError = trim(($aiError ? $aiError . ' | ' : '') . $e->getMessage());
             }
-        } catch (\Throwable $e) {
-            $caption = '';
-            $aiError = $e->getMessage();
         }
         if ($caption === '') {
             // Yapay zekâ erişilemezse editörün dolduracağı sade bir başlık bırakılır
@@ -144,6 +156,7 @@ class DraftController implements RequestHandlerInterface
         return new JsonResponse(['data' => [
             'queue_id' => $id, 'target' => $target, 'message' => $caption, 'images' => $images,
             'scheduled_at' => $scheduledAt?->toDateTimeString(),
+            'ai_error' => $aiError,
         ]], 201);
     }
 
@@ -189,10 +202,65 @@ class DraftController implements RequestHandlerInterface
         return new JsonResponse(['data' => ['queue_id' => $queueId, 'status' => 'pending', 'scheduled_at' => $scheduled->toDateTimeString()]]);
     }
 
+    /** Doğrudan Gemini 3.5 Flash Lite ile doğal spotter metni üretir */
+    protected function generateWithGemini(string $prompt, string $company, string $model, string $plate, string $target): array
+    {
+        $keys = GeminiKeys::all($this->settings);
+        if (!$keys) {
+            return ['caption' => '', 'error' => 'Gemini API anahtarı bulunamadı'];
+        }
+
+        $handle = $target === 'showcase' ? '@spottersturkey' : '@spottersturkeycom';
+        $header = trim($company . ($company && $model ? ' & ' : '') . $model);
+        if ($header === '') $header = $plate ?: 'Spotters Turkey';
+
+        $sys = "Sen Türkiye'nin en seçkin otobüs ve ağır vasıta fotoğrafçılık topluluğu {$handle} için Instagram gönderi metni yazan gerçek bir spotter/editörsün.\n"
+            . "KURALLAR:\n"
+            . "1. Doğal, samimi, bilgili ve akıcı Türkçe kullan. Yapay zeka klişelerini ('göz kamaştırıyor', 'yollara damgasını vuruyor', 'efsanevi', 'büyüleyici', 'unutulmaz', 'dikkatleri üzerine çekiyor', 'objektiflerimize yansıdı') ASLA kullanma.\n"
+            . "2. Verilen forum metnindeki, künyedeki ve referans paylaşımlardaki GERÇEK bilgileri (araç modeli, yılı, firma, hat, hikâye) özgün cümlelerle anlat. Referans metinleri ASLA kelimesi kelimesine kopyalama.\n"
+            . "3. Verilmeyen hiçbir bilgiyi (uydurma hat, yıl, sahip adı) ekleme.\n"
+            . "4. Sadece doğrudan Instagram'da paylaşılacak nihai metni yaz; açıklama veya başlık etiketi ekleme.\n"
+            . "5. Şablon:\n"
+            . "{$header}\n\n"
+            . "[2-4 cümlelik doğal, bilgi dolu, kancalı spotter metni]\n\n"
+            . "Daha fazlası için: forum.spottersturkey.com | {$handle}\n\n"
+            . "> " . ($company ?: '-') . ($plate ? " | {$plate}" : '') . "\n"
+            . ($model ? "> {$model}\n" : '')
+            . "\n[En fazla 4-5 adet ilgili Türkçe hashtag]";
+
+        $http = new Client(['timeout' => 25]);
+        $lastErr = null;
+        foreach ($keys as $key) {
+            try {
+                $url = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=' . urlencode($key);
+                $res = $http->post($url, [
+                    'json' => [
+                        'system_instruction' => ['parts' => [['text' => $sys]]],
+                        'contents' => [['role' => 'user', 'parts' => [['text' => $prompt]]]],
+                        'generationConfig' => ['temperature' => 0.55, 'maxOutputTokens' => 900],
+                    ],
+                ]);
+                $data = json_decode((string) $res->getBody(), true);
+                $text = trim((string) ($data['candidates'][0]['content']['parts'][0]['text'] ?? ''));
+                if ($text !== '' && mb_strlen($text) >= 40) {
+                    return ['caption' => $text, 'error' => null];
+                }
+                $lastErr = 'Boş yanıt';
+            } catch (\Throwable $e) {
+                $lastErr = mb_substr($e->getMessage(), 0, 200);
+            }
+        }
+        return ['caption' => '', 'error' => $lastErr];
+    }
+
     /** Hesap tonu + forum gönderi metni/trivia + plaka geçmişi + referans stil yönergesi */
-    protected function prompt(string $target, object $c): string
+    protected function prompt(string $target, object $c, string $cleanCompany = '', string $cleanModel = ''): string
     {
         $parts = [self::TONES[$target]];
+        $parts[] = 'ARAÇ BİLGİLERİ: Başlık=' . (string) ($c->title ?? '')
+            . ' | Firma=' . ($cleanCompany ?: (string) ($c->company ?? ''))
+            . ' | Model=' . ($cleanModel ?: (string) ($c->model ?? ''))
+            . ' | Plaka=' . (string) ($c->plate ?? '');
         // Forum gönderisinin kendi metnini (trivia, hikâye, konum notları) ekle
         if (!empty($c->post_id)) {
             $rawPost = (string) $this->db->table('posts')->where('id', $c->post_id)->value('content');
