@@ -417,6 +417,9 @@ export default class ShareModal extends Modal {
         this.activePlatformTab = Stream('all');
         this.igUserTags = Stream('');
         this.igCollaborators = Stream('');
+        this.igPinnedTags = [];
+        this.pendingTagPos = null;
+        this.pendingTagInput = Stream('');
         
         this.postToFb = Stream(true);
         this.postToIg = Stream(true);
@@ -474,6 +477,9 @@ export default class ShareModal extends Modal {
         this.activePlatformTab = Stream('all');
         this.igUserTags = Stream('');
         this.igCollaborators = Stream('');
+        this.igPinnedTags = [];
+        this.pendingTagPos = null;
+        this.pendingTagInput = Stream('');
         this.accounts = [];
         this.selectedAccountIndex = Stream(0);
         this.scheduleTime = Stream('');
@@ -1513,11 +1519,11 @@ export default class ShareModal extends Modal {
                     <textarea bidi={this.messageThreads} className="FormControl" style="border-radius: 8px; border: 1.5px solid #0f172a; min-height: 130px; resize: vertical; padding: 12px; font-size: 13px; line-height: 1.5; background: #ffffff;" placeholder="Threads gönderi metni..." />
                 ) : null}
                 
-                {this.postToIg() ? (
+                {this.activePlatformTab() === 'instagram' && this.postToIg() ? (
                     <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', marginTop: '4px', padding: '8px 10px', background: '#fdf2f8', border: '1px solid #fbcfe8', borderRadius: '8px' }}>
                         <div>
                             <label style={{ display: 'block', fontSize: '11px', fontWeight: '600', color: '#9d174d', marginBottom: '4px' }}>
-                                <i className="fas fa-user-tag" style={{ marginRight: '4px' }}></i> IG Kişi Etiketle
+                                <i className="fas fa-user-tag" style={{ marginRight: '4px' }}></i> IG Kişi Etiketle (veya sağdaki görsele tıkla)
                             </label>
                             <input
                                 type="text"
@@ -1772,19 +1778,127 @@ export default class ShareModal extends Modal {
                     {selectedImagesArray.length > 0 ? (
                         <img 
                             src={selectedImagesArray[this.activeImageIndex()]} 
-                            onclick={() => {
+                            onclick={(e) => {
+                                if (this.activePlatformTab() === 'instagram' && this.postToIg()) {
+                                    const rect = e.target.getBoundingClientRect();
+                                    const x = Math.min(0.92, Math.max(0.08, (e.clientX - rect.left) / rect.width));
+                                    const y = Math.min(0.92, Math.max(0.08, (e.clientY - rect.top) / rect.height));
+                                    this.pendingTagPos = { x: Number(x.toFixed(2)), y: Number(y.toFixed(2)) };
+                                    this.pendingTagInput('');
+                                    m.redraw();
+                                    return;
+                                }
                                 const currentUrl = selectedImagesArray[this.activeImageIndex()];
                                 const idx = this.images.indexOf(currentUrl);
                                 this.previewLightboxIndex(idx !== -1 ? idx : 0);
                             }}
-                            style="width: 100%; height: 100%; object-fit: cover; cursor: pointer; transition: transform 0.2s;" 
-                            title="Büyük boyutta görmek için tıkla (Lightbox)"
+                            style={{ width: '100%', height: '100%', objectFit: 'cover', cursor: (this.activePlatformTab() === 'instagram' && this.postToIg()) ? 'crosshair' : 'pointer', transition: 'transform 0.2s' }} 
+                            title={(this.activePlatformTab() === 'instagram' && this.postToIg()) ? 'Kişi etiketlemek için görsele tıkla' : 'Büyük boyutta görmek için tıkla (Lightbox)'}
                         />
                     ) : (
                         <div style="color: #64748b; font-size: 13px; text-align: center;">
                             <i className="far fa-image" style="font-size: 24px; display: block; margin: 0 auto 6px;"></i> Görsel Seçilmedi
                         </div>
                     )}
+
+                    {/* Instagram Görsel Üzeri Etiket Pinleri */}
+                    {this.activePlatformTab() === 'instagram' && this.postToIg() && this.igPinnedTags.map((tag, tidx) => (
+                        <div
+                            key={`pin-${tidx}`}
+                            style={{
+                                position: 'absolute',
+                                left: `${tag.x * 100}%`,
+                                top: `${tag.y * 100}%`,
+                                transform: 'translate(-50%, -50%)',
+                                background: 'rgba(15, 23, 42, 0.88)',
+                                color: '#ffffff',
+                                fontSize: '11px',
+                                fontWeight: '600',
+                                padding: '3px 7px',
+                                borderRadius: '6px',
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                gap: '5px',
+                                boxShadow: '0 2px 8px rgba(0,0,0,0.35)',
+                                zIndex: 5,
+                                whiteSpace: 'nowrap',
+                            }}
+                        >
+                            <span>@{tag.username}</span>
+                            <button
+                                type="button"
+                                onclick={(e) => { e.stopPropagation(); this.igPinnedTags.splice(tidx, 1); m.redraw(); }}
+                                style={{ background: 'none', border: 'none', color: '#f87171', cursor: 'pointer', padding: 0, fontSize: '12px', lineHeight: 1 }}
+                                title="Etiketi kaldır"
+                            >×</button>
+                        </div>
+                    ))}
+
+                    {/* Yeni Pin Giriş Kutusu */}
+                    {this.activePlatformTab() === 'instagram' && this.postToIg() && this.pendingTagPos ? (
+                        <div
+                            onclick={(e) => e.stopPropagation()}
+                            style={{
+                                position: 'absolute',
+                                left: `${Math.min(72, Math.max(28, this.pendingTagPos.x * 100))}%`,
+                                top: `${Math.min(82, Math.max(18, this.pendingTagPos.y * 100))}%`,
+                                transform: 'translate(-50%, -50%)',
+                                background: 'rgba(15, 23, 42, 0.95)',
+                                padding: '5px 6px',
+                                borderRadius: '8px',
+                                display: 'flex',
+                                alignItems: 'center',
+                                gap: '4px',
+                                boxShadow: '0 4px 14px rgba(0,0,0,0.4)',
+                                zIndex: 8,
+                            }}
+                        >
+                            <input
+                                type="text"
+                                value={this.pendingTagInput()}
+                                oninput={(e) => this.pendingTagInput(e.target.value)}
+                                onkeydown={(e) => {
+                                    if (e.key === 'Enter') {
+                                        e.preventDefault();
+                                        const u = this.pendingTagInput().trim().replace(/^@+/, '');
+                                        if (u) this.igPinnedTags.push({ username: u, x: this.pendingTagPos.x, y: this.pendingTagPos.y });
+                                        this.pendingTagPos = null;
+                                        this.pendingTagInput('');
+                                        m.redraw();
+                                    } else if (e.key === 'Escape') {
+                                        this.pendingTagPos = null;
+                                        m.redraw();
+                                    }
+                                }}
+                                oncreate={(vnode) => vnode.dom.focus()}
+                                placeholder="@kullanici"
+                                style={{ width: '105px', fontSize: '11px', padding: '3px 6px', borderRadius: '4px', border: '1px solid #475569', background: '#ffffff', color: '#0f172a', outline: 'none' }}
+                            />
+                            <button
+                                type="button"
+                                onclick={() => {
+                                    const u = this.pendingTagInput().trim().replace(/^@+/, '');
+                                    if (u) this.igPinnedTags.push({ username: u, x: this.pendingTagPos.x, y: this.pendingTagPos.y });
+                                    this.pendingTagPos = null;
+                                    this.pendingTagInput('');
+                                    m.redraw();
+                                }}
+                                style={{ background: '#22c55e', color: '#fff', border: 'none', borderRadius: '4px', padding: '3px 6px', fontSize: '11px', cursor: 'pointer', fontWeight: '700' }}
+                            >✓</button>
+                            <button
+                                type="button"
+                                onclick={() => { this.pendingTagPos = null; m.redraw(); }}
+                                style={{ background: 'none', color: '#94a3b8', border: 'none', fontSize: '12px', cursor: 'pointer', padding: '0 2px' }}
+                            >×</button>
+                        </div>
+                    ) : null}
+
+                    {this.activePlatformTab() === 'instagram' && this.postToIg() && selectedImagesArray.length > 0 ? (
+                        <div style={{ position: 'absolute', bottom: '8px', left: '8px', background: 'rgba(15, 23, 42, 0.72)', color: '#ffffff', fontSize: '10px', fontWeight: '600', padding: '3px 7px', borderRadius: '999px', pointerEvents: 'none' }}>
+                            <i className="fas fa-user-tag" style={{ marginRight: '4px' }}></i>
+                            {this.igPinnedTags.length > 0 ? `${this.igPinnedTags.length} kişi etiketli · eklemek için tıkla` : 'Kişi etiketlemek için görsele tıkla'}
+                        </div>
+                    ) : null}
                     
                     {selectedImagesArray.length > 1 && (
                         <div>
@@ -1911,6 +2025,7 @@ export default class ShareModal extends Modal {
           // jeton sunucuda kimliğe göre bulunur
           scheduleTime: this.scheduleTime(),
           igUserTags: this.igUserTags(),
+          igPinnedTags: this.igPinnedTags || [],
           igCollaborators: this.igCollaborators(),
           aiOriginal: this.lastAiCaption || '',
           postMeta: this.postMeta ? {

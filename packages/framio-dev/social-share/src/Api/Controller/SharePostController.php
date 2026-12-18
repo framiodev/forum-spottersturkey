@@ -94,22 +94,34 @@ class SharePostController implements RequestHandlerInterface
 
         // 4. Servisi Çalıştır
         $igOptions = [];
+        $userTags = [];
+        $seenTagUsers = [];
+        if (is_array($data['igPinnedTags'] ?? null)) {
+            foreach (array_slice($data['igPinnedTags'], 0, 20) as $pt) {
+                $uname = ltrim(trim((string) ($pt['username'] ?? '')), '@');
+                if ($uname === '' || isset($seenTagUsers[strtolower($uname)])) continue;
+                $seenTagUsers[strtolower($uname)] = true;
+                $x = min(0.95, max(0.05, (float) ($pt['x'] ?? 0.5)));
+                $y = min(0.95, max(0.05, (float) ($pt['y'] ?? 0.5)));
+                $userTags[] = ['username' => $uname, 'x' => round($x, 2), 'y' => round($y, 2)];
+            }
+        }
         $rawTags = trim((string) ($data['igUserTags'] ?? ''));
         if ($rawTags !== '') {
             $tagList = array_values(array_filter(array_map(
                 fn ($u) => ltrim(trim($u), '@'),
                 preg_split('/[\s,]+/', $rawTags) ?: []
             )));
-            $userTags = [];
             foreach (array_slice($tagList, 0, 20) as $idx => $uname) {
-                if ($uname !== '') {
+                if ($uname !== '' && !isset($seenTagUsers[strtolower($uname)])) {
+                    $seenTagUsers[strtolower($uname)] = true;
                     $x = min(0.85, max(0.15, 0.25 + ($idx % 4) * 0.18));
                     $y = min(0.85, max(0.2, 0.45 + intdiv($idx, 4) * 0.12));
                     $userTags[] = ['username' => $uname, 'x' => round($x, 2), 'y' => round($y, 2)];
                 }
             }
-            if ($userTags) $igOptions['user_tags'] = $userTags;
         }
+        if ($userTags) $igOptions['user_tags'] = array_slice($userTags, 0, 20);
         $rawCollabs = trim((string) ($data['igCollaborators'] ?? ''));
         if ($rawCollabs !== '') {
             $collabList = array_values(array_filter(array_map(
