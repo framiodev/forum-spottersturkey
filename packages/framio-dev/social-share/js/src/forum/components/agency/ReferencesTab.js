@@ -9,6 +9,8 @@ export default class ReferencesTab extends Component {
   oninit(vnode) {
     super.oninit(vnode);
     this.mode = 'recent'; // recent | priority | accounts
+    this.vehicle = 'all'; // all | bus | truck
+    this.format = 'all'; // all | reels | post
     this.preview = null;
     this.ideas = null;
     this.loadingIdeas = false;
@@ -54,18 +56,24 @@ export default class ReferencesTab extends Component {
 
   view() {
     if (this.loading) return <LoadingIndicator />;
-    const recentList = this.mode === 'priority' ? (this.recent || []).filter((x) => x.is_priority) : (this.recent || []);
+    const recentList = (this.recent || []).filter((x) => {
+      if (this.mode === 'priority' && !x.is_priority) return false;
+      if (this.vehicle !== 'all' && x.vehicle !== this.vehicle) return false;
+      if (this.format === 'reels' && x.media_type !== 'REELS') return false;
+      if (this.format === 'post' && x.media_type === 'REELS') return false;
+      return true;
+    });
     return (
       <div className="AgencyTab">
         <div className="AgencyTab-toolbar">
           <Button className={'Button Button--small' + (this.mode === 'recent' ? ' Button--primary' : '')} icon="fas fa-th" onclick={() => { this.mode = 'recent'; m.redraw(); }}>
-            Görsel Akış (Tarihe Göre)
+            Görsel Akış
           </Button>
           <Button className={'Button Button--small' + (this.mode === 'priority' ? ' Button--primary' : '')} icon="fas fa-star" onclick={() => { this.mode = 'priority'; m.redraw(); }}>
-            ★ Öncelikli Hesaplar
+            ★ Öncelikli
           </Button>
           <Button className={'Button Button--small' + (this.mode === 'accounts' ? ' Button--primary' : '')} icon="fas fa-users" onclick={() => { this.mode = 'accounts'; m.redraw(); }}>
-            Hesap Yönetimi ({this.items.length})
+            Hesaplar ({this.items.length})
           </Button>
           <Button className="Button Button--primary Button--small" icon="fas fa-lightbulb" loading={this.loadingIdeas} onclick={() => this.generateIdeas()}>
             İçerik Fikri Üret
@@ -76,7 +84,13 @@ export default class ReferencesTab extends Component {
         </div>
 
         <div className="AgencyTab-toolbar">
-          <input className="FormControl" placeholder="@kullaniciadi ekle (ör. roadlifeturkey)" value={this.newU || ''} oninput={(e) => (this.newU = e.target.value)} />
+          {[['all', 'Tüm Araçlar'], ['bus', 'Otobüs'], ['truck', 'Çekici / TIR / Kamyon']].map(([k, l]) => (
+            <Button className={'Button Button--small' + (this.vehicle === k ? ' Button--primary' : '')} onclick={() => { this.vehicle = k; m.redraw(); }}>{l}</Button>
+          ))}
+          {[['all', 'Tüm Formatlar'], ['reels', 'Reels'], ['post', 'Gönderi']].map(([k, l]) => (
+            <Button className={'Button Button--small' + (this.format === k ? ' Button--primary' : '')} onclick={() => { this.format = k; m.redraw(); }}>{l}</Button>
+          ))}
+          <input className="FormControl" placeholder="@kullaniciadi ekle" value={this.newU || ''} oninput={(e) => (this.newU = e.target.value)} />
           <Button className="Button Button--small Button--primary" onclick={() => api.post('/desk/references', { username: this.newU }).then(() => { this.newU = ''; this.load(); })}>Ekle</Button>
         </div>
 

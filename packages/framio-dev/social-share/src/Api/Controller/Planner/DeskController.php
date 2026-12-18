@@ -354,16 +354,26 @@ class DeskController implements RequestHandlerInterface
         $this->db->table('framio_social_reference_accounts')->where('username', 'ulasimarsiv')->delete();
         $this->db->table('framio_social_reference_media')->where('username', 'ulasimarsiv')->delete();
 
+        $vehicleKind = function (string $username, string $caption): string {
+            $low = mb_strtolower($username . ' ' . $caption, 'UTF-8');
+            $isBus = (bool) preg_match('/(busspotter|otobüs|travego|tourismo|setra|neoplan|tourliner|starliner|lion\'s coach|lions coach|temsa|maraton|safir|otokar|turizm|seyahat|otogar)/u', $low);
+            $isTruck = (bool) preg_match('/(truckspotter|çekici|tır\b|kamyon|scania|actros|arocs|volvo fh|volvo fm|man tgx|man tgs|daf |xf |xg |ford f-max|f-max|iveco s-way|renault t |dorse|nakliyat|lojistik|ağır taşımacılık|tonaj|v8)/u', $low);
+            if ($isTruck && !$isBus) return 'truck';
+            if ($isBus && !$isTruck) return 'bus';
+            return str_contains($low, 'truck') ? 'truck' : 'bus';
+        };
+
         $accounts = $this->db->table('framio_social_reference_accounts')
             ->orderByRaw("CASE WHEN label = 'priority' THEN 0 ELSE 1 END")
-            ->orderBy('followers', 'desc')->get()->map(function ($r) {
+            ->orderBy('followers', 'desc')->get()->map(function ($r) use ($vehicleKind) {
             $r->is_priority = ($r->label === 'priority');
             $r->style_profile = json_decode((string) $r->style_profile, true);
             $r->top_media = $this->db->table('framio_social_reference_media')->where('username', $r->username)
                 ->orderBy('er', 'desc')->limit(6)->get()
-                ->map(function ($m) {
+                ->map(function ($m) use ($vehicleKind) {
                     return [
                         'username' => $m->username,
+                        'vehicle' => $vehicleKind((string) $m->username, (string) $m->caption),
                         'permalink' => $m->permalink,
                         'thumbnail' => $m->thumbnail ?? null,
                         'likes' => (int) $m->likes,
@@ -380,10 +390,11 @@ class DeskController implements RequestHandlerInterface
 
         $prioSet = array_flip(array_map(fn ($a) => $a->username, array_filter($accounts, fn ($a) => $a->is_priority)));
         $recent = $this->db->table('framio_social_reference_media')
-            ->orderBy('posted_at', 'desc')->limit(48)->get()
-            ->map(function ($m) use ($prioSet) {
+            ->orderBy('posted_at', 'desc')->limit(60)->get()
+            ->map(function ($m) use ($prioSet, $vehicleKind) {
                 return [
                     'username' => $m->username,
+                    'vehicle' => $vehicleKind((string) $m->username, (string) $m->caption),
                     'is_priority' => isset($prioSet[$m->username]),
                     'permalink' => $m->permalink,
                     'thumbnail' => $m->thumbnail ?? null,
