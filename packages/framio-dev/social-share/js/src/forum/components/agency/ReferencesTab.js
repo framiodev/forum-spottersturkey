@@ -8,6 +8,7 @@ const FMT = { IMAGE: 'Görsel', CAROUSEL_ALBUM: 'Albüm', REELS: 'Reels', VIDEO:
 export default class ReferencesTab extends Component {
   oninit(vnode) {
     super.oninit(vnode);
+    this.preview = null;
     this.load();
   }
 
@@ -43,14 +44,56 @@ export default class ReferencesTab extends Component {
               <ul className="AgencyRef-media">
                 {(r.top_media || []).map((m2) => (
                   <li>
-                    <a href={m2.permalink} target="_blank" rel="noopener">{m2.hook || '(açıklamasız)'}</a>
-                    <span>{m2.type} · {FMT[m2.media_type] || m2.media_type} · {(m2.likes || 0).toLocaleString('tr-TR')} beğeni / {m2.comments} yorum</span>
+                    <a href={m2.permalink} onclick={(e) => { e.preventDefault(); this.preview = Object.assign({ username: r.username }, m2); m.redraw(); }}>
+                      <i className="fab fa-instagram" style={{ marginRight: '6px' }} />
+                      {m2.hook || '(açıklamasız)'}
+                    </a>
+                    <div className="AgencyMeta" style={{ alignItems: 'center' }}>
+                      <span className="AgencyTag">{m2.type}</span>
+                      <span className="AgencyTag AgencyTag--showcase">{FMT[m2.media_type] || m2.media_type}</span>
+                      <span className="AgencyTag">♥ {(m2.likes || 0).toLocaleString('tr-TR')} · 💬 {m2.comments}</span>
+                      <Button className="Button Button--small" icon="fas fa-eye"
+                        onclick={() => { this.preview = Object.assign({ username: r.username }, m2); m.redraw(); }}>
+                        İzle / Gör
+                      </Button>
+                    </div>
                   </li>
                 ))}
               </ul>
             </div>
           );
         })}
+
+        {this.preview ? (
+          <div className="AgencyModalBackdrop" onclick={() => { this.preview = null; m.redraw(); }}>
+            <div className="AgencyModal" style={{ maxWidth: '500px' }} onclick={(e) => e.stopPropagation()}>
+              <button className="AgencyModal-close" onclick={() => { this.preview = null; m.redraw(); }} aria-label="Kapat">×</button>
+              <div className="AgencyMeta" style={{ marginBottom: '12px' }}>
+                <strong>@{this.preview.username}</strong>
+                <span className="AgencyTag">{this.preview.type}</span>
+                <span className="AgencyTag AgencyTag--showcase">{FMT[this.preview.media_type] || this.preview.media_type}</span>
+                <span className="AgencyTag AgencyTag--ok">♥ {(this.preview.likes || 0).toLocaleString('tr-TR')} · 💬 {this.preview.comments}</span>
+              </div>
+              {this.preview.permalink && /instagram\.com\/(p|reel|tv)\//i.test(this.preview.permalink) ? (
+                <div className="AgencyIgCard-embed">
+                  <iframe
+                    key={'ref-' + this.preview.permalink}
+                    src={this.preview.permalink.replace(/\/?(\?.*)?$/, '/embed/captioned/')}
+                    style={{ width: '100%', height: '580px', border: '1px solid var(--control-bg)', borderRadius: '12px', background: '#fff' }}
+                    frameborder="0"
+                    scrolling="yes"
+                    allowtransparency="true"
+                  />
+                </div>
+              ) : null}
+              <div className="AgencyActions" style={{ marginTop: '10px' }}>
+                <a className="Button Button--primary Button--small" href={this.preview.permalink} target="_blank" rel="noopener">
+                  <i className="fab fa-instagram" /> Instagram'da Aç
+                </a>
+              </div>
+            </div>
+          </div>
+        ) : null}
       </div>
     );
   }
