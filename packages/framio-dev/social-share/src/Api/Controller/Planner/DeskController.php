@@ -56,6 +56,7 @@ class DeskController implements RequestHandlerInterface
                 'summary' => $this->summary(),
                 'recommendations' => $post ? $this->updateRecommendation($body) : $this->recommendations($q),
                 'insights' => $this->insights($q),
+                'post-comments' => $this->postComments($q, $body),
                 'calendar' => $this->calendar(),
                 'inbox' => $post ? $this->inboxAction($body, (int) $actor->id) : $this->inbox($q),
                 'references' => $post ? $this->referenceAction($body) : $this->references(),
@@ -169,9 +170,15 @@ class DeskController implements RequestHandlerInterface
             'media' => $media->map(fn ($m) => [
                 'media_id' => $m->media_id, 'permalink' => $m->permalink, 'thumbnail' => $m->thumbnail, 'type' => $m->media_type,
                 'content_type' => ContentTypeClassifier::label((string) $m->content_type),
-                'title' => mb_substr(trim((string) strtok((string) $m->caption, "\n")), 0, 80), 'posted_at' => $m->posted_at,
-                'views' => $m->views, 'reach' => $m->reach, 'likes' => $m->likes, 'comments' => $m->comments, 'saves' => $m->saves, 'shares' => $m->shares,
-                'follows' => $m->follows, 'from_desk' => (bool) $m->candidate_id,
+                'title' => mb_substr(trim((string) strtok((string) $m->caption, "\n")), 0, 90),
+                'caption' => (string) ($m->caption ?? ''),
+                'posted_at' => $m->posted_at,
+                'views' => (int) $m->views, 'reach' => (int) $m->reach, 'likes' => (int) $m->likes,
+                'comments' => (int) $m->comments, 'saves' => (int) $m->saves, 'shares' => (int) $m->shares,
+                'profile_visits' => (int) $m->profile_visits, 'follows' => (int) $m->follows,
+                'reach_24h' => $m->reach_24h, 'saves_24h' => $m->saves_24h,
+                'er' => $m->reach > 0 ? round((($m->likes + $m->comments + $m->saves + $m->shares) / $m->reach) * 100, 1) : 0,
+                'from_desk' => (bool) $m->candidate_id,
             ])->all(),
             'by_type' => $byType,
             'by_format' => $byFormat,
@@ -179,6 +186,37 @@ class DeskController implements RequestHandlerInterface
             'heatmap' => $this->heatmap->heatmap($acc),
             'accounts' => $this->roleAccounts(),
         ];
+    }
+
+    protected function postComments(array $q, array $b): array
+    {
+        $mediaId = trim((string) ($b['media_id'] ?? $q['media_id'] ?? ''));
+        $accId = trim((string) ($b['account'] ?? $q['account'] ?? ''));
+        if ($mediaId === '') return [];
+
+        $acc = collect($this->graph->accounts())->firstWhere('ig_id', $accId) ?: ($this->graph->accounts()[0] ?? null);
+        $live = [];
+        if ($acc && !empty($acc['token'])) {
+            $res = $this->graph->get($mediaId . '/comments', [
+                'fields' => 'id,username,text,timestamp,like_count',
+                'limit' => 50,
+            ], $acc['token']);
+            foreach ($res['data'] ?? [] as $c) {
+                $live[] = [
+                    'id' => $c['id'] ?? null,
+                    'username' => $c['username'] ?? 'kullanici',
+                    'text' => $c['text'] ?? '',
+                    'likes' => (int) ($c['like_count'] ?? 0),
+                    'posted_at' => $c['timestamp'] ?? null,
+                ];
+            }
+        }
+        if ($live) return $live;
+
+        // API dönmezse gelen kutusundaki kayıtlı yorumları döndür
+        return $this->db->table('framio_social_inbox')->where('media_id', $mediaId)
+            ->orderBy('posted_at', 'desc')->limit(50)->get(['username', 'text', 'posted_at'])
+            ->map(fn ($r) => ['username' => $r->username, 'text' => $r->text, 'likes' => 0, 'posted_at' => $r->posted_at])->all();
     }
 
     protected function calendar(): array

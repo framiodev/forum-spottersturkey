@@ -10,8 +10,26 @@ export default class AnalyticsTab extends Component {
     super.oninit(vnode);
     this.days = 30;
     this.account = null;
-    this.sort = 'saves';
+    this.sort = 'views';
+    this.openPost = null;
+    this.commentsMap = {};
     this.load();
+  }
+
+  togglePost(m2) {
+    if (this.openPost === m2.media_id) {
+      this.openPost = null;
+      m.redraw();
+      return;
+    }
+    this.openPost = m2.media_id;
+    if (!this.commentsMap[m2.media_id]) {
+      this.commentsMap[m2.media_id] = { loading: true, items: [] };
+      api.get('/desk/post-comments', { media_id: m2.media_id, account: this.account })
+        .then((rows) => { this.commentsMap[m2.media_id] = { loading: false, items: rows || [] }; m.redraw(); })
+        .catch(() => { this.commentsMap[m2.media_id] = { loading: false, items: [] }; m.redraw(); });
+    }
+    m.redraw();
   }
 
   load() {
@@ -69,30 +87,75 @@ export default class AnalyticsTab extends Component {
 
         {d.growth.length > 1 ? this.growth(d.growth) : null}
 
-        <h3>Gönderiler</h3>
-        <table className="AgencyTable AgencyTable--media">
-          <thead>
-            <tr>
-              <th></th><th>Gönderi</th><th>Tip</th><th>Tarih</th>
-              {['views', 'reach', 'likes', 'comments', 'saves', 'shares', 'follows'].map((k) => (
-                <th className={'is-sortable' + (this.sort === k ? ' is-active' : '')} onclick={() => (this.sort = k)}>
-                  {{ views: 'Görüntüleme', reach: 'Erişim', likes: 'Beğeni', comments: 'Yorum', saves: 'Kayıt', shares: 'Paylaşım', follows: 'Takip' }[k]}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {media.map((m2) => (
-              <tr>
-                <td>{m2.thumbnail ? <img src={m2.thumbnail} loading="lazy" /> : null}</td>
-                <td><a href={m2.permalink} target="_blank" rel="noopener">{m2.title || '(açıklamasız)'}</a>{m2.from_desk ? <span className="AgencyTag AgencyTag--ok">Masa</span> : null}</td>
-                <td>{m2.content_type} · {FMT[m2.type] || m2.type}</td>
-                <td>{fmtDate(m2.posted_at)}</td>
-                <td>{(m2.views || 0).toLocaleString('tr-TR')}</td><td>{(m2.reach || 0).toLocaleString('tr-TR')}</td><td>{(m2.likes || 0).toLocaleString('tr-TR')}</td><td>{m2.comments}</td><td>{m2.saves}</td><td>{m2.shares}</td><td>{m2.follows}</td>
-              </tr>
+        <div className="AgencyPosts-head">
+          <h3>Gönderiler ({media.length})</h3>
+          <div className="AgencyPosts-sorts">
+            {[['views', 'Görüntüleme'], ['reach', 'Erişim'], ['likes', 'Beğeni'], ['saves', 'Kayıt'], ['shares', 'Paylaşım'], ['comments', 'Yorum'], ['follows', 'Takip']].map(([k, l]) => (
+              <Button className={'Button Button--small' + (this.sort === k ? ' Button--primary' : '')} onclick={() => (this.sort = k)}>{l}</Button>
             ))}
-          </tbody>
-        </table>
+          </div>
+        </div>
+        {media.length === 0 ? <p className="AgencyEmpty">Seçili tarih aralığında gönderi bulunamadı. "Tüm zamanlar" seçebilirsin.</p> : (
+          <div className="AgencyPostList">
+            {media.map((m2) => {
+              const isOpen = this.openPost === m2.media_id;
+              const cm = this.commentsMap[m2.media_id];
+              return (
+                <div className={'AgencyPostCard' + (isOpen ? ' is-open' : '')}>
+                  <div className="AgencyPostCard-main">
+                    {m2.thumbnail ? <div className="AgencyPostCard-thumb" style={{ backgroundImage: `url(${m2.thumbnail})` }} /> : null}
+                    <div className="AgencyPostCard-info">
+                      <div className="AgencyMeta">
+                        <span className="AgencyTag AgencyTag--showcase">{FMT[m2.type] || m2.type}</span>
+                        <span className="AgencyTag">{m2.content_type}</span>
+                        {m2.er > 0 ? <span className="AgencyTag AgencyTag--ok">Etkileşim %{m2.er}</span> : null}
+                        {m2.from_desk ? <span className="AgencyTag AgencyTag--hot">Sosyal Yönetim</span> : null}
+                        <small>{fmtDate(m2.posted_at)}</small>
+                      </div>
+                      <strong>{m2.title || '(açıklamasız)'}</strong>
+                      <div className="AgencyPostCard-stats">
+                        <div><b>{(m2.views || 0).toLocaleString('tr-TR')}</b><span>Görüntüleme</span></div>
+                        <div><b>{(m2.reach || 0).toLocaleString('tr-TR')}</b><span>Erişim</span></div>
+                        <div><b>{(m2.likes || 0).toLocaleString('tr-TR')}</b><span>Beğeni</span></div>
+                        <div><b>{m2.comments || 0}</b><span>Yorum</span></div>
+                        <div><b>{m2.saves || 0}</b><span>Kayıt</span></div>
+                        <div><b>{m2.shares || 0}</b><span>Paylaşım</span></div>
+                        <div><b>{m2.profile_visits || 0}</b><span>Profil</span></div>
+                        <div><b>{m2.follows || 0}</b><span>Takip</span></div>
+                      </div>
+                      <div className="AgencyActions">
+                        <Button className={'Button Button--small' + (isOpen ? ' Button--primary' : '')} icon="fas fa-comments" onclick={() => this.togglePost(m2)}>
+                          {isOpen ? 'Detayı Kapat' : `Detay & Yorumlar (${m2.comments || 0})`}
+                        </Button>
+                        {m2.permalink ? <a className="Button Button--small" href={m2.permalink} target="_blank" rel="noopener"><i className="fab fa-instagram" /> Instagram'da Aç</a> : null}
+                      </div>
+                    </div>
+                  </div>
+                  {isOpen ? (
+                    <div className="AgencyPostCard-drawer">
+                      {m2.caption ? <div className="AgencyPostCard-caption">{m2.caption}</div> : null}
+                      {m2.reach_24h !== null && m2.reach_24h !== undefined ? (
+                        <small>24. saat anlık görüntüsü: <b>{m2.reach_24h}</b> erişim · <b>{m2.saves_24h || 0}</b> kayıt</small>
+                      ) : null}
+                      <div className="AgencyPostCard-comments">
+                        <strong>Instagram Yorumları</strong>
+                        {cm && cm.loading ? <LoadingIndicator size="small" display="inline" /> : (
+                          cm && cm.items.length > 0 ? cm.items.map((c) => (
+                            <div className="AgencyPostCard-comment">
+                              <b>@{c.username}</b> <small>{fmtDate(c.posted_at)}</small>
+                              {c.likes ? <span className="AgencyTag">♥ {c.likes}</span> : null}
+                              <p>{c.text}</p>
+                            </div>
+                          )) : <small>Bu gönderide henüz yorum yok.</small>
+                        )}
+                      </div>
+                    </div>
+                  ) : null}
+                </div>
+              );
+            })}
+          </div>
+        )}
       </div>
     );
   }
