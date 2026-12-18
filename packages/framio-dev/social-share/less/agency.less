@@ -329,6 +329,42 @@
   padding-top: 8px;
 }
 
+.AgencyCard-actions {
+  margin-top: auto;
+  padding-top: 12px;
+  border-top: 1px solid var(--control-bg);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.AgencyBtn-main {
+  width: 100%;
+  justify-content: center;
+  font-weight: 700;
+  padding: 9px 14px;
+  border-radius: 10px;
+}
+
+.AgencyCard-subActions {
+  display: flex;
+  gap: 6px;
+
+  > .Button, > a.Button {
+    flex: 1;
+    justify-content: center;
+    padding: 6px 8px;
+    font-size: 12px;
+    border-radius: 8px;
+    white-space: nowrap;
+  }
+}
+
+.AgencyBtn-dismiss {
+  opacity: .75;
+  &:hover { opacity: 1; }
+}
+
 // ── Künye & İnternet İstihbaratı Paneli ────────────────────────
 .AgencyIntel {
   margin-top: 10px;
@@ -456,11 +492,12 @@
   gap: 16px;
   box-shadow: 0 2px 10px rgba(0, 0, 0, .04);
 
-  &-thumbs {
+  &-thumbs, &-imgs {
     display: flex;
     flex-direction: column;
     gap: 6px;
-    img { width: 96px; height: 96px; object-fit: cover; border-radius: 10px; }
+    flex-shrink: 0;
+    img { width: 104px; height: 104px; object-fit: cover; border-radius: 10px; background: #111; }
   }
 
   &-body {

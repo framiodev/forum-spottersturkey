@@ -102,17 +102,25 @@ export default class CandidatesTab extends Component {
           </div>
           {b.why ? <p className="AgencyStory">{b.why}</p> : (Array.isArray(b.firms) && b.firms.length > 1 ? <p className="AgencyStory">Hikâye: {b.firms.join(' → ')}</p> : null)}
           <p className="AgencyBreak">Hikâye {b.story} · Görsel {b.visual} · Kalıp {b.pattern} · Forum {b.forum} · Güncellik {b.fresh}</p>
-          <div className="AgencyActions">
-            {this.target !== 'showcase' || c.showcase_flag ? (
-              <Button className={'Button Button--small' + (c.showcase_flag ? ' Button--primary' : '')} icon="fas fa-star"
-                onclick={() => api.patch('/candidates/' + c.id, { showcase_flag: !c.showcase_flag }).then(() => this.load())}>
-                {c.showcase_flag ? 'Vitrin adayı' : 'Vitrin adayı yap'}
-              </Button>
-            ) : null}
-            <Button className="Button Button--small Button--primary" icon="fas fa-magic" loading={c._busy} onclick={() => this.draft(c)}>Taslak oluştur</Button>
-            <Button className="Button Button--small" icon="fas fa-globe" loading={intel && intel.loading} onclick={() => this.lookupIntel(c)}>Künye Ara</Button>
-            <Button className="Button Button--small" icon="fas fa-times"
-              onclick={() => api.patch('/candidates/' + c.id, { status: 'dismissed' }).then(() => this.load())}>Geç</Button>
+          <div className="AgencyCard-actions">
+            <Button className="Button Button--primary AgencyBtn-main" icon="fas fa-magic" loading={c._busy} onclick={() => this.draft(c)}>
+              {c._busy ? 'Taslak hazırlanıyor...' : 'Taslak Oluştur'}
+            </Button>
+            <div className="AgencyCard-subActions">
+              {this.target !== 'showcase' || c.showcase_flag ? (
+                <Button className={'Button Button--small' + (c.showcase_flag ? ' Button--primary' : '')} icon="fas fa-star"
+                  title={c.showcase_flag ? 'Vitrin işaretini kaldır' : 'Vitrin adayı yap'}
+                  onclick={() => api.patch('/candidates/' + c.id, { showcase_flag: !c.showcase_flag }).then(() => this.load())}>
+                  {c.showcase_flag ? 'Vitrinde' : 'Vitrin'}
+                </Button>
+              ) : null}
+              <Button className="Button Button--small" icon="fas fa-globe" loading={intel && intel.loading} onclick={() => this.lookupIntel(c)}>Künye</Button>
+              <a className="Button Button--small" href={app.route('discussion', { id: c.discussion_id })} target="_blank" rel="noopener">
+                <i className="fas fa-external-link-alt" /> Konu
+              </a>
+              <Button className="Button Button--small AgencyBtn-dismiss" icon="fas fa-times"
+                onclick={() => api.patch('/candidates/' + c.id, { status: 'dismissed' }).then(() => this.load())}>Geç</Button>
+            </div>
           </div>
 
           {intel && intel.data ? (
@@ -154,10 +162,12 @@ export default class CandidatesTab extends Component {
 
   draft(c, extra = {}) {
     c._busy = true;
+    m.redraw();
     api.post('/drafts', Object.assign({ candidate_id: c.id, target: this.target }, extra))
       .then((d) => {
-        app.alerts.show({ type: 'success' }, 'Taslak hazır: ' + (d.scheduled_at || '') + ' — Takvim sekmesinden onaylayın.');
-        this.load();
+        c._busy = false;
+        app.alerts.show({ type: 'success' }, 'Taslak oluşturuldu (' + (d.scheduled_at || '') + ') — Taslaklar & Takvim sekmesine yönlendiriliyorsunuz.');
+        m.route.set(app.route('framio.agency-desk'), { tab: 'calendar' });
       })
       .catch((e) => {
         c._busy = false;

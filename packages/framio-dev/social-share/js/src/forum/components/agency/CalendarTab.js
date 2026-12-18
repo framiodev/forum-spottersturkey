@@ -36,6 +36,7 @@ export default class CalendarTab extends Component {
         <h3>Onay bekleyen taslaklar ({drafts.length})</h3>
         {drafts.length === 0 ? <p className="AgencyEmpty">Bekleyen taslak yok. Adaylar sekmesinden oluşturabilirsiniz.</p> : drafts.map((i) => this.draft(i))}
         <h3>Takvim</h3>
+        {rest.length === 0 ? <p className="AgencyEmpty">Henüz planlanmış veya yayınlanmış gönderi yok.</p> : (
         <table className="AgencyTable">
           <thead><tr><th>Zaman</th><th>Hesap</th><th>Tür</th><th>Durum</th><th>Metin</th></tr></thead>
           <tbody>
@@ -50,6 +51,7 @@ export default class CalendarTab extends Component {
             ))}
           </tbody>
         </table>
+        )}
       </div>
     );
   }

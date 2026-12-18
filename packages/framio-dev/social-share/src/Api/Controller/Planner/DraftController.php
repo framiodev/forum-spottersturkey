@@ -43,13 +43,17 @@ class DraftController implements RequestHandlerInterface
 
     public function handle(ServerRequestInterface $request): ResponseInterface
     {
-        $actor = RequestUtil::getActor($request);
-        PlannerAccess::assert($actor, $this->settings);
+        try {
+            $actor = RequestUtil::getActor($request);
+            PlannerAccess::assert($actor, $this->settings);
 
-        $params = $request->getAttribute('routeParameters') ?? [];
-        return isset($params['id'])
-            ? $this->approve((int) $params['id'], (array) $request->getParsedBody())
-            : $this->create((array) $request->getParsedBody(), (int) $actor->id);
+            $params = $request->getAttribute('routeParameters') ?? [];
+            return isset($params['id'])
+                ? $this->approve((int) $params['id'], (array) $request->getParsedBody())
+                : $this->create((array) $request->getParsedBody(), (int) $actor->id);
+        } catch (\Throwable $e) {
+            return new JsonResponse(['error' => 'Taslak işlemi başarısız: ' . $e->getMessage()], 500);
+        }
     }
 
     protected function create(array $body, int $userId): ResponseInterface
