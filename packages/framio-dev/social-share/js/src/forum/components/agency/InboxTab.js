@@ -124,14 +124,16 @@ export default class InboxTab extends Component {
             <img src={i.thumbnail} style={{ maxHeight: '220px', borderRadius: '10px', objectFit: 'cover', display: 'block' }} loading="lazy" />
           </a>
         ) : (i.permalink && /instagram\.com\/(p|reel|tv)\//i.test(i.permalink) ? (
-          <iframe
-            key={'ig-' + i.id}
-            src={i.permalink.replace(/\/?(\?.*)?$/, '/embed/')}
-            style={{ width: '100%', maxWidth: '400px', height: '420px', border: '1px solid var(--control-bg)', borderRadius: '12px', background: '#fff' }}
-            frameborder="0"
-            scrolling="no"
-            allowtransparency="true"
-          />
+          <div className="AgencyInboxDetail-embed">
+            <iframe
+              key={'ig-' + i.id}
+              src={i.permalink.replace(/\/?(\?.*)?$/, '/embed/')}
+              style={{ width: '100%', maxWidth: '400px', height: '420px', border: '1px solid var(--control-bg)', borderRadius: '12px', background: '#fff' }}
+              frameborder="0"
+              scrolling="no"
+              allowtransparency="true"
+            />
+          </div>
         ) : null)}
 
         {i.kind === 'comment' ? (
