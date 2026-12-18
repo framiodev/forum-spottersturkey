@@ -101,6 +101,18 @@ class AiCaptionService
             }
         }
 
+        // 1.3. Editörün önceki manuel revizyonlarından öğrenilen üslup/bilgi hafızasını ekle
+        if ($this->db) {
+            try {
+                $memSvc = new \Framio\SocialShare\Services\Planner\EditorialMemoryService($this->db, $this->settings);
+                $memCtx = $memSvc->contextFor($length === 'short' ? 'feed' : 'showcase', $sirket !== '' ? $sirket : null);
+                if ($memCtx !== '') {
+                    $contextParts[] = $memCtx;
+                }
+            } catch (\Throwable $e) {
+            }
+        }
+
         $webContext = implode("\n\n", $contextParts);
 
         // 2. Sistem ve Kullanıcı Promptlarını Hazırla

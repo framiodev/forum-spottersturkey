@@ -7,6 +7,7 @@ use Flarum\Http\RequestUtil;
 use Flarum\Settings\SettingsRepositoryInterface;
 use Framio\SocialShare\Services\AiCaptionService;
 use Framio\SocialShare\Services\Planner\DuplicateGuard;
+use Framio\SocialShare\Services\Planner\EditorialMemoryService;
 use Framio\SocialShare\Services\Planner\GeminiKeys;
 use Framio\SocialShare\Services\Planner\HeatmapService;
 use Framio\SocialShare\Services\Planner\PlateHistoryService;
@@ -39,7 +40,8 @@ class DraftController implements RequestHandlerInterface
         protected AiCaptionService $ai,
         protected HeatmapService $heatmap,
         protected PlateHistoryService $history,
-        protected ReferenceAnalyzer $references
+        protected ReferenceAnalyzer $references,
+        protected EditorialMemoryService $memory
     ) {
     }
 
@@ -170,10 +172,12 @@ class DraftController implements RequestHandlerInterface
                     'candidate_id' => (int) $c->id,
                     'post_id' => (int) $c->post_id,
                     'plate' => $c->plate,
-                    'company' => $c->company,
+                    'company' => $cleanCompany ?: $c->company,
+                    'model' => $cleanModel ?: $c->model,
                     'image_hash' => $c->image_hash,
                     'target' => $target,
                     'promotion' => !empty($body['promotion']),
+                    'ai_original' => $caption,
                 ],
             ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
             'created_at' => Carbon::now('Europe/Istanbul'),
@@ -207,7 +211,22 @@ class DraftController implements RequestHandlerInterface
         if (isset($body['images']) && is_array($body['images'])) {
             $payload['images'] = array_values(array_slice($body['images'], 0, 10));
         }
-        if (isset($body['message'])) $payload['message'] = (string) $body['message'];
+        $originalAi = (string) ($payload['planner']['ai_original'] ?? ($payload['message'] ?? ''));
+        $learned = false;
+        if (isset($body['message'])) {
+            $newMsg = (string) $body['message'];
+            $payload['message'] = $newMsg;
+            // Editör metni elle revize ettiyse aradaki farkı ve yeni üslubu hafızaya öğren
+            $pInfo = $payload['planner'] ?? [];
+            $learned = $this->memory->recordRevision(
+                (string) ($pInfo['target'] ?? 'showcase'),
+                $originalAi,
+                $newMsg,
+                $pInfo['company'] ?? null,
+                $pInfo['model'] ?? null,
+                $pInfo['plate'] ?? null
+            );
+        }
 
         // Onay anında koruma tekrar kontrol edilir (arada başka paylaşım yapılmış olabilir)
         $p = $payload['planner'] ?? [];
@@ -228,7 +247,10 @@ class DraftController implements RequestHandlerInterface
             'updated_at' => Carbon::now('Europe/Istanbul'),
         ]);
 
-        return new JsonResponse(['data' => ['queue_id' => $queueId, 'status' => 'pending', 'scheduled_at' => $scheduled->toDateTimeString()]]);
+        return new JsonResponse(['data' => [
+            'queue_id' => $queueId, 'status' => 'pending', 'scheduled_at' => $scheduled->toDateTimeString(),
+            'learned_revision' => $learned,
+        ]]);
     }
 
     /** Sistem talimatını (doğal spotter üslubu + şablon) üretir */
@@ -651,6 +673,12 @@ class DraftController implements RequestHandlerInterface
                 $styleLines[] = '- ' . mb_substr(trim(preg_replace('/\s+/', ' ', (string) $oc)), 0, 260);
             }
             $parts[] = "KENDİ HESABIMIZIN GERÇEK ÜSLUP ÖRNEKLERİ (bu tonda ve ciddiyette yaz):\n" . implode("\n", $styleLines);
+        }
+
+        // Editörün önceki manuel revizyonlarından öğrenilen üslup ve bilgi hafızasını ekle
+        $memCtx = $this->memory->contextFor($target, $searchCompany !== '' ? $searchCompany : null);
+        if ($memCtx !== '') {
+            $parts[] = $memCtx;
         }
 
         $parts[] = "DOĞAL İNSAN DİLİ KURALI: Yapay zeka tarafından yazıldığı belli olan klişe süslü ifadeleri ('göz kamaştırıyor', 'yollara damgasını vuruyor', 'efsanevi', 'büyüleyici', 'unutulmaz', 'dikkatleri üzerine çekiyor') ASLA kullanma. Gerçek bir Türk otobüs/ağır vasıta fotoğrafçısının (spotter) sade, bilgili, samimi ve özgün üslubuyla yaz.";
