@@ -83,32 +83,40 @@ class DraftController implements RequestHandlerInterface
         $fullPrompt = $this->prompt($target, $c, $cleanCompany, $cleanModel);
         $caption = '';
         $aiError = null;
+        $errors = [];
 
-        // 1. Doğrudan Gemini 3.5 Flash Lite (hızlı, görsel indirme takılması olmadan, referans + künye + forum metni ile)
-        $direct = $this->generateWithGemini($fullPrompt, $cleanCompany, $cleanModel, (string) ($c->plate ?? ''), $target);
-        if (!empty($direct['caption'])) {
-            $caption = $direct['caption'];
+        // Otomatik Failover Zinciri: 1) Groq → 2) Gemini Havuzu → 3) OpenRouter / AiCaptionService
+        $groqRes = $this->generateWithGroq($fullPrompt, $cleanCompany, $cleanModel, (string) ($c->plate ?? ''), $target);
+        if (!empty($groqRes['caption'])) {
+            $caption = $groqRes['caption'];
         } else {
-            $aiError = $direct['error'] ?? null;
-            // 2. Yedek: AiCaptionService (Groq / OpenRouter dahil)
-            try {
-                $gen = $this->ai->generate([
-                    'sirket' => $cleanCompany,
-                    'plaka' => $c->plate ?? '',
-                    'model' => $cleanModel,
-                    'images' => [],
-                    'length' => $target === 'showcase' ? 'long' : 'short',
-                    'custom_prompt' => $fullPrompt,
-                ]);
-                $caption = !empty($gen['success']) ? (string) ($gen['caption'] ?? '') : '';
-                if ($caption === '' && !empty($gen['error'])) {
-                    $aiError = trim(($aiError ? $aiError . ' | ' : '') . (string) $gen['error']);
+            if (!empty($groqRes['error'])) $errors[] = 'Groq: ' . $groqRes['error'];
+            $direct = $this->generateWithGemini($fullPrompt, $cleanCompany, $cleanModel, (string) ($c->plate ?? ''), $target);
+            if (!empty($direct['caption'])) {
+                $caption = $direct['caption'];
+            } else {
+                if (!empty($direct['error'])) $errors[] = 'Gemini: ' . $direct['error'];
+                // 3. Yedek: AiCaptionService (OpenRouter dahil)
+                try {
+                    $gen = $this->ai->generate([
+                        'sirket' => $cleanCompany,
+                        'plaka' => $c->plate ?? '',
+                        'model' => $cleanModel,
+                        'images' => [],
+                        'length' => $target === 'showcase' ? 'long' : 'short',
+                        'custom_prompt' => $fullPrompt,
+                    ]);
+                    $caption = !empty($gen['success']) ? (string) ($gen['caption'] ?? '') : '';
+                    if ($caption === '' && !empty($gen['error'])) {
+                        $errors[] = (string) $gen['error'];
+                    }
+                } catch (\Throwable $e) {
+                    $caption = '';
+                    $errors[] = $e->getMessage();
                 }
-            } catch (\Throwable $e) {
-                $caption = '';
-                $aiError = trim(($aiError ? $aiError . ' | ' : '') . $e->getMessage());
             }
         }
+        $aiError = $errors ? implode(' | ', $errors) : null;
         if ($caption === '') {
             // Yapay zekâ erişilemezse editörün dolduracağı sade bir başlık + hata nedeni bırakılır
             $caption = trim(($cleanCompany ? $cleanCompany . ($cleanModel ? ' & ' : '') : '') . $cleanModel . ($c->plate ? ' | ' . $c->plate : ''));
@@ -205,19 +213,14 @@ class DraftController implements RequestHandlerInterface
         return new JsonResponse(['data' => ['queue_id' => $queueId, 'status' => 'pending', 'scheduled_at' => $scheduled->toDateTimeString()]]);
     }
 
-    /** Doğrudan Gemini 3.5 Flash Lite ile doğal spotter metni üretir */
-    protected function generateWithGemini(string $prompt, string $company, string $model, string $plate, string $target): array
+    /** Sistem talimatını (doğal spotter üslubu + şablon) üretir */
+    protected function systemPrompt(string $company, string $model, string $plate, string $target): string
     {
-        $keys = GeminiKeys::all($this->settings);
-        if (!$keys) {
-            return ['caption' => '', 'error' => 'Gemini API anahtarı bulunamadı'];
-        }
-
         $handle = $target === 'showcase' ? '@spottersturkey' : '@spottersturkeycom';
         $header = trim($company . ($company && $model ? ' & ' : '') . $model);
         if ($header === '') $header = $plate ?: 'Spotters Turkey';
 
-        $sys = "Sen Türkiye'nin en seçkin otobüs ve ağır vasıta fotoğrafçılık topluluğu {$handle} için Instagram gönderi metni yazan gerçek bir spotter/editörsün.\n"
+        return "Sen Türkiye'nin en seçkin otobüs ve ağır vasıta fotoğrafçılık topluluğu {$handle} için Instagram gönderi metni yazan gerçek bir spotter/editörsün.\n"
             . "KURALLAR:\n"
             . "1. Doğal, samimi, bilgili ve akıcı Türkçe kullan. Yapay zeka klişelerini ('göz kamaştırıyor', 'yollara damgasını vuruyor', 'efsanevi', 'büyüleyici', 'unutulmaz', 'dikkatleri üzerine çekiyor', 'objektiflerimize yansıdı') ASLA kullanma.\n"
             . "2. Verilen forum metnindeki, künyedeki ve referans paylaşımlardaki GERÇEK bilgileri (araç modeli, yılı, firma, hat, hikâye) özgün cümlelerle anlat. Referans metinleri ASLA kelimesi kelimesine kopyalama.\n"
@@ -230,6 +233,71 @@ class DraftController implements RequestHandlerInterface
             . "> " . ($company ?: '-') . ($plate ? " | {$plate}" : '') . "\n"
             . ($model ? "> {$model}\n" : '')
             . "\n[En fazla 4-5 adet ilgili Türkçe hashtag]";
+    }
+
+    /** Doğrudan Groq API (Llama 3.3 70B / GPT-OSS 120B / Qwen 3) ile doğal spotter metni üretir */
+    protected function generateWithGroq(string $prompt, string $company, string $model, string $plate, string $target): array
+    {
+        $rawKeys = (string) $this->settings->get('framio-social-share.groq_api_key', '');
+        $keys = array_values(array_filter(array_map('trim', preg_split('/[\r\n,]+/', $rawKeys) ?: [])));
+        if (!$keys) {
+            return ['caption' => '', 'error' => null];
+        }
+
+        $sys = $this->systemPrompt($company, $model, $plate, $target);
+        $http = new Client(['timeout' => 25, 'http_errors' => false]);
+        $models = ['llama-3.3-70b-versatile', 'openai/gpt-oss-120b', 'qwen/qwen3-32b', 'llama-3.1-8b-instant'];
+        $lastErr = null;
+
+        foreach ($keys as $key) {
+            foreach ($models as $m) {
+                try {
+                    $res = $http->post('https://api.groq.com/openai/v1/chat/completions', [
+                        'headers' => [
+                            'Authorization' => 'Bearer ' . $key,
+                            'Content-Type' => 'application/json',
+                        ],
+                        'json' => [
+                            'model' => $m,
+                            'messages' => [
+                                ['role' => 'system', 'content' => $sys],
+                                ['role' => 'user', 'content' => $prompt],
+                            ],
+                            'temperature' => 0.55,
+                            'max_tokens' => 900,
+                        ],
+                    ]);
+                    $status = $res->getStatusCode();
+                    $bodyStr = (string) $res->getBody();
+                    $data = json_decode($bodyStr, true);
+                    if ($status >= 400) {
+                        $lastErr = "HTTP {$status} ({$m}): " . ($data['error']['message'] ?? mb_substr($bodyStr, 0, 140));
+                        continue;
+                    }
+                    $text = trim((string) ($data['choices'][0]['message']['content'] ?? ''));
+                    // Qwen düşünme etiketlerini temizle
+                    $text = trim((string) preg_replace('/<think>[\s\S]*?<\/think>/iu', '', $text));
+                    if ($text !== '' && mb_strlen($text) >= 40) {
+                        return ['caption' => $text, 'error' => null];
+                    }
+                    $lastErr = "Boş yanıt ({$m})";
+                } catch (\Throwable $e) {
+                    $lastErr = mb_substr($e->getMessage(), 0, 180);
+                }
+            }
+        }
+        return ['caption' => '', 'error' => $lastErr];
+    }
+
+    /** Doğrudan Gemini 3.5 Flash Lite ile doğal spotter metni üretir */
+    protected function generateWithGemini(string $prompt, string $company, string $model, string $plate, string $target): array
+    {
+        $keys = GeminiKeys::all($this->settings);
+        if (!$keys) {
+            return ['caption' => '', 'error' => 'Gemini API anahtarı bulunamadı'];
+        }
+
+        $sys = $this->systemPrompt($company, $model, $plate, $target);
 
         $http = new Client(['timeout' => 25, 'http_errors' => false]);
         $lastErr = null;
