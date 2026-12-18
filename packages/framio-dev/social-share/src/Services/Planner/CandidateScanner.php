@@ -104,7 +104,10 @@ class CandidateScanner
         $likes = $this->postLikes((int) $r->post_id);
         $replies = ((int) ($r->post_number ?? 1) === 1) ? max(0, (int) $r->comment_count - 1) : 0;
         $ageDays = Carbon::parse($r->created_at)->diffInDays(Carbon::now());
-        $isArchive = $ageDays > 30;
+        $photoYear = $this->extractPhotoYear($plainPost, (string) $r->created_at);
+        $currentYear = (int) Carbon::now('Europe/Istanbul')->year;
+        // İçinde bulunduğumuz yıl ve 1 yıl öncesi = Güncel; 2 yıl ve daha eski = Arşiv
+        $isArchive = $photoYear <= ($currentYear - 2);
 
         // Optik kalite ve dar kadraj analizi
         $optical = $withHash ? $this->fingerprint->opticalQuality($images[0]) : ['score' => null, 'tier' => null, 'tight_crop' => false, 'note' => null];
@@ -243,6 +246,29 @@ class CandidateScanner
             ]);
             $stats['created']++;
         }
+    }
+
+    protected function extractPhotoYear(string $text, string $fallbackCreatedAt): int
+    {
+        $currentYear = (int) Carbon::now('Europe/Istanbul')->year;
+        // 1) Künyedeki "/ '26", "/'25", "'24" gibi kısa yıl formatları
+        if (preg_match('/(?:\/|\s)[\'’](\d{2})\b/u', $text, $m)) {
+            $yy = (int) $m[1];
+            $yr = $yy <= ($currentYear % 100) + 1 ? 2000 + $yy : 1900 + $yy;
+            if ($yr >= 1950 && $yr <= $currentYear + 1) {
+                return $yr;
+            }
+        }
+        // 2) Künyedeki 4 haneli yıllar (ör. 2026, 2025, 2018, 1998) — varsa en son geçen çekim yılını al
+        if (preg_match_all('/\b(19[5-9]\d|20[0-3]\d)\b/', $text, $ms)) {
+            $years = array_map('intval', $ms[1]);
+            $valid = array_filter($years, fn ($y) => $y <= $currentYear + 1);
+            if ($valid) {
+                // Künyede genellikle en sonda çekim yılı yazar (ör. "Antalya / 2025")
+                return end($valid);
+            }
+        }
+        return (int) Carbon::parse($fallbackCreatedAt)->year;
     }
 
     protected function isUrban(string $text): bool

@@ -54,7 +54,7 @@ export default class CandidatesTab extends Component {
           {[['showcase', 'Vitrin (@spottersturkey)'], ['feed', 'Yayın (@spottersturkeycom)']].map(([k, l]) => (
             <Button className={'Button' + (this.target === k ? ' Button--primary' : '')} onclick={() => { this.target = k; this.load(); }}>{l}</Button>
           ))}
-          {[['all', 'Tümü'], ['fresh', 'Güncel (≤30g)'], ['archive', 'Arşiv (>30g)']].map(([k, l]) => (
+          {[['all', 'Tümü'], ['fresh', 'Güncel'], ['archive', 'Arşiv (2+ yıl)']].map(([k, l]) => (
             <Button className={'Button Button--small' + (this.era === k ? ' Button--primary' : '')} onclick={() => { this.era = k; m.redraw(); }}>{l}</Button>
           ))}
           <Button className="Button" icon="fas fa-sync" loading={this.scanning} onclick={() => this.scan('scan')}>Son 30 Günü Tara</Button>
