@@ -244,13 +244,15 @@ class DeskController implements RequestHandlerInterface
 
     protected function inbox(array $q): array
     {
-        $b = $this->db->table('framio_social_inbox as i')
-            ->leftJoin('framio_social_media_insights as m', 'm.media_id', '=', 'i.media_id')
-            ->where('i.status', $q['status'] ?? 'new');
-        if (!empty($q['category'])) $b->where('i.category', $q['category']);
-        return $b->orderByRaw("FIELD(i.category,'marka','bilgi','soru','diger','spam')")
-            ->orderBy('i.posted_at', 'desc')->limit(150)
-            ->get(['i.*', 'm.thumbnail'])->all();
+        $b = $this->db->table('framio_social_inbox')->where('status', $q['status'] ?? 'new');
+        if (!empty($q['category'])) $b->where('category', $q['category']);
+        $rows = $b->orderByRaw("FIELD(category,'marka','bilgi','soru','diger','spam')")->orderBy('posted_at', 'desc')->limit(150)->get();
+        $ids = $rows->pluck('media_id')->filter()->unique()->values()->all();
+        $thumbs = $ids ? $this->db->table('framio_social_media_insights')->whereIn('media_id', $ids)->pluck('thumbnail', 'media_id')->all() : [];
+        return $rows->map(function ($r) use ($thumbs) {
+            $r->thumbnail = $thumbs[$r->media_id] ?? null;
+            return $r;
+        })->all();
     }
 
     protected function inboxAction(array $b, int $userId): array
