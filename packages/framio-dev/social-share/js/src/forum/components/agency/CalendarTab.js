@@ -63,7 +63,7 @@ export default class CalendarTab extends Component {
     const rawUrls = (i.images || []).map((u) => (typeof u === 'string' ? u : u.url)).filter(Boolean);
     const seen = new Set();
     const urls = rawUrls.filter((u) => {
-      const base = String(u).split('?')[0];
+      const base = String(u).split('?')[0].replace(/(_thumb|_wm|_preview|-1024|-1920)(?=\.\w+$)/i, '');
       if (seen.has(base)) return false;
       seen.add(base);
       return true;

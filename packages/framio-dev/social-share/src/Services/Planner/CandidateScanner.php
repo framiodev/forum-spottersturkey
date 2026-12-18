@@ -503,17 +503,24 @@ class CandidateScanner
     protected function extractImages(string $content): array
     {
         $images = [];
-        if (preg_match_all('/<img[^>]+src=["\']?([^"\'>\s]+)/i', $content, $m)) {
+
+        // 1. Önce [spotter-image ...] / [framio-image ...] / <SPOTTER-IMAGE> / <FRAMIO-IMAGE> etiketlerinden her etiket için TEK url al
+        if (preg_match_all('/(?:<|\[)(?:spotter-image|framio-image|upl-image-preview)\b[^>\]\r\n]*\burl=["\']([^"\']+)["\']/i', $content, $m)) {
             $images = array_merge($images, $m[1]);
         }
-        if (preg_match_all('/url=["\']([^"\']+\.(?:jpe?g|png|webp)[^"\']*)["\']/i', $content, $m)) {
+
+        // 2. Yoksa forumdaki "Sosyal Medyada Paylaş" ile aynı mantık: önce <a href>, yoksa <img src>
+        if (!$images && preg_match_all('/<a[^>]+href=["\']([^"\']+\.(?:jpe?g|png|webp)(?:\?[^"\']*)?)["\']/i', $content, $m)) {
             $images = array_merge($images, $m[1]);
         }
-        if (preg_match_all('/https?:\/\/[^\s<>"\'\)\]]+\.(?:jpe?g|png|webp)/i', $content, $m)) {
+        if (!$images && preg_match_all('/<img[^>]+src=["\']?([^"\'>\s]+)/i', $content, $m)) {
+            $images = array_merge($images, $m[1]);
+        }
+        if (!$images && preg_match_all('/https?:\/\/[^\s<>"\'\)\]]+\.(?:jpe?g|png|webp)/i', $content, $m)) {
             $images = array_merge($images, $m[0]);
         }
+
         $images = array_filter($images, fn ($u) => stripos($u, 'emoji') === false && stripos($u, 'avatar') === false);
-        // Aynı fotoğrafın ?w=1024 / ?w=1920 / parametresiz kopyalarını tekilleştir
         $seen = [];
         $unique = [];
         foreach ($images as $u) {
