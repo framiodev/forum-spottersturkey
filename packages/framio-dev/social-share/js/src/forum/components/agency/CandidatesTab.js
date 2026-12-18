@@ -120,9 +120,18 @@ export default class CandidatesTab extends Component {
           {b.why ? <p className="AgencyStory">{b.why}</p> : (Array.isArray(b.firms) && b.firms.length > 1 ? <p className="AgencyStory">Hikâye: {b.firms.join(' → ')}</p> : null)}
           <p className="AgencyBreak">Hikâye {b.story} · Görsel {b.visual} · Kalıp {b.pattern} · Forum {b.forum} · Güncellik {b.fresh}</p>
           <div className="AgencyCard-actions">
-            <Button className="Button Button--primary AgencyBtn-main" icon="fas fa-magic" loading={c._busy} onclick={() => this.draft(c)}>
-              {c._busy ? 'Taslak hazırlanıyor...' : 'Taslak Oluştur'}
-            </Button>
+            {c._busy ? (
+              <div className="AgencyProgressBtn">
+                <div className="AgencyProgressBtn-bar" style={{ width: (c._pct || 10) + '%' }} />
+                <span className="AgencyProgressBtn-label">
+                  {c._stage || 'Taslak hazırlanıyor...'} ({c._pct || 10}%)
+                </span>
+              </div>
+            ) : (
+              <Button className="Button Button--primary AgencyBtn-main" icon="fas fa-magic" onclick={() => this.draft(c)}>
+                Taslak Oluştur
+              </Button>
+            )}
             <div className="AgencyCard-subActions">
               {this.target !== 'showcase' || c.showcase_flag ? (
                 <Button className={'Button Button--small' + (c.showcase_flag ? ' Button--primary' : '')} icon="fas fa-star"
@@ -179,14 +188,43 @@ export default class CandidatesTab extends Component {
 
   draft(c, extra = {}) {
     c._busy = true;
+    c._pct = 12;
+    c._stage = 'Künye & plaka geçmişi okunuyor';
     m.redraw();
+
+    const stages = [
+      [30, 'Referans paylaşımlar inceleniyor'],
+      [58, 'Özgün spotter metni yazılıyor'],
+      [82, 'En iyi paylaşım saati hesaplanıyor'],
+      [94, 'Taslak kaydediliyor'],
+    ];
+    let step = 0;
+    const timer = setInterval(() => {
+      if (!c._busy) { clearInterval(timer); return; }
+      if (step < stages.length) {
+        c._pct = stages[step][0];
+        c._stage = stages[step][1];
+        step++;
+      } else if (c._pct < 97) {
+        c._pct += 1;
+      }
+      m.redraw();
+    }, 900);
+
     api.post('/drafts', Object.assign({ candidate_id: c.id, target: this.target }, extra))
       .then((d) => {
-        c._busy = false;
-        app.alerts.show({ type: 'success' }, 'Taslak oluşturuldu (' + (d.scheduled_at || '') + ') — Taslaklar & Takvim sekmesine yönlendiriliyorsunuz.');
-        m.route.set(app.route('framio.agency-desk'), { tab: 'calendar' });
+        clearInterval(timer);
+        c._pct = 100;
+        c._stage = 'Taslak hazır!';
+        m.redraw();
+        setTimeout(() => {
+          c._busy = false;
+          app.alerts.show({ type: 'success' }, 'Taslak oluşturuldu (' + (d.scheduled_at || '') + ') — Taslaklar & Takvim sekmesine yönlendiriliyorsunuz.');
+          m.route.set(app.route('framio.agency-desk'), { tab: 'calendar' });
+        }, 350);
       })
       .catch((e) => {
+        clearInterval(timer);
         c._busy = false;
         const msg = errorText(e);
         if (msg.includes('plaka') && confirm(msg + '\n\nYeni bir hikâye açısı varsa yine de taslak oluşturulsun mu?')) {
