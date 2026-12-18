@@ -118,23 +118,26 @@ export default class InboxTab extends Component {
           </div>
         </div>
 
-        <div className="AgencyInboxDetail-text">{i.text}</div>
         {i.thumbnail ? (
           <a href={i.permalink || '#'} target="_blank" rel="noopener" style={{ display: 'inline-block' }}>
-            <img src={i.thumbnail} style={{ maxHeight: '220px', borderRadius: '10px', objectFit: 'cover', display: 'block' }} loading="lazy" />
+            <img src={i.thumbnail} style={{ width: '100%', maxWidth: '420px', maxHeight: '340px', borderRadius: '12px', objectFit: 'cover', display: 'block' }} loading="lazy" />
           </a>
         ) : (i.permalink && /instagram\.com\/(p|reel|tv)\//i.test(i.permalink) ? (
           <div className="AgencyInboxDetail-embed">
             <iframe
               key={'ig-' + i.id}
               src={i.permalink.replace(/\/?(\?.*)?$/, '/embed/')}
-              style={{ width: '100%', maxWidth: '400px', height: '420px', border: '1px solid var(--control-bg)', borderRadius: '12px', background: '#fff' }}
+              style={{ width: '100%', maxWidth: '420px', height: '420px', border: '1px solid var(--control-bg)', borderRadius: '12px', background: '#fff' }}
               frameborder="0"
               scrolling="no"
               allowtransparency="true"
             />
           </div>
         ) : null)}
+        <div className="AgencyInboxDetail-text">
+          <strong style={{ marginRight: '6px' }}>{i.username}</strong>
+          {i.text}
+        </div>
 
         {i.kind === 'comment' ? (
           <div className="AgencyInboxDetail-replyBox">
