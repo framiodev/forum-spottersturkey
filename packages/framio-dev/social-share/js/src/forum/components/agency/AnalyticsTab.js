@@ -37,12 +37,13 @@ export default class AnalyticsTab extends Component {
           ))}
           <select className="FormControl AgencySelect" value={this.days} onchange={(e) => { this.days = e.target.value; this.load(); }}>
             {[7, 30, 90, 180].map((n) => <option value={n}>Son {n} gün</option>)}
+            <option value={0}>Tüm zamanlar</option>
           </select>
           <Button className="Button" icon="fas fa-sync" onclick={() => api.post('/desk/run', { task: 'insights' }).then(() => this.load())}>İstatistikleri şimdi çek</Button>
         </div>
 
         <div className="AgencyKpis">
-          {[['Gönderi', t.posts], ['Erişim', t.reach], ['Kaydetme', t.saves], ['Yorum', t.comments], ['Paylaşım', t.shares], ['Profil ziyareti', t.profile_visits], ['Takip', t.follows]]
+          {[['Gönderi', t.posts], ['Görüntüleme', t.views], ['Erişim', t.reach], ['Kaydetme', t.saves], ['Yorum', t.comments], ['Paylaşım', t.shares], ['Profil ziyareti', t.profile_visits], ['Takip', t.follows]]
             .map(([l, v]) => <div className="AgencyKpi"><b>{(v || 0).toLocaleString('tr-TR')}</b><span>{l}</span></div>)}
         </div>
 
@@ -73,9 +74,9 @@ export default class AnalyticsTab extends Component {
           <thead>
             <tr>
               <th></th><th>Gönderi</th><th>Tip</th><th>Tarih</th>
-              {['reach', 'likes', 'comments', 'saves', 'shares', 'follows'].map((k) => (
+              {['views', 'reach', 'likes', 'comments', 'saves', 'shares', 'follows'].map((k) => (
                 <th className={'is-sortable' + (this.sort === k ? ' is-active' : '')} onclick={() => (this.sort = k)}>
-                  {{ reach: 'Erişim', likes: 'Beğeni', comments: 'Yorum', saves: 'Kayıt', shares: 'Paylaşım', follows: 'Takip' }[k]}
+                  {{ views: 'Görüntüleme', reach: 'Erişim', likes: 'Beğeni', comments: 'Yorum', saves: 'Kayıt', shares: 'Paylaşım', follows: 'Takip' }[k]}
                 </th>
               ))}
             </tr>
@@ -87,7 +88,7 @@ export default class AnalyticsTab extends Component {
                 <td><a href={m2.permalink} target="_blank" rel="noopener">{m2.title || '(açıklamasız)'}</a>{m2.from_desk ? <span className="AgencyTag AgencyTag--ok">Masa</span> : null}</td>
                 <td>{m2.content_type} · {FMT[m2.type] || m2.type}</td>
                 <td>{fmtDate(m2.posted_at)}</td>
-                <td>{(m2.reach || 0).toLocaleString('tr-TR')}</td><td>{(m2.likes || 0).toLocaleString('tr-TR')}</td><td>{m2.comments}</td><td>{m2.saves}</td><td>{m2.shares}</td><td>{m2.follows}</td>
+                <td>{(m2.views || 0).toLocaleString('tr-TR')}</td><td>{(m2.reach || 0).toLocaleString('tr-TR')}</td><td>{(m2.likes || 0).toLocaleString('tr-TR')}</td><td>{m2.comments}</td><td>{m2.saves}</td><td>{m2.shares}</td><td>{m2.follows}</td>
               </tr>
             ))}
           </tbody>

@@ -136,9 +136,13 @@ class DeskController implements RequestHandlerInterface
         if ($acc === '') {
             $acc = (string) ($this->roleAccounts()[0]['ig_id'] ?? '');
         }
-        $days = min(365, max(7, (int) ($q['days'] ?? 30)));
-        $media = $this->db->table('framio_social_media_insights')->where('account_key', $acc)
-            ->where('posted_at', '>=', Carbon::now()->subDays($days))->orderBy('posted_at', 'desc')->get();
+        $days = (int) ($q['days'] ?? 30);
+        $mediaQ = $this->db->table('framio_social_media_insights')->where('account_key', $acc)->orderBy('posted_at', 'desc');
+        if ($days > 0) {
+            $days = min(3650, max(7, $days));
+            $mediaQ->where('posted_at', '>=', Carbon::now()->subDays($days));
+        }
+        $media = $mediaQ->get();
 
         $byType = $media->groupBy('content_type')->map(fn ($g, $k) => [
             'type' => $k, 'label' => ContentTypeClassifier::label((string) $k), 'count' => count($g),
@@ -149,13 +153,16 @@ class DeskController implements RequestHandlerInterface
             'format' => $k, 'count' => count($g), 'avg_reach' => (int) $g->avg('reach'), 'avg_saves' => round($g->avg('saves'), 1),
         ])->values()->all();
 
-        $growth = $this->db->table('framio_social_account_daily')->where('account_key', $acc)
-            ->where('day', '>=', Carbon::now()->subDays($days)->toDateString())->orderBy('day')->get(['day', 'followers', 'reach'])->all();
+        $growthQ = $this->db->table('framio_social_account_daily')->where('account_key', $acc)->orderBy('day');
+        if ($days > 0) {
+            $growthQ->where('day', '>=', Carbon::now()->subDays($days)->toDateString());
+        }
+        $growth = $growthQ->get(['day', 'followers', 'reach'])->all();
 
         return [
             'account' => $acc,
             'totals' => [
-                'posts' => count($media), 'reach' => (int) $media->sum('reach'), 'saves' => (int) $media->sum('saves'),
+                'posts' => count($media), 'views' => (int) $media->sum('views'), 'reach' => (int) $media->sum('reach'), 'saves' => (int) $media->sum('saves'),
                 'comments' => (int) $media->sum('comments'), 'shares' => (int) $media->sum('shares'), 'follows' => (int) $media->sum('follows'),
                 'profile_visits' => (int) $media->sum('profile_visits'),
             ],
@@ -163,7 +170,7 @@ class DeskController implements RequestHandlerInterface
                 'media_id' => $m->media_id, 'permalink' => $m->permalink, 'thumbnail' => $m->thumbnail, 'type' => $m->media_type,
                 'content_type' => ContentTypeClassifier::label((string) $m->content_type),
                 'title' => mb_substr(trim((string) strtok((string) $m->caption, "\n")), 0, 80), 'posted_at' => $m->posted_at,
-                'reach' => $m->reach, 'likes' => $m->likes, 'comments' => $m->comments, 'saves' => $m->saves, 'shares' => $m->shares,
+                'views' => $m->views, 'reach' => $m->reach, 'likes' => $m->likes, 'comments' => $m->comments, 'saves' => $m->saves, 'shares' => $m->shares,
                 'follows' => $m->follows, 'from_desk' => (bool) $m->candidate_id,
             ])->all(),
             'by_type' => $byType,

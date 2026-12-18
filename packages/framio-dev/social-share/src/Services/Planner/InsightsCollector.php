@@ -17,7 +17,7 @@ class InsightsCollector
     {
     }
 
-    public function collectAll(int $mediaLimit = 60): array
+    public function collectAll(int $mediaLimit = 200): array
     {
         $stats = [];
         foreach ($this->graph->accounts() as $acc) {
