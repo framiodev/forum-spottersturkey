@@ -121,9 +121,18 @@ export default class InboxTab extends Component {
         <div className="AgencyInboxDetail-text">{i.text}</div>
         {i.thumbnail ? (
           <a href={i.permalink || '#'} target="_blank" rel="noopener" style={{ display: 'inline-block' }}>
-            <img src={i.thumbnail} style={{ maxHeight: '180px', borderRadius: '10px', objectFit: 'cover', display: 'block' }} loading="lazy" />
+            <img src={i.thumbnail} style={{ maxHeight: '220px', borderRadius: '10px', objectFit: 'cover', display: 'block' }} loading="lazy" />
           </a>
-        ) : null}
+        ) : (i.permalink && /instagram\.com\/(p|reel|tv)\//i.test(i.permalink) ? (
+          <iframe
+            key={'ig-' + i.id}
+            src={i.permalink.replace(/\/?(\?.*)?$/, '/embed/')}
+            style={{ width: '100%', maxWidth: '400px', height: '420px', border: '1px solid var(--control-bg)', borderRadius: '12px', background: '#fff' }}
+            frameborder="0"
+            scrolling="no"
+            allowtransparency="true"
+          />
+        ) : null)}
 
         {i.kind === 'comment' ? (
           <div className="AgencyInboxDetail-replyBox">

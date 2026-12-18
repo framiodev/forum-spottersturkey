@@ -36,6 +36,15 @@ class InboxService
                 $n += $this->store($acc, 'mention', 'tag_' . $t['id'], $t['id'], $t['permalink'] ?? null, $t['username'] ?? null, $t['caption'] ?? '', $t['timestamp'] ?? null);
             }
         }
+        // Mevcut yeni kayıtları da güncel kuralla yeniden sınıflandır
+        $existing = $this->db->table('framio_social_inbox')->where('status', 'new')->get(['id', 'username', 'text', 'kind', 'category']);
+        foreach ($existing as $ex) {
+            $newCat = $this->classify($ex->username, (string) $ex->text, (string) $ex->kind);
+            if ($newCat !== $ex->category) {
+                $this->db->table('framio_social_inbox')->where('id', $ex->id)->update(['category' => $newCat, 'updated_at' => Carbon::now()]);
+            }
+        }
+
         return $n;
     }
 
