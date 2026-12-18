@@ -185,11 +185,14 @@ class ImageFingerprint
             }
 
             $ctx = $contextText !== '' ? ("\nGÖNDERİ BİLGİSİ: " . mb_substr($contextText, 0, 500)) : '';
-            $prompt = "Sen Spotters Turkey'nin profesyonel otomotiv/otobüs fotoğrafçısı ve sosyal medya editörüsün. Bu fotoğrafı SERT, GERÇEKÇİ ve İNSAN GİBİ değerlendir:{$ctx}\n"
-                . "1) Optik & Estetik Puan (0-100): Uzaktan zoom/crop pusluluğu (heat haze), hareket bulanıklığı, sert öğle güneşi, cam yansıması, bariyer/direk engeli veya dar kadraj (araç kenarlara yapışık) varsa puanı ciddi kır (40-65 arası). Sadece gerçekten keskin, iyi ışıklı (mavi saat, altın saat, gece veya temiz ışık) ve temiz kadrajlı kareler 80+ alır.\n"
-                . "2) Hesap Seçimi: 'showcase' (@spottersturkey — sadece en iyi görsel + güçlü hikâye), 'feed' (@spottersturkeycom — düzenli arşiv/haber akışı), 'skip' (paylaşılmamalı).\n"
-                . "3) İnsan Gibi Açıklama (why): 2 cümlelik akıcı Türkçe ile bu karenin neden iyi/zayıf olduğunu, hikâyesinin neden ilgi çekebileceğini ve neden seçtiğin hesaba uygun olduğunu bir editör gibi anlat.\n"
-                . "SADECE geçerli JSON döndür: {\"score\":0-100,\"tight_crop\":true|false,\"recommended_target\":\"showcase|feed|skip\",\"note\":\"Kısa 5-8 kelimelik optik özet\",\"why\":\"2 cümlelik doğal Türkçe editör açıklaması\"}";
+            $prompt = "Sen Spotters Turkey'nin profesyonel otomotiv/otobüs fotoğrafçısı ve sosyal medya editörüsün. Bu fotoğrafı SERT, GERÇEKÇİ ve İNSAN GİBİ 4 ayrı alt kriterden puanla (yuvarlak 5'in katları yerine hassas tam sayılar ver, ör. 19, 22, 14):{$ctx}\n"
+                . "- sharpness (0-25): Optik keskinlik ve odak. Tele-zoom pusluluğu (heat haze), hareket bulanıklığı veya crop detay kaybı varsa 8-15 ver.\n"
+                . "- lighting (0-25): Işık ve atmosfer. Altın saat, mavi saat, gece veya temiz ışık 20-25; sert öğle güneşi, düz ışık, patlak cam yansıması 8-15.\n"
+                . "- composition (0-25): Açı ve kadraj nefes payı. Temiz 3/4 açı 20-25; araç kenarlara yapışıksa (tight_crop=true) 6-14.\n"
+                . "- background (0-25): Fon temizliği. Temiz/estetik fon 20-25; bariyer, direk, kalabalık/dağınık fon aracı kesiyorsa 8-15.\n"
+                . "Hesap Seçimi: 'showcase' (@spottersturkey — sadece en iyi görsel + güçlü hikâye), 'feed' (@spottersturkeycom — düzenli arşiv/haber akışı), 'skip' (paylaşılmamalı).\n"
+                . "Açıklama (why): 2 cümlelik akıcı Türkçe ile bu karenin görsel artı/eksilerini, hikâyesini ve neden seçtiğin hesaba uygun olduğunu bir editör gibi anlat.\n"
+                . "SADECE geçerli JSON döndür: {\"sharpness\":0-25,\"lighting\":0-25,\"composition\":0-25,\"background\":0-25,\"tight_crop\":true|false,\"recommended_target\":\"showcase|feed|skip\",\"note\":\"Kısa 5-8 kelimelik optik özet\",\"why\":\"2 cümlelik doğal Türkçe editör açıklaması\"}";
 
             $res = $this->client->post("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key={$apiKey}", [
                 'http_errors' => false,
@@ -214,11 +217,18 @@ class ImageFingerprint
             $data = json_decode((string) $res->getBody(), true);
             $txt = (string) ($data['candidates'][0]['content']['parts'][0]['text'] ?? '');
             $parsed = json_decode($txt, true);
-            if (!is_array($parsed) || !isset($parsed['score'])) {
+            if (!is_array($parsed) || (!isset($parsed['score']) && !isset($parsed['sharpness']))) {
                 return ['error' => 'JSON parse: ' . mb_substr($txt, 0, 120)];
             }
 
-            $score = max(0, min(100, (int) $parsed['score']));
+            if (isset($parsed['sharpness'])) {
+                $score = max(0, min(25, (int) ($parsed['sharpness'] ?? 0)))
+                    + max(0, min(25, (int) ($parsed['lighting'] ?? 0)))
+                    + max(0, min(25, (int) ($parsed['composition'] ?? 0)))
+                    + max(0, min(25, (int) ($parsed['background'] ?? 0)));
+            } else {
+                $score = max(0, min(100, (int) $parsed['score']));
+            }
             return [
                 'score' => $score,
                 'tier' => $score >= 80 ? 'green' : ($score >= 50 ? 'yellow' : 'red'),
