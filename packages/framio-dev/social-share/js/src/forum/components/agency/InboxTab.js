@@ -13,6 +13,7 @@ export default class InboxTab extends Component {
     this.category = '';
     this.kind = 'all'; // all | comment | mention
     this.status = 'new'; // new | archived
+    this.sortDir = 'desc'; // desc (en yeni) | asc (en eski)
     this.selectedId = null;
     this.matches = {};
     this.load();
@@ -32,15 +33,20 @@ export default class InboxTab extends Component {
   }
 
   filtered() {
-    return (this.allItems || []).filter((i) => {
+    const arr = (this.allItems || []).filter((i) => {
       if (this.category && i.category !== this.category) return false;
       if (this.kind !== 'all' && i.kind !== this.kind) return false;
       return true;
     });
+    return arr.sort((a, b) => {
+      const ta = new Date(String(a.posted_at || '').replace(' ', 'T')).getTime() || 0;
+      const tb = new Date(String(b.posted_at || '').replace(' ', 'T')).getTime() || 0;
+      return this.sortDir === 'desc' ? tb - ta : ta - tb;
+    });
   }
 
-  countFor(cat) {
-    return (this.allItems || []).filter((i) => (!cat || i.category === cat) && (this.kind === 'all' || i.kind === this.kind)).length;
+  countKind(k) {
+    return (this.allItems || []).filter((i) => k === 'all' || i.kind === k).length;
   }
 
   view() {
@@ -52,22 +58,30 @@ export default class InboxTab extends Component {
     return (
       <div className="AgencyTab">
         <div className="AgencyTab-toolbar">
-          {CATS.map(([k, l]) => (
-            <Button className={'Button Button--small' + (this.category === k ? ' Button--primary' : '')}
-              onclick={() => { this.category = k; const v = this.filtered(); this.selectedId = v[0] ? v[0].id : null; m.redraw(); }}>
-              {l} ({this.countFor(k)})
+          {[['all', 'Tümü'], ['comment', 'Yorumlar'], ['mention', 'Etiketler']].map(([k, l]) => (
+            <Button className={'Button Button--small' + (this.status === 'new' && this.kind === k ? ' Button--primary' : '')}
+              onclick={() => {
+                const needLoad = this.status !== 'new';
+                this.status = 'new'; this.kind = k;
+                if (needLoad) { this.load(); } else { const v = this.filtered(); this.selectedId = v[0] ? v[0].id : null; m.redraw(); }
+              }}>
+              {l} ({this.countKind(k)})
             </Button>
           ))}
-        </div>
-        <div className="AgencyTab-toolbar">
-          {[['all', 'Tümü'], ['comment', 'Yorumlar'], ['mention', 'Etiketler']].map(([k, l]) => (
-            <Button className={'Button Button--small' + (this.kind === k ? ' Button--primary' : '')}
-              onclick={() => { this.kind = k; const v = this.filtered(); this.selectedId = v[0] ? v[0].id : null; m.redraw(); }}>{l}</Button>
-          ))}
           <Button className={'Button Button--small' + (this.status === 'archived' ? ' Button--primary' : '')} icon="fas fa-archive"
-            onclick={() => { this.status = this.status === 'archived' ? 'new' : 'archived'; this.load(); }}>
-            {this.status === 'archived' ? 'Arşivden Çık' : 'Arşivlenenler'}
+            onclick={() => { this.status = 'archived'; this.kind = 'all'; this.load(); }}>
+            Arşiv
           </Button>
+          <select className="FormControl AgencySelect" style={{ width: 'auto', minWidth: '150px' }} value={this.category}
+            onchange={(e) => { this.category = e.target.value; const v = this.filtered(); this.selectedId = v[0] ? v[0].id : null; m.redraw(); }}>
+            <option value="">Tüm kategoriler</option>
+            {CATS.slice(1).map(([k, l]) => <option value={k}>{l}</option>)}
+          </select>
+          <select className="FormControl AgencySelect" style={{ width: 'auto', minWidth: '130px' }} value={this.sortDir}
+            onchange={(e) => { this.sortDir = e.target.value; m.redraw(); }}>
+            <option value="desc">En yeni önce</option>
+            <option value="asc">En eski önce</option>
+          </select>
           <Button className="Button Button--small" icon="fas fa-sync" onclick={() => api.post('/desk/run', { task: 'inbox' }).then(() => this.load())}>Yenile</Button>
         </div>
 
