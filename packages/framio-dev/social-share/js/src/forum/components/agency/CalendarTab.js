@@ -60,7 +60,14 @@ export default class CalendarTab extends Component {
   draft(i) {
     i._msg = i._msg === undefined ? i.message : i._msg;
     i._at = i._at === undefined ? toLocalInput(i.scheduled_at) : i._at;
-    const urls = (i.images || []).map((u) => (typeof u === 'string' ? u : u.url)).filter(Boolean);
+    const rawUrls = (i.images || []).map((u) => (typeof u === 'string' ? u : u.url)).filter(Boolean);
+    const seen = new Set();
+    const urls = rawUrls.filter((u) => {
+      const base = String(u).split('?')[0];
+      if (seen.has(base)) return false;
+      seen.add(base);
+      return true;
+    });
     const mainImg = urls[0] || '';
     return (
       <div className="AgencyDraft">

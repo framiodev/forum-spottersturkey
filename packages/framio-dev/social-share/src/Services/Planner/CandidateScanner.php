@@ -513,6 +513,16 @@ class CandidateScanner
             $images = array_merge($images, $m[0]);
         }
         $images = array_filter($images, fn ($u) => stripos($u, 'emoji') === false && stripos($u, 'avatar') === false);
-        return array_values(array_unique($images));
+        // Aynı fotoğrafın ?w=1024 / ?w=1920 / parametresiz kopyalarını tekilleştir
+        $seen = [];
+        $unique = [];
+        foreach ($images as $u) {
+            $base = strtok($u, '?');
+            if (!isset($seen[$base])) {
+                $seen[$base] = true;
+                $unique[] = $u;
+            }
+        }
+        return $unique;
     }
 }
