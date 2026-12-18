@@ -118,6 +118,10 @@ export default class InboxTab extends Component {
 
   detail(i) {
     const matchInfo = this.matches[i.id];
+    const hasEmbed = !!(i.permalink && /instagram\.com\/(p|reel|tv)\//i.test(i.permalink));
+    const postComments = i.media_id
+      ? (this.allItems || []).filter((x) => x.kind === 'comment' && x.media_id === i.media_id)
+      : (i.kind === 'comment' ? [i] : []);
     return (
       <div className="AgencyInboxDetail">
         <div className="AgencyInboxDetail-head">
@@ -132,39 +136,51 @@ export default class InboxTab extends Component {
           </div>
         </div>
 
-        {i.permalink && /instagram\.com\/(p|reel|tv)\//i.test(i.permalink) ? (
-          <div className="AgencyInboxDetail-embed">
-            <iframe
-              key={'ig-' + i.id}
-              src={i.permalink.replace(/\/?(\?.*)?$/, '/embed/captioned/')}
-              style={{ width: '100%', maxWidth: '440px', height: '580px', border: '1px solid var(--control-bg)', borderRadius: '12px', background: '#fff' }}
-              frameborder="0"
-              scrolling="yes"
-              allowtransparency="true"
-            />
-          </div>
-        ) : (i.thumbnail ? (
-          <a href={i.permalink || '#'} target="_blank" rel="noopener" style={{ display: 'inline-block' }}>
-            <img src={i.thumbnail} style={{ width: '100%', maxWidth: '420px', maxHeight: '340px', borderRadius: '12px', objectFit: 'cover', display: 'block' }} loading="lazy" />
-          </a>
-        ) : null)}
-        {i.kind === 'comment' || !i.permalink || !/instagram\.com\/(p|reel|tv)\//i.test(i.permalink) ? (
-          <div className="AgencyInboxDetail-text">
-            <strong style={{ marginRight: '6px' }}>{i.username}</strong>
-            {i.text}
-          </div>
-        ) : null}
-
-        {i.kind === 'comment' ? (
-          <div className="AgencyInboxDetail-replyBox">
-            <textarea className="FormControl" rows="3" placeholder="Yanıt yazın (onayınızla Instagram'a gönderilir)..."
-              value={i._reply || ''} oninput={(e) => (i._reply = e.target.value)} />
-            <div className="AgencyActions">
-              <Button className="Button Button--small" icon="fas fa-robot" loading={i._suggesting} onclick={() => this.suggestReply(i)}>AI Yanıt Öner</Button>
-              <Button className="Button Button--small Button--primary" icon="fas fa-paper-plane" onclick={() => this.reply(i)}>Yanıtla</Button>
+        <div className="AgencyIgCard">
+          {hasEmbed ? (
+            <div className="AgencyIgCard-embed">
+              <iframe
+                key={'ig-' + i.id}
+                src={i.permalink.replace(/\/?(\?.*)?$/, '/embed/captioned/')}
+                frameborder="0"
+                scrolling="yes"
+                allowtransparency="true"
+              />
             </div>
-          </div>
-        ) : null}
+          ) : (i.thumbnail ? (
+            <a href={i.permalink || '#'} target="_blank" rel="noopener" className="AgencyIgCard-img">
+              <img src={i.thumbnail} loading="lazy" />
+            </a>
+          ) : null)}
+
+          {i.kind === 'comment' ? (
+            <div className="AgencyIgCard-comments">
+              <div className="AgencyIgCard-commentsTitle">Bu gönderideki yorumlar ({postComments.length})</div>
+              {postComments.map((c) => (
+                <div className={'AgencyIgCard-comment' + (c.id === i.id ? ' is-selected' : '')}
+                  onclick={() => { this.selectedId = c.id; m.redraw(); }}>
+                  <strong>{c.username}</strong> {c.text}
+                  {c.id === i.id ? <span className="AgencyIgCard-pill">Seçili</span> : null}
+                </div>
+              ))}
+            </div>
+          ) : (!hasEmbed ? (
+            <div className="AgencyIgCard-comments">
+              <div className="AgencyIgCard-comment is-selected"><strong>{i.username}</strong> {i.text}</div>
+            </div>
+          ) : null)}
+
+          {i.kind === 'comment' ? (
+            <div className="AgencyIgCard-reply">
+              <textarea className="FormControl" rows="2" placeholder="Yanıt yazın (onayınızla Instagram'a gönderilir)..."
+                value={i._reply || ''} oninput={(e) => (i._reply = e.target.value)} />
+              <div className="AgencyIgCard-replyActions">
+                <Button className="Button Button--small" icon="fas fa-robot" loading={i._suggesting} onclick={() => this.suggestReply(i)}>AI Yanıt Öner</Button>
+                <Button className="Button Button--small Button--primary" icon="fas fa-paper-plane" onclick={() => this.reply(i)}>Yanıtla</Button>
+              </div>
+            </div>
+          ) : null}
+        </div>
 
         <div className="AgencyInboxDetail-footer">
           <select className="FormControl AgencySelect" value={i.category}
