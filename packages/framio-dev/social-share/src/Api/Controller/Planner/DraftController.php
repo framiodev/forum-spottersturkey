@@ -211,6 +211,36 @@ class DraftController implements RequestHandlerInterface
             $g = $this->references->combinedGuidance();
             if ($g) $parts[] = $g;
         }
+
+        // Referans hesaplarda aynı plaka veya aynı firma ile ilgili yüksek etkileşimli gönderileri bağlam olarak ekle
+        $refQuery = $this->db->table('framio_social_reference_media');
+        $hasFilter = false;
+        $refQuery->where(function ($w) use ($c, &$hasFilter) {
+            if (!empty($c->plate)) {
+                $w->orWhere('caption', 'like', '%' . $c->plate . '%');
+                $hasFilter = true;
+            }
+            if (!empty($c->company) && mb_strlen((string) $c->company, 'UTF-8') >= 4) {
+                $firstWord = strtok((string) $c->company, ' ');
+                if ($firstWord && mb_strlen($firstWord, 'UTF-8') >= 4) {
+                    $w->orWhere('caption', 'like', '%' . $firstWord . '%');
+                    $hasFilter = true;
+                }
+            }
+        });
+        if ($hasFilter) {
+            $refMatches = $refQuery->orderBy('likes', 'desc')->limit(3)->get(['username', 'likes', 'caption']);
+            if ($refMatches->isNotEmpty()) {
+                $lines = [];
+                foreach ($refMatches as $rm) {
+                    $lines[] = "- @{$rm->username} ({$rm->likes} beğeni): " . mb_substr(trim(preg_replace('/\s+/', ' ', (string) $rm->caption)), 0, 260);
+                }
+                $parts[] = "REFERANS HESAPLARDA BU FİRMA/ARAÇLA İLGİLİ İLGİ GÖREN PAYLAŞIMLAR (cümleleri ASLA kopyalama; sadece hangi açının/hikâyenin kitleyi yakaladığını ve doğal spotter tonunu gör):\n" . implode("\n", $lines);
+            }
+        }
+
+        $parts[] = "DOĞAL İNSAN DİLİ KURALI: Yapay zeka tarafından yazıldığı belli olan klişe süslü ifadeleri ('göz kamaştırıyor', 'yollara damgasını vuruyor', 'efsanevi', 'büyüleyici', 'unutulmaz', 'dikkatleri üzerine çekiyor') ASLA kullanma. Gerçek bir Türk otobüs/ağır vasıta fotoğrafçısının (spotter) sade, bilgili, samimi ve özgün üslubuyla yaz.";
+
         return implode("\n\n", $parts);
     }
 }
