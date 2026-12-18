@@ -258,6 +258,12 @@ class DeskController implements RequestHandlerInterface
             if ($msg === '') throw new \InvalidArgumentException('Yanıt boş olamaz.');
             return ['ok' => resolve(InboxService::class)->reply($id, $msg)];
         }
+        if ($action === 'suggest_reply') {
+            return $this->suggestInboxReply($id);
+        }
+        if ($action === 'find_discussion') {
+            return $this->findMatchingDiscussions($id);
+        }
         if ($action === 'forward') {
             return $this->forwardToForum($id, (int) ($b['discussion_id'] ?? 0), $userId);
         }
@@ -270,6 +276,46 @@ class DeskController implements RequestHandlerInterface
             return ['ok' => true];
         }
         throw new \InvalidArgumentException('Geçersiz işlem');
+    }
+
+    protected function suggestInboxReply(int $id): array
+    {
+        $row = $this->db->table('framio_social_inbox')->where('id', $id)->first();
+        if (!$row) throw new \InvalidArgumentException('Kayıt bulunamadı.');
+        $apiKey = \Framio\SocialShare\Services\Planner\GeminiKeys::first($this->settings);
+        if ($apiKey === '') throw new \InvalidArgumentException('Gemini API anahtarı tanımlı değil.');
+
+        $prompt = "Sen Spotters Turkey Instagram hesabının yöneticisisin. Bir takipçimiz (@{$row->username}) şu yorumu yazdı:\n\"{$row->text}\"\n\n"
+            . "Samimi, bilgili, kısa (1-2 cümle), abartılı emoji kullanmayan doğal bir Türkçe Instagram yanıtı yaz. Sadece yanıt metnini döndür.";
+        $client = new \GuzzleHttp\Client(['timeout' => 20]);
+        $res = $client->post("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key={$apiKey}", [
+            'json' => ['contents' => [['parts' => [['text' => $prompt]]]]],
+        ]);
+        $data = json_decode((string) $res->getBody(), true);
+        $reply = trim((string) ($data['candidates'][0]['content']['parts'][0]['text'] ?? ''));
+        return ['reply' => $reply];
+    }
+
+    protected function findMatchingDiscussions(int $id): array
+    {
+        $row = $this->db->table('framio_social_inbox')->where('id', $id)->first();
+        if (!$row) return ['discussions' => []];
+        $plates = \Framio\SocialShare\Services\Planner\PlateExtractor::plates((string) $row->text);
+        $found = [];
+        if ($plates) {
+            $p = $plates[0];
+            $rows = $this->db->table('discussions')->whereNull('hidden_at')
+                ->where('title', 'like', '%' . $p . '%')->orderBy('id', 'desc')->limit(5)->get(['id', 'title']);
+            foreach ($rows as $r) $found[] = ['id' => $r->id, 'title' => $r->title];
+            if (!$found) {
+                $postDiscs = $this->db->table('posts as p')->join('discussions as d', 'd.id', '=', 'p.discussion_id')
+                    ->whereNull('d.hidden_at')->where('p.content', 'like', '%' . $p . '%')
+                    ->orderBy('p.id', 'desc')->limit(5)->get(['d.id', 'd.title']);
+                foreach ($postDiscs as $r) $found[$r->id] = ['id' => $r->id, 'title' => $r->title];
+                $found = array_values($found);
+            }
+        }
+        return ['plate' => $plates[0] ?? null, 'discussions' => $found];
     }
 
     /** Takipçinin bilgi katkısını ilgili forum konusuna alıntılı not olarak ekler */

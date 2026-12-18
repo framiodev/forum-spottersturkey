@@ -11,50 +11,168 @@ export default class InboxTab extends Component {
   oninit(vnode) {
     super.oninit(vnode);
     this.category = '';
+    this.kind = 'all'; // all | comment | mention
+    this.status = 'new'; // new | archived
+    this.selectedId = null;
+    this.matches = {};
     this.load();
   }
 
   load() {
     this.loading = true;
-    api.get('/desk/inbox', { category: this.category }).then((d) => { this.items = d; this.loading = false; m.redraw(); });
+    api.get('/desk/inbox', { status: this.status }).then((d) => {
+      this.allItems = d || [];
+      this.loading = false;
+      const visible = this.filtered();
+      if (!visible.find((x) => x.id === this.selectedId)) {
+        this.selectedId = visible[0] ? visible[0].id : null;
+      }
+      m.redraw();
+    });
+  }
+
+  filtered() {
+    return (this.allItems || []).filter((i) => {
+      if (this.category && i.category !== this.category) return false;
+      if (this.kind !== 'all' && i.kind !== this.kind) return false;
+      return true;
+    });
+  }
+
+  countFor(cat) {
+    return (this.allItems || []).filter((i) => (!cat || i.category === cat) && (this.kind === 'all' || i.kind === this.kind)).length;
   }
 
   view() {
     if (this.loading) return <LoadingIndicator />;
+    const list = this.filtered();
+    const active = list.find((x) => x.id === this.selectedId) || list[0] || null;
+    if (active && active.id !== this.selectedId) this.selectedId = active.id;
+
     return (
       <div className="AgencyTab">
         <div className="AgencyTab-toolbar">
-          {CATS.map(([k, l]) => <Button className={'Button' + (this.category === k ? ' Button--primary' : '')} onclick={() => { this.category = k; this.load(); }}>{l}</Button>)}
-          <Button className="Button" icon="fas fa-sync" onclick={() => api.post('/desk/run', { task: 'inbox' }).then(() => this.load())}>Yenile</Button>
+          {CATS.map(([k, l]) => (
+            <Button className={'Button Button--small' + (this.category === k ? ' Button--primary' : '')}
+              onclick={() => { this.category = k; const v = this.filtered(); this.selectedId = v[0] ? v[0].id : null; m.redraw(); }}>
+              {l} ({this.countFor(k)})
+            </Button>
+          ))}
         </div>
-        {this.items.length === 0 ? <p className="AgencyEmpty">Yeni yorum veya etiket yok.</p> : this.items.map((i) => (
-          <div className={'AgencyInbox is-' + i.category}>
-            <div className="AgencyMeta">
-              <span className="AgencyTag">{i.kind === 'mention' ? 'Etiket' : 'Yorum'}</span>
-              <span className="AgencyTag">{CAT_LABEL[i.category] || i.category}</span>
-              <strong>@{i.username}</strong> <small>{fmtDate(i.posted_at)}</small>
-              {i.permalink ? <a href={i.permalink} target="_blank" rel="noopener"> gönderi ↗</a> : null}
+        <div className="AgencyTab-toolbar">
+          {[['all', 'Tümü'], ['comment', 'Yorumlar'], ['mention', 'Etiketler']].map(([k, l]) => (
+            <Button className={'Button Button--small' + (this.kind === k ? ' Button--primary' : '')}
+              onclick={() => { this.kind = k; const v = this.filtered(); this.selectedId = v[0] ? v[0].id : null; m.redraw(); }}>{l}</Button>
+          ))}
+          <Button className={'Button Button--small' + (this.status === 'archived' ? ' Button--primary' : '')} icon="fas fa-archive"
+            onclick={() => { this.status = this.status === 'archived' ? 'new' : 'archived'; this.load(); }}>
+            {this.status === 'archived' ? 'Arşivden Çık' : 'Arşivlenenler'}
+          </Button>
+          <Button className="Button Button--small" icon="fas fa-sync" onclick={() => api.post('/desk/run', { task: 'inbox' }).then(() => this.load())}>Yenile</Button>
+        </div>
+
+        {list.length === 0 ? <p className="AgencyEmpty">Bu filtrede yorum veya etiket yok.</p> : (
+          <div className="AgencyInboxSplit">
+            <div className="AgencyInboxList">
+              {list.map((i) => (
+                <div className={'AgencyInboxRow' + (active && active.id === i.id ? ' is-active' : '')}
+                  onclick={() => { this.selectedId = i.id; m.redraw(); }}>
+                  <div className="AgencyInboxRow-avatar">{(i.username || '?')[0].toUpperCase()}</div>
+                  <div className="AgencyInboxRow-body">
+                    <div className="AgencyInboxRow-top">
+                      <strong>@{i.username}</strong>
+                      <small>{fmtDate(i.posted_at)}</small>
+                    </div>
+                    <div className="AgencyInboxRow-tags">
+                      <span className="AgencyTag">{i.kind === 'mention' ? 'Etiket' : 'Yorum'}</span>
+                      <span className={'AgencyTag ' + (i.category === 'marka' ? 'AgencyTag--hot' : i.category === 'soru' ? 'AgencyTag--showcase' : '')}>
+                        {CAT_LABEL[i.category] || i.category}
+                      </span>
+                    </div>
+                    <p>{(i.text || '').replace(/\s+/g, ' ').slice(0, 85)}</p>
+                  </div>
+                </div>
+              ))}
             </div>
-            <p>{i.text}</p>
-            {i.kind === 'comment' ? (
-              <div className="AgencyInbox-reply">
-                <input className="FormControl" placeholder="Yanıt yazın (onayınızla gönderilir)" value={i._reply || ''} oninput={(e) => (i._reply = e.target.value)} />
-                <Button className="Button Button--small Button--primary" onclick={() => this.reply(i)}>Yanıtla</Button>
-              </div>
-            ) : null}
-            <div className="AgencyActions">
-              {i.category === 'bilgi' ? (
-                <Button className="Button Button--small" icon="fas fa-share" onclick={() => this.forward(i)}>Foruma not olarak ekle</Button>
-              ) : null}
-              <select className="FormControl AgencySelect" value={i.category} onchange={(e) => api.post('/desk/inbox', { id: i.id, category: e.target.value }).then(() => this.load())}>
-                {CATS.slice(1).map(([k, l]) => <option value={k}>{l}</option>)}
-              </select>
-              <Button className="Button Button--small" icon="fas fa-archive" onclick={() => api.post('/desk/inbox', { id: i.id, action: 'archive' }).then(() => this.load())}>Arşivle</Button>
-            </div>
+
+            {active ? this.detail(active) : null}
           </div>
-        ))}
+        )}
       </div>
     );
+  }
+
+  detail(i) {
+    const matchInfo = this.matches[i.id];
+    return (
+      <div className="AgencyInboxDetail">
+        <div className="AgencyInboxDetail-head">
+          <div>
+            <strong>@{i.username}</strong>
+            <small> · {fmtDate(i.posted_at)}</small>
+          </div>
+          <div className="AgencyMeta">
+            <span className="AgencyTag">{i.kind === 'mention' ? 'Etiket' : 'Yorum'}</span>
+            <span className="AgencyTag">{CAT_LABEL[i.category] || i.category}</span>
+            {i.permalink ? <a className="Button Button--small" href={i.permalink} target="_blank" rel="noopener"><i className="fab fa-instagram" /> Gönderi</a> : null}
+          </div>
+        </div>
+
+        <div className="AgencyInboxDetail-text">{i.text}</div>
+
+        {i.kind === 'comment' ? (
+          <div className="AgencyInboxDetail-replyBox">
+            <textarea className="FormControl" rows="3" placeholder="Yanıt yazın (onayınızla Instagram'a gönderilir)..."
+              value={i._reply || ''} oninput={(e) => (i._reply = e.target.value)} />
+            <div className="AgencyActions">
+              <Button className="Button Button--small" icon="fas fa-robot" loading={i._suggesting} onclick={() => this.suggestReply(i)}>AI Yanıt Öner</Button>
+              <Button className="Button Button--small Button--primary" icon="fas fa-paper-plane" onclick={() => this.reply(i)}>Yanıtla</Button>
+            </div>
+          </div>
+        ) : null}
+
+        <div className="AgencyInboxDetail-footer">
+          <select className="FormControl AgencySelect" value={i.category}
+            onchange={(e) => api.post('/desk/inbox', { id: i.id, category: e.target.value }).then(() => this.load())}>
+            {CATS.slice(1).map(([k, l]) => <option value={k}>{l}</option>)}
+          </select>
+          <Button className="Button Button--small" icon="fas fa-share" loading={matchInfo && matchInfo.loading} onclick={() => this.findAndForward(i)}>
+            Foruma Not Ekle
+          </Button>
+          <Button className="Button Button--small" icon="fas fa-archive"
+            onclick={() => api.post('/desk/inbox', { id: i.id, action: this.status === 'archived' ? 'new' : 'archive' }).then(() => this.load())}>
+            {this.status === 'archived' ? 'Geri Al' : 'Arşivle'}
+          </Button>
+        </div>
+
+        {matchInfo && !matchInfo.loading ? (
+          <div className="AgencyIntel">
+            <div className="AgencyIntel-head">
+              <span><i className="fas fa-link" /> Foruma Eklenecek Konuyu Seç {matchInfo.plate ? `(${matchInfo.plate})` : ''}</span>
+            </div>
+            {(matchInfo.discussions || []).length > 0 ? (
+              <div className="AgencyIntel-matches">
+                {matchInfo.discussions.map((d) => (
+                  <a href="#" onclick={(e) => { e.preventDefault(); this.forwardToId(i, d.id); }}>
+                    <span>#{d.id} · {d.title}</span>
+                    <span>Ekle →</span>
+                  </a>
+                ))}
+              </div>
+            ) : <small>Plaka ile eşleşen forum konusu bulunamadı.</small>}
+            <Button className="Button Button--small" onclick={() => this.forwardManual(i)}>Konu numarasını elle gir</Button>
+          </div>
+        ) : null}
+      </div>
+    );
+  }
+
+  suggestReply(i) {
+    i._suggesting = true;
+    m.redraw();
+    api.post('/desk/inbox', { id: i.id, action: 'suggest_reply' })
+      .then((r) => { i._suggesting = false; i._reply = r.reply || ''; m.redraw(); })
+      .catch((e) => { i._suggesting = false; app.alerts.show({ type: 'error' }, errorText(e)); m.redraw(); });
   }
 
   reply(i) {
@@ -64,13 +182,24 @@ export default class InboxTab extends Component {
       .catch((e) => app.alerts.show({ type: 'error' }, errorText(e)));
   }
 
-  forward(i) {
-    const input = prompt('Notun ekleneceği forum konusunun numarası veya bağlantısı (ör. .../d/1234):');
-    if (!input) return;
-    const id = parseInt((String(input).match(/\/d\/(\d+)/) || [null, input])[1], 10);
-    if (!id) return;
+  findAndForward(i) {
+    this.matches[i.id] = { loading: true };
+    m.redraw();
+    api.post('/desk/inbox', { id: i.id, action: 'find_discussion' })
+      .then((r) => { this.matches[i.id] = { loading: false, plate: r.plate, discussions: r.discussions || [] }; m.redraw(); })
+      .catch(() => { this.matches[i.id] = { loading: false, discussions: [] }; m.redraw(); });
+  }
+
+  forwardToId(i, id) {
     api.post('/desk/inbox', { id: i.id, action: 'forward', discussion_id: id })
       .then(() => { app.alerts.show({ type: 'success' }, 'Foruma eklendi.'); this.load(); })
       .catch((e) => app.alerts.show({ type: 'error' }, errorText(e)));
+  }
+
+  forwardManual(i) {
+    const input = prompt('Notun ekleneceği forum konusunun numarası veya bağlantısı (ör. .../d/1234):');
+    if (!input) return;
+    const id = parseInt((String(input).match(/\/d\/(\d+)/) || [null, input])[1], 10);
+    if (id) this.forwardToId(i, id);
   }
 }
