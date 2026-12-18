@@ -27,9 +27,9 @@ use Psr\Http\Server\RequestHandlerInterface;
 class DraftController implements RequestHandlerInterface
 {
     const TONES = [
-        'showcase' => "HESAP: Vitrin hesabı (@spottersturkey). İlk satır güçlü bir kanca olsun (ör. 'Bu otobüs 6 firma, 3 plaka değiştirdi.'). "
-            . "Ardından aracın hikâyesini 2-4 cümleyle anlat, sonda takipçiye yorum yaptıracak tek bir soru sor. Abartılı övgü ve emoji yığını kullanma.",
-        'feed' => "HESAP: Yayın/haber hesabı (@spottersturkeycom). Kısa haber dili: firma, model, plaka, konum. 1-2 cümle. Sonda forum bağlantısına yönlendir.",
+        'showcase' => "HESAP: Vitrin hesabı (@spottersturkey). Okuyucuyu gönderide tutan, doğal ve derinlikli bir spotter hikâyesi yaz. "
+            . "İlk satır verilen gerçek bilgilere dayanan güçlü bir kanca olsun; ardından firma/model tarihçesi, güncel gelişmeler ve fotoğraftaki araçla bağını 3 kısa paragrafta anlat; sonda samimi tek bir sohbet sorusu sor.",
+        'feed' => "HESAP: Yayın/haber hesabı (@spottersturkeycom). Kısa ve net arşiv/haber dili: firma, model, plaka, konum ve varsa güncel gelişme (2 cümle).",
     ];
 
     public function __construct(
@@ -80,6 +80,11 @@ class DraftController implements RequestHandlerInterface
         $images = json_decode((string) $c->images, true) ?: [];
         $cleanCompany = trim(ltrim((string) ($c->company ?? ''), "-•* \t\n\r\0\x0B"));
         $cleanModel = trim(ltrim((string) ($c->model ?? ''), "-•* \t\n\r\0\x0B"));
+        if ($cleanModel === '' && !empty($c->title)) {
+            if (preg_match('/(?:Neoplan|Mercedes-Benz|Mercedes|MAN|Setra|Temsa|Otokar|Scania|Volvo|DAF|Iveco|Ford|BMC|Isuzu|Karsan)[^|\n]{2,45}/iu', (string) $c->title, $mm)) {
+                $cleanModel = trim($mm[0], " -–—|•");
+            }
+        }
         // 1. Aşama: Fotoğrafı Vision (Gemini Vision -> Groq Llama 4 Scout Vision) ile inceleyip nesnel görsel bilgi fişi çıkar
         $visualFactSheet = !empty($images[0]) ? $this->analyzeVisual((string) $images[0]) : null;
         // 1.5 Aşama: Vitrin hesabında firma/model tarihçesi ve güncel sektör gelişmeleri için web araştırması yap
@@ -432,12 +437,50 @@ class DraftController implements RequestHandlerInterface
 
     /**
      * 1.5 Aşama: Firma & model tarihçesi, büyük filo yatırımları ve güncel gelişmeler için
-     * canlı web araştırması yapar (Gemini Google Search -> Groq Compound Web Search).
+     * canlı web araştırması yapar (Google News TR RSS [kotasız] + Gemini Google Search + Groq Compound).
      */
     protected function researchWeb(string $company, string $model, string $plate): ?string
     {
         $q = trim("{$company} {$model} {$plate}");
         if ($q === '') return null;
+
+        $http = new Client(['timeout' => 15, 'http_errors' => false]);
+        $blocks = [];
+
+        // 0. Kotasız & Hızlı Canlı Haber/Arşiv Taraması (Google News TR RSS)
+        if ($company !== '') {
+            $queries = array_filter([
+                trim("\"{$company}\" " . ($model !== '' ? $model : 'otobüs') . ' filo OR yatırım OR teslimat'),
+                trim("\"{$company}\" otobüs OR TMSF OR ihale OR hurda OR yeni"),
+            ]);
+            $newsLines = [];
+            $seenTitles = [];
+            foreach ($queries as $nq) {
+                try {
+                    $rssUrl = 'https://news.google.com/rss/search?q=' . urlencode($nq) . '&hl=tr&gl=TR&ceid=TR:tr';
+                    $res = $http->get($rssUrl, ['timeout' => 8]);
+                    if ($res->getStatusCode() === 200) {
+                        $xml = @simplexml_load_string((string) $res->getBody());
+                        if ($xml && isset($xml->channel->item)) {
+                            $count = 0;
+                            foreach ($xml->channel->item as $item) {
+                                $title = trim(strip_tags((string) $item->title));
+                                $pub = trim((string) $item->pubDate);
+                                $year = preg_match('/\b(20\d{2})\b/', $pub, $ym) ? $ym[1] : '';
+                                if ($title === '' || isset($seenTitles[$title])) continue;
+                                $seenTitles[$title] = true;
+                                $newsLines[] = '- ' . ($year ? "[{$year}] " : '') . $title;
+                                if (++$count >= 5) break;
+                            }
+                        }
+                    }
+                } catch (\Throwable $e) {
+                }
+            }
+            if ($newsLines) {
+                $blocks[] = "CANLI HABER / BASIN ARŞİVİ (Google News TR):\n" . implode("\n", array_slice($newsLines, 0, 8));
+            }
+        }
 
         $prompt = "Türkiye karayolu ulaşım / otobüs / ağır vasıta sektörü için şu firma ve araç hakkında doğrulanmış web araştırması yap: \"{$q}\".\n"
             . "Özellikle şu bilgileri (varsa) somut tarih ve rakamlarla 4-6 madde halinde özetle:\n"
@@ -446,9 +489,8 @@ class DraftController implements RequestHandlerInterface
             . "3) Bu plaka veya araçla ilgili bilinen özel bir bilgi.\n"
             . "Sadece gerçek ve doğrulanmış bilgileri yaz; uydurma.";
 
-        $http = new Client(['timeout' => 20, 'http_errors' => false]);
-
         // 1. Öncelik: Gemini Google Search Grounding
+        $aiSummary = null;
         foreach (GeminiKeys::all($this->settings) as $key) {
             try {
                 $url = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=' . urlencode($key);
@@ -461,39 +503,51 @@ class DraftController implements RequestHandlerInterface
                 if ($res->getStatusCode() < 400) {
                     $data = json_decode((string) $res->getBody(), true);
                     $txt = trim((string) ($data['candidates'][0]['content']['parts'][0]['text'] ?? ''));
-                    if (mb_strlen($txt) >= 40) return mb_substr($txt, 0, 1400);
+                    if (mb_strlen($txt) >= 40) {
+                        $aiSummary = mb_substr($txt, 0, 1200);
+                        break;
+                    }
                 }
             } catch (\Throwable $e) {
             }
         }
 
         // 2. Yedek: Groq Compound (yerleşik canlı web arama destekli)
-        $rawGroq = (string) $this->settings->get('framio-social-share.groq_api_key', '');
-        $groqKeys = array_values(array_filter(array_map('trim', preg_split('/[\r\n,]+/', $rawGroq) ?: [])));
-        foreach ($groqKeys as $gKey) {
-            try {
-                $res = $http->post('https://api.groq.com/openai/v1/chat/completions', [
-                    'headers' => [
-                        'Authorization' => 'Bearer ' . $gKey,
-                        'Content-Type' => 'application/json',
-                    ],
-                    'json' => [
-                        'model' => 'groq/compound',
-                        'messages' => [['role' => 'user', 'content' => $prompt]],
-                        'temperature' => 0.2,
-                        'max_tokens' => 600,
-                    ],
-                ]);
-                if ($res->getStatusCode() < 400) {
-                    $data = json_decode((string) $res->getBody(), true);
-                    $txt = trim((string) ($data['choices'][0]['message']['content'] ?? ''));
-                    if (mb_strlen($txt) >= 40) return mb_substr($txt, 0, 1400);
+        if (!$aiSummary) {
+            $rawGroq = (string) $this->settings->get('framio-social-share.groq_api_key', '');
+            $groqKeys = array_values(array_filter(array_map('trim', preg_split('/[\r\n,]+/', $rawGroq) ?: [])));
+            foreach ($groqKeys as $gKey) {
+                try {
+                    $res = $http->post('https://api.groq.com/openai/v1/chat/completions', [
+                        'headers' => [
+                            'Authorization' => 'Bearer ' . $gKey,
+                            'Content-Type' => 'application/json',
+                        ],
+                        'json' => [
+                            'model' => 'groq/compound',
+                            'messages' => [['role' => 'user', 'content' => $prompt]],
+                            'temperature' => 0.2,
+                            'max_tokens' => 600,
+                        ],
+                    ]);
+                    if ($res->getStatusCode() < 400) {
+                        $data = json_decode((string) $res->getBody(), true);
+                        $txt = trim((string) ($data['choices'][0]['message']['content'] ?? ''));
+                        if (mb_strlen($txt) >= 40) {
+                            $aiSummary = mb_substr($txt, 0, 1200);
+                            break;
+                        }
+                    }
+                } catch (\Throwable $e) {
                 }
-            } catch (\Throwable $e) {
             }
         }
 
-        return null;
+        if ($aiSummary) {
+            $blocks[] = "WEB ARAŞTIRMASI ÖZETİ:\n" . $aiSummary;
+        }
+
+        return $blocks ? implode("\n\n", $blocks) : null;
     }
 
     /** Hesap tonu + görsel analiz fişi + web araştırması + forum gönderi metni/trivia + plaka geçmişi + referans stil yönergesi */
