@@ -650,13 +650,14 @@ class AiCaptionService
         string $webContext = ''
     ): array {
         $lengthInstruction = match ($length) {
-            'short' => "UZUNLUK MODU (KISA): Sadece 1-2 kısa, düz ve net bilgi cümlesi yaz (en fazla 20-30 kelime).",
-            'long', 'web', 'research' => "UZUNLUK MODU (DERİN HİKÂYE / VİTRİN): Gönderide tutma süresini (okuma süresini) uzatan 3 kısa paragraf + 1 doğal sohbet sorusu yaz:\n"
+            'short' => "UZUNLUK MODU (KISA): Sadece 1 kısa, düz ve net bilgi cümlesi yaz (en fazla 15-22 kelime).",
+            'long' => "UZUNLUK MODU (UZUN): 3-4 net bilgi cümlesi yaz (en fazla 55-75 kelime). Model yılı, araç sahibi/işletmeci, teknik donanım (aynasız/kamera sistemi, koltuk düzeni, renk) ve çalıştığı hat gibi doğrulanmış bilgileri tek tek, sade şekilde aktar.",
+            'web', 'research' => "UZUNLUK MODU (DERİN HİKÂYE / WEB & FİLO ARAŞTIRMASI): Gönderide tutma süresini uzatan 3 kısa paragraf + 1 doğal sohbet sorusu yaz:\n"
                 . "- Paragraf 1 (Güçlü Kanca): Okuyucuyu ilk satırda durduran çarpıcı, somut bir giriş cümlesi.\n"
                 . "- Paragraf 2 (Tarihçe & Büyük Resim): Firmanın tarihçesi, bu modelle yaptığı büyük filo yatırımları (adet, yıl, konsept) veya Türkiye karayolu ulaşımındaki yeri.\n"
                 . "- Paragraf 3 (Güncel Süreç & Bu Araç): Varsa firmanın/aracın güncel durumu (yeni teslimat, el değiştirme, ihale/kapanış vb.) ve fotoğraftaki araçla (plaka, çekim yeri/yılı) bağı.\n"
                 . "- Kapanış: Takipçiyi anı/görüş paylaşmaya davet eden tek bir doğal, samimi soru.",
-            default => "UZUNLUK MODU (ORTA): 2-3 akıcı, bilgi dolu cümle yaz (yaklaşık 35-55 kelime). Varsa firmanın bu modelle geçmişi veya güncel gelişmesini de kısaca ekle.",
+            default => "UZUNLUK MODU (ORTA): 2 kısa, düz ve bilgi dolu cümle yaz (yaklaşık 25-40 kelime).",
         };
 
         $systemPrompt = "Sen otobüs ve ulaşım arşivi (@" . Brand::get()['handle'] . ") için sade, net ve doğrudan bilgi veren gönderi metinleri yazan bir arşiv editörüsün.\n\n"

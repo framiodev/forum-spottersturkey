@@ -536,6 +536,7 @@ export default class ShareModal extends Modal {
             if (this.postToIg()) this.messageIg(res.caption);
             if (this.postToThreads()) this.messageThreads(res.threads_caption || res.caption);
 
+            this.lastAiCaption = res.caption;
             this.aiLastSource(res.source || '');
             this.aiSources(Array.isArray(res.sources) ? res.sources : []);
 
@@ -1855,7 +1856,13 @@ export default class ShareModal extends Modal {
           igId: account.ig_id,
           threadsId: account.threads_id,
           // jeton sunucuda kimliğe göre bulunur
-          scheduleTime: this.scheduleTime()
+          scheduleTime: this.scheduleTime(),
+          aiOriginal: this.lastAiCaption || '',
+          postMeta: this.postMeta ? {
+            sirket: this.postMeta.sirket || '',
+            model: this.postMeta.model || '',
+            plaka: this.postMeta.plaka || '',
+          } : null
         }
       });
     }).then((res) => {

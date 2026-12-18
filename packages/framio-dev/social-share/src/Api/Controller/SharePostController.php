@@ -11,18 +11,22 @@ use Psr\Http\Server\RequestHandlerInterface;
 use Psr\Log\LoggerInterface;
 
 use Flarum\Settings\SettingsRepositoryInterface;
+use Framio\SocialShare\Services\Planner\EditorialMemoryService;
+use Illuminate\Database\ConnectionInterface;
 
 class SharePostController implements RequestHandlerInterface
 {
     protected $metaService;
     protected $logger;
     protected $settings;
+    protected $db;
 
-    public function __construct(MetaService $metaService, LoggerInterface $logger, SettingsRepositoryInterface $settings)
+    public function __construct(MetaService $metaService, LoggerInterface $logger, SettingsRepositoryInterface $settings, ConnectionInterface $db)
     {
         $this->metaService = $metaService;
         $this->logger = $logger;
         $this->settings = $settings;
+        $this->db = $db;
     }
 
     public function handle(ServerRequestInterface $request): ResponseInterface
@@ -58,6 +62,26 @@ class SharePostController implements RequestHandlerInterface
         $token = $account['token'] ?? ($actor->isAdmin() ? ($data['token'] ?? null) : null);
         $threadsToken = ($account['threads_token'] ?? null) ?: ($account ? $token : ($actor->isAdmin() ? ($data['threadsToken'] ?? $token) : $token));
         $scheduleTime = $data['scheduleTime'] ?? null;
+
+        // Editör AI'ın ürettiği metni elle revize edip paylaştıysa öğrenme hafızasına kaydet
+        $aiOriginal = trim((string) ($data['aiOriginal'] ?? ''));
+        $finalEdited = trim((string) ($messageIg ?: $messageFb));
+        if ($aiOriginal !== '' && $finalEdited !== '') {
+            try {
+                $showcaseIgId = trim((string) $this->settings->get('framio-social-share.planner_showcase_ig_id', ''));
+                $target = ($showcaseIgId !== '' && (string) $igId === $showcaseIgId) ? 'showcase' : 'feed';
+                $pm = is_array($data['postMeta'] ?? null) ? $data['postMeta'] : [];
+                (new EditorialMemoryService($this->db, $this->settings))->recordRevision(
+                    $target,
+                    $aiOriginal,
+                    $finalEdited,
+                    $pm['sirket'] ?? null,
+                    $pm['model'] ?? null,
+                    $pm['plaka'] ?? null
+                );
+            } catch (\Throwable $e) {
+            }
+        }
 
         // 3. Doğrulama
         if (!$token) {
