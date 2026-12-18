@@ -126,18 +126,20 @@ export default class InboxTab extends Component {
           <div className="AgencyInboxDetail-embed">
             <iframe
               key={'ig-' + i.id}
-              src={i.permalink.replace(/\/?(\?.*)?$/, '/embed/')}
-              style={{ width: '100%', maxWidth: '420px', height: '420px', border: '1px solid var(--control-bg)', borderRadius: '12px', background: '#fff' }}
+              src={i.permalink.replace(/\/?(\?.*)?$/, '/embed/captioned/')}
+              style={{ width: '100%', maxWidth: '440px', height: '580px', border: '1px solid var(--control-bg)', borderRadius: '12px', background: '#fff' }}
               frameborder="0"
-              scrolling="no"
+              scrolling="yes"
               allowtransparency="true"
             />
           </div>
         ) : null)}
-        <div className="AgencyInboxDetail-text">
-          <strong style={{ marginRight: '6px' }}>{i.username}</strong>
-          {i.text}
-        </div>
+        {i.kind === 'comment' || !i.permalink || !/instagram\.com\/(p|reel|tv)\//i.test(i.permalink) ? (
+          <div className="AgencyInboxDetail-text">
+            <strong style={{ marginRight: '6px' }}>{i.username}</strong>
+            {i.text}
+          </div>
+        ) : null}
 
         {i.kind === 'comment' ? (
           <div className="AgencyInboxDetail-replyBox">

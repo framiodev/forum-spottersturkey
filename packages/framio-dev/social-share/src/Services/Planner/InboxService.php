@@ -88,7 +88,7 @@ class InboxService
                 $prompt = "Spotters Turkey Instagram hesabına gelen şu " . ($kind === 'mention' ? 'etiketli gönderi açıklamasını' : 'yorumu') . " sınıflandır:\n\"{$text}\"\n\n"
                     . "Kategoriler:\n"
                     . "- bilgi: SADECE gerçekten yeni, değerli bir araç/filo geçmişi, el değiştirme, teknik/tarihi bilgi veya düzeltme içeriyorsa. (Sadece 'Firma Model Plaka Şehir' künyesi veya 'Eline sağlık / Maşallah' gibi normal metinler bilgi DEĞİLDİR, diger'dir.)\n"
-                    . "- soru: Gerçek bir soru soruyorsa.\n"
+                    . "- soru: SADECE takipçi bize doğrudan bir soru soruyorsa. ('Setra S517 HD / ?' gibi bilinmeyen model yılı için konulan '?' soru DEĞİLDİR!)\n"
                     . "- spam: Reklam/spam ise.\n"
                     . "- diger: Normal paylaşım künyesi, övgü, selam, emoji veya genel etiket.\n"
                     . "Sadece tek kelime döndür: bilgi, soru, spam veya diger";
@@ -99,13 +99,15 @@ class InboxService
                 $data = json_decode((string) $res->getBody(), true);
                 $ans = mb_strtolower(trim((string) ($data['candidates'][0]['content']['parts'][0]['text'] ?? '')), 'UTF-8');
                 if (preg_match('/\b(bilgi|soru|spam|diger)\b/', $ans, $m)) {
+                    // Etiketli gönderilerde '?' genellikle bilinmeyen model yılıdır, soru sayma
+                    if ($kind === 'mention' && $m[1] === 'soru') return 'diger';
                     return $m[1];
                 }
             } catch (\Throwable $e) {
             }
         }
 
-        if (str_contains($t, '?')) return 'soru';
+        if ($kind === 'comment' && str_contains($t, '?')) return 'soru';
         return 'diger';
     }
 

@@ -244,15 +244,8 @@ class DeskController implements RequestHandlerInterface
 
     protected function inbox(array $q): array
     {
-        // Eski kuralla 'bilgi' olmuş normal etiketleri (mention) otomatik düzelt
-        $inboxSvc = resolve(InboxService::class);
-        $staleMentions = $this->db->table('framio_social_inbox')->where('status', 'new')->where('kind', 'mention')->where('category', 'bilgi')->get(['id', 'username', 'text']);
-        foreach ($staleMentions as $sm) {
-            $newCat = $inboxSvc->classify($sm->username, (string) $sm->text, 'mention');
-            if ($newCat !== 'bilgi') {
-                $this->db->table('framio_social_inbox')->where('id', $sm->id)->update(['category' => $newCat]);
-            }
-        }
+        // Eski kuralla 'soru' olmuş etiketleri (ör. 'Setra / ?') anında 'diger' yap
+        $this->db->table('framio_social_inbox')->where('status', 'new')->where('kind', 'mention')->where('category', 'soru')->update(['category' => 'diger']);
 
         $b = $this->db->table('framio_social_inbox')->where('status', $q['status'] ?? 'new');
         if (!empty($q['category'])) $b->where('category', $q['category']);
