@@ -110,8 +110,11 @@ class DraftController implements RequestHandlerInterface
             }
         }
         if ($caption === '') {
-            // Yapay zekâ erişilemezse editörün dolduracağı sade bir başlık bırakılır
+            // Yapay zekâ erişilemezse editörün dolduracağı sade bir başlık + hata nedeni bırakılır
             $caption = trim(($cleanCompany ? $cleanCompany . ($cleanModel ? ' & ' : '') : '') . $cleanModel . ($c->plate ? ' | ' . $c->plate : ''));
+            if ($aiError) {
+                $caption .= "\n\n[AI Hatası: " . mb_substr($aiError, 0, 220) . ']';
+            }
         }
 
         // Zaman verilmediyse ısı haritası + kadans kurallarına göre en iyi boş dilim önerilir
@@ -228,24 +231,30 @@ class DraftController implements RequestHandlerInterface
             . ($model ? "> {$model}\n" : '')
             . "\n[En fazla 4-5 adet ilgili Türkçe hashtag]";
 
-        $http = new Client(['timeout' => 25]);
+        $http = new Client(['timeout' => 25, 'http_errors' => false]);
         $lastErr = null;
+        $combinedPrompt = $sys . "\n\n---\n\n" . $prompt;
         foreach ($keys as $key) {
             try {
                 $url = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=' . urlencode($key);
                 $res = $http->post($url, [
                     'json' => [
-                        'system_instruction' => ['parts' => [['text' => $sys]]],
-                        'contents' => [['role' => 'user', 'parts' => [['text' => $prompt]]]],
+                        'contents' => [['parts' => [['text' => $combinedPrompt]]]],
                         'generationConfig' => ['temperature' => 0.55, 'maxOutputTokens' => 900],
                     ],
                 ]);
-                $data = json_decode((string) $res->getBody(), true);
+                $status = $res->getStatusCode();
+                $bodyStr = (string) $res->getBody();
+                $data = json_decode($bodyStr, true);
+                if ($status >= 400) {
+                    $lastErr = "HTTP {$status}: " . ($data['error']['message'] ?? mb_substr($bodyStr, 0, 160));
+                    continue;
+                }
                 $text = trim((string) ($data['candidates'][0]['content']['parts'][0]['text'] ?? ''));
                 if ($text !== '' && mb_strlen($text) >= 40) {
                     return ['caption' => $text, 'error' => null];
                 }
-                $lastErr = 'Boş yanıt';
+                $lastErr = 'Boş yanıt: ' . mb_substr($bodyStr, 0, 160);
             } catch (\Throwable $e) {
                 $lastErr = mb_substr($e->getMessage(), 0, 200);
             }
