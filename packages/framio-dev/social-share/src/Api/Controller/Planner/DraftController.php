@@ -675,6 +675,12 @@ class DraftController implements RequestHandlerInterface
             $parts[] = "KENDİ HESABIMIZIN GERÇEK ÜSLUP ÖRNEKLERİ (bu tonda ve ciddiyette yaz):\n" . implode("\n", $styleLines);
         }
 
+        // 24 saatte bir kendi hesaplarımızdan ve referanslardan öğrenilen Canlı Dil & Üslup Kılavuzu
+        $voiceCtx = $this->memory->learnedVoice($target);
+        if ($voiceCtx !== '') {
+            $parts[] = $voiceCtx;
+        }
+
         // Editörün önceki manuel revizyonlarından öğrenilen üslup ve bilgi hafızasını ekle
         $memCtx = $this->memory->contextFor($target, $searchCompany !== '' ? $searchCompany : null);
         if ($memCtx !== '') {

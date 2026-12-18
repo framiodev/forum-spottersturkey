@@ -131,6 +131,10 @@ $extenders = [
         ->schedule(Command\AgencyCommand::class, function (\Illuminate\Console\Scheduling\Event $event) {
             $event->dailyAt('05:00');
         }, ['references'])
+        ->command(Console\Planner\LearnStyleCommand::class)
+        ->schedule(Console\Planner\LearnStyleCommand::class, function (\Illuminate\Console\Scheduling\Event $event) {
+            $event->dailyAt('05:30');
+        })
         ->schedule(Command\AgencyCommand::class, function (\Illuminate\Console\Scheduling\Event $event) {
             $event->weeklyOn(1, '08:00');
         }, ['report', '--email'])

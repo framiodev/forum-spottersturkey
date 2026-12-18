@@ -151,6 +151,103 @@ class EditorialMemoryService
         }
     }
 
+    /**
+     * Her 24 saatte 1 (veya manuel) kendi hesaplarımızın (son 50 gönderi) ve referans hesaplarımızın
+     * (en yüksek etkileşimli 40 gönderi) dilini tarayıp dinamik "Canlı Dil & Üslup Kılavuzu" üretir.
+     */
+    public function refreshBrandVoice(): array
+    {
+        $this->ensureTable();
+        $out = [];
+        $showcaseIg = trim((string) $this->settings->get('framio-social-share.planner_showcase_ig_id', ''));
+        $feedIg = trim((string) $this->settings->get('framio-social-share.planner_feed_ig_id', ''));
+
+        // Referans hesapların en yüksek etkileşimli 35 gönderisi
+        $refCaptions = $this->db->table('framio_social_reference_media')
+            ->whereNotNull('caption')->where('caption', '!=', '')
+            ->orderBy('likes', 'desc')->limit(35)
+            ->get(['username', 'likes', 'caption']);
+        $refBlock = [];
+        foreach ($refCaptions as $r) {
+            $refBlock[] = "- @{$r->username} ({$r->likes} beğeni): " . mb_substr(trim(preg_replace('/\s+/', ' ', (string) $r->caption)), 0, 220);
+        }
+        $refText = implode("\n", $refBlock);
+
+        foreach (['showcase' => $showcaseIg, 'feed' => $feedIg] as $target => $igId) {
+            $ownQ = $this->db->table('framio_social_media_insights')
+                ->whereNotNull('caption')->where('caption', '!=', '');
+            if ($igId !== '') {
+                $ownQ->where('ig_id', $igId);
+            }
+            $ownRows = $ownQ->orderBy('posted_at', 'desc')->limit(50)->get(['likes', 'comments', 'caption']);
+            if ($ownRows->isEmpty()) continue;
+
+            $ownBlock = [];
+            foreach ($ownRows as $o) {
+                $ownBlock[] = "- ({$o->likes} beğeni, {$o->comments} yorum): " . mb_substr(trim(preg_replace('/\s+/', ' ', (string) $o->caption)), 0, 240);
+            }
+
+            $revRows = $this->db->table('framio_social_style_memory')
+                ->where('target', $target)->orderBy('id', 'desc')->limit(10)->pluck('learned_rules')->filter();
+            $revText = $revRows->isNotEmpty() ? implode("\n- ", $revRows->all()) : '';
+
+            $roleDesc = $target === 'showcase'
+                ? '@spottersturkey (Vitrin — yüksek kalite, derin hikâye, sadık spotter kitlesi)'
+                : '@spottersturkeycom (Yayın Akışı — hızlı arşiv, haber, 10K büyüme odaklı)';
+
+            $prompt = "Aşağıda {$roleDesc} hesabımızın son 50 gerçek Instagram gönderisi ile Türkiye'nin en iyi referans spotter hesaplarının en çok etkileşim alan gönderileri yer alıyor.\n"
+                . "Bunların TAMAMINI analiz et ve yapay zekanın sonraki gönderilerde birebir uygulayacağı net, somut bir 'CANLI DİL & ÜSLUP KILAVUZU' (en fazla 8-10 kısa madde, Türkçe) çıkar:\n"
+                . "1) Bu hesabın gerçek cümle ritmi, tonu ve açılış tarzı nasıl?\n"
+                . "2) Hangi bilgi sırasını ve detayları seviyor (firma, devir geçmişi, filo adedi, hat, donanım)?\n"
+                . "3) Referans hesaplarda en çok etkileşim getiren anlatım açıları neler?\n"
+                . "4) Bu hesapta ASLA kullanılmaması gereken yapay/kalıp ifadeler neler (ör. 'objektifimize takıldı', 'Ankara'da görüntülendi' vb.)?\n\n"
+                . "KENDİ HESABIMIZIN SON GÖNDERİLERİ:\n" . implode("\n", array_slice($ownBlock, 0, 40)) . "\n\n"
+                . ($refText !== '' ? "REFERANS HESAPLARIN EN İYİ GÖNDERİLERİ:\n" . mb_substr($refText, 0, 4500) . "\n\n" : '')
+                . ($revText !== '' ? "EDİTÖRÜN SON REVİZYON KURALLARI:\n- " . $revText : '');
+
+            $guide = $this->callGeminiGuide($prompt);
+            if ($guide !== '') {
+                $this->settings->set("framio-social-share.learned_voice_{$target}", $guide);
+                $this->settings->set("framio-social-share.learned_voice_{$target}_at", Carbon::now('Europe/Istanbul')->toDateTimeString());
+                $out[$target] = mb_strlen($guide);
+            }
+        }
+        return $out;
+    }
+
+    /** 24 saatte bir güncellenen dinamik dil & üslup kılavuzunu döndürür */
+    public function learnedVoice(string $target = 'showcase'): string
+    {
+        $val = trim((string) $this->settings->get("framio-social-share.learned_voice_{$target}", ''));
+        if ($val === '' && $target !== 'showcase') {
+            $val = trim((string) $this->settings->get('framio-social-share.learned_voice_showcase', ''));
+        }
+        return $val !== '' ? "HESAPLARIMIZDAN VE REFERANSLARDAN ÖĞRENİLEN CANLI DİL & ÜSLUP KILAVUZU:\n" . $val : '';
+    }
+
+    protected function callGeminiGuide(string $prompt): string
+    {
+        $http = new Client(['timeout' => 25, 'http_errors' => false]);
+        foreach (GeminiKeys::all($this->settings) as $key) {
+            try {
+                $url = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=' . urlencode($key);
+                $res = $http->post($url, [
+                    'json' => [
+                        'contents' => [['parts' => [['text' => $prompt]]]],
+                        'generationConfig' => ['temperature' => 0.25, 'maxOutputTokens' => 700],
+                    ],
+                ]);
+                if ($res->getStatusCode() < 400) {
+                    $data = json_decode((string) $res->getBody(), true);
+                    $txt = trim((string) ($data['candidates'][0]['content']['parts'][0]['text'] ?? ''));
+                    if (mb_strlen($txt) >= 50) return mb_substr($txt, 0, 1800);
+                }
+            } catch (\Throwable $e) {
+            }
+        }
+        return '';
+    }
+
     /** İki metni kıyaslayıp 1-2 cümlelik net üslup/bilgi dersi çıkarır */
     protected function extractLessons(string $aiOriginal, string $editorFinal): ?string
     {

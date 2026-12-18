@@ -101,11 +101,16 @@ class AiCaptionService
             }
         }
 
-        // 1.3. Editörün önceki manuel revizyonlarından öğrenilen üslup/bilgi hafızasını ekle
+        // 1.3. Hesaplarımızdan 24 saatte bir öğrenilen Canlı Dil Kılavuzu + Editör Revizyon Hafızası
         if ($this->db) {
             try {
                 $memSvc = new \Framio\SocialShare\Services\Planner\EditorialMemoryService($this->db, $this->settings);
-                $memCtx = $memSvc->contextFor($length === 'short' ? 'feed' : 'showcase', $sirket !== '' ? $sirket : null);
+                $targetKey = $length === 'short' ? 'feed' : 'showcase';
+                $voiceCtx = $memSvc->learnedVoice($targetKey);
+                if ($voiceCtx !== '') {
+                    $contextParts[] = $voiceCtx;
+                }
+                $memCtx = $memSvc->contextFor($targetKey, $sirket !== '' ? $sirket : null);
                 if ($memCtx !== '') {
                     $contextParts[] = $memCtx;
                 }
@@ -663,13 +668,11 @@ class AiCaptionService
         $systemPrompt = "Sen otobüs ve ulaşım arşivi (@" . Brand::get()['handle'] . ") için sade, net ve doğrudan bilgi veren gönderi metinleri yazan bir arşiv editörüsün.\n\n"
             . "ÜSLUP KURALLARI (ÇOK ÖNEMLİ — SÜSLÜ/EDEBİ DİL YASAKTIR):\n"
             . "1. DÜZ, SADE VE NET TÜRKÇE KULLAN: Masalsı, edebi, allayıp pullayan, abartılı bir dil KESİNLİKLE YASAKTIR.\n"
-            . "2. ŞU KLİŞE VE SÜSLÜ İFADELERİ ASLA KULLANMA: 'dikkat çeken', 'öne çıkan', 'göz kamaştıran', 'karakteristik', 'yoğun temposuyla', 'yolları arşınlayan', 'objektiflerimize yansıdı', 'arşivdeki yerini aldı', 'konforlu seyahat', 'üstün hizmet', 'modern tasarım'.\n"
+            . "2. ŞU KLİŞE VE KALIP İFADELERİ ASLA KULLANMA: 'dikkat çeken', 'öne çıkan', 'göz kamaştıran', 'karakteristik', 'yoğun temposuyla', 'yolları arşınlayan', 'objektiflerimize yansıdı', 'objektifimize takıldı', 'objektifimize yakalandı', 'arşivdeki yerini aldı', 'görüntülendi', 'konforlu seyahat', 'üstün hizmet', 'modern tasarım'.\n"
             . "3. SADECE SOMUT BİLGİ VER VE HİÇBİRİNİ ATLAMA: Araştırma bölümünde gelen TÜM doğrulanmış detayları — model yılı, koltuk düzeni (2+1 vb.), bireysel araç sahibi / işletmeci adı, önceki firma / devir geçmişi, teknik donanım (kamera sistemli/aynasız, dış renk, özel döşeme) ve çalıştığı hat bilgisi (örn: İstanbul-Ürgüp hattı) — eksiksiz olarak metne dahil et. Araştırmada bilgi varken tek cümleyle geçiştirme!\n"
             . "4. BİLGİ UYDURMA (HALLUCINATION YASAKTIR): Verilen araştırma sonuçlarında veya fotoğrafta olmayan hiçbir bilgiyi (model yılı, sahip adı, eski firma, hat) uydurma. Ekstra bilgi yoksa lafı uzatıp süsleme, sadece eldeki gerçek bilgiyi sade şekilde yaz.\n"
             . "5. 'Fotoğrafı ... çekti' yazma (altta 📸 künyesi var). 1. şahıs ('firmamız/filomuz') kullanma. Kaynak URL'lerini veya '[1]' gibi dipnotları metne koyma.\n\n"
             . $lengthInstruction . "\n\n"
-            . "ÖRNEK DOĞRU METİN (Sade ve bilgi odaklı):\n"
-            . "'Kâmil Koç bünyesinde hizmet veren Levent Öncüden'e ait 06 LVT 91 plakalı 2026 model Mercedes-Benz Travego 16 SHD (2+1), parlak mavi rengi ve kamera sistemli (aynasız) donanımıyla İstanbul–Ürgüp hattında çalışıyor. Araç Ankara'da görüntülendi.'\n\n"
             . "ÇIKTI FORMATI TAM OLARAK ŞU ŞABLONDA OLMALIDIR (Boşluklara ve emojilere harfiyen uy):\n\n"
             . "{Şirket} & {Model}\n\n"
             . "{Yukarıdaki sade, süssüz ve doğrudan bilgi veren metin}\n\n"
