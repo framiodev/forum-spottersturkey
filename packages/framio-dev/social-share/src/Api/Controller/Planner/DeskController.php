@@ -71,6 +71,7 @@ class DeskController implements RequestHandlerInterface
                 ),
                 'advise' => resolve(GrowthAdvisorService::class)->advise(),
                 'trends' => resolve(GrowthAdvisorService::class)->scanSectorTrends(),
+                'ref-ideas' => resolve(GrowthAdvisorService::class)->adviseFromReferences(),
                 'digest' => resolve(GrowthAdvisorService::class)->sendDigest((string) ($body['period'] ?? $q['period'] ?? 'daily')),
                 'run' => $this->run((string) ($body['task'] ?? '')),
                 default => throw new \InvalidArgumentException('Bilinmeyen bölüm'),

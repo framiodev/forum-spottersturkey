@@ -1,7 +1,7 @@
 import Component from 'flarum/common/Component';
 import Button from 'flarum/common/components/Button';
 import LoadingIndicator from 'flarum/common/components/LoadingIndicator';
-import { api, fmtDate } from './api';
+import { api, fmtDate, errorText } from './api';
 
 const FMT = { IMAGE: 'Görsel', CAROUSEL_ALBUM: 'Albüm', REELS: 'Reels', VIDEO: 'Video' };
 
@@ -10,7 +10,17 @@ export default class ReferencesTab extends Component {
     super.oninit(vnode);
     this.mode = 'recent'; // recent (tarihe göre) | accounts (hesaplara göre)
     this.preview = null;
+    this.ideas = null;
+    this.loadingIdeas = false;
     this.load();
+  }
+
+  generateIdeas() {
+    this.loadingIdeas = true;
+    m.redraw();
+    api.post('/desk/ref-ideas')
+      .then((res) => { this.ideas = res || []; this.loadingIdeas = false; m.redraw(); })
+      .catch((e) => { this.loadingIdeas = false; alert(errorText(e)); m.redraw(); });
   }
 
   load() {
@@ -38,8 +48,32 @@ export default class ReferencesTab extends Component {
           </Button>
           <input className="FormControl" placeholder="@kullaniciadi" value={this.newU || ''} oninput={(e) => (this.newU = e.target.value)} />
           <Button className="Button Button--primary" onclick={() => api.post('/desk/references', { username: this.newU }).then(() => { this.newU = ''; this.load(); })}>Ekle</Button>
+          <Button className="Button Button--primary Button--small" icon="fas fa-lightbulb" loading={this.loadingIdeas} onclick={() => this.generateIdeas()}>
+            Referanslardan İçerik Fikri Üret
+          </Button>
           <Button className="Button" icon="fas fa-sync" onclick={() => api.post('/desk/run', { task: 'references' }).then(() => this.load())}>Şimdi analiz et</Button>
         </div>
+
+        {this.ideas && this.ideas.length > 0 ? (
+          <div className="AgencyRef" style={{ borderColor: 'var(--primary-color)' }}>
+            <div className="AgencyRef-head">
+              <strong><i className="fas fa-lightbulb" /> Referanslara Göre Önerilen Yeni İçerik & Çekim Fikirleri</strong>
+            </div>
+            <div className="AgencyGrid2">
+              {this.ideas.map((id) => (
+                <div className="AgencyRef-style" style={{ marginBottom: 0 }}>
+                  <div className="AgencyMeta" style={{ marginBottom: '6px' }}>
+                    <span className="AgencyTag AgencyTag--showcase">{id.target}</span>
+                    <span className="AgencyTag AgencyTag--hot">{id.format}</span>
+                    {id.inspired_by ? <span className="AgencyTag">{id.inspired_by}</span> : null}
+                  </div>
+                  <strong style={{ display: 'block', marginBottom: '4px' }}>{id.title}</strong>
+                  <p style={{ margin: 0 }}>{id.idea}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+        ) : null}
 
         {this.mode === 'recent' ? (
           <div className="AgencyRef">

@@ -235,6 +235,48 @@ class GrowthAdvisorService
         return $out;
     }
 
+    /**
+     * Referans hesapların en son ve en yüksek etkileşimli paylaşımlarına bakarak
+     * forumda henüz olmasa bile çekilip/hazırlanıp siteye ve Instagram'a yüklenebilecek 4 somut içerik fikri üretir.
+     */
+    public function adviseFromReferences(): array
+    {
+        $apiKey = GeminiKeys::first($this->settings);
+        if ($apiKey === '') {
+            throw new \InvalidArgumentException('Gemini API anahtarı tanımlı değil.');
+        }
+
+        $recent = $this->db->table('framio_social_reference_media')
+            ->orderBy('posted_at', 'desc')->limit(25)
+            ->get(['username', 'media_type', 'likes', 'comments', 'er', 'caption'])
+            ->map(fn ($m) => [
+                'account' => '@' . $m->username,
+                'format' => $m->media_type,
+                'likes' => $m->likes,
+                'comments' => $m->comments,
+                'hook' => mb_substr(trim((string) strtok((string) $m->caption, "\n")), 0, 100),
+            ])->all();
+
+        $prompt = "Sen Spotters Turkey'nin kreatif içerik direktörüsün.\n"
+            . "Aşağıda rakip/referans Instagram hesaplarımızın (@busspotter_tr, @tr_truckspotter, @ulasimturkey, @magazinulasim vb.) son dönem paylaşımları var:\n"
+            . json_encode($recent, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) . "\n\n"
+            . "Bu paylaşımların hangi formatta, hangi araç/tema ile yüksek etkileşim aldığına bakarak; forumumuzda HENÜZ OLMASA BİLE çekip/hazırlayıp hem foruma hem Instagram'a (@spottersturkey Vitrin veya @spottersturkeycom Yayın) yüklediğimizde dikkat çekecek 4 özgün içerik/çekim fikri üret (kopyalamadan, Spotters Turkey kalitesine uyarlayarak).\n"
+            . "SADECE geçerli JSON dizisi döndür:\n"
+            . "[{\"title\":\"Kısa vurucu fikir başlığı\",\"target\":\"@spottersturkey|@spottersturkeycom\",\"format\":\"Reels|Carousel|Tekli Kare\",\"inspired_by\":\"Hangi referans trendinden esinlendi\",\"idea\":\"Ne çekilmeli / nasıl kurgulanmalı ve neden sitede & Instagram'da dikkat çeker (2-3 cümle)\"}]";
+
+        $client = new Client(['timeout' => 30]);
+        $res = $client->post("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key={$apiKey}", [
+            'json' => [
+                'contents' => [['parts' => [['text' => $prompt]]]],
+                'generationConfig' => ['responseMimeType' => 'application/json'],
+            ],
+        ]);
+        $data = json_decode((string) $res->getBody(), true);
+        $raw = (string) ($data['candidates'][0]['content']['parts'][0]['text'] ?? '[]');
+        $items = json_decode($raw, true);
+        return is_array($items) ? array_slice($items, 0, 4) : [];
+    }
+
     protected function buildContext(): array
     {
         $accounts = [];
