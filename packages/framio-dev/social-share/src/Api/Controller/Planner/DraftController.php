@@ -85,17 +85,17 @@ class DraftController implements RequestHandlerInterface
         $aiError = null;
         $errors = [];
 
-        // Otomatik Failover Zinciri: 1) Groq → 2) Gemini Havuzu → 3) OpenRouter / AiCaptionService
-        $groqRes = $this->generateWithGroq($fullPrompt, $cleanCompany, $cleanModel, (string) ($c->plate ?? ''), $target);
-        if (!empty($groqRes['caption'])) {
-            $caption = $groqRes['caption'];
+        // Otomatik Failover Zinciri: 1) Gemini Havuzu → 2) Groq → 3) OpenRouter / AiCaptionService
+        $direct = $this->generateWithGemini($fullPrompt, $cleanCompany, $cleanModel, (string) ($c->plate ?? ''), $target);
+        if (!empty($direct['caption'])) {
+            $caption = $direct['caption'];
         } else {
-            if (!empty($groqRes['error'])) $errors[] = 'Groq: ' . $groqRes['error'];
-            $direct = $this->generateWithGemini($fullPrompt, $cleanCompany, $cleanModel, (string) ($c->plate ?? ''), $target);
-            if (!empty($direct['caption'])) {
-                $caption = $direct['caption'];
+            if (!empty($direct['error'])) $errors[] = 'Gemini: ' . $direct['error'];
+            $groqRes = $this->generateWithGroq($fullPrompt, $cleanCompany, $cleanModel, (string) ($c->plate ?? ''), $target);
+            if (!empty($groqRes['caption'])) {
+                $caption = $groqRes['caption'];
             } else {
-                if (!empty($direct['error'])) $errors[] = 'Gemini: ' . $direct['error'];
+                if (!empty($groqRes['error'])) $errors[] = 'Groq: ' . $groqRes['error'];
                 // 3. Yedek: AiCaptionService (OpenRouter dahil)
                 try {
                     $gen = $this->ai->generate([
