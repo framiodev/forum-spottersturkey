@@ -1,3 +1,4 @@
+import app from 'flarum/forum/app';
 import Component from 'flarum/common/Component';
 import Button from 'flarum/common/components/Button';
 import LoadingIndicator from 'flarum/common/components/LoadingIndicator';
@@ -36,9 +37,13 @@ export default class ReferencesTab extends Component {
   }
 
   tile(m2) {
+    const imgSrc = m2.thumbnail
+      ? app.forum.attribute('apiUrl') + '/framio/social-share/proxy-image?url=' + encodeURIComponent(m2.thumbnail)
+      : null;
     return (
       <div className="AgencyPostTile" onclick={() => { this.preview = m2; m.redraw(); }}>
-        <div className="AgencyPostTile-img" style={{ backgroundImage: m2.thumbnail ? `url(${m2.thumbnail})` : 'linear-gradient(135deg,#1e293b,#0f172a)' }}>
+        <div className="AgencyPostTile-img" style={{ backgroundImage: 'linear-gradient(135deg,#1e293b,#0f172a)' }}>
+          {imgSrc ? <img src={imgSrc} loading="lazy" referrerpolicy="no-referrer" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }} /> : null}
           <span className="AgencyPostTile-type">@{m2.username} · {FMT[m2.media_type] || m2.media_type}</span>
           <div className="AgencyPostTile-overlay">
             <span><i className="fas fa-heart" /> {(m2.likes || 0).toLocaleString('tr-TR')}</span>

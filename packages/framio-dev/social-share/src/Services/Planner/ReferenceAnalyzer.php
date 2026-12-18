@@ -55,8 +55,8 @@ class ReferenceAnalyzer
         } catch (\Throwable $e) {
         }
 
-        // Business Discovery API'de media_url desteklenir (thumbnail_url isteği bozar, kullanılmaz)
-        $fields = "business_discovery.username({$username}){followers_count,media.limit(50){id,caption,like_count,comments_count,media_type,media_product_type,timestamp,permalink,media_url}}";
+        // Business Discovery API'de media_url ve children{media_url} desteklenir
+        $fields = "business_discovery.username({$username}){followers_count,media.limit(50){id,caption,like_count,comments_count,media_type,media_product_type,timestamp,permalink,media_url,children{media_url}}}";
         $data = $this->graph->get($acc['ig_id'], ['fields' => $fields], $acc['token']);
         $bd = $data['business_discovery'] ?? null;
         if (!$bd) return 0;
@@ -70,9 +70,8 @@ class ReferenceAnalyzer
             $likes = (int) ($m['like_count'] ?? 0); // gizli beğeni sayısında API 0 döner
             $comments = (int) ($m['comments_count'] ?? 0);
             $mType = ($m['media_product_type'] ?? '') === 'REELS' ? 'REELS' : ($m['media_type'] ?? null);
-            $mediaUrl = $m['media_url'] ?? null;
-            // Video URL'lerini img/background olarak kullanma
-            $thumb = ($mediaUrl && $mType !== 'REELS' && $mType !== 'VIDEO' && !str_contains($mediaUrl, '.mp4')) ? $mediaUrl : null;
+            $mediaUrl = $m['media_url'] ?? ($m['children']['data'][0]['media_url'] ?? null);
+            $thumb = ($mediaUrl && !str_contains($mediaUrl, '.mp4')) ? $mediaUrl : null;
             $row = [
                 'username' => $username,
                 'media_type' => $mType,
