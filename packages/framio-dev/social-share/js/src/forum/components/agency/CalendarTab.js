@@ -2,6 +2,7 @@ import app from 'flarum/forum/app';
 import Component from 'flarum/common/Component';
 import Button from 'flarum/common/components/Button';
 import LoadingIndicator from 'flarum/common/components/LoadingIndicator';
+import ShareModal from '../ShareModal';
 import { api, fmtDate, toLocalInput, errorText } from './api';
 
 const STATUS = { draft: 'Taslak', pending: 'Planlandı', success: 'Yayınlandı', failed: 'Hata' };
@@ -59,20 +60,34 @@ export default class CalendarTab extends Component {
   draft(i) {
     i._msg = i._msg === undefined ? i.message : i._msg;
     i._at = i._at === undefined ? toLocalInput(i.scheduled_at) : i._at;
+    const urls = (i.images || []).map((u) => (typeof u === 'string' ? u : u.url)).filter(Boolean);
+    const mainImg = urls[0] || '';
     return (
       <div className="AgencyDraft">
-        <div className="AgencyDraft-imgs">{(i.images || []).slice(0, 6).map((u) => <img src={typeof u === 'string' ? u : u.url} loading="lazy" />)}</div>
+        <div className="AgencyDraft-media">
+          {mainImg ? <div className="AgencyDraft-hero" style={{ backgroundImage: `url(${mainImg})` }} /> : null}
+          {urls.length > 1 ? (
+            <div className="AgencyDraft-strip">
+              {urls.slice(0, 6).map((u) => <img src={u} loading="lazy" />)}
+            </div>
+          ) : null}
+        </div>
         <div className="AgencyDraft-body">
           <div className="AgencyMeta">
-            <span className="AgencyTag">{this.accName(i.ig_id)}</span>
-            <span className="AgencyTag">{i.target === 'showcase' ? 'Vitrin' : i.target === 'feed_story' ? 'Yayın hikâyesi' : 'Yayın'}</span>
-            <span className="AgencyTag">{i.platform}</span>
+            <span className="AgencyTag AgencyTag--showcase"><i className="fab fa-instagram" /> {this.accName(i.ig_id)}</span>
+            <span className={'AgencyTag ' + (i.target === 'showcase' ? 'AgencyTag--showcase' : 'AgencyTag--feed')}>
+              {i.target === 'showcase' ? 'Vitrin' : i.target === 'feed_story' ? 'Yayın hikâyesi' : 'Yayın'}
+            </span>
+            <span className="AgencyTag">{(i._msg || '').length} karakter</span>
           </div>
-          <textarea className="FormControl" rows="8" value={i._msg} oninput={(e) => (i._msg = e.target.value)} />
-          <div className="AgencyActions">
+          <textarea className="FormControl AgencyDraft-text" rows="7" value={i._msg} oninput={(e) => (i._msg = e.target.value)} />
+          <div className="AgencyDraft-footer">
             <input className="FormControl AgencyDate" type="datetime-local" value={i._at} oninput={(e) => (i._at = e.target.value)} />
-            <Button className="Button Button--primary" icon="fas fa-check" loading={i._busy} onclick={() => this.approve(i)}>Onayla ve planla</Button>
-            <Button className="Button" icon="fas fa-trash" onclick={() => this.reject(i)}>Reddet</Button>
+            <Button className="Button Button--primary" icon="fas fa-check" loading={i._busy} onclick={() => this.approve(i)}>Onayla ve Planla</Button>
+            <Button className="Button" icon="fas fa-share-alt" onclick={() => app.modal.show(ShareModal, { images: urls, canGoBack: false })}>
+              Paylaşım Modalında Aç
+            </Button>
+            <Button className="Button AgencyBtn-dismiss" icon="fas fa-trash" onclick={() => this.reject(i)}>Reddet</Button>
           </div>
         </div>
       </div>
