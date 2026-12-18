@@ -12,6 +12,7 @@ export default class ReferencesTab extends Component {
     this.mode = 'recent'; // recent | priority | accounts
     this.vehicle = 'all'; // all | bus | truck
     this.format = 'all'; // all | reels | post
+    this.limit = 16;
     this.preview = null;
     this.ideas = null;
     this.loadingIdeas = false;
@@ -37,13 +38,26 @@ export default class ReferencesTab extends Component {
   }
 
   tile(m2) {
-    const imgSrc = m2.thumbnail
+    const proxyUrl = m2.thumbnail
       ? app.forum.attribute('apiUrl') + '/framio/social-share/proxy-image?url=' + encodeURIComponent(m2.thumbnail)
       : null;
     return (
       <div className="AgencyPostTile" onclick={() => { this.preview = m2; m.redraw(); }}>
         <div className="AgencyPostTile-img" style={{ backgroundImage: 'linear-gradient(135deg,#1e293b,#0f172a)' }}>
-          {imgSrc ? <img src={imgSrc} loading="lazy" referrerpolicy="no-referrer" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }} /> : null}
+          {m2.thumbnail ? (
+            <img
+              src={m2.thumbnail}
+              loading="lazy"
+              referrerpolicy="no-referrer"
+              onerror={(e) => { if (!e.target.dataset.proxied && proxyUrl) { e.target.dataset.proxied = '1'; e.target.src = proxyUrl; } }}
+              style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }}
+            />
+          ) : (
+            <div style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', color: 'rgba(255,255,255,.75)', gap: '6px' }}>
+              <i className="fas fa-play-circle" style={{ fontSize: '38px' }} />
+              <span style={{ fontSize: '11px', fontWeight: 600 }}>İzlemek için tıkla</span>
+            </div>
+          )}
           <span className="AgencyPostTile-type">@{m2.username} · {FMT[m2.media_type] || m2.media_type}</span>
           <div className="AgencyPostTile-overlay">
             <span><i className="fas fa-heart" /> {(m2.likes || 0).toLocaleString('tr-TR')}</span>
@@ -123,7 +137,18 @@ export default class ReferencesTab extends Component {
         {this.mode !== 'accounts' ? (
           recentList.length === 0
             ? <p className="AgencyEmpty">Gösterilecek paylaşım yok. "★ Öncelikli Hesaplar" için önce Hesap Yönetimi'nden yıldızlayabilir veya "Şimdi Analiz Et" diyebilirsin.</p>
-            : <div className="AgencyPostGrid">{recentList.map((m2) => this.tile(m2))}</div>
+            : (
+              <div>
+                <div className="AgencyPostGrid">{recentList.slice(0, this.limit).map((m2) => this.tile(m2))}</div>
+                {recentList.length > this.limit ? (
+                  <div style={{ textAlign: 'center', marginTop: '16px' }}>
+                    <Button className="Button" onclick={() => { this.limit += 16; m.redraw(); }}>
+                      Daha Fazla Göster ({recentList.length - this.limit} kaldı)
+                    </Button>
+                  </div>
+                ) : null}
+              </div>
+            )
         ) : this.items.map((r) => {
           const p = r.style_profile || {};
           return (
