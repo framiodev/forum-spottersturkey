@@ -82,7 +82,11 @@ class DraftController implements RequestHandlerInterface
         $cleanModel = trim(ltrim((string) ($c->model ?? ''), "-•* \t\n\r\0\x0B"));
         // 1. Aşama: Fotoğrafı Vision (Gemini Vision -> Groq Llama 4 Scout Vision) ile inceleyip nesnel görsel bilgi fişi çıkar
         $visualFactSheet = !empty($images[0]) ? $this->analyzeVisual((string) $images[0]) : null;
-        $fullPrompt = $this->prompt($target, $c, $cleanCompany, $cleanModel, $visualFactSheet);
+        // 1.5 Aşama: Vitrin hesabında firma/model tarihçesi ve güncel sektör gelişmeleri için web araştırması yap
+        $webResearch = ($target === 'showcase' && ($cleanCompany !== '' || $cleanModel !== ''))
+            ? $this->researchWeb($cleanCompany, $cleanModel, (string) ($c->plate ?? ''))
+            : null;
+        $fullPrompt = $this->prompt($target, $c, $cleanCompany, $cleanModel, $visualFactSheet, $webResearch);
         $caption = '';
         $aiError = null;
         $errors = [];
@@ -222,21 +226,28 @@ class DraftController implements RequestHandlerInterface
         $header = trim($company . ($company && $model ? ' & ' : '') . $model);
         if ($header === '') $header = $plate ?: 'Spotters Turkey';
 
-        return "Sen Türkiye'nin en seçkin karayolu ulaşım ve otobüs fotoğrafçılığı topluluğu {$handle} için Instagram gönderi metni yazan gerçek bir Türk otobüs spotterısın.\n"
-            . "KESİN KURALLAR (İHLAL EDİLEMEZ):\n"
-            . "1. ASLA BİLGİ UYDURMA: Verilmeyen hiçbir hat, sefer, eski firma veya teknik özellik uydurma. 'Ankara / 24' veya \"'24\" gibi ifadeler HAT NUMARASI DEĞİL, çekim yılıdır (2024).\n"
-            . "2. SEKTÖR BİLGİSİ: Neoplan Tourliner, Mercedes-Benz Travego/Tourismo, MAN Lion's Coach, Setra, Temsa Maraton/Safir gibi araçlar ŞEHİRLERARASI turizm/yolcu otobüsleridir; bunlara ASLA 'şehir içi' deme.\n"
-            . "3. ROBOTİK YAPAY ZEKA KALIPLARI KESİNLİKLE YASAKTIR: 'geniş iç hacmi', 'konforlu koltuklarıyla', 'modern otobüs portföyünü güçlendirdi', 'sıkça tercih ediliyor', 'göz kamaştırıyor', 'yollara damgasını vuruyor', 'objektiflerimize yansıdı', 'Siz bu modelin hangi özelliğini en çok beğeniyorsunuz?' gibi boş AI cümlelerini ASLA kullanma.\n"
-            . "4. GERÇEK SPOTTER ÜSLUBU: Tıpkı @spottersturkey ve @busspotter_tr gibi somut, bilgili, abartısız ve doğal yaz. Örnek doğru ton: '2023 yılında Kale Seyahat'in ilk Travego 16 yatırımlarından olan araç, Varan Turizm filosuna katılarak Çorum-Ankara-İstanbul hattında çalışmaya başladı.'\n"
-            . "5. Eğer verilen kaynaklarda (forum metni, plaka geçmişi, referanslar) ekstra hikâye yoksa lafı uzatıp doldurma; sadece eldeki somut bilgileri (firma, model, plaka, varsa çekim yeri/yılı) 1-2 net ve doğal cümleyle yaz.\n"
-            . "6. Sadece doğrudan Instagram'da paylaşılacak nihai metni yaz; başka hiçbir açıklama ekleme.\n"
-            . "7. Şablon:\n"
+        $storyStructure = $target === 'showcase'
+            ? "VİTRİN HİKÂYE KURGUSU (GÖNDERİDE TUTMA SÜRESİNİ UZATAN 3-4 KISA PARAGRAF):\n"
+                . "- Paragraf 1 (Güçlü Kanca): Okuyucuyu ilk satırda durduran çarpıcı, somut bir giriş cümlesi.\n"
+                . "- Paragraf 2 (Tarihçe & Büyük Resim): Firma veya modelin Türkiye karayolu ulaşımındaki yeri, büyük filo yatırımları, geçmişte kullandığı araçlar veya dönüm noktaları (web araştırması ve kaynaklardan).\n"
+                . "- Paragraf 3 (Güncel Süreç & Fotoğraftaki Araç): Varsa firmanın/aracın güncel durumu (yeni yatırım, el değiştirme, ihale/kapanış vb.) ve bu fotoğraftaki araçla (plaka, çekim yeri/yılı) bağı.\n"
+                . "- Kapanış: Takipçiyi anı veya görüş paylaşmaya davet eden tek bir doğal, samimi soru (ör. 'Bu firmayla en unutulmaz yolculuğunuz hangi hatta oldu?')."
+            : "YAYIN AKISI KURGUSU: 2 net, somut haber/arşiv cümlesi (firma, model, plaka, varsa güncel gelişme ve çekim yeri/yılı).";
+
+        return "Sen Türkiye'nin en seçkin karayolu ulaşım ve otobüs fotoğrafçılığı topluluğu {$handle} için Instagram gönderi metni yazan gerçek bir Türk otobüs spotterı ve ulaşım editörüsün.\n"
+            . "KESİN KURALLAR:\n"
+            . "1. ASLA BİLGİ UYDURMA: Verilen görsel fişi, forum metni, referanslar ve web araştırmasındaki GERÇEK bilgilere dayan. 'Ankara / 24' veya \"'24\" gibi ifadeler HAT NUMARASI DEĞİL, çekim yılıdır (2024).\n"
+            . "2. SEKTÖR BİLGİSİ: Fotoğraftaki araç sınıfına sadık kal (şehirlerarası turizm otobüsüne asla 'şehir içi' deme).\n"
+            . "3. ROBOTİK YAPAY ZEKA KALIPLARI YASAKTIR: 'geniş iç hacmi', 'konforlu koltuklarıyla', 'modern otobüs portföyünü güçlendirdi', 'sıkça tercih ediliyor', 'göz kamaştırıyor', 'yollara damgasını vuruyor', 'objektiflerimize yansıdı', 'Siz bu modelin hangi özelliğini en çok beğeniyorsunuz?' gibi boş AI cümlelerini ASLA kullanma.\n"
+            . "4. {$storyStructure}\n"
+            . "5. Sadece doğrudan Instagram'da paylaşılacak nihai metni yaz; başka hiçbir açıklama ekleme.\n"
+            . "6. Şablon:\n"
             . "{$header}\n\n"
-            . "[Doğal, somut, sıfır klişe spotter metni]\n\n"
+            . "[Yukarıdaki kurguya uygun, doğal, derinlikli ve akıcı spotter metni]\n\n"
             . "Daha fazlası için: forum.spottersturkey.com | {$handle}\n\n"
             . "> " . ($company ?: '-') . ($plate ? " | {$plate}" : '') . "\n"
             . ($model ? "> {$model}\n" : '')
-            . "\n[En fazla 4 adet ilgili hashtag]";
+            . "\n[En fazla 5 adet ilgili hashtag]";
     }
 
     /** Doğrudan Groq API (Llama 3.3 70B / GPT-OSS 120B / Qwen 3) ile doğal spotter metni üretir */
@@ -419,8 +430,74 @@ class DraftController implements RequestHandlerInterface
         return null;
     }
 
-    /** Hesap tonu + görsel analiz fişi + forum gönderi metni/trivia + plaka geçmişi + referans stil yönergesi */
-    protected function prompt(string $target, object $c, string $cleanCompany = '', string $cleanModel = '', ?string $visualFactSheet = null): string
+    /**
+     * 1.5 Aşama: Firma & model tarihçesi, büyük filo yatırımları ve güncel gelişmeler için
+     * canlı web araştırması yapar (Gemini Google Search -> Groq Compound Web Search).
+     */
+    protected function researchWeb(string $company, string $model, string $plate): ?string
+    {
+        $q = trim("{$company} {$model} {$plate}");
+        if ($q === '') return null;
+
+        $prompt = "Türkiye karayolu ulaşım / otobüs / ağır vasıta sektörü için şu firma ve araç hakkında doğrulanmış web araştırması yap: \"{$q}\".\n"
+            . "Özellikle şu bilgileri (varsa) somut tarih ve rakamlarla 4-6 madde halinde özetle:\n"
+            . "1) Firmanın tarihçesi, bu modelle yaptığı büyük filo yatırımları (adet, yıl, konsept)\n"
+            . "2) Son 1-2 yıldaki güncel gelişmeler (yeni teslimat, el değiştirme, kayyum/TMSF ihalesi, kapanış, hurda/satış vb.)\n"
+            . "3) Bu plaka veya araçla ilgili bilinen özel bir bilgi.\n"
+            . "Sadece gerçek ve doğrulanmış bilgileri yaz; uydurma.";
+
+        $http = new Client(['timeout' => 20, 'http_errors' => false]);
+
+        // 1. Öncelik: Gemini Google Search Grounding
+        foreach (GeminiKeys::all($this->settings) as $key) {
+            try {
+                $url = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=' . urlencode($key);
+                $res = $http->post($url, [
+                    'json' => [
+                        'contents' => [['parts' => [['text' => $prompt]]]],
+                        'tools' => [['google_search' => (object) []]],
+                    ],
+                ]);
+                if ($res->getStatusCode() < 400) {
+                    $data = json_decode((string) $res->getBody(), true);
+                    $txt = trim((string) ($data['candidates'][0]['content']['parts'][0]['text'] ?? ''));
+                    if (mb_strlen($txt) >= 40) return mb_substr($txt, 0, 1400);
+                }
+            } catch (\Throwable $e) {
+            }
+        }
+
+        // 2. Yedek: Groq Compound (yerleşik canlı web arama destekli)
+        $rawGroq = (string) $this->settings->get('framio-social-share.groq_api_key', '');
+        $groqKeys = array_values(array_filter(array_map('trim', preg_split('/[\r\n,]+/', $rawGroq) ?: [])));
+        foreach ($groqKeys as $gKey) {
+            try {
+                $res = $http->post('https://api.groq.com/openai/v1/chat/completions', [
+                    'headers' => [
+                        'Authorization' => 'Bearer ' . $gKey,
+                        'Content-Type' => 'application/json',
+                    ],
+                    'json' => [
+                        'model' => 'groq/compound',
+                        'messages' => [['role' => 'user', 'content' => $prompt]],
+                        'temperature' => 0.2,
+                        'max_tokens' => 600,
+                    ],
+                ]);
+                if ($res->getStatusCode() < 400) {
+                    $data = json_decode((string) $res->getBody(), true);
+                    $txt = trim((string) ($data['choices'][0]['message']['content'] ?? ''));
+                    if (mb_strlen($txt) >= 40) return mb_substr($txt, 0, 1400);
+                }
+            } catch (\Throwable $e) {
+            }
+        }
+
+        return null;
+    }
+
+    /** Hesap tonu + görsel analiz fişi + web araştırması + forum gönderi metni/trivia + plaka geçmişi + referans stil yönergesi */
+    protected function prompt(string $target, object $c, string $cleanCompany = '', string $cleanModel = '', ?string $visualFactSheet = null, ?string $webResearch = null): string
     {
         $parts = [self::TONES[$target]];
         $parts[] = 'ARAÇ BİLGİLERİ: Başlık=' . (string) ($c->title ?? '')
@@ -429,6 +506,9 @@ class DraftController implements RequestHandlerInterface
             . ' | Plaka=' . (string) ($c->plate ?? '');
         if ($visualFactSheet) {
             $parts[] = "FOTOĞRAFTAN DOĞRULANMIŞ GÖRSEL BİLGİ FİŞİ (buna sadık kal):\n" . $visualFactSheet;
+        }
+        if ($webResearch) {
+            $parts[] = "İNTERNET ARAŞTIRMASI (FİRMA TARİHÇESİ, BÜYÜK FİLO YATIRIMLARI VE GÜNCEL GELİŞMELER — bunları doğal hikâyeye yedir):\n" . $webResearch;
         }
         // Forum gönderisinin kendi metnini (trivia, hikâye, konum notları) ekle
         if (!empty($c->post_id)) {
