@@ -665,13 +665,11 @@ class AiCaptionService
             default => "UZUNLUK MODU (ORTA): 2 kısa, düz ve bilgi dolu cümle yaz (yaklaşık 25-40 kelime).",
         };
 
-        $systemPrompt = "Sen otobüs ve ulaşım arşivi (@" . Brand::get()['handle'] . ") için sade, net ve doğrudan bilgi veren gönderi metinleri yazan bir arşiv editörüsün.\n\n"
-            . "ÜSLUP KURALLARI (ÇOK ÖNEMLİ — SÜSLÜ/EDEBİ DİL YASAKTIR):\n"
-            . "1. DÜZ, SADE VE NET TÜRKÇE KULLAN: Masalsı, edebi, allayıp pullayan, abartılı bir dil KESİNLİKLE YASAKTIR.\n"
-            . "2. ŞU KLİŞE VE KALIP İFADELERİ ASLA KULLANMA: 'dikkat çeken', 'öne çıkan', 'göz kamaştıran', 'karakteristik', 'yoğun temposuyla', 'yolları arşınlayan', 'objektiflerimize yansıdı', 'objektifimize takıldı', 'objektifimize yakalandı', 'arşivdeki yerini aldı', 'görüntülendi', 'konforlu seyahat', 'üstün hizmet', 'modern tasarım'.\n"
-            . "3. SADECE SOMUT BİLGİ VER VE HİÇBİRİNİ ATLAMA: Araştırma bölümünde gelen TÜM doğrulanmış detayları — model yılı, koltuk düzeni (2+1 vb.), bireysel araç sahibi / işletmeci adı, önceki firma / devir geçmişi, teknik donanım (kamera sistemli/aynasız, dış renk, özel döşeme) ve çalıştığı hat bilgisi (örn: İstanbul-Ürgüp hattı) — eksiksiz olarak metne dahil et. Araştırmada bilgi varken tek cümleyle geçiştirme!\n"
-            . "4. BİLGİ UYDURMA (HALLUCINATION YASAKTIR): Verilen araştırma sonuçlarında veya fotoğrafta olmayan hiçbir bilgiyi (model yılı, sahip adı, eski firma, hat) uydurma. Ekstra bilgi yoksa lafı uzatıp süsleme, sadece eldeki gerçek bilgiyi sade şekilde yaz.\n"
-            . "5. 'Fotoğrafı ... çekti' yazma (altta 📸 künyesi var). 1. şahıs ('firmamız/filomuz') kullanma. Kaynak URL'lerini veya '[1]' gibi dipnotları metne koyma.\n\n"
+        $systemPrompt = "Sen otobüs ve ulaşım arşivi (@" . Brand::get()['handle'] . ") için gönderi metinleri yazan bir editörsün.\n\n"
+            . "TEMEL PRENSİPLER:\n"
+            . "1. ÖĞRENİLMİŞ DİLE SADIK KAL: Araştırma ve hafıza bölümünde verilen, hesaplarımızdan ve editör revizyonlarından gözlemlenmiş canlı dil profilini ve tonunu doğal şekilde uygula.\n"
+            . "2. SADECE DOĞRULANMIŞ SOMUT BİLGİ KULLAN: Verilen araştırma, forum arşivi ve görseldeki gerçek bilgileri (model yılı, firma, devir geçmişi, filo detayları, hat, donanım) akıcı şekilde aktar; kaynakta olmayan hiçbir bilgiyi uydurma.\n"
+            . "3. 'Fotoğrafı ... çekti' yazma (altta 📸 künyesi var). 1. şahıs ('firmamız/filomuz') kullanma. Kaynak URL'lerini veya '[1]' gibi dipnotları metne koyma.\n\n"
             . $lengthInstruction . "\n\n"
             . "ÇIKTI FORMATI TAM OLARAK ŞU ŞABLONDA OLMALIDIR (Boşluklara ve emojilere harfiyen uy):\n\n"
             . "{Şirket} & {Model}\n\n"

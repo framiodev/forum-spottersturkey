@@ -78,6 +78,10 @@ class EditorialMemoryService
                 'learned_rules' => $learned,
                 'created_at' => Carbon::now('Europe/Istanbul'),
             ]);
+            // Öğrenilen mevcut dili editörün bu yeni düzenlemesine göre anında uyarla
+            if ($learned) {
+                $this->adaptLearnedVoice($target ?: 'showcase', $learned, $editorFinal);
+            }
             return true;
         } catch (\Throwable $e) {
             return false;
@@ -152,8 +156,8 @@ class EditorialMemoryService
     }
 
     /**
-     * Her 24 saatte 1 (veya manuel) kendi hesaplarımızın (son 50 gönderi) ve referans hesaplarımızın
-     * (en yüksek etkileşimli 40 gönderi) dilini tarayıp dinamik "Canlı Dil & Üslup Kılavuzu" üretir.
+     * Her 24 saatte 1 (veya manuel) kendi hesaplarımızın TÜM gönderilerini ve referans hesaplarımızın
+     * son 80 gönderisini gözlemleyerek kendine organik bir dil & üslup profili yaratır.
      */
     public function refreshBrandVoice(): array
     {
@@ -162,14 +166,14 @@ class EditorialMemoryService
         $showcaseIg = trim((string) $this->settings->get('framio-social-share.planner_showcase_ig_id', ''));
         $feedIg = trim((string) $this->settings->get('framio-social-share.planner_feed_ig_id', ''));
 
-        // Referans hesapların en yüksek etkileşimli 35 gönderisi
+        // Referans hesapların son 80 gönderisi (en çok beğeni değil, güncel akış dili)
         $refCaptions = $this->db->table('framio_social_reference_media')
             ->whereNotNull('caption')->where('caption', '!=', '')
-            ->orderBy('likes', 'desc')->limit(35)
-            ->get(['username', 'likes', 'caption']);
+            ->orderBy('posted_at', 'desc')->limit(80)
+            ->get(['username', 'caption']);
         $refBlock = [];
         foreach ($refCaptions as $r) {
-            $refBlock[] = "- @{$r->username} ({$r->likes} beğeni): " . mb_substr(trim(preg_replace('/\s+/', ' ', (string) $r->caption)), 0, 220);
+            $refBlock[] = "- @{$r->username}: " . mb_substr(trim(preg_replace('/\s+/', ' ', (string) $r->caption)), 0, 180);
         }
         $refText = implode("\n", $refBlock);
 
@@ -179,31 +183,32 @@ class EditorialMemoryService
             if ($igId !== '') {
                 $ownQ->where('ig_id', $igId);
             }
-            $ownRows = $ownQ->orderBy('posted_at', 'desc')->limit(50)->get(['likes', 'comments', 'caption']);
+            // Kendi hesabımızdaki tüm gönderileri (en yeni 200 kayıt) gözlemle
+            $ownRows = $ownQ->orderBy('posted_at', 'desc')->limit(200)->get(['caption']);
             if ($ownRows->isEmpty()) continue;
 
             $ownBlock = [];
             foreach ($ownRows as $o) {
-                $ownBlock[] = "- ({$o->likes} beğeni, {$o->comments} yorum): " . mb_substr(trim(preg_replace('/\s+/', ' ', (string) $o->caption)), 0, 240);
+                $ownBlock[] = '- ' . mb_substr(trim(preg_replace('/\s+/', ' ', (string) $o->caption)), 0, 180);
             }
 
             $revRows = $this->db->table('framio_social_style_memory')
-                ->where('target', $target)->orderBy('id', 'desc')->limit(10)->pluck('learned_rules')->filter();
+                ->where('target', $target)->orderBy('id', 'desc')->limit(15)->pluck('learned_rules')->filter();
             $revText = $revRows->isNotEmpty() ? implode("\n- ", $revRows->all()) : '';
 
             $roleDesc = $target === 'showcase'
-                ? '@spottersturkey (Vitrin — yüksek kalite, derin hikâye, sadık spotter kitlesi)'
-                : '@spottersturkeycom (Yayın Akışı — hızlı arşiv, haber, 10K büyüme odaklı)';
+                ? '@spottersturkey (Vitrin — özgün, derinlikli, sadık spotter kitlesi)'
+                : '@spottersturkeycom (Yayın Akışı — güncel arşiv ve haber dili)';
 
-            $prompt = "Aşağıda {$roleDesc} hesabımızın son 50 gerçek Instagram gönderisi ile Türkiye'nin en iyi referans spotter hesaplarının en çok etkileşim alan gönderileri yer alıyor.\n"
-                . "Bunların TAMAMINI analiz et ve yapay zekanın sonraki gönderilerde birebir uygulayacağı net, somut bir 'CANLI DİL & ÜSLUP KILAVUZU' (en fazla 8-10 kısa madde, Türkçe) çıkar:\n"
-                . "1) Bu hesabın gerçek cümle ritmi, tonu ve açılış tarzı nasıl?\n"
-                . "2) Hangi bilgi sırasını ve detayları seviyor (firma, devir geçmişi, filo adedi, hat, donanım)?\n"
-                . "3) Referans hesaplarda en çok etkileşim getiren anlatım açıları neler?\n"
-                . "4) Bu hesapta ASLA kullanılmaması gereken yapay/kalıp ifadeler neler (ör. 'objektifimize takıldı', 'Ankara'da görüntülendi' vb.)?\n\n"
-                . "KENDİ HESABIMIZIN SON GÖNDERİLERİ:\n" . implode("\n", array_slice($ownBlock, 0, 40)) . "\n\n"
-                . ($refText !== '' ? "REFERANS HESAPLARIN EN İYİ GÖNDERİLERİ:\n" . mb_substr($refText, 0, 4500) . "\n\n" : '')
-                . ($revText !== '' ? "EDİTÖRÜN SON REVİZYON KURALLARI:\n- " . $revText : '');
+            $prompt = "Aşağıda {$roleDesc} hesabımızın tüm paylaşımları ile referans spotter hesaplarının son gönderileri yer alıyor.\n"
+                . "Bunları bir dil bilimci ve editör gibi gözlemle; hiçbir sabit yasak listesi uydurmadan, tamamen bu gerçek paylaşımlardan gözlemlediğin yaşayan Türkçe spotter dilini 8-10 maddelik özgün bir 'DİL & ÜSLUP PROFİLİ' olarak çıkar:\n"
+                . "1) Cümle yapısı, akış, açılış ve kapanış ritmi nasıl?\n"
+                . "2) Hangi bilgi katmanları (firma, devir, filo, hat, tarihçe, çekim notu) hangi sırayla anlatılıyor?\n"
+                . "3) Ton, samimiyet ve teknik bilgi derinliği nasıl dengeleniyor?\n"
+                . "4) Editörün önceki revizyonları bu dili hangi yöne evriltiyor?\n\n"
+                . "KENDİ HESABIMIZIN GÖNDERİLERİ:\n" . mb_substr(implode("\n", $ownBlock), 0, 12000) . "\n\n"
+                . ($refText !== '' ? "REFERANS HESAPLARIN SON GÖNDERİLERİ:\n" . mb_substr($refText, 0, 7000) . "\n\n" : '')
+                . ($revText !== '' ? "EDİTÖRÜN ÖNCEKİ REVİZYONLARINDAN ÖĞRENİLENLER:\n- " . $revText : '');
 
             $guide = $this->callGeminiGuide($prompt);
             if ($guide !== '') {
@@ -213,6 +218,24 @@ class EditorialMemoryService
             }
         }
         return $out;
+    }
+
+    /** Editör yeni bir revizyon yaptığında mevcut dil profilini bu düzenlemeye göre anında uyarlar */
+    protected function adaptLearnedVoice(string $target, string $newLesson, string $editorFinal): void
+    {
+        $current = trim((string) $this->settings->get("framio-social-share.learned_voice_{$target}", ''));
+        if ($current === '') return;
+
+        $prompt = "Mevcut dil & üslup profilini, editörün az önce yaptığı şu yeni düzenlemeye göre nazikçe güncelle ve uyarla (en fazla 10 kısa madde, Türkçe):\n\n"
+            . "MEVCUT DİL PROFİLİ:\n{$current}\n\n"
+            . "EDİTÖRÜN YENİ DÜZENLEMESİNDEN ÇIKAN DERS:\n{$newLesson}\n\n"
+            . "EDİTÖRÜN SON METNİ:\n" . mb_substr($editorFinal, 0, 700);
+
+        $updated = $this->callGeminiGuide($prompt);
+        if ($updated !== '') {
+            $this->settings->set("framio-social-share.learned_voice_{$target}", $updated);
+            $this->settings->set("framio-social-share.learned_voice_{$target}_at", Carbon::now('Europe/Istanbul')->toDateTimeString());
+        }
     }
 
     /** 24 saatte bir güncellenen dinamik dil & üslup kılavuzunu döndürür */
