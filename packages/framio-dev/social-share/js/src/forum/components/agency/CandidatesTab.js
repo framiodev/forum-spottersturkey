@@ -11,6 +11,7 @@ export default class CandidatesTab extends Component {
     super.oninit(vnode);
     this.target = 'showcase';
     this.era = 'all'; // all | fresh | archive
+    this.query = '';
     this.intelMap = {};
     this.scanning = false;
     this.load();
@@ -18,7 +19,13 @@ export default class CandidatesTab extends Component {
 
   load() {
     this.loading = true;
-    api.get('/candidates', { target: this.target, limit: 40 }).then((d) => {
+    const params = { limit: 40 };
+    if (this.query && this.query.trim()) {
+      params.q = this.query.trim();
+    } else {
+      params.target = this.target;
+    }
+    api.get('/candidates', params).then((d) => {
       this.items = d;
       this.loading = false;
       m.redraw();
@@ -59,6 +66,16 @@ export default class CandidatesTab extends Component {
           ))}
           <Button className="Button" icon="fas fa-sync" loading={this.scanning} onclick={() => this.scan('scan')}>Son 30 Günü Tara</Button>
           <Button className="Button" icon="fas fa-database" loading={this.scanning} onclick={() => this.scan('scan_all')}>Tüm Arşivi Tara (1800+)</Button>
+        </div>
+        <div className="AgencyTab-toolbar">
+          <input className="FormControl" style={{ maxWidth: '320px' }} placeholder="Firma, plaka veya model ara (ör. Nilüfer, 34 VT)..."
+            value={this.query}
+            oninput={(e) => (this.query = e.target.value)}
+            onkeydown={(e) => { if (e.key === 'Enter') this.load(); }} />
+          <Button className="Button Button--primary Button--small" icon="fas fa-search" onclick={() => this.load()}>Arşivde Ara</Button>
+          {this.query ? (
+            <Button className="Button Button--small" icon="fas fa-times" onclick={() => { this.query = ''; this.load(); }}>Temizle</Button>
+          ) : null}
         </div>
         {this.loading ? <LoadingIndicator /> : (() => {
           const filtered = (this.items || []).filter((c) => {

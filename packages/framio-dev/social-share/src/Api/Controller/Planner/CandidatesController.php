@@ -48,7 +48,16 @@ class CandidatesController implements RequestHandlerInterface
             ->orderBy('id', 'desc')
             ->limit(min(100, max(1, (int) ($q['limit'] ?? 30))));
 
-        if (!empty($q['target'])) {
+        $search = trim((string) ($q['q'] ?? ''));
+        if ($search !== '') {
+            $like = '%' . addcslashes($search, '%_') . '%';
+            $builder->where(function ($w) use ($like) {
+                $w->where('title', 'like', $like)
+                  ->orWhere('company', 'like', $like)
+                  ->orWhere('plate', 'like', $like)
+                  ->orWhere('model', 'like', $like);
+            });
+        } elseif (!empty($q['target'])) {
             $builder->where('target', $q['target']);
         } else {
             $builder->where('target', '!=', 'skip');
