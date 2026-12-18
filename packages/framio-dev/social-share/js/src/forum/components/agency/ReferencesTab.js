@@ -3,6 +3,8 @@ import Button from 'flarum/common/components/Button';
 import LoadingIndicator from 'flarum/common/components/LoadingIndicator';
 import { api } from './api';
 
+const FMT = { IMAGE: 'Görsel', CAROUSEL_ALBUM: 'Albüm', REELS: 'Reels', VIDEO: 'Video' };
+
 export default class ReferencesTab extends Component {
   oninit(vnode) {
     super.oninit(vnode);
@@ -34,13 +36,16 @@ export default class ReferencesTab extends Component {
                 <span>{(r.followers || 0).toLocaleString('tr-TR')} takipçi</span>
                 {p.avg_er ? <span>Ort. etkileşim %{p.avg_er} · En iyi %20: %{p.top_er}</span> : <span>Henüz analiz edilmedi</span>}
                 <Button className="Button Button--small" onclick={() => api.post('/desk/references', { username: r.username, action: 'toggle', active: !r.active }).then(() => this.load())}>{r.active ? 'Durdur' : 'Etkinleştir'}</Button>
-                <Button className="Button Button--small" icon="fas fa-trash" onclick={() => api.post('/desk/references', { username: r.username, action: 'remove' }).then(() => this.load())} />
+                <Button className="Button Button--small Button--icon" icon="fas fa-trash" aria-label="Sil" onclick={() => api.post('/desk/references', { username: r.username, action: 'remove' }).then(() => this.load())} />
               </div>
-              {p.summary ? <p className="AgencyStory">{p.summary}</p> : null}
-              {p.best_hours && p.best_hours.length ? <small>En iyi saatleri: {p.best_hours.map((h) => h + ':00').join(', ')}</small> : null}
-              <ul className="AgencyRef-top">
+              {p.summary ? <p className="AgencyRef-style">{p.summary}</p> : null}
+              {p.best_hours && p.best_hours.length ? <small style={{ display: 'block', marginBottom: '8px' }}>En iyi saatleri: {p.best_hours.map((h) => h + ':00').join(', ')}</small> : null}
+              <ul className="AgencyRef-media">
                 {(r.top_media || []).map((m2) => (
-                  <li><a href={m2.permalink} target="_blank" rel="noopener">{m2.hook || '(açıklamasız)'}</a> — {m2.type}, {m2.media_type}, {m2.likes} beğeni / {m2.comments} yorum</li>
+                  <li>
+                    <a href={m2.permalink} target="_blank" rel="noopener">{m2.hook || '(açıklamasız)'}</a>
+                    <span>{m2.type} · {FMT[m2.media_type] || m2.media_type} · {(m2.likes || 0).toLocaleString('tr-TR')} beğeni / {m2.comments} yorum</span>
+                  </li>
                 ))}
               </ul>
             </div>

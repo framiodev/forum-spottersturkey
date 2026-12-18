@@ -32,17 +32,16 @@ export default class ReportsTab extends Component {
         <h3>{b.week_start} – {b.week_end}</h3>
         {Object.values(b.accounts || {}).map((a) => (
           <div className="AgencyReport-acc">
-            <strong>@{a.name}</strong> <span className="AgencyTag">{a.role || 'hesap'}</span>
-            <p>Takipçi {a.followers_start} → {a.followers_end} ({a.followers_delta >= 0 ? '+' : ''}{a.followers_delta}) ·
-              {a.posts} gönderi · {a.reach} erişim · {a.saves} kayıt · {a.comments} yorum</p>
+            <strong>@{a.name}</strong> <span className="AgencyTag">{a.role === 'showcase' ? 'Vitrin' : a.role === 'feed' ? 'Yayın' : 'Hesap'}</span>
+            <p>Takipçi {(a.followers_start || 0).toLocaleString('tr-TR')} → {(a.followers_end || 0).toLocaleString('tr-TR')} ({a.followers_delta >= 0 ? '+' : ''}{a.followers_delta}) · {(a.posts || 0)} gönderi · {(a.reach || 0).toLocaleString('tr-TR')} erişim · {(a.saves || 0)} kayıt · {(a.comments || 0)} yorum</p>
             {a.best ? <p>En iyi: <a href={a.best.permalink} target="_blank" rel="noopener">{a.best.title}</a> ({a.best.type}, {a.best.saves} kayıt)</p> : null}
-            {a.worst ? <p>En zayıf: {a.worst.title} ({a.worst.reach} erişim)</p> : null}
+            {a.worst ? <p>En zayıf: {a.worst.title} ({(a.worst.reach || 0).toLocaleString('tr-TR')} erişim)</p> : null}
             <p>En iyi saatler: {(a.best_slots || []).map((s) => `${DAYS[s.day]} ${s.hour}:00`).join(', ')}</p>
           </div>
         ))}
         {(b.references || []).length ? (
           <div><strong>Referanslarda öne çıkanlar</strong>
-            <ul>{b.references.map((x) => <li><a href={x.permalink} target="_blank" rel="noopener">@{x.username}</a> — {x.type}, {x.likes} beğeni / {x.comments} yorum</li>)}</ul>
+            <ul>{b.references.map((x) => <li><a href={x.permalink} target="_blank" rel="noopener">@{x.username}</a> — {x.type}, {(x.likes || 0).toLocaleString('tr-TR')} beğeni / {x.comments} yorum</li>)}</ul>
           </div>
         ) : null}
         {(b.open_recommendations || []).length ? (

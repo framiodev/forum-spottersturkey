@@ -14,19 +14,21 @@ export default class SettingsTab extends Component {
     if (!this.s) return <LoadingIndicator />;
     const s = this.s;
     const isAdmin = app.session.user.isAdmin();
-    const field = (k, label, help) => (
+    const field = (k, label, help, multiline = false) => (
       <div className="Form-group">
-        <label>{label}</label>
-        <input className="FormControl" value={s[k] || ''} disabled={!isAdmin} oninput={(e) => (s[k] = e.target.value)} />
+        <label for={'agency-' + k}>{label}</label>
+        {multiline
+          ? <textarea id={'agency-' + k} className="FormControl" rows="3" value={s[k] || ''} disabled={!isAdmin} oninput={(e) => (s[k] = e.target.value)} />
+          : <input id={'agency-' + k} className="FormControl" value={s[k] || ''} disabled={!isAdmin} oninput={(e) => (s[k] = e.target.value)} />}
         {help ? <small>{help}</small> : null}
       </div>
     );
     const accSelect = (k, label) => (
       <div className="Form-group">
-        <label>{label}</label>
-        <select className="FormControl" value={s[k] || ''} disabled={!isAdmin} onchange={(e) => (s[k] = e.target.value)}>
+        <label for={'agency-' + k}>{label}</label>
+        <select id={'agency-' + k} className="FormControl" value={s[k] || ''} disabled={!isAdmin} onchange={(e) => (s[k] = e.target.value)}>
           <option value="">— seçin —</option>
-          {s.accounts.map((a) => <option value={a.ig_id}>@{a.name} ({a.ig_id})</option>)}
+          {s.accounts.map((a) => <option value={a.ig_id}>@{a.name}</option>)}
         </select>
       </div>
     );
@@ -35,10 +37,10 @@ export default class SettingsTab extends Component {
         {!isAdmin ? <p className="AgencyHelp">Ayarları yalnızca yönetici değiştirebilir.</p> : null}
         {accSelect('planner_showcase_ig_id', 'Vitrin hesabı (en iyi içerikler)')}
         {accSelect('planner_feed_ig_id', 'Yayın hesabı (site içerikleri ve haberler)')}
-        {field('planner_users', 'Ajans Masası kullanıcıları', 'Virgülle ayrılmış kullanıcı adları (adminler her zaman erişir).')}
-        {field('planner_report_emails', 'Haftalık rapor e-posta adresleri', 'Boş bırakılırsa rapor yalnızca bu sayfada görünür.')}
+        {field('planner_users', 'Sosyal Yönetim kullanıcıları', 'Virgülle ayrılmış kullanıcı adları (adminler her zaman erişir).')}
+        {field('planner_report_emails', 'Haftalık rapor & AI bülten e-posta adresleri', 'Boş bırakılırsa rapor yalnızca bu sayfada görünür.')}
         {field('planner_brand_accounts', 'Marka / firma Instagram hesapları', 'Bu hesaplardan gelen yorum ve etiketler "iş birliği fırsatı" olarak işaretlenir.')}
-        {field('planner_weights', 'Puanlama ağırlıkları (JSON)', 'Aylık öğrenme döngüsü otomatik günceller. Boş = varsayılan.')}
+        {field('planner_weights', 'Puanlama ağırlıkları (JSON)', 'Aylık öğrenme döngüsü otomatik günceller. Boş = varsayılan.', true)}
         {isAdmin ? (
           <Button className="Button Button--primary" loading={this.saving} onclick={() => this.save()}>Kaydet</Button>
         ) : null}

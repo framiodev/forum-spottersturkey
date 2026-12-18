@@ -252,11 +252,15 @@ class CandidateScanner
         $t = preg_replace('/<(?:br|\/p|\/li|\/div)[^>]*>/i', "\n", $html);
         $t = strip_tags($t);
         $t = html_entity_decode($t, ENT_QUOTES | ENT_HTML5, 'UTF-8');
-        // BBCode etiketlerini ve [framio-image ...] / [spotter-image ...] / [upl-image-preview ...] bloklarını temizle
+        // BBCode ve Markdown işaretlerini (###, **, _, >) temizle
         $t = preg_replace('/\[(?:framio-image|spotter-image|upl-image-preview|img|url)[^\]]*\]/iu', ' ', $t);
         $t = preg_replace('/\[[a-z0-9\-_]+=[^\]]*\]/iu', ' ', $t);
         $t = preg_replace('/\[\/?[a-z0-9=_"#\-\s]{1,30}\]/iu', '', $t);
         $t = preg_replace('/https?:\/\/\S+/iu', '', $t);
+        $t = preg_replace('/^\s*#{1,6}\s*/mu', '', $t);
+        $t = preg_replace('/^\s*>\s*/mu', '', $t);
+        $t = str_replace(['**', '__', '*', '`'], '', $t);
+        $t = preg_replace('/(?:^|\s)_+|_+(?:\s|$)/u', ' ', $t);
         $t = preg_replace('/[ \t]+/', ' ', $t);
         return trim($t);
     }
@@ -314,7 +318,10 @@ class CandidateScanner
             $reasons[] = 'Not: "' . $snippet . (mb_strlen($plainPost) > 110 ? '…' : '') . '"';
         }
         $prefix = $isArchive ? '[Arşiv] ' : '[Güncel] ';
-        return $prefix . ($reasons ? ucfirst(implode(' · ', $reasons)) : 'Arşiv/yayın potansiyeli taşıyor.');
+        $joined = $reasons ? implode(' · ', $reasons) : 'Arşiv/yayın potansiyeli taşıyor.';
+        $firstChar = mb_strtoupper(mb_substr($joined, 0, 1, 'UTF-8'), 'UTF-8');
+        if ($firstChar === 'I' && str_starts_with($joined, 'i')) $firstChar = 'İ';
+        return $prefix . $firstChar . mb_substr($joined, 1, null, 'UTF-8');
     }
 
     /**

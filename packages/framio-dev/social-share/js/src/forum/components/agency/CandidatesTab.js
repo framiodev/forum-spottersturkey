@@ -103,10 +103,12 @@ export default class CandidatesTab extends Component {
           {b.why ? <p className="AgencyStory">{b.why}</p> : (Array.isArray(b.firms) && b.firms.length > 1 ? <p className="AgencyStory">Hikâye: {b.firms.join(' → ')}</p> : null)}
           <p className="AgencyBreak">Hikâye {b.story} · Görsel {b.visual} · Kalıp {b.pattern} · Forum {b.forum} · Güncellik {b.fresh}</p>
           <div className="AgencyActions">
-            <Button className={'Button Button--small' + (c.showcase_flag ? ' Button--primary' : '')} icon="fas fa-star"
-              onclick={() => api.patch('/candidates/' + c.id, { showcase_flag: !c.showcase_flag }).then(() => this.load())}>
-              {c.showcase_flag ? 'Vitrin adayı' : 'Vitrin adayı yap'}
-            </Button>
+            {this.target !== 'showcase' || c.showcase_flag ? (
+              <Button className={'Button Button--small' + (c.showcase_flag ? ' Button--primary' : '')} icon="fas fa-star"
+                onclick={() => api.patch('/candidates/' + c.id, { showcase_flag: !c.showcase_flag }).then(() => this.load())}>
+                {c.showcase_flag ? 'Vitrin adayı' : 'Vitrin adayı yap'}
+              </Button>
+            ) : null}
             <Button className="Button Button--small Button--primary" icon="fas fa-magic" loading={c._busy} onclick={() => this.draft(c)}>Taslak oluştur</Button>
             <Button className="Button Button--small" icon="fas fa-globe" loading={intel && intel.loading} onclick={() => this.lookupIntel(c)}>Künye Ara</Button>
             <Button className="Button Button--small" icon="fas fa-times"

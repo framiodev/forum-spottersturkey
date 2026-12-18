@@ -5,6 +5,7 @@ import LoadingIndicator from 'flarum/common/components/LoadingIndicator';
 import { api, fmtDate, errorText } from './api';
 
 const CATS = [['', 'Tümü'], ['marka', 'Marka / firma'], ['bilgi', 'Bilgi katkısı'], ['soru', 'Soru'], ['diger', 'Diğer'], ['spam', 'Spam']];
+const CAT_LABEL = Object.fromEntries(CATS.slice(1));
 
 export default class InboxTab extends Component {
   oninit(vnode) {
@@ -30,16 +31,18 @@ export default class InboxTab extends Component {
           <div className={'AgencyInbox is-' + i.category}>
             <div className="AgencyMeta">
               <span className="AgencyTag">{i.kind === 'mention' ? 'Etiket' : 'Yorum'}</span>
-              <span className="AgencyTag">{i.category}</span>
+              <span className="AgencyTag">{CAT_LABEL[i.category] || i.category}</span>
               <strong>@{i.username}</strong> <small>{fmtDate(i.posted_at)}</small>
               {i.permalink ? <a href={i.permalink} target="_blank" rel="noopener"> gönderi ↗</a> : null}
             </div>
             <p>{i.text}</p>
+            {i.kind === 'comment' ? (
+              <div className="AgencyInbox-reply">
+                <input className="FormControl" placeholder="Yanıt yazın (onayınızla gönderilir)" value={i._reply || ''} oninput={(e) => (i._reply = e.target.value)} />
+                <Button className="Button Button--small Button--primary" onclick={() => this.reply(i)}>Yanıtla</Button>
+              </div>
+            ) : null}
             <div className="AgencyActions">
-              {i.kind === 'comment' ? [
-                <input className="FormControl" placeholder="Yanıt yazın (onayınızla gönderilir)" value={i._reply || ''} oninput={(e) => (i._reply = e.target.value)} />,
-                <Button className="Button Button--small Button--primary" onclick={() => this.reply(i)}>Yanıtla</Button>,
-              ] : null}
               {i.category === 'bilgi' ? (
                 <Button className="Button Button--small" icon="fas fa-share" onclick={() => this.forward(i)}>Foruma not olarak ekle</Button>
               ) : null}

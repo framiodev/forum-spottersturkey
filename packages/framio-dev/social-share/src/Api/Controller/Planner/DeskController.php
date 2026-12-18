@@ -128,7 +128,10 @@ class DeskController implements RequestHandlerInterface
 
     protected function insights(array $q): array
     {
-        $acc = (string) ($q['account'] ?? ($this->roleAccounts()[0]['ig_id'] ?? ''));
+        $acc = trim((string) ($q['account'] ?? ''));
+        if ($acc === '') {
+            $acc = (string) ($this->roleAccounts()[0]['ig_id'] ?? '');
+        }
         $days = min(365, max(7, (int) ($q['days'] ?? 30)));
         $media = $this->db->table('framio_social_media_insights')->where('account_key', $acc)
             ->where('posted_at', '>=', Carbon::now()->subDays($days))->orderBy('posted_at', 'desc')->get();

@@ -3,6 +3,8 @@ import Button from 'flarum/common/components/Button';
 import LoadingIndicator from 'flarum/common/components/LoadingIndicator';
 import { api, DAYS, fmtDate } from './api';
 
+const FMT = { IMAGE: 'Görsel', CAROUSEL_ALBUM: 'Albüm', REELS: 'Reels', VIDEO: 'Video' };
+
 export default class AnalyticsTab extends Component {
   oninit(vnode) {
     super.oninit(vnode);
@@ -59,7 +61,7 @@ export default class AnalyticsTab extends Component {
             <h3>Formata göre</h3>
             <table className="AgencyTable">
               <thead><tr><th>Format</th><th>Adet</th><th>Ort. erişim</th><th>Ort. kayıt</th></tr></thead>
-              <tbody>{d.by_format.map((r) => <tr><td>{r.format}</td><td>{r.count}</td><td>{r.avg_reach}</td><td>{r.avg_saves}</td></tr>)}</tbody>
+              <tbody>{d.by_format.map((r) => <tr><td>{FMT[r.format] || r.format}</td><td>{r.count}</td><td>{(r.avg_reach || 0).toLocaleString('tr-TR')}</td><td>{r.avg_saves}</td></tr>)}</tbody>
             </table>
           </div>
         </div>
@@ -83,9 +85,9 @@ export default class AnalyticsTab extends Component {
               <tr>
                 <td>{m2.thumbnail ? <img src={m2.thumbnail} loading="lazy" /> : null}</td>
                 <td><a href={m2.permalink} target="_blank" rel="noopener">{m2.title || '(açıklamasız)'}</a>{m2.from_desk ? <span className="AgencyTag AgencyTag--ok">Masa</span> : null}</td>
-                <td>{m2.content_type} · {m2.type}</td>
+                <td>{m2.content_type} · {FMT[m2.type] || m2.type}</td>
                 <td>{fmtDate(m2.posted_at)}</td>
-                <td>{m2.reach}</td><td>{m2.likes}</td><td>{m2.comments}</td><td>{m2.saves}</td><td>{m2.shares}</td><td>{m2.follows}</td>
+                <td>{(m2.reach || 0).toLocaleString('tr-TR')}</td><td>{(m2.likes || 0).toLocaleString('tr-TR')}</td><td>{m2.comments}</td><td>{m2.saves}</td><td>{m2.shares}</td><td>{m2.follows}</td>
               </tr>
             ))}
           </tbody>

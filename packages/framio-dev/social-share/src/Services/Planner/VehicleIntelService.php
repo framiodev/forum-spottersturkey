@@ -33,9 +33,16 @@ class VehicleIntelService
             }
         }
 
-        $query = trim(implode(' ', array_filter([$plate, $company, $model])));
+        $cleanPart = fn (?string $s) => $s ? trim(preg_replace('/\s+/', ' ', str_replace(['**', '__', '*', '_', '#', '>'], '', $s))) : '';
+        $cPlate = $cleanPart($plate);
+        $cCompany = $cleanPart($company);
+        $cModel = $cleanPart($model);
+        if (mb_strlen($cCompany) > 40) $cCompany = '';
+        if (mb_strlen($cModel) > 40) $cModel = '';
+
+        $query = trim(implode(' ', array_filter([$cPlate, $cCompany, $cModel])));
         if ($query === '') {
-            $query = trim((string) $title);
+            $query = mb_substr($cleanPart($title), 0, 70);
         }
 
         $socialMatches = $this->findReferenceMatches($plate, $company, $model);
