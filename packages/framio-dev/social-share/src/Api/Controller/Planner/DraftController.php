@@ -271,7 +271,12 @@ class DraftController implements RequestHandlerInterface
 
         $sys = $this->systemPrompt($company, $model, $plate, $target);
         $http = new Client(['timeout' => 25, 'http_errors' => false]);
-        $models = ['llama-3.3-70b-versatile', 'openai/gpt-oss-120b', 'qwen/qwen3-32b', 'llama-3.1-8b-instant'];
+        $models = [
+            'llama-3.3-70b-versatile',
+            'meta-llama/llama-4-maverick-17b-128e-instruct',
+            'meta-llama/llama-4-scout-17b-16e-instruct',
+            'openai/gpt-oss-120b',
+        ];
         $lastErr = null;
 
         foreach ($keys as $key) {
@@ -289,7 +294,7 @@ class DraftController implements RequestHandlerInterface
                                 ['role' => 'user', 'content' => $prompt],
                             ],
                             'temperature' => 0.3,
-                            'max_tokens' => 1100,
+                            'max_tokens' => 2048,
                         ],
                     ]);
                     $status = $res->getStatusCode();
@@ -299,13 +304,18 @@ class DraftController implements RequestHandlerInterface
                         $lastErr = "HTTP {$status} ({$m}): " . ($data['error']['message'] ?? mb_substr($bodyStr, 0, 140));
                         continue;
                     }
+                    $finish = (string) ($data['choices'][0]['finish_reason'] ?? '');
                     $text = trim((string) ($data['choices'][0]['message']['content'] ?? ''));
-                    // Qwen düşünme etiketlerini temizle
+                    // Düşünme etiketlerini temizle
                     $text = trim((string) preg_replace('/<think>[\s\S]*?<\/think>/iu', '', $text));
-                    if ($text !== '' && mb_strlen($text) >= 40) {
+                    if ($finish === 'length' && mb_strlen($text) < 400) {
+                        $lastErr = "Yarıda kesildi ({$m})";
+                        continue;
+                    }
+                    if ($text !== '' && mb_strlen($text) >= 80) {
                         return ['caption' => $text, 'error' => null];
                     }
-                    $lastErr = "Boş yanıt ({$m})";
+                    $lastErr = "Boş/kısa yanıt ({$m})";
                 } catch (\Throwable $e) {
                     $lastErr = mb_substr($e->getMessage(), 0, 180);
                 }
