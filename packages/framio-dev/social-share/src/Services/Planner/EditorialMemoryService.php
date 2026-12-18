@@ -181,7 +181,7 @@ class EditorialMemoryService
             $ownQ = $this->db->table('framio_social_media_insights')
                 ->whereNotNull('caption')->where('caption', '!=', '');
             if ($igId !== '') {
-                $ownQ->where('ig_id', $igId);
+                $ownQ->where('account_key', $igId);
             }
             // Kendi hesabımızdaki tüm gönderileri (en yeni 200 kayıt) gözlemle
             $ownRows = $ownQ->orderBy('posted_at', 'desc')->limit(200)->get(['caption']);
