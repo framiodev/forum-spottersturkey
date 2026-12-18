@@ -225,12 +225,19 @@ export default class ShareModal extends Modal {
         }
 
         const defaultIndex = parseInt(app.forum.attribute('framio-social-share.default_account_index') || "0");
-        this.selectedAccountIndex = Stream(defaultIndex < this.accounts.length ? defaultIndex : 0);
-        this.scheduleTime = Stream('');
+        let initAccIdx = defaultIndex < this.accounts.length ? defaultIndex : 0;
+        if (this.attrs.initialIgId) {
+            const foundIdx = this.accounts.findIndex(a => String(a.ig_id || '') === String(this.attrs.initialIgId));
+            if (foundIdx !== -1) initAccIdx = foundIdx;
+        }
+        this.selectedAccountIndex = Stream(initAccIdx);
+        const initSched = this.attrs.initialSchedule || '';
+        this.scheduleTime = Stream(initSched);
         this.schedulePickerOpen = Stream(false);
-        this.scheduleDate = Stream(new Date().toISOString().split('T')[0]);
-        this.scheduleHour = Stream(String(new Date().getHours() + 1).padStart(2, '0'));
-        this.scheduleMinute = Stream('00');
+        const schedParts = initSched && initSched.includes('T') ? initSched.split('T') : null;
+        this.scheduleDate = Stream(schedParts ? schedParts[0] : new Date().toISOString().split('T')[0]);
+        this.scheduleHour = Stream(schedParts ? schedParts[1].slice(0, 2) : String(new Date().getHours() + 1).padStart(2, '0'));
+        this.scheduleMinute = Stream(schedParts ? schedParts[1].slice(3, 5) : '00');
         
         this.images = this.attrs.images || [];
         this.selectedImages = this.images.map(() => Stream(true));
@@ -250,11 +257,12 @@ export default class ShareModal extends Modal {
         this.loadingRecentImages = Stream(false);
         this.recentImagesSearch = Stream('');
 
-        const discussion = this.attrs.post.discussion();
+        const post = this.attrs.post || null;
+        const discussion = post && typeof post.discussion === 'function' ? post.discussion() : null;
         const discussionTitle = discussion && discussion.title() ? discussion.title() : "Bilinmeyen Konu";
         
         // Akıllı Yazar ve Instagram Künyesi
-        const user = this.attrs.post.user();
+        const user = post && typeof post.user === 'function' ? post.user() : null;
         const yazarAd = formatAuthorName(user);
         const userIg = resolveUserInstagram(user);
         const yazarKunye = userIg ? `${yazarAd} | ${userIg}` : `${yazarAd} |`;
@@ -263,7 +271,7 @@ export default class ShareModal extends Modal {
         const shortYil = "'" + fullYear.slice(-2);
 
         // Künye ayrıştırma (Bullet points or LI tags)
-        const rawHtml = this.attrs.post.contentHtml() || "";
+        const rawHtml = post && typeof post.contentHtml === 'function' ? (post.contentHtml() || "") : "";
         
         let listItems = [];
         const liRegex = /<li[^>]*>(.*?)<\/li>/gi;
@@ -397,13 +405,16 @@ export default class ShareModal extends Modal {
             safeMessage = this.buildMultiMessage();
         }
 
+        if (this.attrs.initialMessage) {
+            safeMessage = this.attrs.initialMessage;
+        }
         this.originalMessage = safeMessage;
         this.messageFb = Stream(safeMessage);
         this.messageIg = Stream(safeMessage);
         this.messageThreads = Stream(safeMessage);
         // Facebook metni fotoğraf başına modundaysa künyeleri fotoğraflara bırakır
-        if (this.captionMode() === 'multi') this.applyCaptionMode();
-        this.activePlatformTab = Stream('facebook');
+        if (this.captionMode() === 'multi' && !this.attrs.initialMessage) this.applyCaptionMode();
+        this.activePlatformTab = Stream(this.attrs.initialMessage ? 'instagram' : 'facebook');
         
         this.postToFb = Stream(true);
         this.postToIg = Stream(true);

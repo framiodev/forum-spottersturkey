@@ -93,7 +93,7 @@ export default class CalendarTab extends Component {
           <div className="AgencyDraft-footer">
             <input className="FormControl AgencyDate" type="datetime-local" value={i._at} oninput={(e) => (i._at = e.target.value)} />
             <Button className="Button Button--primary" icon="fas fa-check" loading={i._busy} onclick={() => this.approve(i)}>Onayla ve Planla</Button>
-            <Button className="Button" icon="fas fa-share-alt" onclick={() => app.modal.show(ShareModal, { images: urls, canGoBack: false })}>
+            <Button className="Button" icon="fas fa-share-alt" loading={i._opening} onclick={() => this.openShareModal(i, urls)}>
               Paylaşım Modalında Aç
             </Button>
             <Button className="Button AgencyBtn-dismiss" icon="fas fa-trash" onclick={() => this.reject(i)}>Reddet</Button>
@@ -101,6 +101,28 @@ export default class CalendarTab extends Component {
         </div>
       </div>
     );
+  }
+
+  openShareModal(i, urls) {
+    const show = (post) => {
+      i._opening = false;
+      m.redraw();
+      app.modal.show(ShareModal, {
+        post: post || null,
+        images: urls,
+        initialMessage: i._msg,
+        initialIgId: i.ig_id,
+        initialSchedule: i._at,
+        canGoBack: false,
+      });
+    };
+    if (i.post_id) {
+      i._opening = true;
+      m.redraw();
+      app.store.find('posts', i.post_id).then((post) => show(post)).catch(() => show(null));
+    } else {
+      show(null);
+    }
   }
 
   approve(i) {

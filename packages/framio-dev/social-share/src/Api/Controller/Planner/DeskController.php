@@ -188,7 +188,8 @@ class DeskController implements RequestHandlerInterface
                 return [
                     'id' => $r->id, 'status' => $st, 'scheduled_at' => $r->scheduled_at,
                     'platform' => $p['platform'] ?? null, 'ig_id' => $p['igId'] ?? ($p['target_id'] ?? null),
-                    'target' => $p['planner']['target'] ?? null, 'message' => (string) ($p['message'] ?? ''),
+                    'target' => $p['planner']['target'] ?? null, 'post_id' => $p['planner']['post_id'] ?? null,
+                    'message' => (string) ($p['message'] ?? ''),
                     'images' => array_slice((array) ($p['images'] ?? ($p['image_url'] ?? [])), 0, 10),
                     'from_desk' => !empty($p['planner']),
                 ];
