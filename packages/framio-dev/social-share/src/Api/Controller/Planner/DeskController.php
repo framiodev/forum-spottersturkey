@@ -349,7 +349,7 @@ class DeskController implements RequestHandlerInterface
     protected function references(): array
     {
         resolve(ReferenceAnalyzer::class)->ensureDefaults();
-        return $this->db->table('framio_social_reference_accounts')->orderBy('followers', 'desc')->get()->map(function ($r) {
+        $accounts = $this->db->table('framio_social_reference_accounts')->orderBy('followers', 'desc')->get()->map(function ($r) {
             $r->style_profile = json_decode((string) $r->style_profile, true);
             $r->top_media = $this->db->table('framio_social_reference_media')->where('username', $r->username)
                 ->orderBy('er', 'desc')->limit(5)->get(['permalink', 'likes', 'comments', 'er', 'media_type', 'posted_at', 'caption'])
@@ -361,6 +361,18 @@ class DeskController implements RequestHandlerInterface
                 })->all();
             return $r;
         })->all();
+
+        $recent = $this->db->table('framio_social_reference_media')
+            ->orderBy('posted_at', 'desc')->limit(40)
+            ->get(['username', 'permalink', 'likes', 'comments', 'er', 'media_type', 'posted_at', 'caption'])
+            ->map(function ($m) {
+                $m->type = ContentTypeClassifier::label(ContentTypeClassifier::classify((string) $m->caption));
+                $m->hook = mb_substr(trim((string) strtok((string) $m->caption, "\n")), 0, 95);
+                unset($m->caption);
+                return $m;
+            })->all();
+
+        return ['accounts' => $accounts, 'recent' => $recent];
     }
 
     protected function referenceAction(array $b): array
