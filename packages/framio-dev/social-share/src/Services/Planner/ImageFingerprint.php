@@ -191,7 +191,7 @@ class ImageFingerprint
                 . "3) İnsan Gibi Açıklama (why): 2 cümlelik akıcı Türkçe ile bu karenin neden iyi/zayıf olduğunu, hikâyesinin neden ilgi çekebileceğini ve neden seçtiğin hesaba uygun olduğunu bir editör gibi anlat.\n"
                 . "SADECE geçerli JSON döndür: {\"score\":0-100,\"tight_crop\":true|false,\"recommended_target\":\"showcase|feed|skip\",\"note\":\"Kısa 5-8 kelimelik optik özet\",\"why\":\"2 cümlelik doğal Türkçe editör açıklaması\"}";
 
-            $res = $this->client->post("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key={$apiKey}", [
+            $res = $this->client->post("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key={$apiKey}", [
                 'http_errors' => false,
                 'json' => [
                     'contents' => [[

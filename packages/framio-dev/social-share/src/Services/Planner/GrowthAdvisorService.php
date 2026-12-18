@@ -44,7 +44,7 @@ class GrowthAdvisorService
             . "[{\"title\":\"Kısa vurucu başlık\",\"category\":\"reels|collab|seri|profil|format|reklam\",\"account\":\"@spottersturkey|@spottersturkeycom|Her iki hesap\",\"body\":\"Neden bunu yapmalıyız (veriye dayalı) ve adım adım ne yapılmalı (2-4 cümle)\",\"priority\":85}]";
 
         $client = new Client(['timeout' => 30]);
-        $res = $client->post("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key={$apiKey}", [
+        $res = $client->post("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key={$apiKey}", [
             'json' => [
                 'contents' => [['parts' => [['text' => $prompt]]]],
                 'generationConfig' => ['responseMimeType' => 'application/json'],
@@ -125,7 +125,7 @@ class GrowthAdvisorService
             . "Türkçe, sade, doğrudan uygulanabilir, profesyonel bir e-posta metni olarak yaz (Markdown yıldız yığını kullanma, temiz başlıklar ve maddeler kullan).";
 
         $client = new Client(['timeout' => 40]);
-        $res = $client->post("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key={$apiKey}", [
+        $res = $client->post("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key={$apiKey}", [
             'json' => [
                 'contents' => [['parts' => [['text' => $prompt]]]],
                 'tools' => [['google_search' => (object) []]],
@@ -172,7 +172,7 @@ class GrowthAdvisorService
             . "[{\"topic\":\"Kısa gündem başlığı\",\"keywords\":[\"firma veya model kelimesi 1\",\"kelime 2\"],\"why_trending\":\"Neden şu an sosyal medyada yüksek etkileşim alır (1-2 cümle)\",\"shoot_brief\":\"Eğer elimizde fotoğrafı yoksa nerede/nasıl çekim yapılmalı veya hangi açı/Reels denenmeli\"}]";
 
         $client = new Client(['timeout' => 30]);
-        $res = $client->post("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key={$apiKey}", [
+        $res = $client->post("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key={$apiKey}", [
             'json' => [
                 'contents' => [['parts' => [['text' => $prompt]]]],
                 'tools' => [['google_search' => (object) []]],
