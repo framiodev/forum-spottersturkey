@@ -389,15 +389,21 @@ class SmartPhotoLocator
         $b64 = base64_encode($jpeg);
         $mimeType = $mime ?: 'image/jpeg';
 
-        $hintText = $kunyeHint ? "Künye şehir/konum ipucu: {$kunyeHint}." : 'Künye şehir ipucu yok.';
-        $prompt = "Sen Türkiye ulaşım ve karayolu fotoğraflarında uzman bir görsel konum tespit sistemisin.\n"
+        $hintText = $kunyeHint ? "Künye şehir/konum ipucu (kesin doğru kabul et): {$kunyeHint}." : 'Künye şehir ipucu yok.';
+        $prompt = "Sen Türkiye ulaşım fotoğraflarında SADECE ARKA PLANDAN kesin fiziksel konum tespit eden katı bir uzmansın.\n"
             . "{$hintText}\n"
-            . "Fotoğrafın arka planındaki yol tabelalarını (D.300, E.96, mahalle/kavşak adları), otogar/terminal mimarisini (AŞTİ, Esenler, Harem, Eskişehir Otogarı vb.), telefon alan kodlarını (0312, 0212 vb.), işyeri/fabrika tabelalarını ve coğrafi ipuçlarını dikkatle incele.\n"
+            . "KESİN YASAKLAR (BUNLARA BAKARAK ASLA TAHMİN YAPMA):\n"
+            . "- Aracın PLAKA KODUNA (06, 16, 34, 35 vb.) bakarak ASLA şehir/ilçe/konum tahmin etme!\n"
+            . "- Otobüsün/kamyonun FİRMA ADINA veya LOGOSUNA (Nilüfer, Varan, Kâmil Koç, Metro, İETT vb.) bakarak ASLA depo, ilçe veya şehir uydurma! Otobüsler tüm Türkiye'yi gezer.\n"
+            . "- Araç üzerindeki yazılara/kaplamalara bakarak konum çıkarma.\n"
+            . "- Künye şehir ipucuyla çelişen başka şehir veya yanlış otogar adı (örn. İstanbul'da AŞTİ) uydurma.\n\n"
+            . "İZİN VERİLEN TEK KANITLAR (SADECE ARACIN DIŞINDAKİ ÇEVRE):\n"
+            . "- Arka plandaki yol/kavşak/semt tabelaları (D.300, E.96, mahalle/ilçe yön tabelaları)\n"
+            . "- Açıkça tanınan otogar/terminal binaları (AŞTİ, Büyük İstanbul Otogarı, İzotaş, Bursa Terminali vb.)\n"
+            . "- Arka plandaki bina/işyeri tabelaları, sokak adları, köprü/viyadük/kule gibi kesin mimari yapılar\n\n"
             . "Sadece geçerli JSON döndür (markdown veya açıklama ekleme):\n"
-            . '{"place":"spesifik yer adı (örn: AŞTİ, Ankara veya Konutkent, Eskişehir Yolu, Ankara)","lat":39.9182,"lon":32.8127,"confidence":"high|medium|low","reason":"gördüğün kısa görsel ipucu"}'
-            . "\nKurallar:\n"
-            . "- Sadece fotoğrafta gerçek bir görsel ipucu (tabela, otogar, bilinen kavşak/tesis) varsa confidence 'high' veya 'medium' yap.\n"
-            . "- Sadece boş yol/gökyüzü varsa ve kesin nokta bilinmiyorsa confidence 'low' döndür, uydurma koordinat verme.";
+            . '{"place":"spesifik yer adı (örn: AŞTİ, Ankara)","lat":39.9182,"lon":32.8127,"confidence":"high|low","reason":"arka planda gördüğün somut tabela/bina kanıtı"}'
+            . "\nKURAL: Arka planda somut bir tabela, bilinen otogar veya kesin tanınabilir yapı YOKSA (sadece yol, ağaç, bariyer, gökyüzü, sıradan bina varsa) MUTLAKA confidence=\"low\" döndür. Emin değilsen ASLA tahmin yürütme.";
 
         $text = null;
         foreach ($candidates as $cand) {
@@ -482,12 +488,19 @@ class SmartPhotoLocator
         }
 
         $confidence = strtolower(trim((string) ($parsed['confidence'] ?? 'low')));
-        if (!in_array($confidence, ['high', 'medium'], true)) {
+        if ($confidence !== 'high') {
             return null;
         }
 
         $place = trim((string) ($parsed['place'] ?? ''));
         $reason = trim((string) ($parsed['reason'] ?? 'Vision AI'));
+
+        // Plaka, firma logosu veya araç üzerindeki yazıdan yapılan uydurma tahminleri kesin reddet
+        $reasonLow = mb_strtolower($reason, 'UTF-8');
+        if (preg_match('/(plaka|logosu|logo|firmas[ıi]|firma ad[ıi]|otobüsün üzerinde|aracın üzerinde|ön yüzündeki|belediyesi yazıs[ıi])/u', $reasonLow)) {
+            return null;
+        }
+
         $lat = isset($parsed['lat']) && is_numeric($parsed['lat']) ? (float) $parsed['lat'] : null;
         $lon = isset($parsed['lon']) && is_numeric($parsed['lon']) ? (float) $parsed['lon'] : null;
 
@@ -503,7 +516,7 @@ class SmartPhotoLocator
             }
         }
 
-        if (!$validCoords) {
+        if (!$validCoords || LocationGeocoder::isGenericCityCenter($lat, $lon)) {
             return null;
         }
 
