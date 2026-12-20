@@ -180,7 +180,7 @@ class SmartPhotoLocator
                     ->whereNotNull('e.scene_vec')
                     ->where(function ($q) {
                         $q->whereNull('m.location_source')
-                          ->orWhereIn('m.location_source', ['kunye', 'scene']);
+                          ->orWhereIn('m.location_source', ['kunye', 'scene', 'session']);
                     })
                     ->select(['m.id', 'm.exif_data', 'm.location_name', 'e.scene_vec'])
                     ->get();
@@ -212,7 +212,7 @@ class SmartPhotoLocator
                 ->where('location_name', $locName)
                 ->where(function ($q) {
                     $q->whereNull('location_source')
-                      ->orWhereIn('location_source', ['kunye', 'scene']);
+                      ->orWhereIn('location_source', ['kunye', 'scene', 'session']);
                 })
                 ->get(['id', 'exif_data', 'location_name']);
 

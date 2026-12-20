@@ -188,7 +188,7 @@ class BackfillPhotoLocationsCommand extends AbstractCommand
             $aiQuery = $this->db->table('framio_media_images')
                 ->where(function ($q) {
                     $q->whereNull('location_source')
-                      ->orWhere('location_source', 'kunye');
+                      ->orWhereIn('location_source', ['kunye', 'session']);
                 })
                 ->orderByDesc('id')
                 ->select(['id', 'path', 'thumb_path', 'location_name', 'exif_data']);
