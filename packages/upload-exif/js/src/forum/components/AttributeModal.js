@@ -312,18 +312,29 @@ export default class AttributeModal extends Modal {
         this.loadCitiesAndRoutes();
     }
 
-    // Dinamik kategori şeması yüklemeyi dene
-    this.loadCategorySchema();
+    // Dinamik kategori şeması yüklemeyi dene (haritadan dönüşte önbellekten anında kullan)
+    if (this.attrs.fromCustomize && this.attrs.cachedCategorySchema) {
+        this.categorySchema = this.attrs.cachedCategorySchema;
+        this.dynamicFields = initial.dynamicFields ? { ...initial.dynamicFields } : {};
+    } else {
+        this.loadCategorySchema();
+    }
 
     // İlk görselden EXIF Yılı çekme
-    if (!this.editMode && !initial.year && this.files.length > 0) {
+    if (!this.editMode && !this.attrs.fromCustomize && !initial.year && this.files.length > 0) {
         this.readExifYear(this.files[0]);
     }
 
     this.taxonomy = [];
     this.availableModels = [];
-    this.isLoadingTaxonomy = true;
-    this.loadTaxonomy();
+    if (this.attrs.fromCustomize && Array.isArray(this.attrs.cachedTaxonomy) && this.attrs.cachedTaxonomy.length > 0) {
+        this.taxonomy = this.attrs.cachedTaxonomy;
+        this.isLoadingTaxonomy = false;
+        this.updateModels(this.brand());
+    } else {
+        this.isLoadingTaxonomy = true;
+        this.loadTaxonomy();
+    }
 
     // Otomatik Framio AI Analizi (Anlık Doldurma)
     // Framio AI durumu + yükleme çubuğu gibi ilerleyen yüzde (yanıt akışı olmadığından süreye göre; yanıt gelince %100)
@@ -2024,10 +2035,12 @@ export default class AttributeModal extends Modal {
               }
           }
       const cachedTaxonomy = Array.isArray(this.taxonomy) ? this.taxonomy : [];
+      const cachedCategorySchema = this.categorySchema || null;
       app.modal.show(AttributeModal, {
               initialValues: rawData,
               fromCustomize: true,
               cachedTaxonomy: cachedTaxonomy,
+              cachedCategorySchema: cachedCategorySchema,
               files: files,
               session: session,
               editMode: this.editMode,
@@ -2202,11 +2215,14 @@ export default class AttributeModal extends Modal {
           customGps: this.customGps(),
           customScope: this.customScope(),
       };
-      // Dinamik alanları da ekle
+      // Dinamik alanları da ekle (kullanıcının dinamik formda değiştirdiği değerler önceliklidir)
       if (this.dynamicFields) {
           base.dynamicFields = { ...this.dynamicFields };
           Object.keys(this.dynamicFields).forEach(key => {
-              if (!base[key]) base[key] = this.dynamicFields[key];
+              const v = this.dynamicFields[key];
+              if (v !== undefined && v !== null && String(v).trim() !== '') {
+                  base[key] = v;
+              }
           });
       }
       // Çoklu açıklama durumu (Özelleştir / Info pencerelerinden dönüşte korunur)
