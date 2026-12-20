@@ -88,6 +88,10 @@ class SmartPhotoLocator
         $bestRow = null;
 
         foreach ($candidates as $row) {
+            // Düz şehir merkezi koordinatlarını (örn. Ankara 39.9334,32.8597) oturumdan kopyalama
+            if (LocationGeocoder::isGenericCityCenter((float) $row->latitude, (float) $row->longitude)) {
+                continue;
+            }
             if ($cityCenter && self::distanceKm((float) $row->latitude, (float) $row->longitude, (float) $cityCenter['lat'], (float) $cityCenter['lon']) > 90.0) {
                 continue;
             }
@@ -319,6 +323,10 @@ class SmartPhotoLocator
         $bestRow = null;
 
         foreach ($candidates as $row) {
+            // Düz şehir merkezi koordinatlarını sahne benzerliğinden kopyalama
+            if (LocationGeocoder::isGenericCityCenter((float) $row->latitude, (float) $row->longitude)) {
+                continue;
+            }
             // Künye şehri belliyse başka bir şehirden (90 km dışı) sahne eşleşmesini kesinlikle reddet
             if ($cityCenter && self::distanceKm((float) $row->latitude, (float) $row->longitude, (float) $cityCenter['lat'], (float) $cityCenter['lon']) > 90.0) {
                 continue;

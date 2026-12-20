@@ -165,6 +165,20 @@ class LocationGeocoder
 
     private static array $runtimeCache = [];
 
+    public static function isGenericCityCenter(float $lat, float $lon): bool
+    {
+        foreach (self::$builtInPlaces as $key => $coords) {
+            // Sadece tek kelimelik il merkezlerini kontrol et (otogar/spesifik noktaları hariç tut)
+            if (strpos($key, ' ') !== false || in_array($key, ['asti', 'izotas', 'kadikoy', 'uskudar', 'besiktas', 'eminonu', 'taksim', 'mecidiyekoy', 'esenler', 'hosdere', 'hadimkoy', 'alibeykoy', 'harem', 'bakirkoy', 'pendik', 'kartal', 'maltepe', 'avcilar', 'beylikduzu', 'kizilay', 'ulus', 'sihhiye', 'esenboga', 'konak', 'alsancak', 'bornova', 'karsiyaka'], true)) {
+                continue;
+            }
+            if (abs($lat - $coords[0]) < 0.0005 && abs($lon - $coords[1]) < 0.0005) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     public static function normalize(string $text): string
     {
         // Türkçe büyük İ -> mb_strtolower ile "i" + combining dot (U+0307) üretebilir; önce harita sonra küçültme
