@@ -166,7 +166,8 @@ class AdminMapBackfillController implements RequestHandlerInterface
             $details[] = "#{$img->id} → {$placeLabel} [{$res['source']}]";
         }
 
-        if ($lastId > 0) {
+        $quotaBlocked = ($updated === 0 && $lastErr && (str_contains($lastErr, '429') || stripos($lastErr, 'quota') !== false || stripos($lastErr, 'rate limit') !== false));
+        if ($lastId > 0 && !$quotaBlocked) {
             $this->settings->set($cursorKey, (string) $lastId);
         }
 
