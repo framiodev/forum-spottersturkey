@@ -132,6 +132,7 @@ class PhotoMapController implements RequestHandlerInterface
                 'm.longitude',
                 'm.location_name',
                 'm.location_source',
+                'm.exif_data',
                 'm.created_at',
                 'u.username',
                 'u.nickname',
@@ -181,8 +182,13 @@ class PhotoMapController implements RequestHandlerInterface
         // Aynı mesajdaki birden fazla görseli tek pin altında birleştir
         $groupedByPost = [];
         foreach ($rows as $row) {
-            $lat = (float) $row->latitude;
-            $lon = (float) $row->longitude;
+            $rawLat = (float) $row->latitude;
+            $rawLon = (float) $row->longitude;
+            $lat = $rawLat;
+            $lon = $rawLon;
+            $exifArr = !empty($row->exif_data) ? json_decode((string) $row->exif_data, true) : [];
+            $exifDate = is_array($exifArr) ? (string) ($exifArr['date'] ?? ($exifArr['DateTimeOriginal'] ?? ($exifArr['DateTime'] ?? ''))) : '';
+            $exifCamera = is_array($exifArr) ? (string) ($exifArr['camera'] ?? ($exifArr['Model'] ?? '')) : '';
             if ($lat === 0.0 && $lon === 0.0) {
                 continue;
             }
@@ -226,8 +232,13 @@ class PhotoMapController implements RequestHandlerInterface
                 }
             }
 
-            $lat = (float) $row->latitude;
-            $lon = (float) $row->longitude;
+            $rawLat = (float) $row->latitude;
+            $rawLon = (float) $row->longitude;
+            $lat = $rawLat;
+            $lon = $rawLon;
+            $exifArr = !empty($row->exif_data) ? json_decode((string) $row->exif_data, true) : [];
+            $exifDate = is_array($exifArr) ? (string) ($exifArr['date'] ?? ($exifArr['DateTimeOriginal'] ?? ($exifArr['DateTime'] ?? ''))) : '';
+            $exifCamera = is_array($exifArr) ? (string) ($exifArr['camera'] ?? ($exifArr['Model'] ?? '')) : '';
 
             // Aynı şehir merkezine düşen farklı mesajları yakınlaştırınca üst üste binmemesi için hafif spiral dağıtım
             $coordKey = round($lat, 4) . ',' . round($lon, 4);
@@ -258,6 +269,10 @@ class PhotoMapController implements RequestHandlerInterface
                 ],
                 'properties' => [
                     'id' => $imgId,
+                    'raw_lat' => round($rawLat, 7),
+                    'raw_lon' => round($rawLon, 7),
+                    'exif_date' => $exifDate,
+                    'camera' => $exifCamera,
                     'lat' => round($lat, 6),
                     'lon' => round($lon, 6),
                     'url' => (string) $row->path,

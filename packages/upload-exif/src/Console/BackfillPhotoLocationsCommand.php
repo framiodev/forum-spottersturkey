@@ -5,6 +5,7 @@ namespace Framio\UploadExif\Console;
 use Flarum\Console\AbstractCommand;
 use Framio\UploadExif\Ai\SmartPhotoLocator;
 use Framio\UploadExif\Helpers\LocationGeocoder;
+use GuzzleHttp\Client;
 use Illuminate\Database\ConnectionInterface;
 use Symfony\Component\Console\Input\InputOption;
 
@@ -27,6 +28,8 @@ class BackfillPhotoLocationsCommand extends AbstractCommand
             ->setDescription('Geriye dönük olarak mevcut fotoğrafların EXIF GPS, Künye, sahne benzerliği ve Vision AI konumlarını haritaya işler.')
             ->addOption('remote', null, InputOption::VALUE_NONE, 'Yerleşik 81 il/merkez tablosunda olmayan yerler için Nominatim API kullan')
             ->addOption('ai', null, InputOption::VALUE_NONE, 'Arka plan benzerliği (scene_vec) ve Gemini Vision AI ile nokta atışı konum tespiti yap')
+            ->addOption('scene-only', null, InputOption::VALUE_NONE, 'Sıfır API kotası ile yalnızca yerel arka plan benzerliği (scene_vec) eşleştirmesi yap')
+            ->addOption('sync-from', null, InputOption::VALUE_OPTIONAL, 'Diğer forumun doğrulanmış pinlerini EXIF çekim saniyesine göre sıfır kota ile eşle (örn: https://forum.spottersturkey.com)')
             ->addOption('reset-scene', null, InputOption::VALUE_NONE, 'Önceki sahne benzerliği (scene) pinlerini sıfırlayıp şehir sınırı kilidiyle yeniden hesapla')
             ->addOption('ai-limit', null, InputOption::VALUE_OPTIONAL, '--ai modunda tek seferde işlenecek maksimum görsel sayısı (0 = sınırsız)', 50)
             ->addOption('limit', null, InputOption::VALUE_OPTIONAL, 'İşlenecek maksimum gönderi sayısı (0 = sınırsız)', 0);
@@ -180,10 +183,90 @@ class BackfillPhotoLocationsCommand extends AbstractCommand
 
         $this->info("Taranan gönderi: {$postsScanned} | Künye üzerinden haritaya eklenen görsel: {$kunyeUpdated}");
 
-        // 3. AŞAMA (--ai): Forum içi arka plan benzerliği (scene_vec) + Gemini Vision AI nokta atışı tespit
-        if ((bool) $this->input->getOption('ai')) {
+        // 2.5 AŞAMA (--sync-from): Diğer forumdaki doğrulanmış pinleri EXIF çekim saniyesine göre sıfır kota ile eşle
+        $syncFrom = trim((string) $this->input->getOption('sync-from'));
+        if ($syncFrom !== '') {
+            $syncUrl = rtrim($syncFrom, '/') . '/api/framio-media/map?limit=3000';
+            $this->info("Kardeş forumdan doğrulanmış pinler çekiliyor: {$syncUrl}");
+            try {
+                $http = new Client(['timeout' => 30]);
+                $resp = $http->get($syncUrl, ['headers' => ['User-Agent' => 'FramioCrossSync/1.0']]);
+                $json = json_decode((string) $resp->getBody(), true);
+                $features = is_array($json['features'] ?? null) ? $json['features'] : [];
+
+                $byDate = [];
+                foreach ($features as $feat) {
+                    $p = $feat['properties'] ?? [];
+                    $src = (string) ($p['location_source'] ?? '');
+                    if (!in_array($src, ['manual', 'exif', 'ai'], true)) {
+                        continue;
+                    }
+                    $rLat = isset($p['raw_lat']) ? (float) $p['raw_lat'] : (float) ($feat['geometry']['coordinates'][1] ?? 0);
+                    $rLon = isset($p['raw_lon']) ? (float) $p['raw_lon'] : (float) ($feat['geometry']['coordinates'][0] ?? 0);
+                    if (!$rLat || !$rLon || LocationGeocoder::isGenericCityCenter($rLat, $rLon)) {
+                        continue;
+                    }
+                    $dt = trim((string) ($p['exif_date'] ?? ''));
+                    if ($dt === '') {
+                        continue;
+                    }
+                    $dtNorm = preg_replace('/^(\d{4}):(\d{2}):(\d{2})/', '$1-$2-$3', $dt);
+                    $byDate[$dtNorm] = [
+                        'lat' => round($rLat, 7),
+                        'lon' => round($rLon, 7),
+                        'location_name' => (string) ($p['location_name'] ?? ''),
+                        'source' => $src === 'manual' ? 'manual' : 'ai',
+                    ];
+                }
+
+                $synced = 0;
+                if (!empty($byDate)) {
+                    $localCandidates = $this->db->table('framio_media_images')
+                        ->whereNotNull('exif_data')
+                        ->where(function ($q) {
+                            $q->whereNull('location_source')
+                              ->orWhereIn('location_source', ['kunye', 'session', 'scene']);
+                        })
+                        ->get(['id', 'location_name', 'exif_data']);
+
+                    foreach ($localCandidates as $img) {
+                        $exif = json_decode((string) $img->exif_data, true);
+                        if (!is_array($exif)) continue;
+                        $rawDt = trim((string) ($exif['date'] ?? ($exif['DateTimeOriginal'] ?? ($exif['DateTime'] ?? ''))));
+                        if ($rawDt === '') continue;
+                        $dtNorm = preg_replace('/^(\d{4}):(\d{2}):(\d{2})/', '$1-$2-$3', $rawDt);
+                        if (!isset($byDate[$dtNorm])) continue;
+
+                        $match = $byDate[$dtNorm];
+                        $exif['lat'] = $match['lat'];
+                        $exif['lon'] = $match['lon'];
+
+                        $this->db->table('framio_media_images')
+                            ->where('id', $img->id)
+                            ->update([
+                                'latitude' => $match['lat'],
+                                'longitude' => $match['lon'],
+                                'location_name' => $match['location_name'] !== '' ? $match['location_name'] : $img->location_name,
+                                'location_source' => $match['source'],
+                                'exif_data' => json_encode($exif),
+                            ]);
+                        $synced++;
+                    }
+                }
+                $this->info("Kardeş forumdan sıfır kota ile eşlenen fotoğraf: {$synced} (referans havuzu: " . count($byDate) . ')');
+            } catch (\Throwable $e) {
+                $this->error('Kardeş forum senkronizasyonu başarısız: ' . $e->getMessage());
+            }
+        }
+
+        // 3. AŞAMA (--ai veya --scene-only): Forum içi arka plan benzerliği (scene_vec) + opsiyonel Vision AI
+        $runAi = (bool) $this->input->getOption('ai');
+        $sceneOnly = (bool) $this->input->getOption('scene-only');
+        if ($runAi || $sceneOnly) {
             $aiLimit = max(0, (int) $this->input->getOption('ai-limit'));
-            $this->info('3/3: Arka plan benzerliği ve Vision AI ile nokta atışı konumlar taranıyor...');
+            $this->info($sceneOnly && !$runAi
+                ? '3/3: Sıfır kota ile yerel arka plan benzerliği (scene_vec) taranıyor...'
+                : '3/3: Arka plan benzerliği ve Vision AI ile nokta atışı konumlar taranıyor...');
 
             $aiQuery = $this->db->table('framio_media_images')
                 ->where(function ($q) {
@@ -193,7 +276,7 @@ class BackfillPhotoLocationsCommand extends AbstractCommand
                 ->orderByDesc('id')
                 ->select(['id', 'path', 'thumb_path', 'location_name', 'exif_data']);
 
-            if ($aiLimit > 0) {
+            if ($runAi && $aiLimit > 0) {
                 $aiQuery->limit($aiLimit);
             }
 
@@ -204,7 +287,7 @@ class BackfillPhotoLocationsCommand extends AbstractCommand
 
             foreach ($aiRows as $img) {
                 $url = (string) ($img->thumb_path ?: $img->path);
-                $res = $this->locator->locate((int) $img->id, $url, $img->location_name, true);
+                $res = $this->locator->locate((int) $img->id, $url, $img->location_name, $runAi);
                 if (!$res) {
                     if ($this->locator->lastError && $errShown < 3) {
                         $this->info("  [HATA #{$img->id}] {$this->locator->lastError}");
