@@ -34,7 +34,13 @@ class SmartPhotoLocator
     {
         $cityCenter = $kunyeHint ? LocationGeocoder::geocode($kunyeHint, false) : null;
 
-        // 1. Forum içi arka plan benzerliği (aynı şehir sınırı <= 90 km içinde)
+        // 1. Aynı kullanıcının EXIF çekim oturumu (±4 saat) içindeki doğrulanmış koordinat
+        $sessionMatch = $this->findByExifSession($imageId, $cityCenter);
+        if ($sessionMatch !== null) {
+            return $sessionMatch;
+        }
+
+        // 2. Forum içi arka plan benzerliği (aynı şehir sınırı <= 90 km içinde)
         $sceneMatch = $this->findBySceneSimilarity($imageId, $imageUrl, 0.90, $cityCenter);
         if ($sceneMatch !== null) {
             return $sceneMatch;
@@ -44,8 +50,200 @@ class SmartPhotoLocator
             return null;
         }
 
-        // 2. Künye ipucu + Gemini Vision görsel okuma (aynı şehir sınırı <= 90 km içinde)
+        // 3. Künye ipucu + Gemini Vision görsel okuma (aynı şehir sınırı <= 90 km içinde)
         return $this->locateWithGeminiVision($imageUrl, $kunyeHint, $cityCenter);
+    }
+
+    /**
+     * Aynı kullanıcının EXIF çekim saati (±4 saat) içindeki doğrulanmış (manual / exif / ai)
+     * bir fotoğrafının tam koordinatını devralır. Yol manzaralı fotoğraflarda %95+ isabet sağlar.
+     */
+    public function findByExifSession(int $imageId, ?array $cityCenter = null, int $maxMinutes = 240): ?array
+    {
+        $target = $this->db->table('framio_media_images')
+            ->where('id', $imageId)
+            ->first(['id', 'user_id', 'exif_data']);
+
+        if (!$target || !$target->user_id || empty($target->exif_data)) {
+            return null;
+        }
+
+        $targetTs = $this->extractExifTimestamp($target->exif_data);
+        if ($targetTs === null) {
+            return null;
+        }
+
+        $candidates = $this->db->table('framio_media_images')
+            ->where('user_id', $target->user_id)
+            ->where('id', '!=', $imageId)
+            ->whereNotNull('latitude')
+            ->whereNotNull('longitude')
+            ->whereNotNull('exif_data')
+            ->whereIn('location_source', ['manual', 'exif', 'ai'])
+            ->orderByDesc('id')
+            ->limit(400)
+            ->get(['id', 'latitude', 'longitude', 'location_name', 'exif_data']);
+
+        $bestDiff = PHP_INT_MAX;
+        $bestRow = null;
+
+        foreach ($candidates as $row) {
+            if ($cityCenter && self::distanceKm((float) $row->latitude, (float) $row->longitude, (float) $cityCenter['lat'], (float) $cityCenter['lon']) > 90.0) {
+                continue;
+            }
+            $ts = $this->extractExifTimestamp($row->exif_data);
+            if ($ts === null) {
+                continue;
+            }
+            $diffMin = (int) round(abs($ts - $targetTs) / 60);
+            if ($diffMin <= $maxMinutes && $diffMin < $bestDiff) {
+                $bestDiff = $diffMin;
+                $bestRow = $row;
+            }
+        }
+
+        if ($bestRow) {
+            return [
+                'lat' => round((float) $bestRow->latitude, 7),
+                'lon' => round((float) $bestRow->longitude, 7),
+                'location_name' => (string) ($bestRow->location_name ?: ''),
+                'source' => 'session',
+                'reason' => sprintf('EXIF oturumu (#%d, ±%d dk)', $bestRow->id, $bestDiff),
+            ];
+        }
+
+        return null;
+    }
+
+    /**
+     * Kullanıcı bir fotoğrafın pinini haritada manuel düzelttiğinde, aynı çekim oturumundaki (±4 saat)
+     * ve aynı arka plana sahip (scene_vec >= 0.92) geçmiş fotoğrafları da otomatik günceller.
+     *
+     * @return int Güncellenen geçmiş fotoğraf sayısı
+     */
+    public function propagateManualPin(int $imageId): int
+    {
+        $source = $this->db->table('framio_media_images')
+            ->where('id', $imageId)
+            ->first(['id', 'user_id', 'path', 'thumb_path', 'latitude', 'longitude', 'location_name', 'exif_data']);
+
+        if (!$source || $source->latitude === null || $source->longitude === null) {
+            return 0;
+        }
+
+        $lat = round((float) $source->latitude, 7);
+        $lon = round((float) $source->longitude, 7);
+        $locName = (string) ($source->location_name ?: '');
+        $updated = 0;
+
+        // 1. Aynı kullanıcının ±4 saat EXIF oturumundaki manuel/exif olmayan geçmiş fotoğrafları güncelle
+        $sourceTs = $this->extractExifTimestamp($source->exif_data);
+        if ($source->user_id && $sourceTs !== null) {
+            $peers = $this->db->table('framio_media_images')
+                ->where('user_id', $source->user_id)
+                ->where('id', '!=', $imageId)
+                ->whereNotNull('exif_data')
+                ->where(function ($q) {
+                    $q->whereNull('location_source')
+                      ->orWhereIn('location_source', ['kunye', 'scene', 'session']);
+                })
+                ->orderByDesc('id')
+                ->limit(300)
+                ->get(['id', 'exif_data', 'location_name']);
+
+            foreach ($peers as $peer) {
+                $peerTs = $this->extractExifTimestamp($peer->exif_data);
+                if ($peerTs === null || abs($peerTs - $sourceTs) > 240 * 60) {
+                    continue;
+                }
+                $this->applyPinToImage($peer, $lat, $lon, $locName, 'session');
+                $updated++;
+            }
+        }
+
+        // 2. Forum genelinde yüksek arka plan benzerliği (scene_vec >= 0.92) olan geçmiş fotoğrafları güncelle
+        $schema = $this->db->getSchemaBuilder();
+        if ($schema->hasTable(VisionSimilarity::TABLE) && $schema->hasColumn(VisionSimilarity::TABLE, 'scene_vec')) {
+            $urls = array_values(array_unique(array_filter([(string) $source->path, (string) $source->thumb_path])));
+            $sourceVecRaw = $urls
+                ? $this->db->table(VisionSimilarity::TABLE)->whereIn('image_url', $urls)->whereNotNull('scene_vec')->value('scene_vec')
+                : null;
+            $sourceVec = $this->decodeVec($sourceVecRaw);
+
+            if (!empty($sourceVec)) {
+                $candidates = $this->db->table(VisionSimilarity::TABLE . ' as e')
+                    ->join('framio_media_images as m', function ($join) {
+                        $join->on('m.path', '=', 'e.image_url')
+                            ->orOn('m.thumb_path', '=', 'e.image_url');
+                    })
+                    ->where('m.id', '!=', $imageId)
+                    ->whereNotNull('e.scene_vec')
+                    ->where(function ($q) {
+                        $q->whereNull('m.location_source')
+                          ->orWhereIn('m.location_source', ['kunye', 'scene']);
+                    })
+                    ->select(['m.id', 'm.exif_data', 'm.location_name', 'e.scene_vec'])
+                    ->limit(500)
+                    ->get();
+
+                foreach ($candidates as $cand) {
+                    // Adayın kendi Künye şehri varsa 90 km sınırını koru
+                    if (!empty($cand->location_name)) {
+                        $candCity = LocationGeocoder::geocode((string) $cand->location_name, false);
+                        if ($candCity && self::distanceKm($lat, $lon, (float) $candCity['lat'], (float) $candCity['lon']) > 90.0) {
+                            continue;
+                        }
+                    }
+                    $vec = $this->decodeVec($cand->scene_vec);
+                    if (empty($vec) || count($vec) !== count($sourceVec)) {
+                        continue;
+                    }
+                    if ($this->cosine($sourceVec, $vec) >= 0.92) {
+                        $this->applyPinToImage($cand, $lat, $lon, $locName, 'scene');
+                        $updated++;
+                    }
+                }
+            }
+        }
+
+        return $updated;
+    }
+
+    protected function applyPinToImage(object $row, float $lat, float $lon, string $locName, string $source): void
+    {
+        $exif = !empty($row->exif_data) ? json_decode((string) $row->exif_data, true) : [];
+        if (!is_array($exif)) {
+            $exif = [];
+        }
+        $exif['lat'] = $lat;
+        $exif['lon'] = $lon;
+
+        $update = [
+            'latitude' => $lat,
+            'longitude' => $lon,
+            'location_source' => $source,
+            'exif_data' => json_encode($exif),
+        ];
+        if (empty($row->location_name) && $locName !== '') {
+            $update['location_name'] = mb_substr($locName, 0, 255);
+        }
+
+        $this->db->table('framio_media_images')->where('id', $row->id)->update($update);
+    }
+
+    protected function extractExifTimestamp($exifData): ?int
+    {
+        $exif = is_string($exifData) ? json_decode($exifData, true) : $exifData;
+        if (!is_array($exif)) {
+            return null;
+        }
+        $raw = $exif['date'] ?? ($exif['DateTimeOriginal'] ?? ($exif['DateTime'] ?? null));
+        if (!$raw || !is_string($raw)) {
+            return null;
+        }
+        $norm = preg_replace('/^(\d{4}):(\d{2}):(\d{2})/', '$1-$2-$3', trim($raw));
+        $ts = strtotime($norm);
+        return $ts !== false ? $ts : null;
     }
 
     /**

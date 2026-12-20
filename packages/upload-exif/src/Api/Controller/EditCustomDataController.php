@@ -88,7 +88,12 @@ class EditCustomDataController implements RequestHandlerInterface
                         $resolved = null;
                         try {
                             $locator = resolve(\Framio\UploadExif\Ai\SmartPhotoLocator::class);
-                            $resolved = $locator->findBySceneSimilarity((int) $img->id, (string) ($img->thumb_path ?: $img->path), 0.90, $cityCenter);
+                            // 1. Önce aynı kullanıcının ±4 saat EXIF çekim oturumundaki doğrulanmış koordinat
+                            $resolved = $locator->findByExifSession((int) $img->id, $cityCenter);
+                            // 2. Yoksa aynı arka plana sahip (scene_vec) forum fotoğrafı
+                            if (!$resolved) {
+                                $resolved = $locator->findBySceneSimilarity((int) $img->id, (string) ($img->thumb_path ?: $img->path), 0.90, $cityCenter);
+                            }
                         } catch (\Throwable $e) {
                             $resolved = null;
                         }
@@ -99,7 +104,7 @@ class EditCustomDataController implements RequestHandlerInterface
                             if (!empty($resolved['location_name'])) {
                                 $img->location_name = mb_substr($resolved['location_name'], 0, 255);
                             }
-                            $img->location_source = 'scene';
+                            $img->location_source = $resolved['source'] ?? 'scene';
                             $exif = !empty($img->exif_data) ? (is_string($img->exif_data) ? json_decode($img->exif_data, true) : $img->exif_data) : [];
                             if (!is_array($exif)) $exif = [];
                             $exif['lat'] = (float) $resolved['lat'];
@@ -129,6 +134,14 @@ class EditCustomDataController implements RequestHandlerInterface
             }
 
             $img->save();
+
+            // Kullanıcı pini haritada manuel düzelttiyse, aynı EXIF oturumu (±4 saat) ve benzer arka planlı geçmiş fotoğrafları da öğrenip güncelle
+            if ($customGps !== null && !empty($img->latitude) && ($img->location_source === 'manual')) {
+                try {
+                    resolve(\Framio\UploadExif\Ai\SmartPhotoLocator::class)->propagateManualPin((int) $img->id);
+                } catch (\Throwable $e) {
+                }
+            }
         }
 
         $first = $images->first();
