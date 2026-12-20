@@ -34,14 +34,8 @@ class SmartPhotoLocator
     {
         $cityCenter = $kunyeHint ? LocationGeocoder::geocode($kunyeHint, false) : null;
 
-        // 1. Aynı kullanıcının EXIF çekim oturumu (±4 saat) içindeki doğrulanmış koordinat
-        $sessionMatch = $this->findByExifSession($imageId, $cityCenter);
-        if ($sessionMatch !== null) {
-            return $sessionMatch;
-        }
-
-        // 2. Forum içi arka plan benzerliği (aynı şehir sınırı <= 90 km içinde)
-        $sceneMatch = $this->findBySceneSimilarity($imageId, $imageUrl, 0.90, $cityCenter);
+        // 1. Önce görselin kendi arka planından tam-çerçeve benzerliği (aynı fiziksel nokta, 90 km şehir kilidiyle)
+        $sceneMatch = $this->findBySceneSimilarity($imageId, $imageUrl, 0.89, $cityCenter);
         if ($sceneMatch !== null) {
             return $sceneMatch;
         }
@@ -50,7 +44,7 @@ class SmartPhotoLocator
             return null;
         }
 
-        // 3. Künye ipucu + Gemini Vision görsel okuma (aynı şehir sınırı <= 90 km içinde)
+        // 2. Görselin kendisini Gemini Vision ile oku (otogar, tabela, işletme, yapı + Künye şehir ipucu)
         return $this->locateWithGeminiVision($imageUrl, $kunyeHint, $cityCenter);
     }
 
@@ -140,32 +134,8 @@ class SmartPhotoLocator
         $locName = (string) ($source->location_name ?: '');
         $updated = 0;
 
-        // 1. Aynı kullanıcının ±4 saat EXIF oturumundaki manuel/exif olmayan geçmiş fotoğrafları güncelle
-        $sourceTs = $this->extractExifTimestamp($source->exif_data);
-        if ($source->user_id && $sourceTs !== null) {
-            $peers = $this->db->table('framio_media_images')
-                ->where('user_id', $source->user_id)
-                ->where('id', '!=', $imageId)
-                ->whereNotNull('exif_data')
-                ->where(function ($q) {
-                    $q->whereNull('location_source')
-                      ->orWhereIn('location_source', ['kunye', 'scene', 'session']);
-                })
-                ->orderByDesc('id')
-                ->get(['id', 'exif_data', 'location_name']);
-
-            foreach ($peers as $peer) {
-                $peerTs = $this->extractExifTimestamp($peer->exif_data);
-                if ($peerTs === null || abs($peerTs - $sourceTs) > 240 * 60) {
-                    continue;
-                }
-                $this->applyPinToImage($peer, $lat, $lon, $locName, 'session');
-                $updated++;
-            }
-        }
-
-        // 2. Forum genelinde aynı arka plana sahip (scene_vec >= 0.89, 90 km şehir kilidiyle) TÜM geçmiş fotoğrafları güncelle
-        //    Böylece farklı günlerde aynı noktadan çekilmiş 100 fotoğraftan 1'ini düzeltince kalan 99'u da oturur.
+        // 1. Forum genelinde aynı arka plana sahip (tam-çerçeve scene_vec >= 0.89, 90 km şehir kilidiyle) geçmiş fotoğrafları güncelle
+        //    (Saat bazlı EXIF oturumu kaldırıldı: kısa sürede yer değişebildiği için sadece görsel benzerlik esas alınır.)
         $schema = $this->db->getSchemaBuilder();
         if ($schema->hasTable(VisionSimilarity::TABLE) && $schema->hasColumn(VisionSimilarity::TABLE, 'scene_vec')) {
             $urls = array_values(array_unique(array_filter([(string) $source->path, (string) $source->thumb_path])));

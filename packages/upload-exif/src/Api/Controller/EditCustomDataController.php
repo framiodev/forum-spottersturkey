@@ -90,12 +90,8 @@ class EditCustomDataController implements RequestHandlerInterface
                         $resolved = null;
                         try {
                             $locator = resolve(\Framio\UploadExif\Ai\SmartPhotoLocator::class);
-                            // 1. Önce aynı kullanıcının ±4 saat EXIF çekim oturumundaki doğrulanmış koordinat
-                            $resolved = $locator->findByExifSession((int) $img->id, $cityCenter);
-                            // 2. Yoksa aynı arka plana sahip (scene_vec) forum fotoğrafı
-                            if (!$resolved) {
-                                $resolved = $locator->findBySceneSimilarity((int) $img->id, (string) ($img->thumb_path ?: $img->path), 0.90, $cityCenter);
-                            }
+                            // Görsel odaklı: aynı tam-çerçeve arka plana sahip (scene_vec) forum fotoğrafı
+                            $resolved = $locator->findBySceneSimilarity((int) $img->id, (string) ($img->thumb_path ?: $img->path), 0.89, $cityCenter);
                         } catch (\Throwable $e) {
                             $resolved = null;
                         }
