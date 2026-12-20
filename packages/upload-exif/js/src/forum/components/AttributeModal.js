@@ -635,6 +635,9 @@ export default class AttributeModal extends Modal {
                   if (!this.city()) this.city(ai.city || loc);
                   filledCount++;
               }
+              if (ai.gps && ai.gps.lat && ai.gps.lon && !this.customGps()) {
+                  this.customGps({ lat: Number(ai.gps.lat), lon: Number(ai.gps.lon), source: ai.gps.source || 'ai' });
+              }
               if ((ai.year || ai.year_guess) && !this.year()) {
                   this.year(ai.year || ai.year_guess);
                   filledCount++;
