@@ -148,7 +148,6 @@ class SmartPhotoLocator
                       ->orWhereIn('location_source', ['kunye', 'scene', 'session']);
                 })
                 ->orderByDesc('id')
-                ->limit(300)
                 ->get(['id', 'exif_data', 'location_name']);
 
             foreach ($peers as $peer) {
@@ -161,7 +160,8 @@ class SmartPhotoLocator
             }
         }
 
-        // 2. Forum genelinde yüksek arka plan benzerliği (scene_vec >= 0.92) olan geçmiş fotoğrafları güncelle
+        // 2. Forum genelinde aynı arka plana sahip (scene_vec >= 0.89, 90 km şehir kilidiyle) TÜM geçmiş fotoğrafları güncelle
+        //    Böylece farklı günlerde aynı noktadan çekilmiş 100 fotoğraftan 1'ini düzeltince kalan 99'u da oturur.
         $schema = $this->db->getSchemaBuilder();
         if ($schema->hasTable(VisionSimilarity::TABLE) && $schema->hasColumn(VisionSimilarity::TABLE, 'scene_vec')) {
             $urls = array_values(array_unique(array_filter([(string) $source->path, (string) $source->thumb_path])));
@@ -183,11 +183,10 @@ class SmartPhotoLocator
                           ->orWhereIn('m.location_source', ['kunye', 'scene']);
                     })
                     ->select(['m.id', 'm.exif_data', 'm.location_name', 'e.scene_vec'])
-                    ->limit(500)
                     ->get();
 
                 foreach ($candidates as $cand) {
-                    // Adayın kendi Künye şehri varsa 90 km sınırını koru
+                    // Adayın kendi Künye şehri varsa 90 km sınırını koru (yanlış şehre sıçramayı engeller)
                     if (!empty($cand->location_name)) {
                         $candCity = LocationGeocoder::geocode((string) $cand->location_name, false);
                         if ($candCity && self::distanceKm($lat, $lon, (float) $candCity['lat'], (float) $candCity['lon']) > 90.0) {
@@ -198,11 +197,28 @@ class SmartPhotoLocator
                     if (empty($vec) || count($vec) !== count($sourceVec)) {
                         continue;
                     }
-                    if ($this->cosine($sourceVec, $vec) >= 0.92) {
+                    if ($this->cosine($sourceVec, $vec) >= 0.89) {
                         $this->applyPinToImage($cand, $lat, $lon, $locName, 'scene');
                         $updated++;
                     }
                 }
+            }
+        }
+
+        // 3. Spesifik yer adı (tek il adından daha detaylı, ör. "Hoşdere - İstanbul", "AŞTİ - Ankara") eşleşmesi
+        if ($locName !== '' && (strpos($locName, '-') !== false || strpos($locName, ',') !== false || str_word_count(LocationGeocoder::normalize($locName)) >= 2)) {
+            $sameSpot = $this->db->table('framio_media_images')
+                ->where('id', '!=', $imageId)
+                ->where('location_name', $locName)
+                ->where(function ($q) {
+                    $q->whereNull('location_source')
+                      ->orWhereIn('location_source', ['kunye', 'scene']);
+                })
+                ->get(['id', 'exif_data', 'location_name']);
+
+            foreach ($sameSpot as $row) {
+                $this->applyPinToImage($row, $lat, $lon, $locName, 'scene');
+                $updated++;
             }
         }
 

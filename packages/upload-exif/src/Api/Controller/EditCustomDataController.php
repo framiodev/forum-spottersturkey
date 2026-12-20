@@ -29,7 +29,8 @@ class EditCustomDataController implements RequestHandlerInterface
 
         // Yetki kontrolü: Admin veya tüm görsellerin sahibi olmalı
         if (!$actor->isAdmin()) {
-            foreach ($images as $img) {
+            $propagatedTotal = 0;
+        foreach ($images as $img) {
                 if ((int)$actor->id !== (int)$img->user_id) {
                     return new JsonResponse(['error' => 'Bu görselleri özelleştirme yetkiniz yok.'], 403);
                 }
@@ -46,6 +47,7 @@ class EditCustomDataController implements RequestHandlerInterface
             $musicJson = is_string($customMusic) ? $customMusic : json_encode($customMusic);
         }
 
+        $propagatedTotal = 0;
         foreach ($images as $img) {
             if ($customMusic !== null) {
                 $img->music_data = $musicJson;
@@ -138,7 +140,7 @@ class EditCustomDataController implements RequestHandlerInterface
             // Kullanıcı pini haritada manuel düzelttiyse, aynı EXIF oturumu (±4 saat) ve benzer arka planlı geçmiş fotoğrafları da öğrenip güncelle
             if ($customGps !== null && !empty($img->latitude) && ($img->location_source === 'manual')) {
                 try {
-                    resolve(\Framio\UploadExif\Ai\SmartPhotoLocator::class)->propagateManualPin((int) $img->id);
+                    $propagatedTotal += resolve(\Framio\UploadExif\Ai\SmartPhotoLocator::class)->propagateManualPin((int) $img->id);
                 } catch (\Throwable $e) {
                 }
             }
@@ -147,6 +149,7 @@ class EditCustomDataController implements RequestHandlerInterface
         $first = $images->first();
         return new JsonResponse([
             'success' => true,
+            'propagated_count' => $propagatedTotal,
             'music_data' => $first->music_data ? json_decode($first->music_data, true) : null,
             'exif_data' => $first->exif_data ? json_decode($first->exif_data, true) : null,
         ]);
