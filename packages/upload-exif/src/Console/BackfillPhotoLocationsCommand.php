@@ -186,7 +186,7 @@ class BackfillPhotoLocationsCommand extends AbstractCommand
         // 2.5 AŞAMA (--sync-from): Diğer forumdaki doğrulanmış pinleri EXIF çekim saniyesine göre sıfır kota ile eşle
         $syncFrom = trim((string) $this->input->getOption('sync-from'));
         if ($syncFrom !== '') {
-            $syncUrl = rtrim($syncFrom, '/') . '/api/framio-media/map?limit=3000';
+            $syncUrl = rtrim($syncFrom, '/') . '/api/framio-media/map?verified_only=1&limit=1500';
             $this->info("Kardeş forumdan doğrulanmış pinler çekiliyor: {$syncUrl}");
             try {
                 $http = new Client(['timeout' => 30]);

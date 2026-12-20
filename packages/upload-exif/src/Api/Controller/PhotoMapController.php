@@ -51,11 +51,16 @@ class PhotoMapController implements RequestHandlerInterface
         $bbox = trim((string) Arr::get($params, 'bbox', ''));
         $days = max(0, (int) Arr::get($params, 'days', 0));
         $vehicleFilter = trim((string) Arr::get($params, 'vehicle_type', ''));
+        $verifiedOnly = !empty($params['verified_only']);
 
         $query = $this->db->table('framio_media_images as m')
             ->leftJoin('users as u', 'u.id', '=', 'm.user_id')
             ->whereNotNull('m.latitude')
             ->whereNotNull('m.longitude');
+
+        if ($verifiedOnly) {
+            $query->whereIn('m.location_source', ['manual', 'exif', 'ai']);
+        }
 
         if ($days > 0) {
             $query->where('m.created_at', '>=', date('Y-m-d H:i:s', time() - ($days * 86400)));
