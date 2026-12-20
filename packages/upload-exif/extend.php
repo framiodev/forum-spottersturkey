@@ -66,6 +66,7 @@ return [
         ->post('/framio-media/image/{id}/rewatermark', 'framio.media.rewatermark', \Framio\UploadExif\Api\Controller\RewatermarkImageController::class)
         ->get('/framio-media/map', 'framio.media.map', \Framio\UploadExif\Api\Controller\PhotoMapController::class)
         ->get('/framio-media/geocode', 'framio.media.geocode', \Framio\UploadExif\Api\Controller\PhotoMapController::class)
+        ->post('/framio-media/map/backfill', 'framio.media.map.backfill', \Framio\UploadExif\Api\Controller\AdminMapBackfillController::class)
 
         // Filigran / Watermark Yönetimi (List, Upload, Delete)
         ->get('/framio-media/watermarks', 'framio.media.watermarks.list', WatermarkManagementController::class)
