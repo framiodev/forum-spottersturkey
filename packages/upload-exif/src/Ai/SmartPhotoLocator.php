@@ -16,6 +16,9 @@ use Illuminate\Database\ConnectionInterface;
  */
 class SmartPhotoLocator
 {
+    public ?string $lastError = null;
+    public ?string $lastModel = null;
+
     public function __construct(
         protected ConnectionInterface $db,
         protected SettingsRepositoryInterface $settings,
@@ -343,8 +346,15 @@ class SmartPhotoLocator
      */
     protected function locateWithGeminiVision(string $imageUrl, ?string $kunyeHint = null, ?array $cityCenter = null): ?array
     {
+        $this->lastError = null;
         $apiKey = $this->similarity->key();
         if (!$apiKey) {
+            $this->lastError = 'Gemini API anahtari bulunamadi (ai_providers / ai_api_key bos).';
+            return null;
+        }
+
+        if (!preg_match('#^https?://#i', $imageUrl)) {
+            $this->lastError = "Gecersiz/goreli gorsel URL: {$imageUrl}";
             return null;
         }
 
@@ -356,9 +366,11 @@ class SmartPhotoLocator
             ]);
             $bytes = (string) $imgResp->getBody();
             if ($bytes === '') {
+                $this->lastError = "Gorsel bos dondu: {$imageUrl}";
                 return null;
             }
         } catch (\Throwable $e) {
+            $this->lastError = 'Gorsel indirilemedi: ' . $e->getMessage();
             return null;
         }
 
@@ -387,8 +399,9 @@ class SmartPhotoLocator
             $model = trim((string) $this->settings->get('framio-upload-exif.ai_model', ''));
         }
         if ($model === '' || stripos($model, 'gemini') === false) {
-            $model = 'gemini-3.8-flash';
+            $model = 'gemini-2.5-flash';
         }
+        $this->lastModel = $model;
 
         try {
             $resp = $client->post("https://generativelanguage.googleapis.com/v1beta/models/{$model}:generateContent", [
@@ -462,6 +475,7 @@ class SmartPhotoLocator
                 'reason' => $reason,
             ];
         } catch (\Throwable $e) {
+            $this->lastError = "Gemini API hatasi ({$model}): " . mb_substr($e->getMessage(), 0, 220);
             return null;
         }
     }

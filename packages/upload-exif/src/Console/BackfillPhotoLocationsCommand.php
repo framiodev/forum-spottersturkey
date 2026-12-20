@@ -200,11 +200,16 @@ class BackfillPhotoLocationsCommand extends AbstractCommand
             $aiRows = $aiQuery->get();
             $sceneHits = 0;
             $aiHits = 0;
+            $errShown = 0;
 
             foreach ($aiRows as $img) {
                 $url = (string) ($img->thumb_path ?: $img->path);
                 $res = $this->locator->locate((int) $img->id, $url, $img->location_name, true);
                 if (!$res) {
+                    if ($this->locator->lastError && $errShown < 3) {
+                        $this->info("  [HATA #{$img->id}] {$this->locator->lastError}");
+                        $errShown++;
+                    }
                     continue;
                 }
 
