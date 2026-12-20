@@ -38,7 +38,7 @@ class AdminMapBackfillController implements RequestHandlerInterface
             return $this->runSceneBatch($batch, (bool) Arr::get($body, 'reset', false));
         }
 
-        return $this->runLocationBatch($batch);
+        return $this->runLocationBatch(min($batch, 10));
     }
 
     protected function runSceneBatch(int $batch, bool $reset): JsonResponse
@@ -125,11 +125,18 @@ class AdminMapBackfillController implements RequestHandlerInterface
 
         $updated = 0;
         $details = [];
+        $firstId = 0;
         $lastId = 0;
         $lastErr = null;
 
-        foreach ($rows as $img) {
+        foreach ($rows as $idx => $img) {
+            if ($firstId === 0) {
+                $firstId = (int) $img->id;
+            }
             $lastId = (int) $img->id;
+            if ($idx > 0) {
+                usleep(800000); // 0.8 sn bekleme (ücretsiz RPM limitlerini korur)
+            }
             $url = (string) ($img->thumb_path ?: $img->path);
             $res = $this->locator->locate((int) $img->id, $url, $img->location_name, true);
             if (!$res) {
@@ -155,7 +162,8 @@ class AdminMapBackfillController implements RequestHandlerInterface
                 ]);
 
             $updated++;
-            $details[] = "#{$img->id} ({$res['source']})";
+            $placeLabel = $res['location_name'] !== '' ? $res['location_name'] : ($res['lat'] . ',' . $res['lon']);
+            $details[] = "#{$img->id} → {$placeLabel} [{$res['source']}]";
         }
 
         if ($lastId > 0) {
@@ -166,8 +174,11 @@ class AdminMapBackfillController implements RequestHandlerInterface
             ? $baseQuery()->where('id', '<', $lastId)->count()
             : $baseQuery()->count();
 
-        $msg = count($rows) . " görsel tarandı, {$updated} görsel nokta atışı güncellendi (sıradaki kalan: {$remaining}).";
-        if ($updated === 0 && $lastErr) {
+        $rangeText = ($firstId > 0 && $lastId > 0) ? " (#{$firstId}–#{$lastId})" : '';
+        $msg = count($rows) . " görsel tarandı{$rangeText}, {$updated} görsel nokta atışı güncellendi (sıradaki kalan: {$remaining}).";
+        if (!empty($details)) {
+            $msg .= ' Güncellenenler: ' . implode(' | ', $details);
+        } elseif ($lastErr) {
             $msg .= " [Bilgi: {$lastErr}]";
         }
 
