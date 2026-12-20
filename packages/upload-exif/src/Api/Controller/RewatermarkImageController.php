@@ -223,36 +223,14 @@ class RewatermarkImageController implements RequestHandlerInterface
 
     protected function applyWatermarkFile(ImageManager $manager, $img, string $wmPath): void
     {
+        // UploadImageController::applyWatermark() ile birebir aynı mantık: her zaman tam fotoğraf genişliği + alt hizalama
         $wm = $manager->read($wmPath);
-        $targetWidth = $img->width();
-        $targetHeight = $img->height();
-        $wmWidth = $wm->width();
-        $wmHeight = $wm->height();
-
-        if ($wmWidth <= 0 || $wmHeight <= 0) {
+        if ($wm->width() <= 0 || $wm->height() <= 0) {
             return;
         }
-
-        // Tam tuval filigran (Spotters Turkey gibi 3:2 şeffaf tuval): en-boy oranını koruyarak tam tuvale ölçekle, kırp ve yerleştir
-        if (($wmHeight / $wmWidth) > 0.3) {
-            $targetRatio = $targetWidth / $targetHeight;
-            $wmRatio = $wmWidth / $wmHeight;
-
-            if ($targetRatio > $wmRatio) {
-                $wm->scale(width: $targetWidth);
-            } else {
-                $wm->scale(height: $targetHeight);
-            }
-
-            $cropX = (int) max(0, ($wm->width() - $targetWidth) / 2);
-            $cropY = (int) max(0, $wm->height() - $targetHeight);
-            $wm->crop($targetWidth, $targetHeight, $cropX, $cropY);
-            $img->place($wm, 'center');
-        } else {
-            // Alt şerit filigran (Ulaşım Arşiv gibi): tam fotoğraf genişliğine ölçekle ve alta sıfır yerleştir
-            $wm->scale(width: $targetWidth);
-            $img->place($wm, 'bottom');
-        }
+        $wm->scale(width: $img->width());
+        $img->place($wm, 'bottom');
+        unset($wm);
     }
 
     protected function resolveWatermarkFile(string $wmId, ?string $username): ?string

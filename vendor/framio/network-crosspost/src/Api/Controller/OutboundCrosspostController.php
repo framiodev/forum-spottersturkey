@@ -353,6 +353,7 @@ class OutboundCrosspostController implements RequestHandlerInterface
                     'map' => $watermarkMap,
                     'custom' => $customWatermark,
                     'username' => !empty($nodeTargetUsername) ? $nodeTargetUsername : ($authorUser?->username),
+                    'require_clean_original' => (bool) Arr::get($body, 'require_clean_original', false),
                 ],
                 'target_tag_slug' => $nodeTagSlug,
                 'target_discussion_url' => $nodeTargetDiscussion,

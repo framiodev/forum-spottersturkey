@@ -256,6 +256,13 @@ class InboundCrosspostController implements RequestHandlerInterface
                     $attWatermark['id'] = $watermarkConfig['map'][$origId];
                 }
                 $processedUrls = $wmProcessor->processAttachment($att, $attWatermark);
+                if (is_array($processedUrls) && ($processedUrls['error'] ?? null) === 'missing_clean_original') {
+                    return new JsonResponse([
+                        'success' => false,
+                        'skipped' => true,
+                        'error' => 'İmzasız orijinal dosya buluttan indirilemediği için kaynak imzalı aktarım engellendi.',
+                    ], 200);
+                }
 
                 $finalPath = $processedUrls ? $processedUrls['path'] : Arr::get($att, 'path', '');
                 $finalThumbPath = $processedUrls ? $processedUrls['thumb_path'] : Arr::get($att, 'thumb_path', '');

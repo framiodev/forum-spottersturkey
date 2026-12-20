@@ -122,7 +122,14 @@ class WatermarkProcessor
             $downloaded = $this->downloadFile($originalUrl, $tempOriginal);
         }
 
-        // Eğer orijinal_path bulunamazsa (404 Not Found vb.) veya boşsa ana görseli indir
+        // Eğer orijinal_path bulunamazsa (404 Not Found vb.) veya boşsa:
+        // require_clean_original aktifse (toplu aktarım) kaynak imzalı görsele ASLA düşme!
+        if ((!$downloaded || filesize($tempOriginal) === 0) && !empty($watermarkConfig['require_clean_original'])) {
+            @unlink($tempOriginal);
+            $this->log('İmzasız orijinal indirilemedi (require_clean_original aktif, aktarım iptal): ' . ($originalUrl ?: '-'));
+            return ['error' => 'missing_clean_original'];
+        }
+
         // Ana görsel kaynak sitenin imzasını taşır: üstüne ikinci imza basılmaz
         $sourceIsSigned = false;
         if ((!$downloaded || filesize($tempOriginal) === 0) && !empty($mainUrl) && $mainUrl !== $originalUrl) {

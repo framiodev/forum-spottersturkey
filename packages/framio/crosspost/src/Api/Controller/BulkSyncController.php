@@ -183,6 +183,7 @@ class BulkSyncController implements RequestHandlerInterface
             'draft_if_unmatched' => $draftIfUnmatched,
             'require_exact_user' => true,
             'auto_match_discussion' => true,
+            'require_clean_original' => true,
         ];
 
         try {
