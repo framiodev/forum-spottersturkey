@@ -18,6 +18,15 @@ class SmartPhotoLocator
 {
     public ?string $lastError = null;
     public ?string $lastModel = null;
+    protected array $rateLimited = [];
+
+    protected const CHAT_URLS = [
+        'openai' => 'https://api.openai.com/v1/chat/completions',
+        'groq' => 'https://api.groq.com/openai/v1/chat/completions',
+        'grok' => 'https://api.x.ai/v1/chat/completions',
+        'nvidia' => 'https://integrate.api.nvidia.com/v1/chat/completions',
+        'openrouter' => 'https://openrouter.ai/api/v1/chat/completions',
+    ];
 
     public function __construct(
         protected ConnectionInterface $db,
@@ -342,14 +351,15 @@ class SmartPhotoLocator
     }
 
     /**
-     * Fotoğrafı indirip Künye şehir ipucuyla birlikte Gemini Vision'a sorar.
+     * Fotoğrafı indirip Künye şehir ipucuyla birlikte Vision AI sağlayıcılarına sorar.
+     * Bir sağlayıcı 429 (kota) verirse otomatik sıradaki modele / sağlayıcıya geçer.
      */
     protected function locateWithGeminiVision(string $imageUrl, ?string $kunyeHint = null, ?array $cityCenter = null): ?array
     {
         $this->lastError = null;
-        $apiKey = $this->similarity->key();
-        if (!$apiKey) {
-            $this->lastError = 'Gemini API anahtari bulunamadi (ai_providers / ai_api_key bos).';
+        $candidates = $this->getVisionProviders();
+        if (empty($candidates)) {
+            $this->lastError = 'Aktif Vision AI saglayicisi bulunamadi (ai_providers bos veya hepsi kota limitinde).';
             return null;
         }
 
@@ -358,7 +368,7 @@ class SmartPhotoLocator
             return null;
         }
 
-        $client = new Client(['timeout' => 20]);
+        $client = new Client(['timeout' => 25]);
 
         try {
             $imgResp = $client->get($imageUrl, [
@@ -374,8 +384,10 @@ class SmartPhotoLocator
             return null;
         }
 
-        // Gemini için optimize JPEG (1024px)
+        // Vision AI için optimize JPEG (1024px)
         [$jpeg, $mime] = $this->analyzer->shrink($bytes, 'image/jpeg', 1024, true);
+        $b64 = base64_encode($jpeg);
+        $mimeType = $mime ?: 'image/jpeg';
 
         $hintText = $kunyeHint ? "Künye şehir/konum ipucu: {$kunyeHint}." : 'Künye şehir ipucu yok.';
         $prompt = "Sen Türkiye ulaşım ve karayolu fotoğraflarında uzman bir görsel konum tespit sistemisin.\n"
@@ -387,97 +399,163 @@ class SmartPhotoLocator
             . "- Sadece fotoğrafta gerçek bir görsel ipucu (tabela, otogar, bilinen kavşak/tesis) varsa confidence 'high' veya 'medium' yap.\n"
             . "- Sadece boş yol/gökyüzü varsa ve kesin nokta bilinmiyorsa confidence 'low' döndür, uydurma koordinat verme.";
 
-        $model = '';
-        $providers = json_decode((string) $this->settings->get('framio-upload-exif.ai_providers', '[]'), true);
-        foreach (is_array($providers) ? $providers : [] as $p) {
-            if (($p['provider'] ?? '') === 'gemini' && ($p['enabled'] ?? true) && !empty($p['model'])) {
-                $model = trim((string) $p['model']);
-                break;
+        $text = null;
+        foreach ($candidates as $cand) {
+            $cacheKey = $cand['provider'] . '|' . $cand['model'] . '|' . substr($cand['key'], -6);
+            if (!empty($this->rateLimited[$cacheKey])) {
+                continue;
             }
-        }
-        if ($model === '') {
-            $model = trim((string) $this->settings->get('framio-upload-exif.ai_model', ''));
-        }
-        if ($model === '' || stripos($model, 'gemini') === false) {
-            $model = 'gemini-2.5-flash';
-        }
-        $this->lastModel = $model;
+            $this->lastModel = $cand['provider'] . ':' . $cand['model'];
 
-        try {
-            $resp = $client->post("https://generativelanguage.googleapis.com/v1beta/models/{$model}:generateContent", [
-                'headers' => ['x-goog-api-key' => $apiKey],
-                'json' => [
-                    'contents' => [[
-                        'parts' => [
-                            ['text' => $prompt],
-                            ['inline_data' => ['mime_type' => $mime ?: 'image/jpeg', 'data' => base64_encode($jpeg)]],
+            try {
+                if ($cand['provider'] === 'gemini') {
+                    $resp = $client->post("https://generativelanguage.googleapis.com/v1beta/models/{$cand['model']}:generateContent", [
+                        'headers' => ['x-goog-api-key' => $cand['key']],
+                        'json' => [
+                            'contents' => [[
+                                'parts' => [
+                                    ['text' => $prompt],
+                                    ['inline_data' => ['mime_type' => $mimeType, 'data' => $b64]],
+                                ],
+                            ]],
+                            'generationConfig' => [
+                                'temperature' => 0.1,
+                                'responseMimeType' => 'application/json',
+                            ],
                         ],
-                    ]],
-                    'generationConfig' => [
-                        'temperature' => 0.1,
-                        'responseMimeType' => 'application/json',
-                    ],
-                ],
-            ]);
-
-            $body = json_decode((string) $resp->getBody(), true);
-            $text = $body['candidates'][0]['content']['parts'][0]['text'] ?? '';
-            if (!is_string($text) || trim($text) === '') {
-                return null;
-            }
-
-            $parsed = json_decode(trim($text), true);
-            if (!is_array($parsed)) {
-                if (preg_match('/\{.*\}/s', $text, $m)) {
-                    $parsed = json_decode($m[0], true);
+                    ]);
+                    $body = json_decode((string) $resp->getBody(), true);
+                    $text = $body['candidates'][0]['content']['parts'][0]['text'] ?? '';
+                } elseif (isset(self::CHAT_URLS[$cand['provider']])) {
+                    $headers = [
+                        'Authorization' => 'Bearer ' . $cand['key'],
+                        'Content-Type' => 'application/json',
+                    ];
+                    if ($cand['provider'] === 'openrouter') {
+                        $headers['HTTP-Referer'] = 'https://ulasimarsiv.com';
+                        $headers['X-Title'] = 'Framio Photo Locator';
+                    }
+                    $resp = $client->post(self::CHAT_URLS[$cand['provider']], [
+                        'headers' => $headers,
+                        'json' => [
+                            'model' => $cand['model'],
+                            'temperature' => 0.1,
+                            'messages' => [[
+                                'role' => 'user',
+                                'content' => [
+                                    ['type' => 'text', 'text' => $prompt],
+                                    ['type' => 'image_url', 'image_url' => ['url' => "data:{$mimeType};base64,{$b64}"]],
+                                ],
+                            ]],
+                        ],
+                    ]);
+                    $body = json_decode((string) $resp->getBody(), true);
+                    $text = $body['choices'][0]['message']['content'] ?? '';
                 }
-            }
-            if (!is_array($parsed)) {
-                return null;
-            }
 
-            $confidence = strtolower(trim((string) ($parsed['confidence'] ?? 'low')));
-            if (!in_array($confidence, ['high', 'medium'], true)) {
-                return null;
-            }
-
-            $place = trim((string) ($parsed['place'] ?? ''));
-            $reason = trim((string) ($parsed['reason'] ?? 'Vision AI'));
-            $lat = isset($parsed['lat']) && is_numeric($parsed['lat']) ? (float) $parsed['lat'] : null;
-            $lon = isset($parsed['lon']) && is_numeric($parsed['lon']) ? (float) $parsed['lon'] : null;
-
-            // Türkiye sınırları kontrolü (35.5..42.5, 25.5..45.0)
-            $validCoords = ($lat !== null && $lon !== null && $lat >= 35.5 && $lat <= 42.5 && $lon >= 25.5 && $lon <= 45.0);
-
-            if (!$validCoords && $place !== '') {
-                $geo = LocationGeocoder::geocode($place, true);
-                if ($geo) {
-                    $lat = $geo['lat'];
-                    $lon = $geo['lon'];
-                    $validCoords = true;
+                if (is_string($text) && trim($text) !== '') {
+                    $this->lastError = null;
+                    break;
                 }
+            } catch (\Throwable $e) {
+                $msg = $e->getMessage();
+                $this->lastError = "Vision API hatasi ({$cand['provider']}:{$cand['model']}): " . mb_substr($msg, 0, 200);
+                if (str_contains($msg, '429') || stripos($msg, 'quota') !== false || stripos($msg, 'rate limit') !== false) {
+                    $this->rateLimited[$cacheKey] = true;
+                }
+                continue;
             }
+        }
 
-            if (!$validCoords) {
-                return null;
-            }
-
-            // Künye şehri belliyse 90 km dışına taşan AI tahminini reddet
-            if ($cityCenter && self::distanceKm($lat, $lon, (float) $cityCenter['lat'], (float) $cityCenter['lon']) > 90.0) {
-                return null;
-            }
-
-            return [
-                'lat' => round($lat, 7),
-                'lon' => round($lon, 7),
-                'location_name' => $place !== '' ? mb_substr($place, 0, 255) : (string) ($kunyeHint ?: ''),
-                'source' => 'ai',
-                'reason' => $reason,
-            ];
-        } catch (\Throwable $e) {
-            $this->lastError = "Gemini API hatasi ({$model}): " . mb_substr($e->getMessage(), 0, 220);
+        if (!is_string($text) || trim($text) === '') {
             return null;
         }
+
+        $parsed = json_decode(trim($text), true);
+        if (!is_array($parsed)) {
+            if (preg_match('/\{.*\}/s', $text, $m)) {
+                $parsed = json_decode($m[0], true);
+            }
+        }
+        if (!is_array($parsed)) {
+            return null;
+        }
+
+        $confidence = strtolower(trim((string) ($parsed['confidence'] ?? 'low')));
+        if (!in_array($confidence, ['high', 'medium'], true)) {
+            return null;
+        }
+
+        $place = trim((string) ($parsed['place'] ?? ''));
+        $reason = trim((string) ($parsed['reason'] ?? 'Vision AI'));
+        $lat = isset($parsed['lat']) && is_numeric($parsed['lat']) ? (float) $parsed['lat'] : null;
+        $lon = isset($parsed['lon']) && is_numeric($parsed['lon']) ? (float) $parsed['lon'] : null;
+
+        // Türkiye sınırları kontrolü (35.5..42.5, 25.5..45.0)
+        $validCoords = ($lat !== null && $lon !== null && $lat >= 35.5 && $lat <= 42.5 && $lon >= 25.5 && $lon <= 45.0);
+
+        if (!$validCoords && $place !== '') {
+            $geo = LocationGeocoder::geocode($place, true);
+            if ($geo) {
+                $lat = $geo['lat'];
+                $lon = $geo['lon'];
+                $validCoords = true;
+            }
+        }
+
+        if (!$validCoords) {
+            return null;
+        }
+
+        // Künye şehri belliyse 90 km dışına taşan AI tahminini reddet
+        if ($cityCenter && self::distanceKm($lat, $lon, (float) $cityCenter['lat'], (float) $cityCenter['lon']) > 90.0) {
+            return null;
+        }
+
+        return [
+            'lat' => round($lat, 7),
+            'lon' => round($lon, 7),
+            'location_name' => $place !== '' ? mb_substr($place, 0, 255) : (string) ($kunyeHint ?: ''),
+            'source' => 'ai',
+            'reason' => $reason,
+        ];
+    }
+
+    protected function getVisionProviders(): array
+    {
+        $list = [];
+        $providers = json_decode((string) $this->settings->get('framio-upload-exif.ai_providers', '[]'), true);
+        foreach (is_array($providers) ? $providers : [] as $p) {
+            if (!($p['enabled'] ?? true)) {
+                continue;
+            }
+            $prov = strtolower(trim((string) ($p['provider'] ?? '')));
+            $key = trim((string) ($p['key'] ?? ''));
+            $model = trim((string) ($p['model'] ?? ''));
+            if ($key === '' || ($prov !== 'gemini' && !isset(self::CHAT_URLS[$prov]))) {
+                continue;
+            }
+            if ($model === '' && isset(VisionAnalyzer::PROVIDERS[$prov]['model'])) {
+                $model = VisionAnalyzer::PROVIDERS[$prov]['model'];
+            }
+            if ($model === '') {
+                continue;
+            }
+            $list[] = ['provider' => $prov, 'key' => $key, 'model' => $model];
+            // Gemini modeli kota dolarsa aynı anahtarla gemini-3.8-flash yedeğini de dene
+            if ($prov === 'gemini' && $model !== 'gemini-3.8-flash') {
+                $list[] = ['provider' => 'gemini', 'key' => $key, 'model' => 'gemini-3.8-flash'];
+            }
+        }
+
+        if (empty($list)) {
+            $fallbackKey = $this->similarity->key();
+            if ($fallbackKey) {
+                $list[] = ['provider' => 'gemini', 'key' => $fallbackKey, 'model' => 'gemini-3.8-flash'];
+            }
+        }
+
+        return $list;
     }
 
     protected function cosine(array $a, array $b): float
