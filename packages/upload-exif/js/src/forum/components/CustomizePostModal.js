@@ -40,6 +40,7 @@ export default class CustomizePostModal extends Modal {
     this.mapSearchQuery = this.initialLocationText;
     this.isGeocoding = false;
     this.geocodeTimer = null;
+    this.searchSuggestions = [];
     this.resolvedCity = "";
     this.recentLocations = this.loadRecentLocations();
     this.mapElement = null;
@@ -441,8 +442,58 @@ export default class CustomizePostModal extends Modal {
       });
   }
 
+  fetchPhotonSuggestions(queryText) {
+    const q = (queryText || "").trim();
+    if (q.length < 2) {
+      this.searchSuggestions = [];
+      m.redraw();
+      return;
+    }
+    const url = `https://photon.komoot.io/api/?q=${encodeURIComponent(q)}&limit=5&bbox=25.5,35.5,45.0,42.5`;
+    fetch(url)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        const feats = (data && data.features) || [];
+        this.searchSuggestions = feats
+          .map((f) => {
+            const p = f.properties || {};
+            const coords = (f.geometry && f.geometry.coordinates) || [];
+            if (coords.length < 2) return null;
+            const city = String(p.state || p.city || p.county || "").replace(/\s+İli$/i, "").trim();
+            const title = p.name || p.street || p.district || city;
+            const sub = [p.district, p.county, city].filter((x, i, arr) => x && x !== title && arr.indexOf(x) === i).join(", ");
+            return {
+              title: title || q,
+              sub,
+              city,
+              lon: Number(coords[0]),
+              lat: Number(coords[1]),
+            };
+          })
+          .filter(Boolean);
+        m.redraw();
+      })
+      .catch(() => {
+        this.searchSuggestions = [];
+      });
+  }
+
+  selectSuggestion(item) {
+    if (!item) return;
+    this.searchSuggestions = [];
+    this.mapSearchQuery = item.city ? `${item.title} - ${item.city}` : item.title;
+    if (item.city) this.resolvedCity = item.city;
+    this.setCoordinates(item.lat, item.lon, "manual");
+    if (this.mapInstance) {
+      this.mapInstance.flyTo({ center: [item.lon, item.lat], zoom: 14, duration: 600 });
+      this.placeOrMoveMarker(item.lat, item.lon);
+    }
+    m.redraw();
+  }
+
   searchLocationOnMap(e) {
     if (e) e.preventDefault();
+    this.searchSuggestions = [];
     this.geocodeAndPin(this.mapSearchQuery, "manual", false);
   }
 
@@ -783,32 +834,80 @@ export default class CustomizePostModal extends Modal {
             </div>
           )}
 
-          {/* Yer Arama (Yazdıkça Canlı Geocode) */}
-          <form className="Customize-map-search" onsubmit={this.searchLocationOnMap.bind(this)}>
-            <input
-              type="text"
-              className="FormControl Customize-input"
-              placeholder="Şehir, ilçe, otogar veya cadde adı arayın..."
-              value={this.mapSearchQuery}
-              oninput={(e) => {
-                this.mapSearchQuery = e.target.value;
-                clearTimeout(this.geocodeTimer);
-                if (this.mapSearchQuery.trim().length >= 3) {
-                  this.geocodeTimer = setTimeout(() => {
-                    this.geocodeAndPin(this.mapSearchQuery, "manual", true);
-                  }, 700);
-                }
-              }}
-            />
-            <Button
-              type="submit"
-              className="Button Button--primary"
-              loading={this.isGeocoding}
-              disabled={!this.mapSearchQuery}
-            >
-              Haritada Bul
-            </Button>
-          </form>
+          {/* Yer Arama (Photon Anında Önerili Autocomplete) */}
+          <div style={{ position: "relative" }}>
+            <form className="Customize-map-search" onsubmit={this.searchLocationOnMap.bind(this)}>
+              <input
+                type="text"
+                className="FormControl Customize-input"
+                placeholder="Şehir, ilçe, otogar, tesis veya cadde adı arayın..."
+                value={this.mapSearchQuery}
+                oninput={(e) => {
+                  this.mapSearchQuery = e.target.value;
+                  clearTimeout(this.geocodeTimer);
+                  if (this.mapSearchQuery.trim().length >= 2) {
+                    this.geocodeTimer = setTimeout(() => {
+                      this.fetchPhotonSuggestions(this.mapSearchQuery);
+                    }, 300);
+                  } else {
+                    this.searchSuggestions = [];
+                  }
+                }}
+              />
+              <Button
+                type="submit"
+                className="Button Button--primary"
+                loading={this.isGeocoding}
+                disabled={!this.mapSearchQuery}
+              >
+                Haritada Bul
+              </Button>
+            </form>
+            {this.searchSuggestions && this.searchSuggestions.length > 0 && (
+              <div
+                style={{
+                  position: "absolute",
+                  left: 0,
+                  right: 0,
+                  top: "100%",
+                  zIndex: 30,
+                  background: "#fff",
+                  border: "1px solid #d8e0ec",
+                  borderRadius: "10px",
+                  boxShadow: "0 10px 28px rgba(15,22,35,0.18)",
+                  marginTop: "4px",
+                  overflow: "hidden",
+                }}
+              >
+                {this.searchSuggestions.map((item, idx) => (
+                  <button
+                    key={idx}
+                    type="button"
+                    onclick={() => this.selectSuggestion(item)}
+                    style={{
+                      display: "block",
+                      width: "100%",
+                      textAlign: "left",
+                      border: "none",
+                      borderBottom: idx < this.searchSuggestions.length - 1 ? "1px solid #eef1f6" : "none",
+                      background: "#fff",
+                      padding: "8px 12px",
+                      cursor: "pointer",
+                      color: "#0F1623",
+                    }}
+                  >
+                    <div style={{ fontSize: "13px", fontWeight: 600 }}>
+                      <i className="fas fa-map-marker-alt" style={{ color: "#1456D6", marginRight: "6px" }} />
+                      {item.title}
+                    </div>
+                    {item.sub && (
+                      <div style={{ fontSize: "11.5px", color: "#677386", marginLeft: "18px" }}>{item.sub}</div>
+                    )}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
 
           {/* Harita Konteyneri (2D/3D + Uydu) */}
           <div style={{ position: "relative" }}>

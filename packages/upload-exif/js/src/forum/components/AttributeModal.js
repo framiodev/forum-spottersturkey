@@ -2024,6 +2024,7 @@ export default class AttributeModal extends Modal {
               if (customData.gps !== undefined) rawData.customGps = customData.gps;
               if (customData.city) {
                   rawData.location = customData.city;
+                  if (session) session.resolvedCity = customData.city;
                   if (rawData.dynamicFields && typeof rawData.dynamicFields === 'object') {
                       rawData.dynamicFields.location = customData.city;
                   }
@@ -2311,10 +2312,29 @@ export default class AttributeModal extends Modal {
     if (this.attrs.session && rawLocVal && String(rawLocVal).trim()) {
         this.attrs.session.locationName = String(rawLocVal).trim();
     }
-    // Harita pini için tam metin ("AŞTİ - Ankara") korunur; Künye satırında sadece şehir ("Ankara") yazılır
-    const locVal = rawLocVal && String(rawLocVal).includes('-')
-        ? String(rawLocVal).split('-').pop().trim()
-        : (rawLocVal && String(rawLocVal).includes(',') ? String(rawLocVal).split(',').pop().trim() : rawLocVal);
+    // Harita pini için tam metin ("AŞTİ - Ankara" veya "Hoşdere") korunur; Künye satırında sadece şehir ("Ankara", "İstanbul") yazılır
+    const SPOT_TO_CITY = {
+        asti: 'Ankara', kizilay: 'Ankara', ulus: 'Ankara', sihhiye: 'Ankara', esenboga: 'Ankara', konutkent: 'Ankara', sincan: 'Ankara',
+        hosdere: 'İstanbul', hadimkoy: 'İstanbul', esenler: 'İstanbul', harem: 'İstanbul', alibeykoy: 'İstanbul', kadikoy: 'İstanbul',
+        uskudar: 'İstanbul', besiktas: 'İstanbul', eminonu: 'İstanbul', taksim: 'İstanbul', mecidiyekoy: 'İstanbul', bakirkoy: 'İstanbul',
+        pendik: 'İstanbul', kartal: 'İstanbul', maltepe: 'İstanbul', avcilar: 'İstanbul', beylikduzu: 'İstanbul', dudullu: 'İstanbul',
+        izotas: 'İzmir', konak: 'İzmir', alsancak: 'İzmir', bornova: 'İzmir', karsiyaka: 'İzmir',
+        kucukkuyu: 'Çanakkale', edremit: 'Balıkesir', bandirma: 'Balıkesir', alanya: 'Antalya', bodrum: 'Muğla', marmaris: 'Muğla',
+        fethiye: 'Muğla', gebze: 'Kocaeli', izmit: 'Kocaeli', corlu: 'Tekirdağ', inegol: 'Bursa', tarsus: 'Mersin', iskenderun: 'Hatay',
+    };
+    let locVal = rawLocVal;
+    if (rawLocVal && String(rawLocVal).includes('-')) {
+        locVal = String(rawLocVal).split('-').pop().trim();
+    } else if (rawLocVal && String(rawLocVal).includes(',')) {
+        locVal = String(rawLocVal).split(',').pop().trim();
+    } else if (rawLocVal) {
+        const folded = foldName(rawLocVal);
+        if (SPOT_TO_CITY[folded]) {
+            locVal = SPOT_TO_CITY[folded];
+        } else if (this.attrs.session && this.attrs.session.resolvedCity) {
+            locVal = this.attrs.session.resolvedCity;
+        }
+    }
     let yearVal = this.year();
     if (yearVal) yearVal = "'" + yearVal.toString().slice(-2);
 

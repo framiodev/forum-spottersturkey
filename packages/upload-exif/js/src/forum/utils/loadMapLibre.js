@@ -64,40 +64,59 @@ export function setMapPitchMode(map, is3D) {
 }
 
 /**
- * Ücretsiz Esri World Imagery uydu katmanını ekler / açıp kapatır.
+ * Ücretsiz Esri World Imagery uydu katmanını + şeffaf yol (Transportation) ve
+ * yer/ilçe adı (Boundaries & Places) hibrit etiket katmanlarını ekler / açıp kapatır.
  */
 export function setSatelliteLayer(map, enabled, beforeLayerId = null) {
   if (!map) return;
   try {
-    const srcId = 'framio-esri-satellite-src';
-    const layerId = 'framio-esri-satellite-layer';
-
-    if (!map.getSource(srcId)) {
-      map.addSource(srcId, {
-        type: 'raster',
-        tiles: [
-          'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
-        ],
-        tileSize: 256,
-        maxzoom: 19,
+    const layers = [
+      {
+        srcId: 'framio-esri-satellite-src',
+        layerId: 'framio-esri-satellite-layer',
+        tile: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
         attribution: 'Imagery &copy; Esri',
-      });
-    }
+      },
+      {
+        srcId: 'framio-esri-transport-src',
+        layerId: 'framio-esri-transport-layer',
+        tile: 'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}',
+        attribution: 'Roads &copy; Esri',
+      },
+      {
+        srcId: 'framio-esri-labels-src',
+        layerId: 'framio-esri-labels-layer',
+        tile: 'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',
+        attribution: 'Labels &copy; Esri',
+      },
+    ];
 
-    if (!map.getLayer(layerId)) {
-      const layerDef = {
-        id: layerId,
-        type: 'raster',
-        source: srcId,
-        layout: { visibility: enabled ? 'visible' : 'none' },
-      };
-      if (beforeLayerId && map.getLayer(beforeLayerId)) {
-        map.addLayer(layerDef, beforeLayerId);
-      } else {
-        map.addLayer(layerDef);
+    const vis = enabled ? 'visible' : 'none';
+    layers.forEach((cfg) => {
+      if (!map.getSource(cfg.srcId)) {
+        map.addSource(cfg.srcId, {
+          type: 'raster',
+          tiles: [cfg.tile],
+          tileSize: 256,
+          maxzoom: 19,
+          attribution: cfg.attribution,
+        });
       }
-    } else {
-      map.setLayoutProperty(layerId, 'visibility', enabled ? 'visible' : 'none');
-    }
+      if (!map.getLayer(cfg.layerId)) {
+        const layerDef = {
+          id: cfg.layerId,
+          type: 'raster',
+          source: cfg.srcId,
+          layout: { visibility: vis },
+        };
+        if (beforeLayerId && map.getLayer(beforeLayerId)) {
+          map.addLayer(layerDef, beforeLayerId);
+        } else {
+          map.addLayer(layerDef);
+        }
+      } else {
+        map.setLayoutProperty(cfg.layerId, 'visibility', vis);
+      }
+    });
   } catch (e) {}
 }
