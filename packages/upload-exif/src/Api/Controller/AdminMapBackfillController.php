@@ -3,6 +3,7 @@
 namespace Framio\UploadExif\Api\Controller;
 
 use Flarum\Http\RequestUtil;
+use Flarum\Settings\SettingsRepositoryInterface;
 use Framio\UploadExif\Ai\SmartPhotoLocator;
 use Framio\UploadExif\Ai\VisionSimilarity;
 use Framio\UploadExif\Helpers\LocationGeocoder;
@@ -18,6 +19,7 @@ class AdminMapBackfillController implements RequestHandlerInterface
 {
     public function __construct(
         protected ConnectionInterface $db,
+        protected SettingsRepositoryInterface $settings,
         protected SmartPhotoLocator $locator,
         protected VisionSimilarity $similarity
     ) {
@@ -99,22 +101,43 @@ class AdminMapBackfillController implements RequestHandlerInterface
 
     protected function runLocationBatch(int $batch): JsonResponse
     {
-        $rows = $this->db->table('framio_media_images')
+        $cursorKey = 'framio-upload-exif.map_backfill_cursor';
+        $cursor = (int) $this->settings->get($cursorKey, 0);
+
+        $baseQuery = fn () => $this->db->table('framio_media_images')
             ->where(function ($q) {
                 $q->whereNull('location_source')
                   ->orWhereIn('location_source', ['kunye', 'session']);
-            })
-            ->orderByDesc('id')
-            ->limit($batch)
-            ->get(['id', 'path', 'thumb_path', 'location_name', 'exif_data']);
+            });
+
+        $query = $baseQuery()->orderByDesc('id')->limit($batch);
+        if ($cursor > 0) {
+            $query->where('id', '<', $cursor);
+        }
+
+        $rows = $query->get(['id', 'path', 'thumb_path', 'location_name', 'exif_data']);
+
+        // Sona ulaşıldıysa başa sar
+        if ($rows->isEmpty() && $cursor > 0) {
+            $this->settings->set($cursorKey, '0');
+            $rows = $baseQuery()->orderByDesc('id')->limit($batch)->get(['id', 'path', 'thumb_path', 'location_name', 'exif_data']);
+        }
 
         $updated = 0;
         $details = [];
+        $lastId = 0;
+        $lastErr = null;
 
         foreach ($rows as $img) {
+            $lastId = (int) $img->id;
             $url = (string) ($img->thumb_path ?: $img->path);
             $res = $this->locator->locate((int) $img->id, $url, $img->location_name, true);
-            if (!$res) continue;
+            if (!$res) {
+                if ($this->locator->lastError && $lastErr === null) {
+                    $lastErr = $this->locator->lastError;
+                }
+                continue;
+            }
 
             $exif = !empty($img->exif_data) ? json_decode((string) $img->exif_data, true) : [];
             if (!is_array($exif)) $exif = [];
@@ -135,12 +158,18 @@ class AdminMapBackfillController implements RequestHandlerInterface
             $details[] = "#{$img->id} ({$res['source']})";
         }
 
-        $remaining = $this->db->table('framio_media_images')
-            ->where(function ($q) {
-                $q->whereNull('location_source')
-                  ->orWhereIn('location_source', ['kunye', 'session']);
-            })
-            ->count();
+        if ($lastId > 0) {
+            $this->settings->set($cursorKey, (string) $lastId);
+        }
+
+        $remaining = $lastId > 0
+            ? $baseQuery()->where('id', '<', $lastId)->count()
+            : $baseQuery()->count();
+
+        $msg = count($rows) . " görsel tarandı, {$updated} görsel nokta atışı güncellendi (sıradaki kalan: {$remaining}).";
+        if ($updated === 0 && $lastErr) {
+            $msg .= " [Bilgi: {$lastErr}]";
+        }
 
         return new JsonResponse([
             'success' => true,
@@ -148,7 +177,7 @@ class AdminMapBackfillController implements RequestHandlerInterface
             'scanned' => count($rows),
             'updated' => $updated,
             'remaining' => $remaining,
-            'message' => count($rows) . " görsel tarandı, {$updated} görsel nokta atışı güncellendi (kalan aday: {$remaining}).",
+            'message' => $msg,
             'details' => array_slice($details, 0, 10),
         ]);
     }
