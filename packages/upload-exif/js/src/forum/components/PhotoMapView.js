@@ -56,6 +56,9 @@ export default class PhotoMapView extends Component {
     this.vehicleFilter = '';
     this.daysFilter = 0;
     this.verifiedOnly = false;
+    this.movingPin = null;
+    this.moveMarker = null;
+    this.savingMove = false;
     this.fetchTimer = null;
     this.lastBboxKey = '';
     this.hasFittedInitial = false;
@@ -269,6 +272,31 @@ export default class PhotoMapView extends Component {
                 Doğrulanmış
               </button>
             </div>
+            {/* Admin Sürükle-Bırak Pin Taşıma Çubuğu */}
+            {this.movingPin && (
+              <div style={{ pointerEvents: 'auto', display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap', background: '#111827', color: '#fff', borderRadius: '10px', padding: '7px 12px', fontSize: '12px', boxShadow: '0 6px 20px rgba(0,0,0,0.28)' }}>
+                <span>
+                  <i className="fas fa-arrows-alt" style={{ color: '#F43F5E', marginRight: '6px' }} />
+                  <strong>#{this.movingPin.id}</strong> pini taşınıyor — kırmızı pini sürükleyip bırakın
+                </span>
+                <button
+                  type="button"
+                  disabled={this.savingMove}
+                  onclick={() => this.saveMovePin()}
+                  style={{ marginLeft: 'auto', background: '#10B981', color: '#fff', border: 'none', borderRadius: '7px', padding: '4px 10px', fontWeight: 700, cursor: 'pointer', fontSize: '12px' }}
+                >
+                  {this.savingMove ? 'Kaydediliyor…' : 'Kaydet'}
+                </button>
+                <button
+                  type="button"
+                  disabled={this.savingMove}
+                  onclick={() => this.cancelMovePin()}
+                  style={{ background: 'rgba(255,255,255,0.16)', color: '#fff', border: 'none', borderRadius: '7px', padding: '4px 9px', fontWeight: 600, cursor: 'pointer', fontSize: '12px' }}
+                >
+                  İptal
+                </button>
+              </div>
+            )}
           </div>
 
           {/* Alt Kaydırılabilir Fotoğraf Şeridi */}
@@ -421,9 +449,12 @@ export default class PhotoMapView extends Component {
           </a>
           <a href="${esc(targetUrl)}" style="color:#1456D6;font-weight:600;text-decoration:none;">Gönderiye Git &rarr;</a>
         </div>
-        <div style="margin-top:6px;padding-top:5px;border-top:1px dashed #eef1f6;display:flex;justify-content:flex-end;">
+        <div style="margin-top:6px;padding-top:5px;border-top:1px dashed #eef1f6;display:flex;justify-content:space-between;align-items:center;gap:6px;">
+          ${(app.session && app.session.user && app.session.user.isAdmin && app.session.user.isAdmin())
+            ? `<button type="button" class="framio-move-pin-btn" style="background:#FFF1F2;color:#E11D48;border:1px solid #FECDD3;border-radius:6px;padding:2px 7px;font-size:11px;font-weight:700;cursor:pointer;"><i class="fas fa-arrows-alt"></i> Pini Taşı</button>`
+            : '<span></span>'}
           <a href="https://www.mapillary.com/app/?lat=${encodeURIComponent(p.lat)}&lng=${encodeURIComponent(p.lon)}&z=17" target="_blank" rel="noopener" style="font-size:11.5px;color:#059669;font-weight:600;text-decoration:none;">
-            <i class="fas fa-street-view"></i> Sokak Görünümü (Mapillary)
+            <i class="fas fa-street-view"></i> Sokak Görünümü
           </a>
         </div>
       </div>
@@ -433,6 +464,73 @@ export default class PhotoMapView extends Component {
       .setLngLat(coords)
       .setHTML(html)
       .addTo(this.map);
+
+    const popupEl = this.popup.getElement && this.popup.getElement();
+    const moveBtn = popupEl && popupEl.querySelector('.framio-move-pin-btn');
+    if (moveBtn) {
+      moveBtn.addEventListener('click', (ev) => {
+        ev.preventDefault();
+        this.startMovePin(p, coords);
+      });
+    }
+  }
+
+  startMovePin(p, coords) {
+    if (!this.map || !window.maplibregl) return;
+    if (this.popup) this.popup.remove();
+    if (this.moveMarker) this.moveMarker.remove();
+
+    const startLon = Number(p.raw_lon || coords[0]);
+    const startLat = Number(p.raw_lat || coords[1]);
+    this.movingPin = { id: Number(p.id), lat: startLat, lon: startLon };
+    this.moveMarker = new window.maplibregl.Marker({ draggable: true, color: '#E11D48' })
+      .setLngLat([startLon, startLat])
+      .addTo(this.map);
+
+    this.moveMarker.on('dragend', () => {
+      const pos = this.moveMarker.getLngLat();
+      if (this.movingPin) {
+        this.movingPin.lat = pos.lat;
+        this.movingPin.lon = pos.lng;
+        m.redraw();
+      }
+    });
+    m.redraw();
+  }
+
+  cancelMovePin() {
+    if (this.moveMarker) {
+      this.moveMarker.remove();
+      this.moveMarker = null;
+    }
+    this.movingPin = null;
+    this.savingMove = false;
+    m.redraw();
+  }
+
+  saveMovePin() {
+    if (!this.movingPin || this.savingMove) return;
+    this.savingMove = true;
+    m.redraw();
+
+    app.request({
+      method: 'POST',
+      url: app.forum.attribute('apiUrl') + '/framio-media/admin-map-backfill',
+      body: {
+        mode: 'move_pin',
+        id: this.movingPin.id,
+        lat: this.movingPin.lat,
+        lon: this.movingPin.lon,
+      },
+    }).then((res) => {
+      app.alerts.show({ type: 'success' }, (res && res.message) || 'Pin konumu güncellendi.');
+      this.cancelMovePin();
+      this.fetchPoints(true);
+    }).catch(() => {
+      this.savingMove = false;
+      app.alerts.show({ type: 'error' }, 'Pin kaydedilirken hata oluştu.');
+      m.redraw();
+    });
   }
 
   initMap(container) {

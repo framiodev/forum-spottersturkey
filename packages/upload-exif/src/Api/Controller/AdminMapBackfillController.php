@@ -34,11 +34,61 @@ class AdminMapBackfillController implements RequestHandlerInterface
         $mode = (string) Arr::get($body, 'mode', 'locations'); // 'locations' | 'scene'
         $batch = max(5, min(50, (int) Arr::get($body, 'batch', 25)));
 
+        if ($mode === 'move_pin') {
+            return $this->runMovePin($body);
+        }
+
         if ($mode === 'scene') {
             return $this->runSceneBatch($batch, (bool) Arr::get($body, 'reset', false));
         }
 
         return $this->runLocationBatch(min($batch, 10));
+    }
+
+    protected function runMovePin(array $body): JsonResponse
+    {
+        $id = (int) Arr::get($body, 'id', 0);
+        $lat = round((float) Arr::get($body, 'lat', 0), 7);
+        $lon = round((float) Arr::get($body, 'lon', 0), 7);
+
+        if ($id <= 0 || !$lat || !$lon) {
+            return new JsonResponse(['success' => false, 'message' => 'Geçersiz koordinat veya görsel ID.'], 400);
+        }
+
+        $row = $this->db->table('framio_media_images')->where('id', $id)->first(['id', 'exif_data', 'location_name']);
+        if (!$row) {
+            return new JsonResponse(['success' => false, 'message' => 'Görsel bulunamadı.'], 404);
+        }
+
+        $exif = !empty($row->exif_data) ? json_decode((string) $row->exif_data, true) : [];
+        if (!is_array($exif)) $exif = [];
+        $exif['lat'] = $lat;
+        $exif['lon'] = $lon;
+
+        $this->db->table('framio_media_images')
+            ->where('id', $id)
+            ->update([
+                'latitude' => $lat,
+                'longitude' => $lon,
+                'location_source' => 'manual',
+                'exif_data' => json_encode($exif),
+            ]);
+
+        $propagated = 0;
+        try {
+            $propagated = $this->locator->propagateManualPin($id, $lat, $lon, (string) ($row->location_name ?: ''));
+        } catch (\Throwable $e) {}
+
+        return new JsonResponse([
+            'success' => true,
+            'id' => $id,
+            'lat' => $lat,
+            'lon' => $lon,
+            'propagated' => $propagated,
+            'message' => $propagated > 0
+                ? "#{$id} konumu güncellendi (+{$propagated} benzer kare otomatik taşındı)."
+                : "#{$id} konumu güncellendi.",
+        ]);
     }
 
     protected function runSceneBatch(int $batch, bool $reset): JsonResponse
