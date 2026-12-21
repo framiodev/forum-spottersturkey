@@ -51,7 +51,10 @@ export default class PhotoMapView extends Component {
     this.error = null;
     this.total = 0;
     this.stats = null;
+    this.allFeatures = [];
     this.features = [];
+    this.visibleFeatures = [];
+    this.vehicleCounts = {};
     this.searchQuery = '';
     this.vehicleFilter = '';
     this.daysFilter = 0;
@@ -60,7 +63,7 @@ export default class PhotoMapView extends Component {
     this.moveMarker = null;
     this.savingMove = false;
     this.fetchTimer = null;
-    this.lastBboxKey = '';
+    this.stripTimer = null;
     this.hasFittedInitial = false;
   }
 
@@ -71,30 +74,40 @@ export default class PhotoMapView extends Component {
       : 'Şehir, konum, fotoğrafçı veya araç ara…';
 
     const chipStyle = (active, activeColor = '#1456D6') => ({
-      border: active ? `1px solid ${activeColor}` : '1px solid rgba(15,22,35,0.14)',
-      background: active ? activeColor : 'rgba(255,255,255,0.94)',
+      border: active ? `1px solid ${activeColor}` : '1px solid rgba(15,22,35,0.10)',
+      background: active ? activeColor : 'rgba(255,255,255,0.88)',
+      backdropFilter: 'blur(10px)',
+      WebkitBackdropFilter: 'blur(10px)',
       color: active ? '#fff' : '#1f2937',
       borderRadius: '999px',
-      padding: '4px 10px',
+      padding: '5px 11px',
       fontSize: '11.5px',
       fontWeight: 600,
       cursor: 'pointer',
       whiteSpace: 'nowrap',
-      boxShadow: '0 2px 8px rgba(15,22,35,0.08)',
+      boxShadow: active ? `0 4px 12px ${activeColor}44` : '0 2px 8px rgba(15,22,35,0.08)',
+      transition: 'all 0.16s ease',
     });
 
     const btnStyle = (active, activeColor = '#1456D6') => ({
-      background: active ? activeColor : 'rgba(255,255,255,0.95)',
+      background: active ? activeColor : 'rgba(255,255,255,0.88)',
+      backdropFilter: 'blur(10px)',
+      WebkitBackdropFilter: 'blur(10px)',
       color: active ? '#fff' : '#0F1623',
-      border: '1px solid rgba(15,22,35,0.12)',
+      border: active ? `1px solid ${activeColor}` : '1px solid rgba(15,22,35,0.10)',
       borderRadius: '10px',
-      padding: '6px 10px',
+      padding: '6px 11px',
       fontSize: '12px',
       fontWeight: 700,
       cursor: 'pointer',
-      boxShadow: '0 4px 14px rgba(15,22,35,0.12)',
+      boxShadow: active ? `0 4px 14px ${activeColor}44` : '0 4px 14px rgba(15,22,35,0.10)',
       whiteSpace: 'nowrap',
+      transition: 'all 0.16s ease',
     });
+
+    const activeVehicleChips = VEHICLE_CHIPS.filter(
+      (c) => c.key === '' || (this.vehicleCounts[c.key] || 0) > 0
+    );
 
     return (
       <div className="FramioPhotoMap-wrapper">
@@ -228,42 +241,43 @@ export default class PhotoMapView extends Component {
               </div>
             </div>
 
-            {/* Hızlı Araç Türü ve Tarih Filtre Çipleri */}
-            <div style={{ pointerEvents: 'auto', display: 'flex', gap: '5px', overflowX: 'auto', paddingBottom: '2px', scrollbarWidth: 'none' }}>
-              {VEHICLE_CHIPS.map((c) => (
+            {/* Hızlı Araç Türü ve Tarih Filtre Çipleri (Dinamik — sadece sitede mevcut türler gösterilir) */}
+            <div style={{ pointerEvents: 'auto', display: 'flex', gap: '5px', overflowX: 'auto', paddingBottom: '2px', scrollbarWidth: 'none', alignItems: 'center' }}>
+              {activeVehicleChips.length > 2 && activeVehicleChips.map((c) => (
                 <button
-                  key={'v-' + c.key}
                   type="button"
                   onclick={() => {
                     this.vehicleFilter = c.key;
-                    this.fetchPoints(true);
+                    this.applyClientFilters();
                   }}
                   style={chipStyle(this.vehicleFilter === c.key, '#1456D6')}
                 >
                   <i className={c.icon} style={{ marginRight: '4px' }} />
                   {c.label}
+                  {c.key !== '' && this.vehicleCounts[c.key] ? ` (${this.vehicleCounts[c.key]})` : ''}
                 </button>
               ))}
-              <span style={{ width: '1px', background: 'rgba(15,22,35,0.2)', margin: '2px 2px', flexShrink: 0 }} />
+              {activeVehicleChips.length > 2 && (
+                <span style={{ width: '1px', height: '18px', background: 'rgba(15,22,35,0.18)', margin: '0 2px', flexShrink: 0 }} />
+              )}
               {DATE_CHIPS.map((d) => (
                 <button
-                  key={'d-' + d.days}
                   type="button"
                   onclick={() => {
                     this.daysFilter = d.days;
-                    this.fetchPoints(true);
+                    this.applyClientFilters();
                   }}
                   style={chipStyle(this.daysFilter === d.days, '#059669')}
                 >
                   {d.label}
                 </button>
               ))}
-              <span style={{ width: '1px', background: 'rgba(15,22,35,0.2)', margin: '2px 2px', flexShrink: 0 }} />
+              <span style={{ width: '1px', height: '18px', background: 'rgba(15,22,35,0.18)', margin: '0 2px', flexShrink: 0 }} />
               <button
                 type="button"
                 onclick={() => {
                   this.verifiedOnly = !this.verifiedOnly;
-                  this.fetchPoints(true);
+                  this.applyClientFilters();
                 }}
                 style={chipStyle(this.verifiedOnly, '#7C3AED')}
                 title="Yalnızca manuel, EXIF GPS veya AI ile nokta atışı doğrulanmış pinleri göster"
@@ -299,22 +313,22 @@ export default class PhotoMapView extends Component {
             )}
           </div>
 
-          {/* Alt Kaydırılabilir Fotoğraf Şeridi */}
-          {this.features.length > 0 && (
+          {/* Alt Kaydırılabilir Fotoğraf Şeridi (Görünür alandaki fotoğraflar) */}
+          {this.visibleFeatures.length > 0 && (
             <div style={{ position: 'absolute', left: '10px', right: '52px', bottom: '10px', zIndex: 5, pointerEvents: 'none' }}>
               <div style={{ display: 'flex', justifyContent: 'flex-start', marginBottom: '4px' }}>
                 <button
                   type="button"
                   onclick={() => { this.showStrip = !this.showStrip; m.redraw(); }}
-                  style={{ pointerEvents: 'auto', border: '1px solid rgba(15,22,35,0.15)', background: 'rgba(255,255,255,0.92)', color: '#0F1623', borderRadius: '8px', padding: '2px 8px', fontSize: '11px', fontWeight: 700, cursor: 'pointer' }}
+                  style={{ pointerEvents: 'auto', border: '1px solid rgba(15,22,35,0.12)', background: 'rgba(255,255,255,0.92)', backdropFilter: 'blur(8px)', color: '#0F1623', borderRadius: '8px', padding: '3px 9px', fontSize: '11px', fontWeight: 700, cursor: 'pointer', boxShadow: '0 2px 8px rgba(15,22,35,0.10)' }}
                 >
                   <i className={this.showStrip ? 'fas fa-chevron-down' : 'fas fa-chevron-up'} style={{ marginRight: '4px' }} />
-                  {this.showStrip ? 'Şeridi Gizle' : `Bölgedeki Fotoğraflar (${this.features.length})`}
+                  {this.showStrip ? 'Şeridi Gizle' : `Bölgedeki Fotoğraflar (${this.visibleFeatures.length})`}
                 </button>
               </div>
               {this.showStrip && (
-                <div style={{ pointerEvents: 'auto', display: 'flex', gap: '8px', overflowX: 'auto', padding: '6px', background: 'rgba(15,22,35,0.72)', backdropFilter: 'blur(8px)', borderRadius: '10px', scrollbarWidth: 'thin' }}>
-                  {this.features.slice(0, 25).map((f) => {
+                <div style={{ pointerEvents: 'auto', display: 'flex', gap: '8px', overflowX: 'auto', padding: '6px', background: 'rgba(15,22,35,0.74)', backdropFilter: 'blur(10px)', borderRadius: '10px', scrollbarWidth: 'thin' }}>
+                  {this.visibleFeatures.slice(0, 25).map((f) => {
                     const p = f.properties || {};
                     return (
                       <div
@@ -525,7 +539,7 @@ export default class PhotoMapView extends Component {
     }).then((res) => {
       app.alerts.show({ type: 'success' }, (res && res.message) || 'Pin konumu güncellendi.');
       this.cancelMovePin();
-      this.fetchPoints(true);
+      this.fetchPoints(true, true);
     }).catch(() => {
       this.savingMove = false;
       app.alerts.show({ type: 'error' }, 'Pin kaydedilirken hata oluştu.');
@@ -571,8 +585,8 @@ export default class PhotoMapView extends Component {
         });
 
         this.map.on('moveend', () => {
-          clearTimeout(this.fetchTimer);
-          this.fetchTimer = setTimeout(() => this.fetchPoints(false), 250);
+          clearTimeout(this.stripTimer);
+          this.stripTimer = setTimeout(() => this.updateVisibleStrip(), 120);
         });
       })
       .catch(() => {
@@ -772,7 +786,7 @@ export default class PhotoMapView extends Component {
       },
     });
 
-    // Tekil fotoğraf pinleri (araç türüne göre ikon)
+    // Tekil fotoğraf pinleri (araç türüne göre ikon — yakınlaştırınca asla kaybolmaz)
     this.map.addLayer({
       id: 'framio-unclustered-point',
       type: 'symbol',
@@ -780,8 +794,9 @@ export default class PhotoMapView extends Component {
       filter: ['!', ['has', 'point_count']],
       layout: {
         'icon-image': ['concat', 'icon-', ['coalesce', ['get', 'vehicle_type'], 'camera']],
-        'icon-size': 0.95,
+        'icon-size': ['interpolate', ['linear'], ['zoom'], 5, 0.72, 11, 0.94, 16, 1.16],
         'icon-allow-overlap': true,
+        'icon-ignore-placement': true,
       },
     });
 
@@ -823,27 +838,57 @@ export default class PhotoMapView extends Component {
     });
   }
 
-  fetchPoints(force = false) {
+  updateVisibleStrip() {
+    if (!this.map) return;
+    const b = this.map.getBounds();
+    const west = b.getWest();
+    const east = b.getEast();
+    const south = b.getSouth();
+    const north = b.getNorth();
+    this.visibleFeatures = this.features.filter((f) => {
+      const c = f && f.geometry && f.geometry.coordinates;
+      if (!c) return false;
+      return c[0] >= west && c[0] <= east && c[1] >= south && c[1] <= north;
+    });
+    m.redraw();
+  }
+
+  applyClientFilters() {
+    const now = Date.now();
+    const minTs = this.daysFilter > 0 ? now - this.daysFilter * 86400 * 1000 : 0;
+    const verifiedSources = { manual: true, exif: true, ai: true, scene: true };
+
+    const filtered = this.allFeatures.filter((f) => {
+      const p = f.properties || {};
+      if (this.vehicleFilter && p.vehicle_type !== this.vehicleFilter) return false;
+      if (this.verifiedOnly && !verifiedSources[p.location_source]) return false;
+      if (minTs > 0 && p.created_at) {
+        const ts = Date.parse(String(p.created_at).replace(' ', 'T'));
+        if (!Number.isNaN(ts) && ts < minTs) return false;
+      }
+      return true;
+    });
+
+    this.features = filtered;
+    this.total = filtered.length;
+
+    const fc = { type: 'FeatureCollection', features: filtered };
+    const src = this.map && this.map.getSource('framio-photos');
+    const rawSrc = this.map && this.map.getSource('framio-photos-raw');
+    if (src) src.setData(fc);
+    if (rawSrc) rawSrc.setData(fc);
+
+    this.updateVisibleStrip();
+  }
+
+  fetchPoints(force = false, nocache = false) {
     if (!this.map) return;
     const q = this.searchQuery.trim();
-    const params = { limit: 1000 };
+    const params = { limit: 2000 };
     if (this.attrs.username) params.username = this.attrs.username;
     if (this.attrs.userId) params.user_id = this.attrs.userId;
     if (q) params.q = q;
-    if (this.vehicleFilter) params.vehicle_type = this.vehicleFilter;
-    if (this.daysFilter > 0) params.days = this.daysFilter;
-    if (this.verifiedOnly) params.verified_only = 1;
-
-    if (this.hasFittedInitial && !q) {
-      const b = this.map.getBounds();
-      const bbox = [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()]
-        .map((n) => n.toFixed(4))
-        .join(',');
-      const key = `${bbox}|${q}|${params.username || ''}|${this.vehicleFilter}|${this.daysFilter}|${this.verifiedOnly ? 1 : 0}`;
-      if (!force && key === this.lastBboxKey) return;
-      this.lastBboxKey = key;
-      params.bbox = bbox;
-    }
+    if (nocache) params.nocache = 1;
 
     this.loading = true;
     m.redraw();
@@ -856,23 +901,29 @@ export default class PhotoMapView extends Component {
       })
       .then((res) => {
         const features = (res && res.features) || [];
-        this.features = features;
-        this.total = res && typeof res.total === 'number' ? res.total : features.length;
+        this.allFeatures = features;
         if (res && res.stats) {
           this.stats = res.stats;
         }
-        const fc = { type: 'FeatureCollection', features };
-        const src = this.map && this.map.getSource('framio-photos');
-        const rawSrc = this.map && this.map.getSource('framio-photos-raw');
-        if (src) src.setData(fc);
-        if (rawSrc) rawSrc.setData(fc);
+        // Sitede gerçekten mevcut araç türlerini dinamik say (Vapur/Tren/Uçak yoksa gizle)
+        const vCounts = {};
+        features.forEach((f) => {
+          const vt = (f.properties && f.properties.vehicle_type) || 'camera';
+          vCounts[vt] = (vCounts[vt] || 0) + 1;
+        });
+        this.vehicleCounts = vCounts;
+        if (this.vehicleFilter && !vCounts[this.vehicleFilter]) {
+          this.vehicleFilter = '';
+        }
+
+        this.applyClientFilters();
 
         if ((!this.hasFittedInitial && this.attrs.username) || (force && q)) {
-          if (features.length === 1) {
-            this.map.flyTo({ center: features[0].geometry.coordinates, zoom: 13, duration: 600 });
-          } else if (features.length > 1) {
+          if (this.features.length === 1) {
+            this.map.flyTo({ center: this.features[0].geometry.coordinates, zoom: 13, duration: 600 });
+          } else if (this.features.length > 1) {
             const bounds = new window.maplibregl.LngLatBounds();
-            features.forEach((f) => bounds.extend(f.geometry.coordinates));
+            this.features.forEach((f) => bounds.extend(f.geometry.coordinates));
             this.map.fitBounds(bounds, { padding: 55, maxZoom: 13, duration: 600 });
           }
         }
@@ -887,6 +938,7 @@ export default class PhotoMapView extends Component {
 
   onremove(vnode) {
     clearTimeout(this.fetchTimer);
+    clearTimeout(this.stripTimer);
     if (this.popup) {
       try {
         this.popup.remove();
