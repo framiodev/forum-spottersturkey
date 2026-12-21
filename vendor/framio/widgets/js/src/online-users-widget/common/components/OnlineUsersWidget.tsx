@@ -20,6 +20,8 @@ const CARD_LIMIT = 4;
  */
 export default class OnlineUsersWidget extends Widget<WidgetAttrs> {
   timer: number | null = null;
+  onVisible: (() => void) | null = null;
+  onActivity: (() => void) | null = null;
 
   className(): string {
     return 'FoF-OnlineUsersWidget Framio-OnlineWidget';
@@ -41,7 +43,14 @@ export default class OnlineUsersWidget extends Widget<WidgetAttrs> {
   oncreate(vnode: Mithril.VnodeDOM) {
     super.oncreate(vnode);
     if (!this.activityMode()) return;
-    loadOnline(0);
+    loadOnline(0, true);
+    this.onVisible = () => {
+      if (document.visibilityState === 'visible') loadOnline(0, true);
+    };
+    this.onActivity = () => loadOnline(0, true);
+    document.addEventListener('visibilitychange', this.onVisible);
+    window.addEventListener('framio:new-posts', this.onActivity);
+    window.addEventListener('framio:posted', this.onActivity);
     this.timer = window.setInterval(() => {
       if (document.visibilityState === 'visible') loadOnline(0, true);
     }, 30000);
@@ -50,6 +59,11 @@ export default class OnlineUsersWidget extends Widget<WidgetAttrs> {
   onremove(vnode: Mithril.VnodeDOM) {
     super.onremove(vnode);
     if (this.timer) window.clearInterval(this.timer);
+    if (this.onVisible) document.removeEventListener('visibilitychange', this.onVisible);
+    if (this.onActivity) {
+      window.removeEventListener('framio:new-posts', this.onActivity);
+      window.removeEventListener('framio:posted', this.onActivity);
+    }
   }
 
   content(): Mithril.Children {

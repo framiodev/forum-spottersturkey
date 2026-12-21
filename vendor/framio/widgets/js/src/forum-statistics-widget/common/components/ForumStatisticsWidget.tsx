@@ -4,11 +4,69 @@ import Widget, { WidgetAttrs } from '../../../forum-widgets-core/common/componen
 import StatsView from './StatsView';
 import { readConfig } from '../metrics';
 
+let liveStats: any = null;
+let liveStatsAt = 0;
+let liveStatsLoading = false;
+
+function fetchLiveStats(force = false) {
+  if (liveStatsLoading) return;
+  if (!force && Date.now() - liveStatsAt < 15000) return;
+  liveStatsLoading = true;
+  app
+    .request<any>({
+      method: 'GET',
+      url: app.forum.attribute('apiUrl') + '/framio-stats?_=' + Date.now(),
+      errorHandler: () => {},
+    } as any)
+    .then((res) => {
+      if (res && typeof res === 'object') {
+        liveStats = res.data || res;
+        liveStatsAt = Date.now();
+        m.redraw();
+      }
+    })
+    .catch(() => {})
+    .then(() => {
+      liveStatsLoading = false;
+    });
+}
+
 /**
- * Forum İstatistikleri widget'ı. Veriler sayfayla birlikte gelir (forum verisindeki
- * "framioStats"); ayrı istek atılmaz. Görünüm admin → Forum İstatistikleri'nden yönetilir.
+ * Forum İstatistikleri widget'ı. İlk açılışta forum verisindeki "framioStats" ile gelir,
+ * ardından yeni mesajlarda, sekmeye dönüşte ve periyodik olarak arka planda tazelenir.
  */
 export default class ForumStatisticsWidget extends Widget<WidgetAttrs> {
+  timer: number | null = null;
+  onRefresh: (() => void) | null = null;
+  onVisible: (() => void) | null = null;
+
+  oncreate(vnode: Mithril.VnodeDOM) {
+    super.oncreate(vnode);
+    fetchLiveStats(false);
+    this.onRefresh = () => setTimeout(() => fetchLiveStats(true), 800);
+    this.onVisible = () => {
+      if (document.visibilityState === 'visible') fetchLiveStats(true);
+    };
+    window.addEventListener('framio:new-posts', this.onRefresh);
+    window.addEventListener('framio:posted', this.onRefresh);
+    document.addEventListener('visibilitychange', this.onVisible);
+    this.timer = window.setInterval(() => {
+      if (document.visibilityState === 'visible') fetchLiveStats(true);
+    }, 45000);
+  }
+
+  onremove(vnode: Mithril.VnodeDOM) {
+    super.onremove(vnode);
+    if (this.timer) window.clearInterval(this.timer);
+    if (this.onRefresh) {
+      window.removeEventListener('framio:new-posts', this.onRefresh);
+      window.removeEventListener('framio:posted', this.onRefresh);
+    }
+    if (this.onVisible) {
+      document.removeEventListener('visibilitychange', this.onVisible);
+    }
+  }
+
   config() {
     return readConfig(app.forum.attribute('framioStatsConfig'));
   }
@@ -45,6 +103,6 @@ export default class ForumStatisticsWidget extends Widget<WidgetAttrs> {
     const users = (typeof forum.onlineUsers === 'function' ? forum.onlineUsers() || [] : []).filter(Boolean);
     const onlineUsers = users.map((u: any) => ({ avatarUrl: u.avatarUrl(), displayName: u.displayName() }));
 
-    return <StatsView stats={app.forum.attribute('framioStats')} config={this.config()} onlineUsers={onlineUsers} moreHref={this.moreHref()} />;
+    return <StatsView stats={liveStats || app.forum.attribute('framioStats')} config={this.config()} onlineUsers={onlineUsers} moreHref={this.moreHref()} />;
   }
 }

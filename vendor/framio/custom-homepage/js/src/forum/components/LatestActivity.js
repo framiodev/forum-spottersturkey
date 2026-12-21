@@ -11,21 +11,30 @@ const icon = (iconName, attrs = {}) => {
   return m('i', attrs);
 };
 
-const CACHE_KEY = 'framio_latest_activity';
 const KIND_ICONS = { photo: 'fas fa-camera', video: 'fas fa-video', link: 'fas fa-link', quote: 'fas fa-quote-right', text: 'fas fa-comment-alt' };
 const KIND_TITLES = { photo: 'Fotoğraf', video: 'Video', link: 'Bağlantı', quote: 'Alıntı', text: 'Metin' };
+
+let memCache = { rows: null, at: 0 };
+
+if (typeof window !== 'undefined' && !window.__framioLatestInvalidator) {
+    window.__framioLatestInvalidator = true;
+    const invalidate = () => { memCache = { rows: null, at: 0 }; };
+    window.addEventListener('framio:posted', invalidate);
+    window.addEventListener('framio:new-posts', invalidate);
+}
 
 export default class LatestActivity extends Component {
     oninit(vnode) {
         super.oninit(vnode);
         this.groupedPosts = [];
         this.loading = true;
+        this.timer = null;
 
-        // Son bilinen tablo anında gösterilir (tarayıcıda saklı), arka planda tazelenir
-        try {
-            const saved = JSON.parse(localStorage.getItem(CACHE_KEY) || 'null');
-            if (saved && Array.isArray(saved)) { this.groupedPosts = this.toGroups(saved); this.loading = false; }
-        } catch (e) {}
+        // Yalnızca çok taze (10 sn içi) bellek içi veri varsa göster; eski localStorage flaşı yapma
+        if (memCache.rows && Date.now() - memCache.at < 10000) {
+            this.groupedPosts = this.toGroups(memCache.rows);
+            this.loading = false;
+        }
 
         this.fetchData();
     }
@@ -38,8 +47,12 @@ export default class LatestActivity extends Component {
         window.addEventListener('framio:new-posts', this.onNewPosts);
         document.addEventListener('visibilitychange', this.onVisible);
         // Kullanıcının kendi gönderisi: yayımlanınca hemen
-        this.onOwnPost = () => setTimeout(() => this.fetchData(), 800);
+        this.onOwnPost = () => setTimeout(() => this.fetchData(), 600);
         window.addEventListener('framio:posted', this.onOwnPost);
+        // Sayfada beklerken 30 saniyede bir otomatik tazele
+        this.timer = window.setInterval(() => {
+            if (!document.hidden) this.fetchData();
+        }, 30000);
     }
 
     onremove(vnode) {
@@ -47,6 +60,7 @@ export default class LatestActivity extends Component {
         window.removeEventListener('framio:new-posts', this.onNewPosts);
         document.removeEventListener('visibilitychange', this.onVisible);
         window.removeEventListener('framio:posted', this.onOwnPost);
+        if (this.timer) window.clearInterval(this.timer);
     }
 
     /** Hafif özet: kullanıcılar mağazaya eklenir (avatar/kullanıcı adı bileşenleri model bekler) */
@@ -61,11 +75,11 @@ export default class LatestActivity extends Component {
     }
 
     fetchData() {
-        app.request({ method: 'GET', url: app.forum.attribute('apiUrl') + '/framio/latest-activity' }).then((res) => {
+        app.request({ method: 'GET', url: app.forum.attribute('apiUrl') + '/framio/latest-activity?_=' + Date.now() }).then((res) => {
             const rows = (res && res.data) || [];
+            memCache = { rows, at: Date.now() };
             this.groupedPosts = this.toGroups(rows);
             this.loading = false;
-            try { localStorage.setItem(CACHE_KEY, JSON.stringify(rows)); } catch (e) {}
             m.redraw();
         }).catch(() => { this.loading = false; m.redraw(); });
     }
