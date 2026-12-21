@@ -113,10 +113,10 @@ app.initializers.add('framio/upload-exif', () => {
     items.add('framio-insights', <Button icon="fas fa-chart-bar" onclick={() => app.modal.show(PostInsightsModal, { post })}>Gönderi İstatistikleri</Button>, 90);
   });
 
-  // [framio-kunye] içeren gönderilerde "Düzenle" tıklandığında metin editörü yerine doğrudan künye modalını aç
+  // Her gönderide "Düzenle" tıklandığında metin editörü yerine doğrudan künye modalını aç
   override(PostControls, 'editAction', function (original, ...args) {
-    const post = this && typeof this.content === 'function' ? this : args[0];
-    if (post && typeof post.content === 'function' && hasKunyeTag(post.content())) {
+    const post = this && typeof this.id === 'function' ? this : args[0];
+    if (post && typeof post.id === 'function') {
       openKunyeEditModal(post, () => original.apply(this, args));
       return Promise.resolve();
     }

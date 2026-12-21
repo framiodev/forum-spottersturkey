@@ -2,7 +2,8 @@ import app from 'flarum/forum/app';
 import AttributeModal from '../components/AttributeModal';
 import InfoModal from '../components/InfoModal';
 
-const KUNYE_BLOCK_RE = /(\[framio-kunye(?:\s+[^\]]*)?\])([\s\S]*?)(\[\/framio-kunye\])/gi;
+const KUNYE_BLOCK_RE = /(\[framio-kunye[^\]]*\])([\s\S]*?)(\[\/framio-kunye\])/gi;
+const LEGACY_KUNYE_RE = /(?:^|\n)((?:[ \t]*[-*•][ \t]+\*\*[^\n]+\*\*[ \t]*(?:\n|$)){1,6})/;
 const PLATE_RE = /\b([0-9]{2}\s*[A-Za-z]{1,3}\s*[0-9]{2,4})\b/;
 
 /**
@@ -10,7 +11,7 @@ const PLATE_RE = /\b([0-9]{2}\s*[A-Za-z]{1,3}\s*[0-9]{2,4})\b/;
  */
 export function hasKunyeTag(content) {
   if (!content || typeof content !== 'string') return false;
-  return /\[framio-kunye(?:\s+[^\]]*)?\][\s\S]*?\[\/framio-kunye\]/i.test(content);
+  return /\[framio-kunye[^\]]*\][\s\S]*?\[\/framio-kunye\]/i.test(content);
 }
 
 /**
@@ -198,22 +199,37 @@ export function parseKunyeBlock(inner, isCityMode = false) {
 
 /**
  * Gönderi içeriğindeki [framio-kunye]...[/framio-kunye] bloklarını yeni değerlerle değiştirir.
+ * Blok yoksa eski madde listesi künyesini değiştirir veya içeriğin sonuna ekler.
  */
 export function replaceKunyeBlocks(content, resultText) {
-  if (!content) return content;
+  const base = content || '';
   const re = new RegExp(KUNYE_BLOCK_RE.source, 'gi');
 
-  if (Array.isArray(resultText)) {
-    let idx = 0;
-    return content.replace(re, (fullMatch) => {
-      const replacement = resultText[idx];
-      idx += 1;
-      if (replacement === undefined) return fullMatch;
-      return replacement || '';
+  if (re.test(base)) {
+    const replaceRe = new RegExp(KUNYE_BLOCK_RE.source, 'gi');
+    if (Array.isArray(resultText)) {
+      let idx = 0;
+      return base.replace(replaceRe, (fullMatch) => {
+        const replacement = resultText[idx];
+        idx += 1;
+        if (replacement === undefined) return fullMatch;
+        return replacement || '';
+      });
+    }
+    return base.replace(replaceRe, () => resultText || '');
+  }
+
+  const joined = Array.isArray(resultText) ? resultText.filter(Boolean).join('\n\n') : (resultText || '');
+
+  if (LEGACY_KUNYE_RE.test(base)) {
+    return base.replace(LEGACY_KUNYE_RE, (full, block) => {
+      const prefix = full.startsWith('\n') ? '\n' : '';
+      return joined ? prefix + joined + '\n' : prefix;
     });
   }
 
-  return content.replace(re, () => resultText || '');
+  if (!joined) return base;
+  return base.trimEnd() ? base.trimEnd() + '\n\n' + joined : joined;
 }
 
 /**
@@ -283,68 +299,84 @@ function saveCustomDataForPost(post, customData) {
 }
 
 /**
- * [framio-kunye] içeren bir gönderiyi düzenlemek için AttributeModal'ı açar.
+ * Herhangi bir gönderiyi düzenlemek için AttributeModal'ı açar.
  */
 export function openKunyeEditModal(post, openTextEditor) {
-  const rawContent = (post && typeof post.content === 'function' ? post.content() : '') || '';
-  const blocks = extractKunyeBlocks(rawContent);
-  if (!blocks.length) {
-    if (openTextEditor) openTextEditor();
+  const launch = (resolvedPost) => {
+    const rawContent = (resolvedPost && typeof resolvedPost.content === 'function' ? resolvedPost.content() : '') || '';
+    const blocks = extractKunyeBlocks(rawContent);
+    const isCityMode = detectCityMode(resolvedPost);
+    const editImages = extractPostImages(resolvedPost);
+
+    let parsedBlocks = [];
+    if (blocks.length > 0) {
+      parsedBlocks = blocks.map((b) => parseKunyeBlock(b.inner, isCityMode));
+    } else {
+      const legacyMatch = rawContent.match(LEGACY_KUNYE_RE);
+      parsedBlocks = [legacyMatch ? parseKunyeBlock(legacyMatch[1], isCityMode) : parseKunyeBlock('', isCityMode)];
+    }
+
+    const initialValues = { ...parsedBlocks[0] };
+    if (parsedBlocks.length > 1) {
+      initialValues.captionMode = 'multi';
+      initialValues.photoIndex = 0;
+      initialValues.photoData = parsedBlocks.map((p) => ({
+        ...p,
+        dynamicFields: {},
+        customMusic: null,
+        customGps: null,
+      }));
+    }
+
+    const saveEdit = (resultText, customData, extraInfoText) => {
+      let updatedContent = replaceKunyeBlocks(rawContent, resultText);
+      if (extraInfoText) {
+        updatedContent = updatedContent.trimEnd() + '\n\n' + extraInfoText;
+      }
+      return Promise.all([
+        resolvedPost.save({ content: updatedContent }),
+        saveCustomDataForPost(resolvedPost, customData),
+      ]).then(() => {
+        m.redraw();
+      });
+    };
+
+    const showModal = (values) => {
+      app.modal.show(AttributeModal, {
+        editMode: true,
+        post: resolvedPost,
+        editImages,
+        editBlockCount: Math.max(blocks.length, 1),
+        initialValues: values,
+        onOpenTextEditor: openTextEditor,
+        onsubmit: (resultText, customData) => saveEdit(resultText, customData, null),
+        onskip: (customData) => saveEdit('', customData, null),
+        onInfo: (attributeText, rawData) => {
+          app.modal.show(InfoModal, {
+            files: [],
+            onsubmit: (infoText) => {
+              saveEdit(attributeText, { music: rawData?.customMusic, gps: rawData?.customGps, perPhoto: rawData?.customPerPhoto }, infoText);
+            },
+            onback: () => {
+              showModal(rawData);
+            },
+          });
+        },
+      });
+    };
+
+    showModal(initialValues);
+  };
+
+  if (post && typeof post.content === 'function' && post.content() !== undefined && post.content() !== null) {
+    launch(post);
     return;
   }
 
-  const isCityMode = detectCityMode(post);
-  const parsedBlocks = blocks.map((b) => parseKunyeBlock(b.inner, isCityMode));
-  const editImages = extractPostImages(post);
-
-  const initialValues = { ...parsedBlocks[0] };
-  if (parsedBlocks.length > 1) {
-    initialValues.captionMode = 'multi';
-    initialValues.photoIndex = 0;
-    initialValues.photoData = parsedBlocks.map((p) => ({
-      ...p,
-      dynamicFields: {},
-      customMusic: null,
-      customGps: null,
-    }));
+  if (post && typeof post.id === 'function' && app.store && typeof app.store.find === 'function') {
+    app.store.find('posts', post.id()).then(launch).catch(() => launch(post));
+    return;
   }
 
-  const saveEdit = (resultText, customData, extraInfoText) => {
-    let updatedContent = replaceKunyeBlocks(rawContent, resultText);
-    if (extraInfoText) {
-      updatedContent = updatedContent.trimEnd() + '\n\n' + extraInfoText;
-    }
-    return Promise.all([
-      post.save({ content: updatedContent }),
-      saveCustomDataForPost(post, customData),
-    ]).then(() => {
-      m.redraw();
-    });
-  };
-
-  const showModal = (values) => {
-    app.modal.show(AttributeModal, {
-      editMode: true,
-      post,
-      editImages,
-      editBlockCount: blocks.length,
-      initialValues: values,
-      onOpenTextEditor: openTextEditor,
-      onsubmit: (resultText, customData) => saveEdit(resultText, customData, null),
-      onskip: (customData) => saveEdit('', customData, null),
-      onInfo: (attributeText, rawData) => {
-        app.modal.show(InfoModal, {
-          files: [],
-          onsubmit: (infoText) => {
-            saveEdit(attributeText, { music: rawData?.customMusic, gps: rawData?.customGps, perPhoto: rawData?.customPerPhoto }, infoText);
-          },
-          onback: () => {
-            showModal(rawData);
-          },
-        });
-      },
-    });
-  };
-
-  showModal(initialValues);
+  launch(post);
 }
