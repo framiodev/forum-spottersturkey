@@ -257,7 +257,6 @@ export default class PhotoMapView extends Component {
               ))}
               <span style={{ width: '1px', background: 'rgba(15,22,35,0.2)', margin: '2px 2px', flexShrink: 0 }} />
               <button
-                key="verified-only"
                 type="button"
                 onclick={() => {
                   this.verifiedOnly = !this.verifiedOnly;
