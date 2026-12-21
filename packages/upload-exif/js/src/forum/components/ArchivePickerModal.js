@@ -1,3 +1,4 @@
+import app from 'flarum/forum/app';
 import Modal from 'flarum/common/components/Modal';
 import ArchiveBrowser from '../assistant/ArchiveBrowser';
 import drive from '../assistant/drive';
@@ -55,48 +56,53 @@ export default class ArchivePickerModal extends Modal {
     this.statusText = `0/${arr.length} fotoğraf hazırlanıyor…`;
     m.redraw();
 
-    const files = [];
-    for (let i = 0; i < arr.length; i++) {
-      const it = arr[i];
-      this.currentIndex = i + 1;
-      this.currentName = it.name || '';
-      const basePct = Math.round((i / arr.length) * 100);
-      const ceilPct = Math.round(((i + 0.88) / arr.length) * 100);
-      this.progress = Math.max(this.progress, basePct + 6);
-      this.statusText = `${i + 1}/${arr.length} hazırlanıyor: ${it.name}…`;
-      m.redraw();
-
-      // Dosya inerken bar akıcı şekilde ilerlesin
-      if (this._tickTimer) clearInterval(this._tickTimer);
-      this._tickTimer = setInterval(() => {
-        if (this.progress < ceilPct) {
-          this.progress = Math.min(ceilPct, this.progress + Math.max(1, Math.round((ceilPct - this.progress) * 0.18)));
-          m.redraw();
-        }
-      }, 180);
-
-      try {
-        const file = it.file || (await drive.download(it.id, it.name));
-        if (file) files.push(file);
-      } catch (e) {}
-
-      if (this._tickTimer) {
-        clearInterval(this._tickTimer);
-        this._tickTimer = null;
+    // Tüm seçili fotoğrafları paralel indir (tek fotoğraf hızında)
+    let doneCount = 0;
+    const ceilPct = 90;
+    if (this._tickTimer) clearInterval(this._tickTimer);
+    this._tickTimer = setInterval(() => {
+      if (this.progress < ceilPct) {
+        this.progress = Math.min(ceilPct, this.progress + Math.max(1, Math.round((ceilPct - this.progress) * 0.2)));
+        m.redraw();
       }
-      this.progress = Math.round(((i + 1) / arr.length) * 100);
-      m.redraw();
+    }, 150);
+
+    const results = await Promise.all(
+      arr.map(async (it) => {
+        try {
+          const file = it.file || (await drive.download(it.id, it.name));
+          doneCount++;
+          this.currentIndex = doneCount;
+          this.currentName = it.name || '';
+          this.progress = Math.max(this.progress, Math.round((doneCount / arr.length) * 100));
+          m.redraw();
+          return file || null;
+        } catch (e) {
+          doneCount++;
+          this.currentIndex = doneCount;
+          m.redraw();
+          return null;
+        }
+      })
+    );
+
+    if (this._tickTimer) {
+      clearInterval(this._tickTimer);
+      this._tickTimer = null;
     }
 
+    const files = results.filter(Boolean);
     this.downloading = false;
     this.statusText = '';
     this.progress = 0;
+
     if (files.length && this.attrs.onPick) {
-      const cb = this.attrs.onPick;
-      this.hide();
-      setTimeout(() => cb(files), 180);
+      // this.hide() çağırmadan doğrudan onPick çağrılır; app.modal.show(WatermarkModal)
+      // mevcut modalı anında ve çakışmasız (hidden.bs.modal yarışması olmadan) değiştirir.
+      this.attrs.onPick(files);
     } else {
       this.hide();
+      app.alerts.show({ type: 'error' }, 'Seçilen fotoğraf Drive üzerinden indirilemedi. Lütfen tekrar deneyin.');
     }
   }
 
