@@ -55,6 +55,7 @@ export default class PhotoMapView extends Component {
     this.searchQuery = '';
     this.vehicleFilter = '';
     this.daysFilter = 0;
+    this.verifiedOnly = false;
     this.fetchTimer = null;
     this.lastBboxKey = '';
     this.hasFittedInitial = false;
@@ -254,6 +255,20 @@ export default class PhotoMapView extends Component {
                   {d.label}
                 </button>
               ))}
+              <span style={{ width: '1px', background: 'rgba(15,22,35,0.2)', margin: '2px 2px', flexShrink: 0 }} />
+              <button
+                key="verified-only"
+                type="button"
+                onclick={() => {
+                  this.verifiedOnly = !this.verifiedOnly;
+                  this.fetchPoints(true);
+                }}
+                style={chipStyle(this.verifiedOnly, '#7C3AED')}
+                title="Yalnızca manuel, EXIF GPS veya AI ile nokta atışı doğrulanmış pinleri göster"
+              >
+                <i className="fas fa-check-circle" style={{ marginRight: '4px' }} />
+                Doğrulanmış
+              </button>
             </div>
           </div>
 
@@ -720,13 +735,14 @@ export default class PhotoMapView extends Component {
     if (q) params.q = q;
     if (this.vehicleFilter) params.vehicle_type = this.vehicleFilter;
     if (this.daysFilter > 0) params.days = this.daysFilter;
+    if (this.verifiedOnly) params.verified_only = 1;
 
     if (this.hasFittedInitial && !q) {
       const b = this.map.getBounds();
       const bbox = [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()]
         .map((n) => n.toFixed(4))
         .join(',');
-      const key = `${bbox}|${q}|${params.username || ''}|${this.vehicleFilter}|${this.daysFilter}`;
+      const key = `${bbox}|${q}|${params.username || ''}|${this.vehicleFilter}|${this.daysFilter}|${this.verifiedOnly ? 1 : 0}`;
       if (!force && key === this.lastBboxKey) return;
       this.lastBboxKey = key;
       params.bbox = bbox;
