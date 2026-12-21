@@ -532,7 +532,7 @@ export default class PhotoMapView extends Component {
       ? `<span style="position:absolute;top:6px;right:6px;background:rgba(15,22,35,0.82);color:#fff;font-size:11px;font-weight:700;padding:2px 7px;border-radius:6px;"><i class="fas fa-images"></i> ${Number(p.photo_count)}</span>`
       : '';
     const html = `
-      <div style="width:230px;font-family:inherit;color:#0F1623;">
+      <div style="width:248px;font-family:inherit;color:#0F1623;">
         <a href="${esc(targetUrl)}" style="position:relative;display:block;border-radius:8px;overflow:hidden;margin-bottom:8px;background:#111;">
           <img src="${esc(p.thumb || p.url)}" style="width:100%;height:135px;object-fit:cover;display:block;" loading="lazy" />
           ${countBadge}
@@ -543,20 +543,20 @@ export default class PhotoMapView extends Component {
           <a href="${profileUrl}" style="display:flex;align-items:center;text-decoration:none;color:#0F1623;font-weight:600;">
             ${avatarHtml}<span>${esc(p.display_name || p.username || 'Üye')}</span>
           </a>
-          <a href="${esc(targetUrl)}" style="color:#1456D6;font-weight:600;text-decoration:none;">Gönderiye Git &rarr;</a>
+          <a href="${esc(targetUrl)}" style="color:#1456D6;font-weight:600;text-decoration:none;white-space:nowrap;">Gönderiye Git &rarr;</a>
         </div>
-        <div style="margin-top:6px;padding-top:5px;border-top:1px dashed #eef1f6;display:flex;justify-content:space-between;align-items:center;gap:6px;">
+        <div style="margin-top:7px;padding-top:6px;border-top:1px dashed #eef1f6;display:flex;justify-content:space-between;align-items:center;gap:6px;">
           ${(app.session && app.session.user && app.session.user.isAdmin && app.session.user.isAdmin())
-            ? `<button type="button" class="framio-move-pin-btn" style="background:#FFF1F2;color:#E11D48;border:1px solid #FECDD3;border-radius:6px;padding:2px 7px;font-size:11px;font-weight:700;cursor:pointer;"><i class="fas fa-map-pin"></i> Konumu Değiştir</button>`
+            ? `<button type="button" class="framio-move-pin-btn" style="display:inline-flex;align-items:center;gap:4px;white-space:nowrap;background:#FFF1F2;color:#E11D48;border:1px solid #FECDD3;border-radius:7px;padding:4px 8px;font-size:11px;font-weight:700;cursor:pointer;"><i class="fas fa-map-pin"></i> Konumu Değiştir</button>`
             : '<span></span>'}
-          <a href="https://www.mapillary.com/app/?lat=${encodeURIComponent(p.lat)}&lng=${encodeURIComponent(p.lon)}&z=17" target="_blank" rel="noopener" style="font-size:11.5px;color:#059669;font-weight:600;text-decoration:none;">
+          <a href="https://www.mapillary.com/app/?lat=${encodeURIComponent(p.lat)}&lng=${encodeURIComponent(p.lon)}&z=17" target="_blank" rel="noopener" style="display:inline-flex;align-items:center;gap:4px;white-space:nowrap;background:#ECFDF5;color:#059669;border:1px solid #A7F3D0;border-radius:7px;padding:4px 8px;font-size:11px;font-weight:700;text-decoration:none;">
             <i class="fas fa-street-view"></i> Sokak Görünümü
           </a>
         </div>
       </div>
     `;
 
-    this.popup = new window.maplibregl.Popup({ offset: 14, maxWidth: '260px' })
+    this.popup = new window.maplibregl.Popup({ offset: 14, maxWidth: '280px' })
       .setLngLat(coords)
       .setHTML(html)
       .addTo(this.map);
