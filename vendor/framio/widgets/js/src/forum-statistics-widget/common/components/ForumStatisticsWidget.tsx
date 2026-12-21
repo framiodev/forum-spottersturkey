@@ -42,7 +42,7 @@ export default class ForumStatisticsWidget extends Widget<WidgetAttrs> {
 
   oncreate(vnode: Mithril.VnodeDOM) {
     super.oncreate(vnode);
-    fetchLiveStats(false);
+    fetchLiveStats(true);
     this.onRefresh = () => setTimeout(() => fetchLiveStats(true), 800);
     this.onVisible = () => {
       if (document.visibilityState === 'visible') fetchLiveStats(true);

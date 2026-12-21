@@ -21,9 +21,12 @@ class StatsController implements RequestHandlerInterface
 
     public function handle(ServerRequestInterface $request): ResponseInterface
     {
-        RequestUtil::getActor($request)->assertAdmin();
-
-        $data = $request->getMethod() === 'POST' ? $this->stats->refresh() : $this->stats->get();
+        if ($request->getMethod() === 'POST') {
+            RequestUtil::getActor($request)->assertAdmin();
+            $data = $this->stats->refresh();
+        } else {
+            $data = $this->stats->get();
+        }
 
         return new JsonResponse(['data' => $data]);
     }
