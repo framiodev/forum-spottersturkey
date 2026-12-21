@@ -39,14 +39,14 @@ class UploadImageController implements RequestHandlerInterface
             $maxWidth     = (int) ($this->settings->get('framio-upload-exif.resize_width', 3840) ?: 3840);
             $quality      = (int) ($this->settings->get('framio-upload-exif.compression_quality', 88) ?: 88);
 
-            // Thumbnail & Mini Genişlikleri
+            // Thumbnail & Mini GeniÅŸlikleri
             $thumbWidth   = (int) ($this->settings->get('framio-upload-exif.thumb_width', 1024) ?: 1024);
             $miniWidth    = (int) ($this->settings->get('framio-upload-exif.mini_width', 250) ?: 250);
 
-            // Dinamik CDN Image Resizing Modu (Seçenek B)
+            // Dinamik CDN Image Resizing Modu (SeÃ§enek B)
             $cdnDynamicResize = (bool) $this->settings->get('framio-upload-exif.cdn_dynamic_resize', false);
 
-            // Orijinal (İmzasız Yedek) Ayarları
+            // Orijinal (Ä°mzasÄ±z Yedek) AyarlarÄ±
             $origResize  = $this->settings->get('framio-upload-exif.original_resize_width');
             $origQuality = (int) ($this->settings->get('framio-upload-exif.original_compression_quality', 95) ?: 95);
 
@@ -64,23 +64,41 @@ class UploadImageController implements RequestHandlerInterface
             $customGps         = $body['custom_gps'] ?? null;
             $locationName      = trim((string) ($body['location_name'] ?? ($body['shooting_location'] ?? '')));
 
-            // Üye adına yükleme yalnızca yöneticiler için; bulunamayan üyede sessizce yöneticiye yazılmaz
+            // Ãœye adÄ±na yÃ¼kleme yalnÄ±zca yÃ¶neticiler iÃ§in; bulunamayan Ã¼yede sessizce yÃ¶neticiye yazÄ±lmaz
             if (!$actor->isAdmin()) {
                 $targetUsername = null;
             } elseif (!empty($targetUsername) && !User::where('username', trim($targetUsername))->exists()) {
-                return new JsonResponse(['error' => 'Seçilen üye bulunamadı: ' . trim($targetUsername)], 422);
+                return new JsonResponse(['error' => 'SeÃ§ilen Ã¼ye bulunamadÄ±: ' . trim($targetUsername)], 422);
             }
 
             if (!$file || $file->getError() !== UPLOAD_ERR_OK) {
-                return new JsonResponse(['error' => 'Dosya yüklenemedi veya izin verilen boyut aşıldı.'], 400);
+                return new JsonResponse(['error' => 'Dosya yÃ¼klenemedi veya izin verilen boyut aÅŸÄ±ldÄ±.'], 400);
             }
 
-            // 2. DOSYA ADI & TEMİZLEME
+            // 2. DOSYA ADI & TEMÄ°ZLEME (KÃ¼nye sÄ±rasÄ±: Plaka - Firma - Marka & Model; eksik olan atlanÄ±r)
+            $kunyeRaw = $body['kunye'] ?? null;
+            $kunyeArr = is_string($kunyeRaw) ? (json_decode($kunyeRaw, true) ?: []) : (is_array($kunyeRaw) ? $kunyeRaw : []);
+            $kPlate   = trim((string) ($body['plate']   ?? $body['plaka'] ?? $kunyeArr['plate']   ?? $kunyeArr['plaka'] ?? ''));
+            $kCompany = trim((string) ($body['company'] ?? $body['firma'] ?? $kunyeArr['company'] ?? $kunyeArr['firma'] ?? ''));
+            $kBrand   = trim((string) ($body['brand']   ?? $body['marka'] ?? $kunyeArr['brand']   ?? $kunyeArr['marka'] ?? ''));
+            $kModel   = trim((string) ($body['model']   ?? $kunyeArr['model'] ?? ''));
+
+            $brandModel = trim(
+                ($kBrand !== '' && $kModel !== '' && stripos($kModel, $kBrand) === 0)
+                    ? $kModel
+                    : trim($kBrand . ' ' . $kModel)
+            );
+            $kunyeParts = array_values(array_filter([$kPlate, $kCompany, $brandModel], fn ($v) => $v !== ''));
+
             $clientFilename = $file->getClientFilename();
-            $baseName = !empty($customFilename) ? trim($customFilename) : pathinfo($clientFilename, PATHINFO_FILENAME);
+            if (!empty($kunyeParts)) {
+                $baseName = implode(' - ', $kunyeParts);
+            } else {
+                $baseName = !empty($customFilename) ? trim($customFilename) : pathinfo($clientFilename, PATHINFO_FILENAME);
+            }
             $displayAltText = $baseName;
 
-            // Türkçe karakterleri ve istenmeyen sembolleri temizle
+            // TÃ¼rkÃ§e karakterleri ve istenmeyen sembolleri temizle
             $asciiName = Str::ascii($baseName);
             $cleanName = preg_replace('/[^A-Za-z0-9\s\.\-_]/', '', $asciiName);
             $cleanNameWithSpaces = trim(preg_replace('/\s+/', ' ', str_replace(['-', '_'], ' ', $cleanName)));
@@ -88,23 +106,29 @@ class UploadImageController implements RequestHandlerInterface
                 $cleanNameWithSpaces = 'media_' . time();
             }
 
+            // SEO uyumlu dosya adÄ±: anahtar kelimeler baÅŸta, tire (-) ile ayrÄ±lmÄ±ÅŸ, kÄ±sa benzersiz son ek
             $urlSafeSlug = Str::slug($cleanNameWithSpaces, '-');
-            // Ana görsel WebP; yalnızca admin panelinden açıkça JPG seçilirse JPG üretilir
+            if ($urlSafeSlug === '' || preg_match('/^(img|dsc|pxl|vid|mvimg|screenshot|whatsapp-image|photo|media)[-_0-9]*$/i', $urlSafeSlug)) {
+                $urlSafeSlug = 'spotters-turkey-' . ($urlSafeSlug ?: date('Ymd'));
+            }
+            $urlSafeSlug = trim(mb_substr($urlSafeSlug, 0, 80), '-');
+
+            // Ana gÃ¶rsel WebP; yalnÄ±zca admin panelinden aÃ§Ä±kÃ§a JPG seÃ§ilirse JPG Ã¼retilir
             $extension = ($targetFormat === 'jpg' || $targetFormat === 'jpeg') ? 'jpg' : 'webp';
             $mimeType = ($extension === 'webp') ? 'image/webp' : 'image/jpeg';
 
-            $uniquePrefix = time() . '_' . Str::random(4);
-            $safeName = $uniquePrefix . '_' . $urlSafeSlug . '.' . $extension;
-            // Filigransız orijinal her zaman JPG (EXIF'in eksiksiz taşınabildiği biçim)
-            $origSafeName = $uniquePrefix . '_' . $urlSafeSlug . '_orijinal.jpg';
-            $thumbSafeName = 'thumb_' . $uniquePrefix . '_' . $urlSafeSlug . '.' . $extension;
-            $miniSafeName = 'mini_' . $uniquePrefix . '_' . $urlSafeSlug . '.' . $extension;
+            $uniqueSuffix = strtolower(base_convert((string) time(), 10, 36) . Str::random(3));
+            $safeName = $urlSafeSlug . '-' . $uniqueSuffix . '.' . $extension;
+            // FiligransÄ±z orijinal her zaman JPG (EXIF'in eksiksiz taÅŸÄ±nabildiÄŸi biÃ§im)
+            $origSafeName = $urlSafeSlug . '-' . $uniqueSuffix . '-orijinal.jpg';
+            $thumbSafeName = $urlSafeSlug . '-' . $uniqueSuffix . '-thumb.' . $extension;
+            $miniSafeName = $urlSafeSlug . '-' . $uniqueSuffix . '-mini.' . $extension;
 
-            // Dosya bellekte işlenir; sunucuya hiçbir görsel dosyası yazılmaz
+            // Dosya bellekte iÅŸlenir; sunucuya hiÃ§bir gÃ¶rsel dosyasÄ± yazÄ±lmaz
             $sourceBytes = (string) $file->getStream();
             $isJpegSource = substr($sourceBytes, 0, 3) === "\xFF\xD8\xFF";
 
-            // 3. META VERİ: dönüştürmeden önce eksiksiz hafızaya alınır
+            // 3. META VERÄ°: dÃ¶nÃ¼ÅŸtÃ¼rmeden Ã¶nce eksiksiz hafÄ±zaya alÄ±nÄ±r
             $rawMeta = $isJpegSource ? ImageMeta::extractJpeg($sourceBytes) : ['exif' => null, 'xmp' => null, 'icc' => null, 'iptc' => null];
             $exifStream = fopen('php://memory', 'r+b');
             fwrite($exifStream, $sourceBytes);
@@ -139,11 +163,11 @@ class UploadImageController implements RequestHandlerInterface
                 }
             }
 
-            // 4. GÖRSEL İŞLEME (Intervention Image v3, bellekte)
+            // 4. GÃ–RSEL Ä°ÅLEME (Intervention Image v3, bellekte)
             $driverObj = extension_loaded('imagick') ? new ImagickDriver() : new GdDriver();
             $manager = new ImageManager($driverObj);
 
-            // A) Orijinal (filigransız): JPG ise ve boyutlandırma ayarı yoksa byte'ı byte'ına aynısı yüklenir
+            // A) Orijinal (filigransÄ±z): JPG ise ve boyutlandÄ±rma ayarÄ± yoksa byte'Ä± byte'Ä±na aynÄ±sÄ± yÃ¼klenir
             if ($isJpegSource && !($origResize && (int) $origResize > 0)) {
                 $origBytes = $sourceBytes;
             } else {
@@ -153,13 +177,13 @@ class UploadImageController implements RequestHandlerInterface
                 }
                 $origBytes = (string) $imgOrig->toJpeg($origQuality);
                 unset($imgOrig);
-                // Yeniden kodlamada silinen meta veriyi geri yaz (pikseller döndürüldüğü için yön 1 yapılır)
+                // Yeniden kodlamada silinen meta veriyi geri yaz (pikseller dÃ¶ndÃ¼rÃ¼ldÃ¼ÄŸÃ¼ iÃ§in yÃ¶n 1 yapÄ±lÄ±r)
                 $origMeta = $rawMeta;
                 if ($origMeta['exif']) $origMeta['exif'] = ImageMeta::patchExif($origMeta['exif'], [], [], true, true);
                 $origBytes = ImageMeta::injectJpeg($origBytes, $origMeta);
             }
 
-            // B) Ana Vitrin: boyutlandır, filigran ekle, WebP olarak kodla
+            // B) Ana Vitrin: boyutlandÄ±r, filigran ekle, WebP olarak kodla
             $imgMain = $manager->read($sourceBytes);
             $imgMain->scaleDown(width: $maxWidth);
             $this->applyWatermark($imgMain, $watermarkFilename, $actor, $targetUsername, $manager);
@@ -173,7 +197,7 @@ class UploadImageController implements RequestHandlerInterface
             $thumbW = min((int) $thumbWidth, $mainWidth);
             $thumbH = $mainWidth > 0 ? (int) round($mainHeight * $thumbW / $mainWidth) : null;
 
-            // C) Statik model: küçük boyutlar dosya olarak üretilir (dinamik modda hiç dosya üretilmez)
+            // C) Statik model: kÃ¼Ã§Ã¼k boyutlar dosya olarak Ã¼retilir (dinamik modda hiÃ§ dosya Ã¼retilmez)
             $thumbBytes = $miniBytes = null;
             if (!$cdnDynamicResize) {
                 $imgThumb = clone $imgMain;
@@ -189,7 +213,36 @@ class UploadImageController implements RequestHandlerInterface
 
             unset($imgMain, $sourceBytes);
 
-            // 5. BULUT YÜKLEME (Firebase Storage)
+            // 5. BULUT YÃœKLEME (Firebase Storage) + GÃ–RSEL Ä°Ã‡Ä° XMP KÃœNYE GÃ–MME (Google GÃ¶rseller SEO)
+            $creatorName = (!empty($targetUsername) && $actor->isAdmin()) ? trim((string) $targetUsername) : (string) ($actor->username ?? '');
+            $licenseUrl = (string) $this->settings->get('framio-seo.license_url', '');
+            $xmpKeywords = array_values(array_filter([$kPlate, $kCompany, $kBrand, $kModel, $locationName]));
+            $kunyeXmp = ImageMeta::buildKunyeXmp([
+                'title' => $displayAltText,
+                'description' => trim($displayAltText . ($locationName !== '' ? ' Â· ' . $locationName : '')),
+                'creator' => $creatorName,
+                'licenseUrl' => $licenseUrl,
+                'keywords' => $xmpKeywords,
+            ]);
+            if ($extension === 'webp') {
+                $mainBytes = ImageMeta::injectWebpXmp($mainBytes, $kunyeXmp);
+            } else {
+                $mainBytes = ImageMeta::injectJpeg($mainBytes, ['xmp' => $kunyeXmp]);
+            }
+            $origMeta = $rawMeta;
+            $origMeta['xmp'] = $kunyeXmp;
+            $origBytes = ImageMeta::injectJpeg($origBytes, $origMeta);
+
+            $customCloudMeta = array_filter([
+                'kunye' => $displayAltText,
+                'plate' => $kPlate,
+                'company' => $kCompany,
+                'brand' => $kBrand,
+                'model' => $kModel,
+                'location' => $locationName,
+                'creator' => $creatorName,
+            ], static fn ($v) => $v !== '');
+
             $cloud = resolve(CloudStorage::class);
             $bucket = $cloud->bucket();
 
@@ -197,16 +250,20 @@ class UploadImageController implements RequestHandlerInterface
             $cloudFolder = $cloud->folder() . '/' . $subDir . '/';
             $cloudBaseUrl = $cloud->baseUrl();
 
-            $put = function (string $bytes, string $name, string $mime, string $downloadName) use ($bucket, $cloudFolder, $cloudBaseUrl) {
+            $put = function (string $bytes, string $name, string $mime, string $downloadName) use ($bucket, $cloudFolder, $cloudBaseUrl, $customCloudMeta) {
+                $meta = [
+                    'contentType' => $mime,
+                    'cacheControl' => 'public, max-age=31536000, immutable',
+                    'contentDisposition' => 'inline; filename="' . $downloadName . '"',
+                ];
+                if (!empty($customCloudMeta)) {
+                    $meta['metadata'] = $customCloudMeta;
+                }
                 $bucket->upload($bytes, [
                     'name' => $cloudFolder . $name,
                     'predefinedAcl' => 'publicRead',
                     'resumable' => false,
-                    'metadata' => [
-                        'contentType' => $mime,
-                        'cacheControl' => 'public, max-age=31536000',
-                        'contentDisposition' => 'inline; filename="' . $downloadName . '"',
-                    ],
+                    'metadata' => $meta,
                 ]);
 
                 return $cloudBaseUrl . '/' . $cloudFolder . rawurlencode($name);
@@ -220,12 +277,12 @@ class UploadImageController implements RequestHandlerInterface
                 $finalThumbUrl = $put($thumbBytes, $thumbSafeName, $mimeType, $cleanNameWithSpaces . '_thumb.' . $extension);
                 $finalMiniUrl = $put($miniBytes, $miniSafeName, $mimeType, $cleanNameWithSpaces . '_mini.' . $extension);
             } else {
-                // Dinamik boyutlandırma: görsel sunucusu ?w= ile istenen genişliği üretir
+                // Dinamik boyutlandÄ±rma: gÃ¶rsel sunucusu ?w= ile istenen geniÅŸliÄŸi Ã¼retir
                 $finalThumbUrl = $finalMainUrl . '?w=' . $thumbWidth;
                 $finalMiniUrl  = $finalMainUrl . '?w=' . $miniWidth;
             }
 
-            // 7. KULLANICI AŞIRMA (IMPERSONATION) & VERİTABANI KAYDI
+            // 7. KULLANICI AÅIRMA (IMPERSONATION) & VERÄ°TABANI KAYDI
             $ownerId = $actor->id;
             if ($actor->isAdmin() && !empty($targetUsername)) {
                 $targetUser = User::where('username', trim($targetUsername))->first();
@@ -238,10 +295,10 @@ class UploadImageController implements RequestHandlerInterface
             $imageModel->user_id = $ownerId;
             $imageModel->filename = $cleanNameWithSpaces . '.' . $extension;
             $imageModel->path = $finalMainUrl;
-            $imageModel->thumb_path = $finalThumbUrl; // Mesaj alanlarında hızlı yüklenen 1024px Thumbnail
+            $imageModel->thumb_path = $finalThumbUrl; // Mesaj alanlarÄ±nda hÄ±zlÄ± yÃ¼klenen 1024px Thumbnail
             $imageModel->original_path = $finalOrigUrl;
             $imageModel->mime_type = $mimeType;
-            // Seçilen imza hatırlanır (sosyal medyada orijinal üzerine aynı imza basılır)
+            // SeÃ§ilen imza hatÄ±rlanÄ±r (sosyal medyada orijinal Ã¼zerine aynÄ± imza basÄ±lÄ±r)
             if ($watermarkFilename && $watermarkFilename !== 'none' && $imageModel->getConnection()->getSchemaBuilder()->hasColumn('framio_media_images', 'watermark')) {
                 $imageModel->watermark = $watermarkFilename;
                 $imageModel->watermark_owner = ($actor->isAdmin() && !empty($targetUsername)) ? trim($targetUsername) : $actor->username;
@@ -271,7 +328,7 @@ class UploadImageController implements RequestHandlerInterface
             $activeTag = preg_replace('/[^a-zA-Z0-9_-]/', '', $activeTag);
             if (empty($activeTag)) $activeTag = 'framio-image';
 
-            // BBCode'da thumb_path kullanıyoruz ki konu sayfaları süper hızlı açılsın!
+            // BBCode'da thumb_path kullanÄ±yoruz ki konu sayfalarÄ± sÃ¼per hÄ±zlÄ± aÃ§Ä±lsÄ±n!
             $bbcode = "[{$activeTag} id={$imageModel->id} url=\"{$imageModel->thumb_path}\" alt=\"{$displayAltText}\"]";
 
             return new JsonResponse([
@@ -286,7 +343,7 @@ class UploadImageController implements RequestHandlerInterface
 
         } catch (Throwable $e) {
 
-            // Yakalanan hata Debug modülüne (Framio General) tam yığınıyla düşsün
+            // Yakalanan hata Debug modÃ¼lÃ¼ne (Framio General) tam yÄ±ÄŸÄ±nÄ±yla dÃ¼ÅŸsÃ¼n
             if (class_exists(\Framio\General\Debug\DebugLog::class)) {
                 try {
                     resolve(\Framio\General\Debug\DebugLog::class)->recordException($e, $request);
@@ -295,7 +352,7 @@ class UploadImageController implements RequestHandlerInterface
             }
 
             return new JsonResponse([
-                'error' => 'Görsel işlenirken veya yüklenirken bir hata oluştu: ' . $e->getMessage()
+                'error' => 'GÃ¶rsel iÅŸlenirken veya yÃ¼klenirken bir hata oluÅŸtu: ' . $e->getMessage()
             ], 500);
         }
     }
@@ -326,7 +383,7 @@ class UploadImageController implements RequestHandlerInterface
         if ($validWmPath) {
             $wm = $manager->read($validWmPath);
             $targetWidth = $image->width();
-            $wm->scale(width: $targetWidth); // Her zaman tam genişlik: imza fotoğraftan darsa büyütülür, genişse küçültülür
+            $wm->scale(width: $targetWidth); // Her zaman tam geniÅŸlik: imza fotoÄŸraftan darsa bÃ¼yÃ¼tÃ¼lÃ¼r, geniÅŸse kÃ¼Ã§Ã¼ltÃ¼lÃ¼r
             $image->place($wm, 'bottom');
             unset($wm);
         }
@@ -447,7 +504,7 @@ class UploadImageController implements RequestHandlerInterface
         return null;
     }
 
-    /** Bölümlü exif_read_data çıktısını parseExif'in beklediği düz yapıya çevirir */
+    /** BÃ¶lÃ¼mlÃ¼ exif_read_data Ã§Ä±ktÄ±sÄ±nÄ± parseExif'in beklediÄŸi dÃ¼z yapÄ±ya Ã§evirir */
     protected function flattenExif(array $sections): array
     {
         $flat = [];
@@ -461,8 +518,8 @@ class UploadImageController implements RequestHandlerInterface
     }
 
     /**
-     * Okunabilen bütün EXIF etiketleri (bölüm bölüm). İkili veriler (üretici notları vb.) burada tutulmaz;
-     * onlar ham EXIF bloğunda (meta.exif) eksiksiz saklanır.
+     * Okunabilen bÃ¼tÃ¼n EXIF etiketleri (bÃ¶lÃ¼m bÃ¶lÃ¼m). Ä°kili veriler (Ã¼retici notlarÄ± vb.) burada tutulmaz;
+     * onlar ham EXIF bloÄŸunda (meta.exif) eksiksiz saklanÄ±r.
      */
     protected function sanitizeExif($value, int $depth = 0)
     {

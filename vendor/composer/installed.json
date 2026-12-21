@@ -4014,8 +4014,8 @@
         },
         {
             "name": "framio-dev/post-comments",
-            "version": "dev-upgrade/flarum-2.0.2",
-            "version_normalized": "dev-upgrade/flarum-2.0.2",
+            "version": "dev-main",
+            "version_normalized": "dev-main",
             "dist": {
                 "type": "path",
                 "url": "packages/framio-dev/post-comments",
@@ -4051,8 +4051,8 @@
         },
         {
             "name": "framio-dev/social-newsletter",
-            "version": "dev-upgrade/flarum-2.0.2",
-            "version_normalized": "dev-upgrade/flarum-2.0.2",
+            "version": "dev-main",
+            "version_normalized": "dev-main",
             "dist": {
                 "type": "path",
                 "url": "packages/framio-dev/social-newsletter",
@@ -4085,6 +4085,52 @@
                 "relative": true
             },
             "install-path": "../framio-dev/social-newsletter"
+        },
+        {
+            "name": "framio/ads",
+            "version": "dev-main",
+            "version_normalized": "dev-main",
+            "dist": {
+                "type": "path",
+                "url": "packages/framio-ads",
+                "reference": "3907f713d3618480c1b07a7c41a272a1d06879d6"
+            },
+            "require": {
+                "flarum/core": "^2.0"
+            },
+            "type": "flarum-extension",
+            "extra": {
+                "flarum-extension": {
+                    "title": "Framio Ads (AdSense & Sponsorluk)",
+                    "category": "feature",
+                    "icon": {
+                        "name": "fas fa-ad",
+                        "backgroundColor": "#0f9d58",
+                        "color": "#ffffff"
+                    }
+                }
+            },
+            "installation-source": "dist",
+            "autoload": {
+                "psr-4": {
+                    "Framio\\Ads\\": "src/"
+                }
+            },
+            "license": [
+                "MIT"
+            ],
+            "authors": [
+                {
+                    "name": "Framio",
+                    "homepage": "https://ulasimarsiv.com"
+                }
+            ],
+            "description": "Google AdSense ve özel sponsorluk reklamları için Flarum 2.0 uyumlu, SPA destekli reklam yönetim eklentisi.",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            },
+            "install-path": "../framio/ads"
         },
         {
             "name": "framio/blog",
@@ -4258,8 +4304,8 @@
         },
         {
             "name": "framio/custom-homepage",
-            "version": "dev-upgrade/flarum-2.0.2",
-            "version_normalized": "dev-upgrade/flarum-2.0.2",
+            "version": "dev-main",
+            "version_normalized": "dev-main",
             "dist": {
                 "type": "path",
                 "url": "packages/framio-dev/custom-homepage",
@@ -4300,8 +4346,8 @@
         },
         {
             "name": "framio/direct-messenger",
-            "version": "dev-upgrade/flarum-2.0.2",
-            "version_normalized": "dev-upgrade/flarum-2.0.2",
+            "version": "dev-main",
+            "version_normalized": "dev-main",
             "dist": {
                 "type": "path",
                 "url": "packages/framio/direct-messenger",
@@ -4444,8 +4490,8 @@
         },
         {
             "name": "framio/header-menu",
-            "version": "dev-upgrade/flarum-2.0.2",
-            "version_normalized": "dev-upgrade/flarum-2.0.2",
+            "version": "dev-main",
+            "version_normalized": "dev-main",
             "dist": {
                 "type": "path",
                 "url": "packages/framio/header-menu",
@@ -4476,8 +4522,8 @@
         },
         {
             "name": "framio/legacy-api-compat",
-            "version": "dev-upgrade/flarum-2.0.2",
-            "version_normalized": "dev-upgrade/flarum-2.0.2",
+            "version": "dev-main",
+            "version_normalized": "dev-main",
             "dist": {
                 "type": "path",
                 "url": "packages/framio/legacy-api-compat",
@@ -4877,8 +4923,8 @@
         },
         {
             "name": "framio/social-share",
-            "version": "dev-upgrade/flarum-2.0.2",
-            "version_normalized": "dev-upgrade/flarum-2.0.2",
+            "version": "dev-main",
+            "version_normalized": "dev-main",
             "dist": {
                 "type": "path",
                 "url": "packages/framio-dev/social-share",

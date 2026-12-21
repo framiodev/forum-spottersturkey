@@ -486,6 +486,94 @@ class DebugLog
         return (string) $uri;
     }
 
+    /**
+     * Çözülen, kaynak dosyası hatadan sonra güncellenen veya eksik sütunu
+     * migration ile eklenen kayıtları otomatik olarak siler.
+     */
+    public function pruneFixed(): int
+    {
+        $t = self::TABLE;
+        $deleted = $this->db->table($t)->where('resolved', true)->delete();
+
+        $rows = $this->db->table($t)
+            ->where('resolved', false)
+            ->get(['id', 'origin', 'frontend', 'file', 'message', 'last_seen_at']);
+
+        if ($rows->isEmpty()) {
+            return $deleted;
+        }
+
+        $base = rtrim($this->paths->base, '/\\');
+        $prefix = (string) $this->db->getTablePrefix();
+        $schema = $this->db->getSchemaBuilder();
+        $forumJsMtime = @filemtime($this->paths->public . '/assets/forum.js') ?: 0;
+        $adminJsMtime = @filemtime($this->paths->public . '/assets/admin.js') ?: 0;
+        $colCache = [];
+        $idsToDelete = [];
+
+        foreach ($rows as $row) {
+            $lastSeen = $row->last_seen_at ? strtotime((string) $row->last_seen_at) : 0;
+            if ($lastSeen <= 0) {
+                continue;
+            }
+
+            $isFixed = false;
+
+            // 1. Kaynak PHP dosyası hatanın son görülmesinden sonra güncellendiyse
+            $file = (string) ($row->file ?? '');
+            if ($file !== '' && !str_starts_with($file, 'http://') && !str_starts_with($file, 'https://')) {
+                $full = $base . '/' . ltrim($file, '/\\');
+                $mtime = @filemtime($full);
+                if ($mtime && $mtime > $lastSeen) {
+                    $isFixed = true;
+                }
+            }
+
+            // 2. Tarayıcı (JS) hatasıysa ve ilgili forum.js / admin.js daha sonra yeniden derlendiyse
+            if (!$isFixed && $row->origin === 'client') {
+                $assetMtime = ($row->frontend === 'admin') ? $adminJsMtime : $forumJsMtime;
+                if ($assetMtime > $lastSeen) {
+                    $isFixed = true;
+                }
+            }
+
+            // 3. Eksik sütun hatasıysa (SQLSTATE[42S22]) ve sütun artık veritabanında mevcutsa
+            if (!$isFixed && str_contains((string) $row->message, 'Unknown column')) {
+                if (
+                    preg_match("/Unknown column '([^'.]+)'/i", (string) $row->message, $cm) &&
+                    preg_match('/(?:from|update|into)\s+`?([a-zA-Z0-9_]+)`?/i', (string) $row->message, $tm)
+                ) {
+                    $col = $cm[1];
+                    $tbl = $tm[1];
+                    if ($prefix !== '' && str_starts_with($tbl, $prefix)) {
+                        $tbl = substr($tbl, strlen($prefix));
+                    }
+                    $cacheKey = $tbl . '.' . $col;
+                    if (!array_key_exists($cacheKey, $colCache)) {
+                        try {
+                            $colCache[$cacheKey] = $schema->hasTable($tbl) && $schema->hasColumn($tbl, $col);
+                        } catch (Throwable $e) {
+                            $colCache[$cacheKey] = false;
+                        }
+                    }
+                    if ($colCache[$cacheKey]) {
+                        $isFixed = true;
+                    }
+                }
+            }
+
+            if ($isFixed) {
+                $idsToDelete[] = (int) $row->id;
+            }
+        }
+
+        if (!empty($idsToDelete)) {
+            $deleted += $this->db->table($t)->whereIn('id', $idsToDelete)->delete();
+        }
+
+        return $deleted;
+    }
+
     private function parseDate(string $date): Carbon
     {
         try {

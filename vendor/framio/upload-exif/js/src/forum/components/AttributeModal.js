@@ -111,19 +111,34 @@ function bestMatch(text, options) {
 }
 
 /** Framio AI için görseli en fazla 768 px JPEG'e küçültür (başarısızsa özgün dosya) */
+// Hızlı ve doğruluk kipi aynı küçültülmüş görseli paylaşır (dosya başına bir kez çözülür)
+const shrunk = new WeakMap();
 function shrinkForAi(file, max = 768) {
   if (!file || !window.createImageBitmap || !/^image\//.test(file.type || 'image/')) return Promise.resolve(file);
-  return createImageBitmap(file)
+  if (shrunk.has(file)) return shrunk.get(file);
+  // Tam çözünürlükte çözmek yerine tarayıcı arka planda doğrudan küçük boyutta çözer (telefonda çok daha hafif)
+  const p = createImageBitmap(file, { resizeWidth: max, resizeQuality: 'low' })
     .then((bmp) => {
       const scale = Math.min(1, max / Math.max(bmp.width, bmp.height));
+      const w = Math.max(1, Math.round(bmp.width * scale));
+      const h = Math.max(1, Math.round(bmp.height * scale));
+      // OffscreenCanvas: JPEG kodlaması ana iş parçacığını kilitlemez (telefonda pencere gecikmez)
+      if (typeof OffscreenCanvas === 'function') {
+        const oc = new OffscreenCanvas(w, h);
+        oc.getContext('2d').drawImage(bmp, 0, 0, w, h);
+        if (bmp.close) bmp.close();
+        return oc.convertToBlob({ type: 'image/jpeg', quality: 0.82 }).catch(() => file);
+      }
       const canvas = document.createElement('canvas');
-      canvas.width = Math.round(bmp.width * scale);
-      canvas.height = Math.round(bmp.height * scale);
-      canvas.getContext('2d').drawImage(bmp, 0, 0, canvas.width, canvas.height);
+      canvas.width = w;
+      canvas.height = h;
+      canvas.getContext('2d').drawImage(bmp, 0, 0, w, h);
       if (bmp.close) bmp.close();
       return new Promise((resolve) => canvas.toBlob((b) => resolve(b || file), 'image/jpeg', 0.82));
     })
     .catch(() => file);
+  shrunk.set(file, p);
+  return p;
 }
 
 /**
@@ -242,6 +257,15 @@ export default class AttributeModal extends Modal {
     this.customGps = Stream(initial.customGps || null);
     // Birden Çok modunda müzik/konum: 'all' tüm gönderiye, 'photo' her fotoğrafa ayrı
     this.customScope = Stream(initial.customScope === 'photo' ? 'photo' : 'all');
+    // Son kullanılan konum (1 tıkla doldurma için)
+    this.lastUsedLocation = null;
+    try {
+        const rawRec = localStorage.getItem('framio_recent_map_locations');
+        const recList = rawRec ? JSON.parse(rawRec) : [];
+        if (Array.isArray(recList) && recList.length > 0 && recList[0].lat && recList[0].lon) {
+            this.lastUsedLocation = recList[0];
+        }
+    } catch (e) {}
 
     // ŞEHİRİÇİ ULAŞIM ALANLARI
     this.city = Stream(initial.city || '');
@@ -288,18 +312,29 @@ export default class AttributeModal extends Modal {
         this.loadCitiesAndRoutes();
     }
 
-    // Dinamik kategori şeması yüklemeyi dene
-    this.loadCategorySchema();
+    // Dinamik kategori şeması yüklemeyi dene (haritadan dönüşte önbellekten anında kullan)
+    if (this.attrs.fromCustomize && this.attrs.cachedCategorySchema) {
+        this.categorySchema = this.attrs.cachedCategorySchema;
+        this.dynamicFields = initial.dynamicFields ? { ...initial.dynamicFields } : {};
+    } else {
+        this.loadCategorySchema();
+    }
 
     // İlk görselden EXIF Yılı çekme
-    if (!this.editMode && !initial.year && this.files.length > 0) {
+    if (!this.editMode && !this.attrs.fromCustomize && !initial.year && this.files.length > 0) {
         this.readExifYear(this.files[0]);
     }
 
     this.taxonomy = [];
     this.availableModels = [];
-    this.isLoadingTaxonomy = true;
-    this.loadTaxonomy();
+    if (this.attrs.fromCustomize && Array.isArray(this.attrs.cachedTaxonomy) && this.attrs.cachedTaxonomy.length > 0) {
+        this.taxonomy = this.attrs.cachedTaxonomy;
+        this.isLoadingTaxonomy = false;
+        this.updateModels(this.brand());
+    } else {
+        this.isLoadingTaxonomy = true;
+        this.loadTaxonomy();
+    }
 
     // Otomatik Framio AI Analizi (Anlık Doldurma)
     // Framio AI durumu + yükleme çubuğu gibi ilerleyen yüzde (yanıt akışı olmadığından süreye göre; yanıt gelince %100)
@@ -331,7 +366,15 @@ export default class AttributeModal extends Modal {
         return v;
     };
     this.aiMessage = Stream('');
-    if (!this.editMode && app.forum.attribute('framio-upload-exif.ai_enabled') !== '0' && this.files.length > 0) {
+    if (this.attrs.fromCustomize && Array.isArray(this.attrs.cachedTaxonomy) && this.attrs.cachedTaxonomy.length > 0) {
+        this.taxonomy = this.attrs.cachedTaxonomy;
+        this.isLoadingTaxonomy = false;
+        this.updateModels(this.brand());
+    }
+    if (this.attrs.fromCustomize && initial.dynamicFields && typeof initial.dynamicFields === 'object') {
+        this.dynamicFields = { ...initial.dynamicFields };
+    }
+    if (!this.editMode && !this.attrs.fromCustomize && app.forum.attribute('framio-upload-exif.ai_enabled') !== '0' && this.files.length > 0) {
         this.autoAnalyzeWithAi();
     }
 
@@ -591,6 +634,9 @@ export default class AttributeModal extends Modal {
                   this.aiFilledLocation = true;
                   if (!this.city()) this.city(ai.city || loc);
                   filledCount++;
+              }
+              if (ai.gps && ai.gps.lat && ai.gps.lon && !this.customGps()) {
+                  this.customGps({ lat: Number(ai.gps.lat), lon: Number(ai.gps.lon), source: ai.gps.source || 'ai' });
               }
               if ((ai.year || ai.year_guess) && !this.year()) {
                   this.year(ai.year || ai.year_guess);
@@ -1126,7 +1172,7 @@ export default class AttributeModal extends Modal {
               });
           }
 
-          if (!this.brand() || (!this.editMode && !brands.includes(this.brand()))) {
+          if (!this.brand() || (!this.editMode && !this.attrs.fromCustomize && !brands.includes(this.brand()))) {
               this.brand(brands[0]);
               // Kendiliğinden seçildi: yapay zeka markayı değiştirebilir
               this.isDefaultBrand = true;
@@ -1517,7 +1563,14 @@ export default class AttributeModal extends Modal {
                         {/* SATIR 4: Çekim Yeri ve Yıl */}
                         <div style={{ display: 'flex', gap: '15px', marginBottom: '20px' }}>
                             <div className="Form-group" style={{ flex: 1 }}>
-                                <label>Çekim Yeri</label>
+                                <label style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '6px' }}>
+                                    <span>Çekim Yeri</span>
+                                    {this.customGps() && this.customGps().source === 'exif' && (
+                                        <span style={{ fontSize: '10.5px', fontWeight: 700, color: '#059669', background: '#ecfdf5', padding: '1px 6px', borderRadius: '999px' }}>
+                                            <i className="fas fa-satellite-dish" style={{ marginRight: '3px' }} />GPS'ten alındı
+                                        </span>
+                                    )}
+                                </label>
                                 <div style={{ position: 'relative' }}>
                                     <input
                                         className="FormControl"
@@ -1551,6 +1604,68 @@ export default class AttributeModal extends Modal {
                                         <i className="fas fa-map-marked-alt" />
                                     </button>
                                 </div>
+                                {this.lastUsedLocation && !this.customGps() && (
+                                    <div style={{ marginTop: '5px' }}>
+                                        <button
+                                            type="button"
+                                            onclick={() => {
+                                                const loc = this.lastUsedLocation;
+                                                this.location(loc.label);
+                                                this.customGps({ lat: Number(loc.lat), lon: Number(loc.lon), source: 'manual' });
+                                                m.redraw();
+                                            }}
+                                            style={{
+                                                border: '1px solid #d8e0ec',
+                                                background: '#f4f7fb',
+                                                color: '#0F1623',
+                                                borderRadius: '999px',
+                                                padding: '2px 9px',
+                                                fontSize: '11px',
+                                                fontWeight: 600,
+                                                cursor: 'pointer',
+                                            }}
+                                            title="Son kullandığınız konumu tek tıkla uygula"
+                                        >
+                                            <i className="fas fa-map-pin" style={{ color: '#1456D6', marginRight: '4px' }} />
+                                            Son: {this.lastUsedLocation.label}
+                                        </button>
+                                    </div>
+                                )}
+                                {this.isMulti() && this.customGps() && (
+                                    <div style={{ marginTop: '5px' }}>
+                                        <button
+                                            type="button"
+                                            onclick={() => {
+                                                const gps = this.customGps();
+                                                const loc = this.location();
+                                                if (Array.isArray(this.photoData)) {
+                                                    this.photoData.forEach((p) => {
+                                                        if (p) {
+                                                            p.customGps = gps ? { ...gps } : null;
+                                                            if (loc) p.location = loc;
+                                                        }
+                                                    });
+                                                }
+                                                this.customScope('all');
+                                                app.alerts.show({ type: 'success' }, 'Konum tüm fotoğraflara uygulandı.');
+                                                m.redraw();
+                                            }}
+                                            style={{
+                                                border: '1px solid #bbf7d0',
+                                                background: '#f0fdf4',
+                                                color: '#15803d',
+                                                borderRadius: '999px',
+                                                padding: '2px 9px',
+                                                fontSize: '11px',
+                                                fontWeight: 600,
+                                                cursor: 'pointer',
+                                            }}
+                                        >
+                                            <i className="fas fa-check-double" style={{ marginRight: '4px' }} />
+                                            Tüm fotoğraflara uygula
+                                        </button>
+                                    </div>
+                                )}
                             </div>
                             <div className="Form-group" style={{ flex: 1 }}>
                                 <label>Yıl</label>
@@ -1625,7 +1740,14 @@ export default class AttributeModal extends Modal {
                         {/* SATIR 3: Çekim Yeri ve Yıl */}
                         <div style={{ display: 'flex', gap: '15px', marginBottom: '20px' }}>
                             <div className="Form-group" style={{ flex: 1 }}>
-                                <label>Çekim Yeri</label>
+                                <label style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '6px' }}>
+                                    <span>Çekim Yeri</span>
+                                    {this.customGps() && this.customGps().source === 'exif' && (
+                                        <span style={{ fontSize: '10.5px', fontWeight: 700, color: '#059669', background: '#ecfdf5', padding: '1px 6px', borderRadius: '999px' }}>
+                                            <i className="fas fa-satellite-dish" style={{ marginRight: '3px' }} />GPS'ten alındı
+                                        </span>
+                                    )}
+                                </label>
                                 <div style={{ position: 'relative' }}>
                                     <input
                                         className="FormControl"
@@ -1659,6 +1781,68 @@ export default class AttributeModal extends Modal {
                                         <i className="fas fa-map-marked-alt" />
                                     </button>
                                 </div>
+                                {this.lastUsedLocation && !this.customGps() && (
+                                    <div style={{ marginTop: '5px' }}>
+                                        <button
+                                            type="button"
+                                            onclick={() => {
+                                                const loc = this.lastUsedLocation;
+                                                this.location(loc.label);
+                                                this.customGps({ lat: Number(loc.lat), lon: Number(loc.lon), source: 'manual' });
+                                                m.redraw();
+                                            }}
+                                            style={{
+                                                border: '1px solid #d8e0ec',
+                                                background: '#f4f7fb',
+                                                color: '#0F1623',
+                                                borderRadius: '999px',
+                                                padding: '2px 9px',
+                                                fontSize: '11px',
+                                                fontWeight: 600,
+                                                cursor: 'pointer',
+                                            }}
+                                            title="Son kullandığınız konumu tek tıkla uygula"
+                                        >
+                                            <i className="fas fa-map-pin" style={{ color: '#1456D6', marginRight: '4px' }} />
+                                            Son: {this.lastUsedLocation.label}
+                                        </button>
+                                    </div>
+                                )}
+                                {this.isMulti() && this.customGps() && (
+                                    <div style={{ marginTop: '5px' }}>
+                                        <button
+                                            type="button"
+                                            onclick={() => {
+                                                const gps = this.customGps();
+                                                const loc = this.location();
+                                                if (Array.isArray(this.photoData)) {
+                                                    this.photoData.forEach((p) => {
+                                                        if (p) {
+                                                            p.customGps = gps ? { ...gps } : null;
+                                                            if (loc) p.location = loc;
+                                                        }
+                                                    });
+                                                }
+                                                this.customScope('all');
+                                                app.alerts.show({ type: 'success' }, 'Konum tüm fotoğraflara uygulandı.');
+                                                m.redraw();
+                                            }}
+                                            style={{
+                                                border: '1px solid #bbf7d0',
+                                                background: '#f0fdf4',
+                                                color: '#15803d',
+                                                borderRadius: '999px',
+                                                padding: '2px 9px',
+                                                fontSize: '11px',
+                                                fontWeight: 600,
+                                                cursor: 'pointer',
+                                            }}
+                                        >
+                                            <i className="fas fa-check-double" style={{ marginRight: '4px' }} />
+                                            Tüm fotoğraflara uygula
+                                        </button>
+                                    </div>
+                                )}
                             </div>
                             <div className="Form-group" style={{ flex: 1 }}>
                                 <label>Yıl</label>
@@ -1843,6 +2027,7 @@ export default class AttributeModal extends Modal {
               if (customData.gps !== undefined) rawData.customGps = customData.gps;
               if (customData.city) {
                   rawData.location = customData.city;
+                  if (session) session.resolvedCity = customData.city;
                   if (rawData.dynamicFields && typeof rawData.dynamicFields === 'object') {
                       rawData.dynamicFields.location = customData.city;
                   }
@@ -1853,8 +2038,13 @@ export default class AttributeModal extends Modal {
                   if (customData.city) rawData.photoData[rawData.photoIndex].location = customData.city;
               }
           }
-          app.modal.show(AttributeModal, {
+      const cachedTaxonomy = Array.isArray(this.taxonomy) ? this.taxonomy : [];
+      const cachedCategorySchema = this.categorySchema || null;
+      app.modal.show(AttributeModal, {
               initialValues: rawData,
+              fromCustomize: true,
+              cachedTaxonomy: cachedTaxonomy,
+              cachedCategorySchema: cachedCategorySchema,
               files: files,
               session: session,
               editMode: this.editMode,
@@ -2029,10 +2219,14 @@ export default class AttributeModal extends Modal {
           customGps: this.customGps(),
           customScope: this.customScope(),
       };
-      // Dinamik alanları da ekle
+      // Dinamik alanları da ekle (kullanıcının dinamik formda değiştirdiği değerler önceliklidir)
       if (this.dynamicFields) {
+          base.dynamicFields = { ...this.dynamicFields };
           Object.keys(this.dynamicFields).forEach(key => {
-              if (!base[key]) base[key] = this.dynamicFields[key];
+              const v = this.dynamicFields[key];
+              if (v !== undefined && v !== null && String(v).trim() !== '') {
+                  base[key] = v;
+              }
           });
       }
       // Çoklu açıklama durumu (Özelleştir / Info pencerelerinden dönüşte korunur)
@@ -2121,10 +2315,29 @@ export default class AttributeModal extends Modal {
     if (this.attrs.session && rawLocVal && String(rawLocVal).trim()) {
         this.attrs.session.locationName = String(rawLocVal).trim();
     }
-    // Harita pini için tam metin ("AŞTİ - Ankara") korunur; Künye satırında sadece şehir ("Ankara") yazılır
-    const locVal = rawLocVal && String(rawLocVal).includes('-')
-        ? String(rawLocVal).split('-').pop().trim()
-        : (rawLocVal && String(rawLocVal).includes(',') ? String(rawLocVal).split(',').pop().trim() : rawLocVal);
+    // Harita pini için tam metin ("AŞTİ - Ankara" veya "Hoşdere") korunur; Künye satırında sadece şehir ("Ankara", "İstanbul") yazılır
+    const SPOT_TO_CITY = {
+        asti: 'Ankara', kizilay: 'Ankara', ulus: 'Ankara', sihhiye: 'Ankara', esenboga: 'Ankara', konutkent: 'Ankara', sincan: 'Ankara',
+        hosdere: 'İstanbul', hadimkoy: 'İstanbul', esenler: 'İstanbul', harem: 'İstanbul', alibeykoy: 'İstanbul', kadikoy: 'İstanbul',
+        uskudar: 'İstanbul', besiktas: 'İstanbul', eminonu: 'İstanbul', taksim: 'İstanbul', mecidiyekoy: 'İstanbul', bakirkoy: 'İstanbul',
+        pendik: 'İstanbul', kartal: 'İstanbul', maltepe: 'İstanbul', avcilar: 'İstanbul', beylikduzu: 'İstanbul', dudullu: 'İstanbul',
+        izotas: 'İzmir', konak: 'İzmir', alsancak: 'İzmir', bornova: 'İzmir', karsiyaka: 'İzmir',
+        kucukkuyu: 'Çanakkale', edremit: 'Balıkesir', bandirma: 'Balıkesir', alanya: 'Antalya', bodrum: 'Muğla', marmaris: 'Muğla',
+        fethiye: 'Muğla', gebze: 'Kocaeli', izmit: 'Kocaeli', corlu: 'Tekirdağ', inegol: 'Bursa', tarsus: 'Mersin', iskenderun: 'Hatay',
+    };
+    let locVal = rawLocVal;
+    if (rawLocVal && String(rawLocVal).includes('-')) {
+        locVal = String(rawLocVal).split('-').pop().trim();
+    } else if (rawLocVal && String(rawLocVal).includes(',')) {
+        locVal = String(rawLocVal).split(',').pop().trim();
+    } else if (rawLocVal) {
+        const folded = foldName(rawLocVal);
+        if (SPOT_TO_CITY[folded]) {
+            locVal = SPOT_TO_CITY[folded];
+        } else if (this.attrs.session && this.attrs.session.resolvedCity) {
+            locVal = this.attrs.session.resolvedCity;
+        }
+    }
     let yearVal = this.year();
     if (yearVal) yearVal = "'" + yearVal.toString().slice(-2);
 
@@ -2192,7 +2405,7 @@ export default class AttributeModal extends Modal {
     // Birden Çok Açıklama: fotoğraf sırasıyla künye dizisi; Tek: tek künye metni
     const resultText = this.isMulti() ? this.buildPerPhotoTexts(true) : this.wrapKunye(this.prepareData(), true);
     const customData = this.customPayload();
-    if (window.__framioActiveQuickShare && typeof window.__framioActiveQuickShare.onKunyeConfirmed === 'function') {
+    if (!this.editMode && window.__framioActiveQuickShare && typeof window.__framioActiveQuickShare.onKunyeConfirmed === 'function') {
       window.__framioActiveQuickShare.onKunyeConfirmed({
         brand: String((this.brand && this.brand()) || '').trim(),
         model: String((this.model && this.model()) || '').trim(),

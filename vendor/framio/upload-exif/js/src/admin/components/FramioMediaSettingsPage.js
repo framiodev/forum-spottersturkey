@@ -1457,6 +1457,75 @@ export default class FramioMediaSettingsPage extends ExtensionPage {
             Tüm Alt Etiketlerini Retroaktif Güncelle
           </Button>
         </div>
+
+        <h3 style={{ borderBottom: '1px solid #eee', paddingBottom: '10px', marginTop: '35px' }}>Harita &amp; Konum Tarama (cPanel'siz)</h3>
+        <p className="helpText" style={{ color: '#555' }}>
+          Terminal açmadan geçmiş fotoğrafların tam-çerçeve sahne vektörlerini (<code>scene_vec</code>) ve nokta atışı harita konumlarını (EXIF oturumu + sahne benzerliği + Vision AI) 25'er parti halinde tarar. Kota sınırına takılırsa kaldığı yerden devam eder.
+        </p>
+
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px', margin: '16px 0' }}>
+          <Button
+            className="Button Button--primary"
+            loading={this.isRunningMapBackfill}
+            onclick={() => {
+              this.isRunningMapBackfill = true;
+              this.mapBackfillStatus = 'Konumlar taranıyor...';
+              m.redraw();
+              app.request({
+                method: 'POST',
+                url: app.forum.attribute('apiUrl') + '/framio-media/map/backfill',
+                body: { mode: 'locations', batch: 25 }
+              }).then(res => {
+                this.isRunningMapBackfill = false;
+                this.mapBackfillStatus = res.message || 'Tamamlandı.';
+                app.alerts.show({ type: 'success' }, this.mapBackfillStatus);
+                m.redraw();
+              }).catch(() => {
+                this.isRunningMapBackfill = false;
+                this.mapBackfillStatus = 'Tarama sırasında hata oluştu.';
+                app.alerts.show({ type: 'error' }, this.mapBackfillStatus);
+                m.redraw();
+              });
+            }}
+          >
+            <i className="fas fa-map-marked-alt" style={{ marginRight: '6px' }} />
+            Harita Konumlarını Tara (25'li Parti)
+          </Button>
+
+          <Button
+            className="Button"
+            loading={this.isRunningSceneRefresh}
+            onclick={() => {
+              this.isRunningSceneRefresh = true;
+              this.mapBackfillStatus = 'Tam-çerçeve sahne vektörleri güncelleniyor...';
+              m.redraw();
+              app.request({
+                method: 'POST',
+                url: app.forum.attribute('apiUrl') + '/framio-media/map/backfill',
+                body: { mode: 'scene', batch: 25, reset: false }
+              }).then(res => {
+                this.isRunningSceneRefresh = false;
+                this.mapBackfillStatus = res.message || 'Tamamlandı.';
+                app.alerts.show({ type: res.quota_hit ? 'error' : 'success' }, this.mapBackfillStatus);
+                m.redraw();
+              }).catch(() => {
+                this.isRunningSceneRefresh = false;
+                this.mapBackfillStatus = 'Sahne vektörü güncellenirken hata oluştu.';
+                app.alerts.show({ type: 'error' }, this.mapBackfillStatus);
+                m.redraw();
+              });
+            }}
+          >
+            <i className="fas fa-sync-alt" style={{ marginRight: '6px' }} />
+            Sahne Vektörlerini Güncelle (25'li Parti)
+          </Button>
+        </div>
+
+        {this.mapBackfillStatus && (
+          <div style={{ padding: '10px 14px', background: '#f4f7fb', border: '1px solid #d8e0ec', borderRadius: '8px', fontSize: '13px', color: '#0F1623', marginBottom: '12px' }}>
+            {this.mapBackfillStatus}
+          </div>
+        )}
       </div>
     );
   }

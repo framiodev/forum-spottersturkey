@@ -44,16 +44,53 @@ class PhotoMapController implements RequestHandlerInterface
             ]);
         }
 
-        $limit = max(1, min(1500, (int) Arr::get($params, 'limit', 800)));
+        $limit = max(1, min(2500, (int) Arr::get($params, 'limit', 2000)));
         $username = trim((string) Arr::get($params, 'username', ''));
         $userId = (int) Arr::get($params, 'user_id', 0);
         $q = trim((string) Arr::get($params, 'q', ''));
         $bbox = trim((string) Arr::get($params, 'bbox', ''));
+        $days = max(0, (int) Arr::get($params, 'days', 0));
+        $vehicleFilter = trim((string) Arr::get($params, 'vehicle_type', ''));
+        $verifiedOnly = !empty($params['verified_only']);
+        $noCache = !empty($params['nocache']);
+
+        // Hızlı 45 sn sunucu önbelleği (arama ve bbox yokken, ilk harita yüklemesini ~20ms'ye düşürür)
+        $cacheFile = null;
+        if (!$noCache && $q === '' && $bbox === '') {
+            $cacheKey = md5(implode('|', [
+                'v2',
+                $this->url->to('forum')->base(),
+                $limit,
+                $username,
+                $userId,
+                $days,
+                $vehicleFilter,
+                $verifiedOnly ? '1' : '0',
+            ]));
+            $cacheFile = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'framio_map_' . $cacheKey . '.json';
+            if (is_file($cacheFile) && (time() - filemtime($cacheFile)) < 45) {
+                $cached = @file_get_contents($cacheFile);
+                if ($cached !== false && $cached !== '') {
+                    $decoded = json_decode($cached, true);
+                    if (is_array($decoded)) {
+                        return new JsonResponse($decoded);
+                    }
+                }
+            }
+        }
 
         $query = $this->db->table('framio_media_images as m')
             ->leftJoin('users as u', 'u.id', '=', 'm.user_id')
             ->whereNotNull('m.latitude')
             ->whereNotNull('m.longitude');
+
+        if ($verifiedOnly) {
+            $query->whereIn('m.location_source', ['manual', 'exif', 'ai']);
+        }
+
+        if ($days > 0) {
+            $query->where('m.created_at', '>=', date('Y-m-d H:i:s', time() - ($days * 86400)));
+        }
 
         if ($userId > 0) {
             $query->where('m.user_id', $userId);
@@ -126,6 +163,7 @@ class PhotoMapController implements RequestHandlerInterface
                 'm.longitude',
                 'm.location_name',
                 'm.location_source',
+                'm.exif_data',
                 'm.created_at',
                 'u.username',
                 'u.nickname',
@@ -136,36 +174,28 @@ class PhotoMapController implements RequestHandlerInterface
         $baseUrl = rtrim($this->url->to('forum')->base(), '/');
         $imageIds = $rows->pluck('id')->map(fn ($v) => (int) $v)->all();
 
-        // Her görselin forumdaki gönderi (konu + mesaj no + başlık) bağlantısını bul
+        // Her görselin forumdaki gönderi (konu + mesaj no + başlık) bağlantısını tek hızlı sorguda bul
         $postInfoByImageId = [];
         if (!empty($imageIds)) {
-            $chunks = array_chunk($imageIds, 150);
-            foreach ($chunks as $chunk) {
-                $posts = $this->db->table('posts as p')
-                    ->leftJoin('discussions as d', 'd.id', '=', 'p.discussion_id')
-                    ->where('p.type', 'comment')
-                    ->whereNotNull('p.content')
-                    ->where(function ($qBuilder) use ($chunk) {
-                        foreach ($chunk as $id) {
-                            $qBuilder->orWhere('p.content', 'like', '%id=' . $id . '%')
-                                ->orWhere('p.content', 'like', '%id="' . $id . '"%');
-                        }
-                    })
-                    ->select(['p.id as post_id', 'p.discussion_id', 'p.number', 'p.content', 'd.title as discussion_title'])
-                    ->get();
+            $wanted = array_flip($imageIds);
+            $posts = $this->db->table('posts as p')
+                ->leftJoin('discussions as d', 'd.id', '=', 'p.discussion_id')
+                ->where('p.type', 'comment')
+                ->where('p.content', 'like', '%id=%')
+                ->select(['p.id as post_id', 'p.discussion_id', 'p.number', 'p.content', 'd.title as discussion_title'])
+                ->get();
 
-                foreach ($posts as $post) {
-                    if (preg_match_all('/\bid=["\']?(\d+)["\']?/i', (string) $post->content, $m)) {
-                        $postUrl = $baseUrl . '/d/' . (int) $post->discussion_id . '/' . (int) $post->number;
-                        foreach ($m[1] as $matchedId) {
-                            $mid = (int) $matchedId;
-                            if (!isset($postInfoByImageId[$mid])) {
-                                $postInfoByImageId[$mid] = [
-                                    'post_id' => (int) $post->post_id,
-                                    'post_url' => $postUrl,
-                                    'discussion_title' => (string) ($post->discussion_title ?: ''),
-                                ];
-                            }
+            foreach ($posts as $post) {
+                if (preg_match_all('/\bid=["\']?(\d+)["\']?/i', (string) $post->content, $m)) {
+                    $postUrl = $baseUrl . '/d/' . (int) $post->discussion_id . '/' . (int) $post->number;
+                    foreach ($m[1] as $matchedId) {
+                        $mid = (int) $matchedId;
+                        if (isset($wanted[$mid]) && !isset($postInfoByImageId[$mid])) {
+                            $postInfoByImageId[$mid] = [
+                                'post_id' => (int) $post->post_id,
+                                'post_url' => $postUrl,
+                                'discussion_title' => (string) ($post->discussion_title ?: ''),
+                            ];
                         }
                     }
                 }
@@ -175,8 +205,13 @@ class PhotoMapController implements RequestHandlerInterface
         // Aynı mesajdaki birden fazla görseli tek pin altında birleştir
         $groupedByPost = [];
         foreach ($rows as $row) {
-            $lat = (float) $row->latitude;
-            $lon = (float) $row->longitude;
+            $rawLat = (float) $row->latitude;
+            $rawLon = (float) $row->longitude;
+            $lat = $rawLat;
+            $lon = $rawLon;
+            $exifArr = !empty($row->exif_data) ? json_decode((string) $row->exif_data, true) : [];
+            $exifDate = is_array($exifArr) ? (string) ($exifArr['date'] ?? ($exifArr['DateTimeOriginal'] ?? ($exifArr['DateTime'] ?? ''))) : '';
+            $exifCamera = is_array($exifArr) ? (string) ($exifArr['camera'] ?? ($exifArr['Model'] ?? '')) : '';
             if ($lat === 0.0 && $lon === 0.0) {
                 continue;
             }
@@ -197,14 +232,36 @@ class PhotoMapController implements RequestHandlerInterface
 
         $features = [];
         $coordCounts = [];
+        $cityCounts = [];
+        $totalPhotos = 0;
 
         foreach ($groupedByPost as $entry) {
             $row = $entry['row'];
             $info = $entry['info'];
             $photoCount = $entry['photo_count'];
 
-            $lat = (float) $row->latitude;
-            $lon = (float) $row->longitude;
+            $displayTitle = (string) ($row->title ?: ($info ? $info['discussion_title'] : ''));
+            $vehicleType = $this->detectVehicleType($displayTitle . ' ' . ($row->description ?? ''));
+            if ($vehicleFilter !== '' && $vehicleType !== $vehicleFilter) {
+                continue;
+            }
+
+            $totalPhotos += $photoCount;
+            $locRaw = trim((string) ($row->location_name ?: ''));
+            if ($locRaw !== '') {
+                $cityKey = strpos($locRaw, '-') !== false ? trim(substr($locRaw, strrpos($locRaw, '-') + 1)) : $locRaw;
+                if ($cityKey !== '') {
+                    $cityCounts[$cityKey] = ($cityCounts[$cityKey] ?? 0) + $photoCount;
+                }
+            }
+
+            $rawLat = (float) $row->latitude;
+            $rawLon = (float) $row->longitude;
+            $lat = $rawLat;
+            $lon = $rawLon;
+            $exifArr = !empty($row->exif_data) ? json_decode((string) $row->exif_data, true) : [];
+            $exifDate = is_array($exifArr) ? (string) ($exifArr['date'] ?? ($exifArr['DateTimeOriginal'] ?? ($exifArr['DateTime'] ?? ''))) : '';
+            $exifCamera = is_array($exifArr) ? (string) ($exifArr['camera'] ?? ($exifArr['Model'] ?? '')) : '';
 
             // Aynı şehir merkezine düşen farklı mesajları yakınlaştırınca üst üste binmemesi için hafif spiral dağıtım
             $coordKey = round($lat, 4) . ',' . round($lon, 4);
@@ -226,8 +283,6 @@ class PhotoMapController implements RequestHandlerInterface
 
             $imgId = (int) $row->id;
             $postUrl = $info ? $info['post_url'] : ($row->username ? $baseUrl . '/u/' . rawurlencode((string) $row->username) . '/uploads' : (string) $row->path);
-            $displayTitle = (string) ($row->title ?: ($info ? $info['discussion_title'] : ''));
-            $vehicleType = $this->detectVehicleType($displayTitle . ' ' . ($row->description ?? '') . ' ' . ($row->location_name ?? ''));
 
             $features[] = [
                 'type' => 'Feature',
@@ -237,6 +292,10 @@ class PhotoMapController implements RequestHandlerInterface
                 ],
                 'properties' => [
                     'id' => $imgId,
+                    'raw_lat' => round($rawLat, 7),
+                    'raw_lon' => round($rawLon, 7),
+                    'exif_date' => $exifDate,
+                    'camera' => $exifCamera,
                     'lat' => round($lat, 6),
                     'lon' => round($lon, 6),
                     'url' => (string) $row->path,
@@ -256,11 +315,26 @@ class PhotoMapController implements RequestHandlerInterface
             ];
         }
 
-        return new JsonResponse([
+        arsort($cityCounts);
+        $topCityName = key($cityCounts);
+        $topCity = $topCityName ? ['name' => $topCityName, 'count' => $cityCounts[$topCityName]] : null;
+
+        $payload = [
             'type' => 'FeatureCollection',
             'total' => count($features),
+            'stats' => [
+                'cities_count' => count($cityCounts),
+                'total_photos' => $totalPhotos,
+                'top_city' => $topCity,
+            ],
             'features' => $features,
-        ]);
+        ];
+
+        if ($cacheFile !== null) {
+            @file_put_contents($cacheFile, json_encode($payload, JSON_UNESCAPED_UNICODE));
+        }
+
+        return new JsonResponse($payload);
     }
 
     private function detectVehicleType(string $text): string
@@ -269,17 +343,17 @@ class PhotoMapController implements RequestHandlerInterface
         if (preg_match('/\b(tır|tir|kamyon|çekici|cekici|scania|volvo\s*fh|volvo\s*fm|daf|xf|xg|actros|axor|arocs|f-max|fmax|ford\s*trucks|renault\s*range|t\s*evo|iveco\s*s-way|stralis|man\s*tgx|tgs|bmc\s*tuğra|tugra)\b/u', $t)) {
             return 'truck';
         }
-        if (preg_match('/\b(tren|tramvay|metro|marmaray|yht|tcdd|izban|başkentray|baskentray|lokomotif|raylı|rayli|banliyö|banliyo)\b/u', $t)) {
+        if (preg_match('/\b(otobüs|otobus|travego|tourismo|intouro|conecto|citaro|capacity|lion|coach|setra|neoplan|tourliner|starliner|cityliner|temsa|maraton|safir|prestij|avenue|otokar|kent|sultan|doruk|karsan|atak|jest|isuzu|novociti|citibus|turkuaz|bmc\s*procity|neocity|akıa|akia|güleryüz|guleryuz|cobra|iett|ego|eshot|burulaş|burulas|ulaşımpark|ulasimpark|havaist|minibüs|minibus|midibüs|midibus|sprinter|crafter|ducato|şehir\s*içi)\b/u', $t)) {
+            return 'bus';
+        }
+        if (preg_match('/\b(tren|tramvay|marmaray|yht|tcdd|izban|başkentray|baskentray|lokomotif|raylı|rayli|banliyö|banliyo|metro\s*treni|metrosu)\b/u', $t)) {
             return 'train';
         }
-        if (preg_match('/\b(uçak|ucak|airbus|boeing|havacılık|havacilik|thy|pegasus|sunexpress|ajet|helikopter)\b/u', $t)) {
+        if (preg_match('/\b(uçak|ucak|airbus|boeing|havacılık|havacilik|helikopter)\b/u', $t)) {
             return 'plane';
         }
         if (preg_match('/\b(vapur|feribot|gemi|deniz\s*otobüsü|ido|budo|şehir\s*hatları|sehir\s*hatlari)\b/u', $t)) {
             return 'ship';
-        }
-        if (preg_match('/\b(otobüs|otobus|travego|tourismo|intouro|conecto|citaro|capacity|lion|coach|setra|neoplan|tourliner|starliner|cityliner|temsa|maraton|safir|prestij|avenue|otokar|kent|sultan|doruk|karsan|atak|jest|isuzu|novociti|citibus|turkuaz|bmc\s*procity|neocity|akıa|akia|güleryüz|guleryuz|cobra|iett|ego|eshot|burulaş|burulas|ulaşımpark|ulasimpark|havaist|minibüs|minibus|midibüs|midibus|sprinter|crafter|ducato)\b/u', $t)) {
-            return 'bus';
         }
         return 'camera';
     }

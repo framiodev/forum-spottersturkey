@@ -1,13 +1,75 @@
 import app from 'flarum/forum/app';
 import { extend } from 'flarum/common/extend';
 import PostControls from 'flarum/forum/utils/PostControls';
+import FieldSet from 'flarum/common/components/FieldSet';
 import Button from 'flarum/common/components/Button';
 import SocialActionChooserModal from './components/SocialActionChooserModal';
 import ShareModal from './components/ShareModal';
 import StoryModal from './components/StoryModal';
+import UserShareModal from './components/UserShareModal';
+import UserSocialAccountsSection from './components/UserSocialAccountsSection';
+import LinkButton from 'flarum/common/components/LinkButton';
+import AgencyDeskPage from './components/agency/AgencyDeskPage';
+import { api as agencyApi, isPlannerUser } from './components/agency/api';
 
 app.initializers.add('framio-social-share', () => {
   window.FramioSocialStoryModal = StoryModal;
+
+  // ── Sosyal Yönetim ───────────────────────────────────────────
+  app.routes['framio.agency-desk'] = { path: '/sosyal-yonetim', component: AgencyDeskPage };
+
+  // Profil fotoğrafı altındaki menüde bağlantı (yalnızca yetkili kullanıcılar)
+  extend('flarum/forum/components/SessionDropdown', 'items', function (items) {
+    if (!isPlannerUser()) return;
+    items.add('framio-agency-desk', LinkButton.component({
+      href: app.route('framio.agency-desk'),
+      icon: 'fas fa-bullhorn',
+    }, 'Sosyal Yönetim'), 5);
+  });
+
+  // Konu sayfasında "vitrin adayı" rozeti ve puan (yalnızca Ajans Masası kullanıcıları)
+  const candidateCache = {};
+  extend('flarum/forum/components/DiscussionHero', 'items', function (items) {
+    if (!isPlannerUser()) return;
+    const d = this.attrs.discussion;
+    const id = d && d.id();
+    if (!id) return;
+    if (candidateCache[id] === undefined) {
+      candidateCache[id] = null;
+      agencyApi.get('/candidates', { discussion_id: id }).then((rows) => {
+        candidateCache[id] = rows[0] || false;
+        m.redraw();
+      }).catch(() => (candidateCache[id] = false));
+      return;
+    }
+    const c = candidateCache[id];
+    if (!c || c.target === 'skip' || ['dismissed'].includes(c.status)) return;
+    const label = c.status === 'published' ? 'Paylaşıldı' : c.status === 'drafted' ? 'Taslakta' : c.status === 'duplicate' ? 'Daha önce paylaşılmış'
+      : c.target === 'showcase' ? '📌 Vitrin adayı' : 'Yayın adayı';
+    items.add('framio-agency-badge',
+      <a className={'AgencyHeroBadge is-' + c.target + ' is-' + c.status} href={app.route('framio.agency-desk') + '?tab=candidates'}>
+        {label} · puan {c.score}{c.plate_firms > 1 ? ` · ${c.plate_firms} firma geçmişi` : ''}
+      </a>, -10);
+  });
+
+  // Profil Ayarları -> Sosyal Medya Hesaplarım sekmesi (Flarum 2.0 lazy extend)
+  extend('flarum/forum/components/SettingsPage', 'settingsItems', function (items) {
+    if (!app.session.user) return;
+    const allowMemberOAuth = app.forum.attribute('framio-social-share.allow_member_oauth');
+    if (allowMemberOAuth === '0' || allowMemberOAuth === false) return;
+
+    items.add(
+      'framio-social-accounts',
+      FieldSet.component(
+        {
+          label: 'Sosyal Medya Hesaplarım',
+          className: 'Settings-framioSocialAccounts',
+        },
+        [UserSocialAccountsSection.component()]
+      ),
+      -5
+    );
+  });
 
   extend(PostControls, 'moderationControls', function (items, post) {
     if (!app.session.user) return;
@@ -35,8 +97,9 @@ app.initializers.add('framio-social-share', () => {
     const hasPerm = (perm) => typeof user.hasPermission === 'function' && user.hasPermission(perm);
     const canShare = isForumAdmin || hasPerm('framio-social-share.share-posts') || isSpecificShareUser;
     const canStory = isForumAdmin || hasPerm('framio-social-share.create-stories') || hasPerm('framio-social-share.publish-stories') || isSpecificStoryUser || isSpecificStoryPublishUser;
+    const allowMemberOAuth = app.forum.attribute('framio-social-share.allow_member_oauth') !== '0';
 
-    if (!canShare && !canStory) return;
+    if (!canShare && !canStory && !allowMemberOAuth) return;
 
     const content = post.contentHtml();
     const div = document.createElement('div');
@@ -68,8 +131,8 @@ app.initializers.add('framio-social-share', () => {
         icon: 'fas fa-share-alt',
         onclick: () => {
           if (canShare && canStory) {
-            app.modal.show(SocialActionChooserModal, { 
-              post: post, 
+            app.modal.show(SocialActionChooserModal, {
+              post: post,
               images: images,
               canShare: canShare,
               canStory: canStory
@@ -85,6 +148,13 @@ app.initializers.add('framio-social-share', () => {
               post: post,
               images: images,
               imageUrl: images[0],
+              canGoBack: false
+            });
+          } else if (allowMemberOAuth) {
+            app.modal.show(ShareModal, {
+              post: post,
+              images: images,
+              canBrandShare: false,
               canGoBack: false
             });
           }

@@ -13,6 +13,7 @@ import UserPhotoMapPage from './components/UserPhotoMapPage';
 import PhotoMapView from './components/PhotoMapView';
 import SpotterImageManager from './components/SpotterImageManager';
 import CustomizePostModal from './components/CustomizePostModal';
+import WatermarkModal from './components/WatermarkModal';
 import { getQuickShareComposerClass } from './components/QuickShareComposer';
 import Switch from 'flarum/common/components/Switch';
 import SettingsPage from 'flarum/forum/components/SettingsPage';
@@ -617,6 +618,115 @@ app.initializers.add('framio/upload-exif', () => {
         Gönderiyi Özelleştir
       </Button>,
       -50
+    );
+
+    items.add(
+      'framio-media-edit-watermark',
+      <Button
+        icon="fas fa-stamp"
+        onclick={(e) => {
+          if (e) {
+            e.preventDefault();
+            e.stopPropagation();
+          }
+
+          const postEl = document.querySelector(`.Post[data-id="${post.id()}"]`);
+          let imageIds = [];
+          if (postEl) {
+            const containers = postEl.querySelectorAll('.framio-image-container, .ulasimarsiv-image-container, .spotter-image-container');
+            imageIds = Array.from(containers)
+              .map(el => el.getAttribute('data-id'))
+              .filter(Boolean);
+          }
+
+          if (imageIds.length === 0) {
+            const regex = /(?:framio-image-container|ulasimarsiv-image-container|spotter-image-container)[^>]*data-id="(\d+)"/g;
+            let match;
+            while ((match = regex.exec(contentHtml)) !== null) {
+              imageIds.push(match[1]);
+            }
+          }
+
+          if (imageIds.length === 0) return;
+
+          const apiUrl = app.forum.attribute('apiUrl');
+          const loadingAlert = app.alerts.show({ type: 'info' }, 'Orijinal görseller imza düzenleyici için hazırlanıyor...');
+
+          Promise.all(
+            imageIds.map(async (id) => {
+              const meta = await app.request({ method: 'GET', url: apiUrl + '/framio-media/image/' + id }).catch(() => null);
+              let blob = null;
+              try {
+                const resp = await fetch(apiUrl + '/framio-media/download/' + id + '?original=1&preview=1', { credentials: 'same-origin' });
+                if (resp.ok) blob = await resp.blob();
+              } catch (_) {}
+              if (!blob) return null;
+              const name = (meta && meta.filename) || `photo_${id}.jpg`;
+              const file = new File([blob], name, { type: blob.type || 'image/jpeg' });
+              file.__framioImageId = id;
+              return file;
+            })
+          ).then((loaded) => {
+            app.alerts.dismiss(loadingAlert);
+            const files = loaded.filter(Boolean);
+            if (!files.length) {
+              app.alerts.show({ type: 'error' }, 'Görsellerin orijinal kopyası yüklenemedi.');
+              return;
+            }
+
+            app.modal.show(WatermarkModal, {
+              files,
+              onconfirm: (result) => {
+                const selections = (result && result.selections) || [];
+                const outFiles = (result && result.files) || files;
+                const savingAlert = app.alerts.show({ type: 'info' }, 'Yeni imzalar uygulanıyor ve eski kopyalar temizleniyor...');
+
+                Promise.all(
+                  outFiles.map((f, idx) => {
+                    const imgId = f.__framioImageId;
+                    if (!imgId) return Promise.resolve(null);
+                    const sel = selections[idx] || 'none';
+                    return app.request({
+                      method: 'POST',
+                      url: apiUrl + '/framio-media/image/' + imgId + '/rewatermark',
+                      body: {
+                        post_id: post.id(),
+                        watermark_mode: sel === 'none' ? 'none' : 'target_site',
+                        watermark_id: sel === 'none' ? '' : sel,
+                      },
+                    }).then((res) => {
+                      if (res && res.success) {
+                        const newUrl = res.thumb_path || res.path;
+                        if (newUrl) {
+                          document.querySelectorAll(`[data-id="${imgId}"] img`).forEach((imgEl) => {
+                            imgEl.setAttribute('src', newUrl);
+                          });
+                        }
+                      }
+                      return res;
+                    });
+                  })
+                ).then((results) => {
+                  app.alerts.dismiss(savingAlert);
+                  const okCount = results.filter((r) => r && r.success).length;
+                  if (okCount > 0) {
+                    app.alerts.show({ type: 'success' }, `${okCount} görselin imzası güncellendi ve eski imzalı kopyalar silindi.`);
+                  } else {
+                    app.alerts.show({ type: 'error' }, 'İmza güncellenemedi.');
+                  }
+                  m.redraw();
+                }).catch((err) => {
+                  app.alerts.dismiss(savingAlert);
+                  app.alerts.show({ type: 'error' }, (err && err.message) || 'İmza güncellenirken hata oluştu.');
+                });
+              },
+            });
+          });
+        }}
+      >
+        İmza Düzenle
+      </Button>,
+      -49
     );
   });
 

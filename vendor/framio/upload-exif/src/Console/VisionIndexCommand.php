@@ -30,7 +30,8 @@ class VisionIndexCommand extends AbstractCommand
         $this->setName('media:vision-index')
             ->setDescription('Framio AI görsel benzerlik dizinini günceller (yeni künyeli fotoğraflar).')
             ->addOption('limit', null, InputOption::VALUE_REQUIRED, 'En fazla kaç fotoğraf işlensin', 500)
-            ->addOption('retry', null, InputOption::VALUE_NONE, 'Daha önce hata alanları yeniden dene');
+            ->addOption('retry', null, InputOption::VALUE_NONE, 'Daha önce hata alanları yeniden dene')
+            ->addOption('refresh-scene', null, InputOption::VALUE_NONE, 'Mevcut sahne vektörlerini (scene_vec) yeni tam-çerçeve maskesiyle sıfırlayıp yeniden üret');
     }
 
     protected function fire(): int
@@ -43,6 +44,10 @@ class VisionIndexCommand extends AbstractCommand
 
         if ($this->input->getOption('retry')) {
             $this->db->table(VisionSimilarity::TABLE)->whereNull('vec')->delete();
+        }
+        if ($this->input->getOption('refresh-scene') && $this->db->getSchemaBuilder()->hasColumn(VisionSimilarity::TABLE, 'scene_vec')) {
+            $cleared = $this->db->table(VisionSimilarity::TABLE)->whereNotNull('scene_vec')->update(['scene_vec' => null]);
+            $this->info("Eski sahne vektörleri sıfırlandı ({$cleared} kayıt); yeni tam-çerçeve maskesiyle yeniden üretiliyor...");
         }
 
         $q = $this->db->table('framio_seo_entities as e')

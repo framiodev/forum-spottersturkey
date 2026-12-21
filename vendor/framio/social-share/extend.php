@@ -12,7 +12,9 @@ $extenders = [
     // Forum (Ön Yüz)
     (new Extend\Frontend('forum'))
         ->js(__DIR__.'/js/dist/forum.js')
-        ->css(__DIR__.'/less/forum.less'),
+        ->css(__DIR__.'/less/forum.less')
+        ->css(__DIR__.'/less/agency.less')
+        ->route('/sosyal-yonetim', 'framio.agency-desk'),
 
     // Admin Paneli
     (new Extend\Frontend('admin'))
@@ -69,18 +71,90 @@ $extenders = [
 
         // 15. Hikaye Arşivi (Story Archive & Cihazdan Yükleme)
         ->get('/framio/social-share/story-archive', 'framio.social-share.story-archive.get', Api\Controller\StoryArchiveController::class)
-        ->post('/framio/social-share/story-archive', 'framio.social-share.story-archive.post', Api\Controller\StoryArchiveController::class),
+        ->post('/framio/social-share/story-archive', 'framio.social-share.story-archive.post', Api\Controller\StoryArchiveController::class)
+
+        // 16. Çoklu Kullanıcı Resmi Meta (FB & IG) + Threads OAuth & Hesap Yönetimi
+        ->get('/framio-social/oauth/meta-url', 'framio.social.oauth.meta-url', Api\Controller\MetaOAuthController::class)
+        ->get('/framio-social/oauth/meta-callback', 'framio.social.oauth.meta-callback', Api\Controller\MetaOAuthController::class)
+        ->get('/framio-social/oauth/threads-url', 'framio.social.oauth.threads-url', Api\Controller\ThreadsOAuthController::class)
+        ->get('/framio-social/oauth/threads-callback', 'framio.social.oauth.threads-callback', Api\Controller\ThreadsOAuthController::class)
+        ->get('/framio-social/user/accounts', 'framio.social.user.accounts.list', Api\Controller\UserSocialAccountsController::class)
+        ->post('/framio-social/user/accounts/reorder', 'framio.social.user.accounts.reorder', Api\Controller\UserSocialAccountsController::class)
+        ->patch('/framio-social/user/accounts/{id}/default', 'framio.social.user.accounts.default', Api\Controller\UserSocialAccountsController::class)
+        ->delete('/framio-social/user/accounts/{id}', 'framio.social.user.accounts.delete', Api\Controller\UserSocialAccountsController::class)
+        ->get('/framio-social/admin/user-accounts', 'framio.social.admin.user-accounts', Api\Controller\UserSocialAccountsController::class)
+        ->post('/framio-social/user/publish', 'framio.social.user.publish', Api\Controller\UserPublishController::class)
+        ->get('/framio-social/user/access-request', 'framio.social.user.access-request.get', Api\Controller\AccessRequestController::class)
+        ->post('/framio-social/user/access-request', 'framio.social.user.access-request.post', Api\Controller\AccessRequestController::class)
+        ->get('/framio-social/admin/access-requests', 'framio.social.admin.access-requests.list', Api\Controller\AccessRequestController::class)
+        ->patch('/framio-social/admin/access-requests/{id}', 'framio.social.admin.access-requests.update', Api\Controller\AccessRequestController::class)
+        ->delete('/framio-social/admin/access-requests/{id}', 'framio.social.admin.access-requests.delete', Api\Controller\AccessRequestController::class)
+
+        // 17. Ajans Masası (İçerik Planlayıcı) – adaylar, taslak ve onay
+        ->get('/framio/social-planner/candidates', 'framio.social-planner.candidates', Api\Controller\Planner\CandidatesController::class)
+        ->patch('/framio/social-planner/candidates/{id}', 'framio.social-planner.candidates.update', Api\Controller\Planner\CandidatesController::class)
+        ->post('/framio/social-planner/drafts', 'framio.social-planner.drafts.create', Api\Controller\Planner\DraftController::class)
+        ->post('/framio/social-planner/drafts/{id}/approve', 'framio.social-planner.drafts.approve', Api\Controller\Planner\DraftController::class)
+        ->get('/framio/social-planner/desk/{section}', 'framio.social-planner.desk.get', Api\Controller\Planner\DeskController::class)
+        ->post('/framio/social-planner/desk/{section}', 'framio.social-planner.desk.post', Api\Controller\Planner\DeskController::class),
 
     // Kullanıcı Tercihleri (Canva Per-User Token)
     (new Extend\User())
         ->registerPreference('canva_token_data')
         ->registerPreference('canva_user_profile'),
 
-    // CLI Komutu ve Otomatik Zamanlayıcı (Her Dakika)
+    // CLI Komutu ve Otomatik Zamanlayıcı (Her Dakika + Günlük Threads Token Yenileme)
     (new Extend\Console())
         ->command(Command\ProcessQueueCommand::class)
+        ->command(Command\RefreshThreadsTokensCommand::class)
+        ->command(Command\ScanCandidatesCommand::class)
+        ->command(Command\ImportPublishedHistoryCommand::class)
+        ->command(Command\AgencyCommand::class)
+        ->schedule(Command\ScanCandidatesCommand::class, function (\Illuminate\Console\Scheduling\Event $event) {
+            $event->dailyAt('03:30');
+        })
+        ->schedule(Command\ImportPublishedHistoryCommand::class, function (\Illuminate\Console\Scheduling\Event $event) {
+            $event->hourly();
+        })
+        ->schedule(Command\AgencyCommand::class, function (\Illuminate\Console\Scheduling\Event $event) {
+            $event->everyTwoHours();
+        }, ['insights'])
+        ->schedule(Command\AgencyCommand::class, function (\Illuminate\Console\Scheduling\Event $event) {
+            $event->everyFifteenMinutes();
+        }, ['inbox'])
+        ->schedule(Command\AgencyCommand::class, function (\Illuminate\Console\Scheduling\Event $event) {
+            $event->everyFifteenMinutes();
+        }, ['vision', '--limit=25'])
+        ->schedule(Command\AgencyCommand::class, function (\Illuminate\Console\Scheduling\Event $event) {
+            $event->dailyAt('06:30');
+        }, ['actions'])
+        ->schedule(Command\AgencyCommand::class, function (\Illuminate\Console\Scheduling\Event $event) {
+            $event->dailyAt('05:00');
+        }, ['references'])
+        ->command(Console\Planner\LearnStyleCommand::class)
+        ->schedule(Console\Planner\LearnStyleCommand::class, function (\Illuminate\Console\Scheduling\Event $event) {
+            $event->dailyAt('05:30');
+        })
+        ->schedule(Command\AgencyCommand::class, function (\Illuminate\Console\Scheduling\Event $event) {
+            $event->weeklyOn(1, '08:00');
+        }, ['report', '--email'])
+        ->schedule(Command\AgencyCommand::class, function (\Illuminate\Console\Scheduling\Event $event) {
+            $event->dailyAt('08:30');
+        }, ['digest', '--period=daily'])
+        ->schedule(Command\AgencyCommand::class, function (\Illuminate\Console\Scheduling\Event $event) {
+            $event->weeklyOn(1, '08:30');
+        }, ['digest', '--period=weekly'])
+        ->schedule(Command\AgencyCommand::class, function (\Illuminate\Console\Scheduling\Event $event) {
+            $event->monthlyOn(1, '09:00');
+        }, ['digest', '--period=monthly'])
+        ->schedule(Command\AgencyCommand::class, function (\Illuminate\Console\Scheduling\Event $event) {
+            $event->monthlyOn(1, '04:00');
+        }, ['learn'])
         ->schedule(Command\ProcessQueueCommand::class, function (\Illuminate\Console\Scheduling\Event $event) {
             $event->everyMinute();
+        })
+        ->schedule(Command\RefreshThreadsTokensCommand::class, function (\Illuminate\Console\Scheduling\Event $event) {
+            $event->daily();
         }),
 
     // Ayarlar
@@ -103,7 +177,13 @@ $extenders = [
         ->serializeToForum('framio-social-share.canva_brand_profile', 'framio-social-share.canva_brand_profile', 'strval', '')
         ->serializeToForum('framio-social-share.canva_template_links', 'framio-social-share.canva_template_links', 'strval', '')
         ->serializeToForum('framio-social-share.user_instagram_map', 'framio-social-share.user_instagram_map', 'strval', '')
-        ->serializeToForum('framio-social-share.user_name_map', 'framio-social-share.user_name_map', 'strval', ''),
+        ->serializeToForum('framio-social-share.user_name_map', 'framio-social-share.user_name_map', 'strval', '')
+        ->serializeToForum('framio-social-share.meta_app_id', 'framio-social-share.meta_app_id', 'strval', '')
+        ->serializeToForum('framio-social-share.meta_config_id', 'framio-social-share.meta_config_id', 'strval', '')
+        ->serializeToForum('framio-social-share.threads_app_id', 'framio-social-share.threads_app_id', 'strval', '')
+        ->serializeToForum('framio-social-share.allow_member_oauth', 'framio-social-share.allow_member_oauth', 'strval', '1')
+        ->serializeToForum('framio-social-share.planner_users', 'framio-social-share.planner_users', 'strval', 'spottersturkey,alikaankaya')
+        ->serializeToForum('framio-social-share.show_dev_guide', 'framio-social-share.show_dev_guide', 'strval', '1'),
 ];
 
 if (is_dir(__DIR__ . '/locale')) {

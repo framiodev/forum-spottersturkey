@@ -342,6 +342,7 @@ class ComposerStaticInit417710af39aba32d197b1c10253f7cab
             'Framio\\Community\\DefaultUserPreferences\\' => 40,
             'Framio\\Community\\DefaultGroup\\' => 30,
             'Framio\\Blog\\' => 12,
+            'Framio\\Ads\\' => 11,
             'FoF\\TopPosters\\' => 15,
             'FoF\\OnlineUsers\\' => 16,
             'FoF\\MovePosts\\' => 14,
@@ -1321,6 +1322,10 @@ class ComposerStaticInit417710af39aba32d197b1c10253f7cab
         'Framio\\Blog\\' =>
         array (
             0 => __DIR__ . '/..' . '/framio/blog/src',
+        ),
+        'Framio\\Ads\\' =>
+        array (
+            0 => __DIR__ . '/..' . '/framio/ads/src',
         ),
         'FoF\\TopPosters\\' =>
         array (

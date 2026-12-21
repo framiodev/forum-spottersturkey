@@ -231,6 +231,7 @@ return array(
     'Framio\\Community\\DefaultUserPreferences\\' => array($vendorDir . '/framio/community/modules/default-user-preferences/src'),
     'Framio\\Community\\DefaultGroup\\' => array($vendorDir . '/framio/community/modules/default-group/src'),
     'Framio\\Blog\\' => array($vendorDir . '/framio/blog/src'),
+    'Framio\\Ads\\' => array($vendorDir . '/framio/ads/src'),
     'FoF\\TopPosters\\' => array($vendorDir . '/framio/widgets/modules/top-posters-widget/src'),
     'FoF\\OnlineUsers\\' => array($vendorDir . '/framio/widgets/modules/online-users-widget/src'),
     'FoF\\MovePosts\\' => array($vendorDir . '/framio/moderation/modules/move-posts/src'),

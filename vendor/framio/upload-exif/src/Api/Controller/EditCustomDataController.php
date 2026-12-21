@@ -29,7 +29,8 @@ class EditCustomDataController implements RequestHandlerInterface
 
         // Yetki kontrolü: Admin veya tüm görsellerin sahibi olmalı
         if (!$actor->isAdmin()) {
-            foreach ($images as $img) {
+            $propagatedTotal = 0;
+        foreach ($images as $img) {
                 if ((int)$actor->id !== (int)$img->user_id) {
                     return new JsonResponse(['error' => 'Bu görselleri özelleştirme yetkiniz yok.'], 403);
                 }
@@ -46,6 +47,7 @@ class EditCustomDataController implements RequestHandlerInterface
             $musicJson = is_string($customMusic) ? $customMusic : json_encode($customMusic);
         }
 
+        $propagatedTotal = 0;
         foreach ($images as $img) {
             if ($customMusic !== null) {
                 $img->music_data = $musicJson;
@@ -88,7 +90,8 @@ class EditCustomDataController implements RequestHandlerInterface
                         $resolved = null;
                         try {
                             $locator = resolve(\Framio\UploadExif\Ai\SmartPhotoLocator::class);
-                            $resolved = $locator->findBySceneSimilarity((int) $img->id, (string) ($img->thumb_path ?: $img->path), 0.90, $cityCenter);
+                            // Görsel odaklı: aynı tam-çerçeve arka plana sahip (scene_vec) forum fotoğrafı
+                            $resolved = $locator->findBySceneSimilarity((int) $img->id, (string) ($img->thumb_path ?: $img->path), 0.89, $cityCenter);
                         } catch (\Throwable $e) {
                             $resolved = null;
                         }
@@ -99,7 +102,7 @@ class EditCustomDataController implements RequestHandlerInterface
                             if (!empty($resolved['location_name'])) {
                                 $img->location_name = mb_substr($resolved['location_name'], 0, 255);
                             }
-                            $img->location_source = 'scene';
+                            $img->location_source = $resolved['source'] ?? 'scene';
                             $exif = !empty($img->exif_data) ? (is_string($img->exif_data) ? json_decode($img->exif_data, true) : $img->exif_data) : [];
                             if (!is_array($exif)) $exif = [];
                             $exif['lat'] = (float) $resolved['lat'];
@@ -129,11 +132,20 @@ class EditCustomDataController implements RequestHandlerInterface
             }
 
             $img->save();
+
+            // Kullanıcı pini haritada manuel düzelttiyse, aynı EXIF oturumu (±4 saat) ve benzer arka planlı geçmiş fotoğrafları da öğrenip güncelle
+            if ($customGps !== null && !empty($img->latitude) && ($img->location_source === 'manual')) {
+                try {
+                    $propagatedTotal += resolve(\Framio\UploadExif\Ai\SmartPhotoLocator::class)->propagateManualPin((int) $img->id);
+                } catch (\Throwable $e) {
+                }
+            }
         }
 
         $first = $images->first();
         return new JsonResponse([
             'success' => true,
+            'propagated_count' => $propagatedTotal,
             'music_data' => $first->music_data ? json_decode($first->music_data, true) : null,
             'exif_data' => $first->exif_data ? json_decode($first->exif_data, true) : null,
         ]);

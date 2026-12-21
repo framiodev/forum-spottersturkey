@@ -81,15 +81,40 @@ class AiCaptionService
 
         $isDeepMode = ($length !== 'short');
 
-        // 1.2. Tavily API anahtarı giriliyse (veya Gemini yoksa) web/sosyal medya aramasını çalıştır
+        // 1.2. Derin modda (medium/long/web) Tavily veya Groq Compound ile canlı web araştırması yap
         $tavilyKey = trim($this->settings->get('framio-social-share.tavily_api_key', ''));
-        if ($isDeepMode && (!empty($tavilyKey) || empty($geminiKeys)) && (!empty($plaka) || !empty($sirket))) {
-            $webInvestigation = $this->performDeepTransitInvestigation($sirket, $plaka, $model, $cleanCity, $inlineImage);
-            if (!empty($webInvestigation['text'])) {
-                $contextParts[] = $webInvestigation['text'];
+        if ($isDeepMode && (!empty($plaka) || !empty($sirket))) {
+            if (!empty($tavilyKey) || empty($geminiKeys)) {
+                $webInvestigation = $this->performDeepTransitInvestigation($sirket, $plaka, $model, $cleanCity, $inlineImage);
+                if (!empty($webInvestigation['text'])) {
+                    $contextParts[] = $webInvestigation['text'];
+                }
+                if (!empty($webInvestigation['sources'])) {
+                    $sources = array_merge($sources, $webInvestigation['sources']);
+                }
             }
-            if (!empty($webInvestigation['sources'])) {
-                $sources = array_merge($sources, $webInvestigation['sources']);
+            if (empty($contextParts) && !empty($groqApiKey)) {
+                $groqWeb = $this->searchGroqCompound($groqApiKey, trim("{$sirket} {$model} {$plaka}"));
+                if ($groqWeb !== '') {
+                    $contextParts[] = "İNTERNET ARAŞTIRMASI (FİRMA TARİHÇESİ & GÜNCEL GELİŞMELER):\n" . $groqWeb;
+                }
+            }
+        }
+
+        // 1.3. Hesaplarımızdan 24 saatte bir öğrenilen Canlı Dil Kılavuzu + Editör Revizyon Hafızası
+        if ($this->db) {
+            try {
+                $memSvc = new \Framio\SocialShare\Services\Planner\EditorialMemoryService($this->db, $this->settings);
+                $targetKey = $length === 'short' ? 'feed' : 'showcase';
+                $voiceCtx = $memSvc->learnedVoice($targetKey);
+                if ($voiceCtx !== '') {
+                    $contextParts[] = $voiceCtx;
+                }
+                $memCtx = $memSvc->contextFor($targetKey, $sirket !== '' ? $sirket : null);
+                if ($memCtx !== '') {
+                    $contextParts[] = $memCtx;
+                }
+            } catch (\Throwable $e) {
             }
         }
 
@@ -537,6 +562,37 @@ class AiCaptionService
     }
 
     /**
+     * Groq Compound üzerinden canlı web araştırması (firma tarihçesi, filo yatırımları, güncel gelişmeler)
+     */
+    protected function searchGroqCompound(string $apiKey, string $query): string
+    {
+        if ($query === '') return '';
+        try {
+            $res = $this->client->post('https://api.groq.com/openai/v1/chat/completions', [
+                'headers' => [
+                    'Authorization' => 'Bearer ' . $apiKey,
+                    'Content-Type' => 'application/json',
+                ],
+                'json' => [
+                    'model' => 'groq/compound',
+                    'messages' => [[
+                        'role' => 'user',
+                        'content' => "Türkiye karayolu ulaşım/otobüs sektörü için \"{$query}\" hakkında doğrulanmış web araştırması yap. "
+                            . "Firmanın tarihçesi, bu modelle yaptığı büyük filo yatırımları (adet/yıl) ve son 1-2 yıldaki güncel gelişmelerini (teslimat, el değiştirme, ihale/kapanış vb.) 4-5 kısa maddede Türkçe özetle. Uydurma bilgi yazma."
+                    ]],
+                    'temperature' => 0.2,
+                    'max_tokens' => 500,
+                ],
+                'timeout' => 18,
+            ]);
+            $data = json_decode((string) $res->getBody(), true);
+            return trim((string) ($data['choices'][0]['message']['content'] ?? ''));
+        } catch (\Throwable $e) {
+            return '';
+        }
+    }
+
+    /**
      * Tavily AI Search API üzerinden derin transit araması
      */
     protected function searchTavily(string $apiKey, string $query): array
@@ -601,20 +657,20 @@ class AiCaptionService
         $lengthInstruction = match ($length) {
             'short' => "UZUNLUK MODU (KISA): Sadece 1 kısa, düz ve net bilgi cümlesi yaz (en fazla 15-22 kelime).",
             'long' => "UZUNLUK MODU (UZUN): 3-4 net bilgi cümlesi yaz (en fazla 55-75 kelime). Model yılı, araç sahibi/işletmeci, teknik donanım (aynasız/kamera sistemi, koltuk düzeni, renk) ve çalıştığı hat gibi doğrulanmış bilgileri tek tek, sade şekilde aktar.",
-            'web', 'research' => "UZUNLUK MODU (DERİN ARAŞTIRMA): Araştırmadan çıkan tüm doğrulanmış somut bilgileri (model yılı, koltuk düzeni, araç sahibi/bireysel işletmeci, önceki firma, teknik donanım, çalıştığı hat) 2-4 düz ve net cümle halinde aktar.",
+            'web', 'research' => "UZUNLUK MODU (DERİN HİKÂYE / WEB & FİLO ARAŞTIRMASI): Gönderide tutma süresini uzatan 3 kısa paragraf + 1 doğal sohbet sorusu yaz:\n"
+                . "- Paragraf 1 (Güçlü Kanca): Okuyucuyu ilk satırda durduran çarpıcı, somut bir giriş cümlesi.\n"
+                . "- Paragraf 2 (Tarihçe & Büyük Resim): Firmanın tarihçesi, bu modelle yaptığı büyük filo yatırımları (adet, yıl, konsept) veya Türkiye karayolu ulaşımındaki yeri.\n"
+                . "- Paragraf 3 (Güncel Süreç & Bu Araç): Varsa firmanın/aracın güncel durumu (yeni teslimat, el değiştirme, ihale/kapanış vb.) ve fotoğraftaki araçla (plaka, çekim yeri/yılı) bağı.\n"
+                . "- Kapanış: Takipçiyi anı/görüş paylaşmaya davet eden tek bir doğal, samimi soru.",
             default => "UZUNLUK MODU (ORTA): 2 kısa, düz ve bilgi dolu cümle yaz (yaklaşık 25-40 kelime).",
         };
 
-        $systemPrompt = "Sen otobüs ve ulaşım arşivi (@" . Brand::get()['handle'] . ") için sade, net ve doğrudan bilgi veren gönderi metinleri yazan bir arşiv editörüsün.\n\n"
-            . "ÜSLUP KURALLARI (ÇOK ÖNEMLİ — SÜSLÜ/EDEBİ DİL YASAKTIR):\n"
-            . "1. DÜZ, SADE VE NET TÜRKÇE KULLAN: Masalsı, edebi, allayıp pullayan, abartılı bir dil KESİNLİKLE YASAKTIR.\n"
-            . "2. ŞU KLİŞE VE SÜSLÜ İFADELERİ ASLA KULLANMA: 'dikkat çeken', 'öne çıkan', 'göz kamaştıran', 'karakteristik', 'yoğun temposuyla', 'yolları arşınlayan', 'objektiflerimize yansıdı', 'arşivdeki yerini aldı', 'konforlu seyahat', 'üstün hizmet', 'modern tasarım'.\n"
-            . "3. SADECE SOMUT BİLGİ VER VE HİÇBİRİNİ ATLAMA: Araştırma bölümünde gelen TÜM doğrulanmış detayları — model yılı, koltuk düzeni (2+1 vb.), bireysel araç sahibi / işletmeci adı, önceki firma / devir geçmişi, teknik donanım (kamera sistemli/aynasız, dış renk, özel döşeme) ve çalıştığı hat bilgisi (örn: İstanbul-Ürgüp hattı) — eksiksiz olarak metne dahil et. Araştırmada bilgi varken tek cümleyle geçiştirme!\n"
-            . "4. BİLGİ UYDURMA (HALLUCINATION YASAKTIR): Verilen araştırma sonuçlarında veya fotoğrafta olmayan hiçbir bilgiyi (model yılı, sahip adı, eski firma, hat) uydurma. Ekstra bilgi yoksa lafı uzatıp süsleme, sadece eldeki gerçek bilgiyi sade şekilde yaz.\n"
-            . "5. 'Fotoğrafı ... çekti' yazma (altta 📸 künyesi var). 1. şahıs ('firmamız/filomuz') kullanma. Kaynak URL'lerini veya '[1]' gibi dipnotları metne koyma.\n\n"
+        $systemPrompt = "Sen otobüs ve ulaşım arşivi (@" . Brand::get()['handle'] . ") için gönderi metinleri yazan bir editörsün.\n\n"
+            . "TEMEL PRENSİPLER:\n"
+            . "1. ÖĞRENİLMİŞ DİLE SADIK KAL: Araştırma ve hafıza bölümünde verilen, hesaplarımızdan ve editör revizyonlarından gözlemlenmiş canlı dil profilini ve tonunu doğal şekilde uygula.\n"
+            . "2. SADECE DOĞRULANMIŞ SOMUT BİLGİ KULLAN: Verilen araştırma, forum arşivi ve görseldeki gerçek bilgileri (model yılı, firma, devir geçmişi, filo detayları, hat, donanım) akıcı şekilde aktar; kaynakta olmayan hiçbir bilgiyi uydurma.\n"
+            . "3. 'Fotoğrafı ... çekti' yazma (altta 📸 künyesi var). 1. şahıs ('firmamız/filomuz') kullanma. Kaynak URL'lerini veya '[1]' gibi dipnotları metne koyma.\n\n"
             . $lengthInstruction . "\n\n"
-            . "ÖRNEK DOĞRU METİN (Sade ve bilgi odaklı):\n"
-            . "'Kâmil Koç bünyesinde hizmet veren Levent Öncüden'e ait 06 LVT 91 plakalı 2026 model Mercedes-Benz Travego 16 SHD (2+1), parlak mavi rengi ve kamera sistemli (aynasız) donanımıyla İstanbul–Ürgüp hattında çalışıyor. Araç Ankara'da görüntülendi.'\n\n"
             . "ÇIKTI FORMATI TAM OLARAK ŞU ŞABLONDA OLMALIDIR (Boşluklara ve emojilere harfiyen uy):\n\n"
             . "{Şirket} & {Model}\n\n"
             . "{Yukarıdaki sade, süssüz ve doğrudan bilgi veren metin}\n\n"
@@ -677,12 +733,11 @@ class AiCaptionService
             'generationConfig' => [
                 'temperature' => 0.45,
                 'maxOutputTokens' => 1500,
-                'thinkingConfig' => ['thinkingLevel' => 'minimal'],
             ]
         ];
 
         $lastError = 'Gemini boş yanıt döndürdü';
-        foreach (['gemini-flash-latest', 'gemini-3.8-flash', 'gemini-4-hydrogen', 'gemini-3.6-flash', 'gemini-3.5-flash-lite'] as $geminiModel) {
+        foreach (['gemini-3.5-flash-lite', 'gemini-flash-latest'] as $geminiModel) {
             try {
                 $url = "https://generativelanguage.googleapis.com/v1beta/models/{$geminiModel}:generateContent";
                 $response = $this->client->post($url, [
@@ -790,7 +845,7 @@ class AiCaptionService
     protected function callGroq(string $apiKey, string $systemPrompt, string $userPrompt): array
     {
         $url = "https://api.groq.com/openai/v1/chat/completions";
-        $models = ['openai/gpt-oss-120b', 'qwen/qwen3.8-27b', 'groq/compound', 'openai/gpt-oss-20b'];
+        $models = ['llama-3.3-70b-versatile', 'openai/gpt-oss-120b', 'qwen/qwen3-32b', 'llama-3.1-8b-instant'];
 
         foreach ($models as $model) {
             try {

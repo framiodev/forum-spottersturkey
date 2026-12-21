@@ -55,8 +55,9 @@ class VisionSimilarity
     }
 
     /**
-     * Sahne şeridi: fotoğrafın üst %40'ı (gökyüzü, binalar, dağlar, peron çatısı). Araç genellikle
-     * alt ve orta kısımda durduğu için bu şerit çekim yerini araçtan bağımsız temsil eder.
+     * Çerçeve/arka plan maskesi: aracın bulunduğu orta bölge (x:%22-%78, y:%22-%82) nötr griyle
+     * kapatılır; sol/sağ çit-korkuluk-bordür, alt yol ve üst binalar/direkler eksiksiz korunur.
+     * Böylece mevsim/gökyüzü değişse bile aynı çekim noktası (rampa, bariyer, çit) yüksek skorla eşleşir.
      */
     public function sceneCrop(string $bytes): string
     {
@@ -64,9 +65,16 @@ class VisionSimilarity
         if (!$img) return $bytes;
         $w = imagesx($img);
         $h = imagesy($img);
-        $ch = max(1, (int) round($h * 0.4));
-        $out = imagecreatetruecolor($w, $ch);
-        imagecopy($out, $img, 0, 0, 0, 0, $w, $ch);
+        $out = imagecreatetruecolor($w, $h);
+        imagecopy($out, $img, 0, 0, 0, 0, $w, $h);
+
+        $maskColor = imagecolorallocate($out, 128, 128, 128);
+        $x1 = (int) round($w * 0.22);
+        $y1 = (int) round($h * 0.22);
+        $x2 = (int) round($w * 0.78);
+        $y2 = (int) round($h * 0.82);
+        imagefilledrectangle($out, $x1, $y1, $x2, $y2, $maskColor);
+
         ob_start();
         imagejpeg($out, null, 85);
         $jpeg = ob_get_clean();

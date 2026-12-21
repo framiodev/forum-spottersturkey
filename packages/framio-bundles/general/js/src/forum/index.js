@@ -233,5 +233,25 @@ app.initializers.add('framio-general', () => {
       vnode.children.unshift(logo);
     }
   });
+
+  // -------------------------------------------------------------------------
+  // 4. Profil sayfasında silinen gönderilerin anında listeden kalkması
+  // -------------------------------------------------------------------------
+  extend('flarum/common/models/Post', 'delete', function (promise) {
+    const deletedId = this.id();
+    if (promise && typeof promise.then === 'function') {
+      promise.then(() => {
+        const cur = app.current && app.current.data;
+        if (cur && Array.isArray(cur.posts)) {
+          cur.posts = cur.posts.filter((p) => p && p.id && p.id() !== deletedId);
+        }
+        const view = app.current && app.current.view;
+        if (view && Array.isArray(view.posts)) {
+          view.posts = view.posts.filter((p) => p && p.id && p.id() !== deletedId);
+        }
+        m.redraw();
+      });
+    }
+  });
 });
 

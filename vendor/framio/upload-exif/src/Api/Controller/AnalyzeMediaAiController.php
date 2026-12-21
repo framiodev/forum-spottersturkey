@@ -432,6 +432,45 @@ class AnalyzeMediaAiController implements RequestHandlerInterface
             $data['city'] = $loc['city'];
         }
 
+        // Harita koordinatı (GPS): EXIF GPS -> benzer fotoğrafın kesin pini -> AI spesifik yer adı
+        $resolvedGps = null;
+        if (!empty($exif['lat']) && !empty($exif['lon'])) {
+            $resolvedGps = [
+                'lat' => round((float) $exif['lat'], 6),
+                'lon' => round((float) $exif['lon'], 6),
+                'source' => 'exif',
+            ];
+        } elseif (!empty($similar['image_url'])) {
+            $simImg = resolve(\Illuminate\Database\ConnectionInterface::class)->table('framio_media_images')
+                ->where(function ($q) use ($similar) {
+                    $q->where('path', $similar['image_url'])->orWhere('thumb_path', $similar['image_url']);
+                })
+                ->whereNotNull('latitude')
+                ->whereNotNull('longitude')
+                ->whereIn('location_source', ['manual', 'exif', 'ai'])
+                ->first(['latitude', 'longitude']);
+            if ($simImg && !\Framio\UploadExif\Helpers\LocationGeocoder::isGenericCityCenter((float) $simImg->latitude, (float) $simImg->longitude)) {
+                $resolvedGps = [
+                    'lat' => round((float) $simImg->latitude, 6),
+                    'lon' => round((float) $simImg->longitude, 6),
+                    'source' => 'scene',
+                ];
+            }
+        }
+        if (!$resolvedGps && $loc && !empty($loc['place'])) {
+            $geo = \Framio\UploadExif\Helpers\LocationGeocoder::geocode($loc['place'] . ' - ' . ($loc['city'] ?? ''), true);
+            if ($geo && !\Framio\UploadExif\Helpers\LocationGeocoder::isGenericCityCenter((float) $geo['lat'], (float) $geo['lon'])) {
+                $resolvedGps = [
+                    'lat' => round((float) $geo['lat'], 6),
+                    'lon' => round((float) $geo['lon'], 6),
+                    'source' => 'ai',
+                ];
+            }
+        }
+        if ($resolvedGps) {
+            $data['gps'] = $resolvedGps;
+        }
+
         if (!$data && !empty($result['error'])) {
             return new JsonResponse(['success' => false, 'error' => 'Yapay zeka yanıt veremedi: ' . $result['error']]);
         }

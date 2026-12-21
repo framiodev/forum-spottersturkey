@@ -55,8 +55,25 @@ class ProcessQueueCommand extends Command
             $userToken = $payload['userToken'] ?? null;
 
             try {
-                // Eger Hikaye (Story) ise (Instagram veya Facebook)
-                if ($platform === 'facebook_story') {
+                // Yeni çoklu kullanıcı OAuth kuyruk kaydı (düz metin token yok, veritabanından şifreli çözülür)
+                if (($payload['source'] ?? '') === 'user_oauth' && !empty($payload['user_account_id'])) {
+                    $repo = resolve(\Framio\SocialShare\Services\UserSocialAccountRepository::class);
+                    $account = $repo->findDecryptedById((int) $payload['user_account_id'], (int) $post->user_id);
+                    if (!$account || empty($account['access_token'])) {
+                        throw new \Exception('Bağlı kullanıcı hesabı veya jetonu bulunamadı.');
+                    }
+                    $targetId = $platform === 'instagram'
+                        ? ($account['ig_user_id'] ?: $account['account_id'])
+                        : $account['account_id'];
+                    $response = $this->metaService->publishSinglePlatform(
+                        (string) $platform,
+                        (string) $targetId,
+                        (string) ($payload['message'] ?? ''),
+                        (array) ($payload['images'] ?? []),
+                        (string) $account['access_token'],
+                        (array) ($payload['options'] ?? [])
+                    );
+                } elseif ($platform === 'facebook_story') {
                     $imageUrl = $payload['image_url'] ?? ($payload['images'][0] ?? null);
                     if (!$imageUrl) {
                         throw new \Exception("Facebook hikaye görseli bulunamadı.");
@@ -67,6 +84,12 @@ class ProcessQueueCommand extends Command
                     }
                     $response = $this->metaService->postStoryToFacebook($pageId, $imageUrl, $userToken);
                 } elseif ($platform === 'instagram_story' || $type === 'story') {
+                    if (!empty($payload['planner']) && empty($userToken)) {
+                        $acc = \Framio\SocialShare\Services\AccountTokens::find(
+                            resolve(\Flarum\Settings\SettingsRepositoryInterface::class), null, $payload['target_id'] ?? $igId
+                        );
+                        $userToken = $acc['token'] ?? null;
+                    }
                     $imageUrl = $payload['image_url'] ?? ($payload['images'][0] ?? null);
                     if (!$imageUrl) {
                         throw new \Exception("Instagram hikaye görseli bulunamadı.");
@@ -74,6 +97,19 @@ class ProcessQueueCommand extends Command
                     $targetIgId = $payload['target_id'] ?? $igId;
                     $response = $this->metaService->postStoryToInstagram($targetIgId, $imageUrl, $userToken);
                 } else {
+                    // Ajans Masası taslakları jetonu kuyrukta tutmaz; yayın anında ayarlardan çözülür
+                    if (!empty($payload['planner']) && empty($userToken)) {
+                        $acc = \Framio\SocialShare\Services\AccountTokens::find(
+                            resolve(\Flarum\Settings\SettingsRepositoryInterface::class),
+                            $payload['pageId'] ?? null,
+                            $igId
+                        );
+                        $userToken = $acc['token'] ?? null;
+                        if (!$userToken) {
+                            throw new \Exception('Ajans Masası taslağı için hesap jetonu bulunamadı.');
+                        }
+                    }
+
                     $message = $payload['message'] ?? '';
                     $images = $payload['images'] ?? [];
                     $pageId = $payload['pageId'] ?? null;
@@ -105,6 +141,47 @@ class ProcessQueueCommand extends Command
                         'response_log' => json_encode($response),
                         'updated_at' => Carbon::now('Europe/Istanbul')->toDateTimeString()
                     ]);
+
+                // Ajans Masası: paylaşılan içeriği tekrar paylaşım korumasına kaydet
+                if (!empty($payload['planner'])) {
+                    try {
+                        $p = $payload['planner'];
+                        resolve(\Framio\SocialShare\Services\Planner\DuplicateGuard::class)->record([
+                            'account_key' => (string) $igId,
+                            'media_id' => $response['instagram']['id'] ?? ($response['instagram_id'] ?? null),
+                            'queue_id' => $post->id,
+                            'post_id' => $p['post_id'] ?? null,
+                            'plate' => $p['plate'] ?? null,
+                            'image_hash' => $p['image_hash'] ?? null,
+                        ]);
+                        if (!empty($p['candidate_id'])) {
+                            $this->db->table('framio_social_candidates')->where('id', $p['candidate_id'])
+                                ->update(['status' => 'published', 'updated_at' => Carbon::now()]);
+                        }
+                        // Çapraz akış: vitrin gönderisi yayınlanınca yayın hesabı için hikâye TASLAĞI açılır (onaysız yayınlanmaz)
+                        $feedIg = (string) resolve(\Flarum\Settings\SettingsRepositoryInterface::class)->get('framio-social-share.planner_feed_ig_id', '');
+                        if (($p['target'] ?? '') === 'showcase' && $feedIg !== '' && !empty($payload['images'][0])) {
+                            $this->db->table('framio_social_queue')->insert([
+                                'user_id' => $post->user_id,
+                                'status' => 'draft',
+                                'scheduled_at' => Carbon::now('Europe/Istanbul')->addHours(2)->toDateTimeString(),
+                                'payload' => json_encode([
+                                    'platform' => 'instagram_story',
+                                    'type' => 'story',
+                                    'image_url' => $payload['images'][0],
+                                    'target_id' => $feedIg,
+                                    'igId' => $feedIg,
+                                    'message' => 'Vitrin hesabındaki yeni gönderi için hikâye paylaşımı',
+                                    'planner' => ['target' => 'feed_story', 'source_queue_id' => $post->id],
+                                ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+                                'created_at' => Carbon::now('Europe/Istanbul'),
+                                'updated_at' => Carbon::now('Europe/Istanbul'),
+                            ]);
+                        }
+                    } catch (\Throwable $e) {
+                        $this->logger->warning('[Framio Planner] Parmak izi kaydı başarısız: ' . $e->getMessage());
+                    }
+                }
 
                 $this->info("✓ ID {$post->id} ({$platform}): Başarıyla paylaşıldı.");
                 $this->logger->info("[Framio Social Share] Zamanlanmış Gönderi/Hikaye Paylaşıldı: ID {$post->id}");

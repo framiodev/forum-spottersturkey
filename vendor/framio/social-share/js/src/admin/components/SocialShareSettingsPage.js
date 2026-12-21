@@ -1,6 +1,7 @@
 import ExtensionPage from 'flarum/admin/components/ExtensionPage';
 import { brand, DEFAULT_TEMPLATE } from '../../forum/brand';
 import Button from 'flarum/common/components/Button';
+import Switch from 'flarum/common/components/Switch';
 import saveSettings from 'flarum/admin/utils/saveSettings';
 import app from 'flarum/admin/app';
 import EditQueueModal from './EditQueueModal';
@@ -65,6 +66,15 @@ export default class SocialShareSettingsPage extends ExtensionPage {
     this.businessThreadsProfile = null;
     this.businessThreadsInsights = null;
     this.businessThreadsFeed = [];
+
+    // Üye OAuth & Hesap İzleme State
+    this.memberAccounts = [];
+    this.memberAccountsLoading = false;
+    this.memberAccountsLoaded = false;
+    this.memberAccountsPlatform = '';
+    this.memberAccountsSearch = '';
+    this.accessRequests = [];
+    this.accessRequestsLoading = false;
     try {
         const accountsJson = this.setting('framio-social-share.accounts_json')() || '[]';
         try {
@@ -78,6 +88,15 @@ export default class SocialShareSettingsPage extends ExtensionPage {
         // Marka ve gönderi metni (boş alanlar forumun başlığı ve adresinden türetilir)
         this.brandName = this.setting('framio-social-share.brand_name')() || '';
         this.brandHandle = this.setting('framio-social-share.brand_handle')() || '';
+        this.metaAppId = this.setting('framio-social-share.meta_app_id')() || '';
+        this.metaAppSecret = this.setting('framio-social-share.meta_app_secret')() || '';
+        this.metaConfigId = this.setting('framio-social-share.meta_config_id')() || '';
+        this.threadsAppId = this.setting('framio-social-share.threads_app_id')() || '';
+        this.threadsAppSecret = this.setting('framio-social-share.threads_app_secret')() || '';
+        const allowMemberRaw = this.setting('framio-social-share.allow_member_oauth')();
+        this.allowMemberOAuth = allowMemberRaw === undefined || allowMemberRaw === '' ? '1' : String(allowMemberRaw);
+        const showGuideRaw = this.setting('framio-social-share.show_dev_guide')();
+        this.showDevGuide = showGuideRaw === undefined || showGuideRaw === '' ? '1' : String(showGuideRaw);
         this.brandSite = this.setting('framio-social-share.brand_site')() || '';
         this.brandHashtag = this.setting('framio-social-share.brand_hashtag')() || '';
         this.brandEmail = this.setting('framio-social-share.brand_email')() || '';
@@ -157,90 +176,87 @@ export default class SocialShareSettingsPage extends ExtensionPage {
           <div className="Framio-Tabs-Container" style={{ marginBottom: '30px', marginTop: '20px' }}>
               <div className="Framio-Tab-Buttons" style={{
                   display: 'flex',
-                  gap: '8px',
+                  alignItems: 'center',
+                  gap: '10px',
+                  flexWrap: 'wrap',
                   borderBottom: '1px solid #e2e8f0',
-                  paddingBottom: '12px',
-                  marginBottom: '24px',
-                  overflowX: 'auto',
-                  whiteSpace: 'nowrap',
-                  WebkitOverflowScrolling: 'touch',
-                  scrollbarWidth: 'thin',
-                  msOverflowStyle: 'none'
+                  paddingBottom: '14px',
+                  marginBottom: '22px'
               }}>
-                  {[
-                      { id: 'accounts', label: 'Hesaplar', icon: 'fas fa-sliders-h' },
-                      { id: 'format', label: 'Şablon & Yapay Zeka', icon: 'fas fa-robot' },
-                      { id: 'story_bg', label: 'Hikaye Şablonları & Arşiv', icon: 'fas fa-photo-video', onClick: () => { if(!this.storyArchiveLoaded) this.loadStoryArchive(); } },
-                      { id: 'canva', label: '🎨 Canva Pro', icon: 'fas fa-pen-nib' },
-                      { id: 'permissions', label: 'Kullanıcı İzinleri', icon: 'fas fa-shield-alt' },
-                      { id: 'queue', label: 'Planlanmış Gönderiler', icon: 'fas fa-calendar-alt', onClick: () => { if(!this.queueLoaded) this.loadQueue(); } },
-                      { id: 'business', label: '📊 Meta Business Suite', icon: 'fab fa-facebook', isSpecial: true, onClick: () => { if(!this.businessLoaded) this.loadBusinessData(); } },
-                  ].map(tab => {
-                      const isActive = this.activeTab === tab.id;
-                      let btnStyle = {
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          gap: '6px',
-                          padding: '8px 16px',
-                          borderRadius: '20px',
-                          fontSize: '13px',
-                          fontWeight: isActive ? '600' : '500',
-                          whiteSpace: 'nowrap',
-                          flexShrink: 0,
-                          cursor: 'pointer',
-                          transition: 'all 0.15s ease',
-                          border: '1px solid',
-                          outline: 'none'
-                      };
-
-                      if (tab.isSpecial) {
-                          if (isActive) {
-                              btnStyle.background = 'linear-gradient(135deg, #0081fb 0%, #0064e0 100%)';
-                              btnStyle.color = '#ffffff';
-                              btnStyle.borderColor = '#0064e0';
-                              btnStyle.boxShadow = '0 2px 8px rgba(0, 100, 224, 0.35)';
-                          } else {
-                              btnStyle.background = '#f0f7ff';
-                              btnStyle.color = '#0064e0';
-                              btnStyle.borderColor = '#bae6fd';
-                          }
-                      } else {
-                          if (isActive) {
-                              btnStyle.background = '#4f46e5';
-                              btnStyle.color = '#ffffff';
-                              btnStyle.borderColor = '#4f46e5';
-                              btnStyle.boxShadow = '0 2px 6px rgba(79, 70, 229, 0.25)';
-                          } else {
-                              btnStyle.background = '#f8fafc';
-                              btnStyle.color = '#475569';
-                              btnStyle.borderColor = '#e2e8f0';
-                          }
-                      }
+                  {(() => {
+                      const tabs = [
+                          {
+                              id: 'accounts',
+                              label: 'Marka Hesapları',
+                          },
+                          {
+                              id: 'member_oauth',
+                              label: 'Üye Hesapları',
+                              onClick: () => { if (!this.memberAccountsLoaded) this.loadMemberOAuthAccounts(); },
+                          },
+                          {
+                              id: 'business',
+                              label: 'Meta Business Suite',
+                              onClick: () => { if (!this.businessLoaded) this.loadBusinessData(); },
+                          },
+                          {
+                              id: 'queue',
+                              label: 'Gönderi Paylaşım Kuyruğu',
+                              onClick: () => { if (!this.queueLoaded) this.loadQueue(); },
+                          },
+                          {
+                              id: 'story_bg',
+                              label: 'Hikaye Ayarları & Arşivi',
+                              onClick: () => { if (!this.storyArchiveLoaded) this.loadStoryArchive(); },
+                          },
+                          {
+                              id: 'format',
+                              label: 'Metin Şablonu & AI',
+                          },
+                          {
+                              id: 'permissions',
+                              label: 'Yetkiler & İzinler',
+                          },
+                      ];
 
                       return (
-                          <button
-                              type="button"
-                              className={`Button Framio-Tab-Pill ${isActive ? 'active' : ''}`}
-                              style={btnStyle}
-                              onclick={() => {
-                                  this.activeTab = tab.id;
-                                  if (tab.onClick) tab.onClick();
-                              }}
-                          >
-                              <i className={tab.icon} style={{ fontSize: '13px', opacity: isActive ? 1 : 0.85 }}></i>
-                              <span>{tab.label}</span>
-                          </button>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flex: '1', minWidth: '260px' }}>
+                              <label style={{ fontWeight: 600, fontSize: '13px', margin: 0, whiteSpace: 'nowrap', color: '#334155' }}>
+                                  <i className="fas fa-layer-group" style={{ marginRight: '6px', color: '#4f46e5' }}></i>
+                                  Bölüm Seçin:
+                              </label>
+                              <select
+                                  className="FormControl"
+                                  style={{ maxWidth: '340px', fontWeight: 600 }}
+                                  value={this.activeTab}
+                                  onchange={e => {
+                                      const nextId = e.target.value;
+                                      this.activeTab = nextId;
+                                      const found = tabs.find(t => t.id === nextId);
+                                      if (found && found.onClick) found.onClick();
+                                  }}
+                              >
+                                  {tabs.map(t => (
+                                      <option value={t.id}>{t.label}</option>
+                                  ))}
+                              </select>
+                          </div>
                       );
-                  })}
+                  })()}
               </div>
               <div className="Framio-Tab-Content">
                   {this.activeTab === 'accounts' && this.renderAccounts()}
-                  {this.activeTab === 'format' && this.renderFormatAndAi()}
-                  {this.activeTab === 'story_bg' && this.renderStoryBackgrounds()}
-                  {this.activeTab === 'canva' && this.renderCanvaSettings()}
-                  {this.activeTab === 'permissions' && this.renderPermissionsTab()}
-                  {this.activeTab === 'queue' && this.renderQueue()}
+                  {this.activeTab === 'member_oauth' && this.renderMemberOAuthTab()}
                   {this.activeTab === 'business' && this.renderBusinessSuite()}
+                  {this.activeTab === 'queue' && this.renderQueue()}
+                  {this.activeTab === 'story_bg' && (
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
+                          {this.renderStoryBackgrounds()}
+                          {this.renderCanvaSettings()}
+                      </div>
+                  )}
+                  {this.activeTab === 'format' && this.renderFormatAndAi()}
+                  {this.activeTab === 'permissions' && this.renderPermissionsTab()}
               </div>
           </div>
           <div className="Form-group">
@@ -279,13 +295,16 @@ export default class SocialShareSettingsPage extends ExtensionPage {
 
       const groups = {};
       this.queue.forEach(item => {
-          const groupId = item.group_id || item.id;
+          const rawImgs = (item.payload && item.payload.images) || [];
+          const normalizedImgs = rawImgs.map(i => (i && typeof i === 'object' ? (i.url || '') : String(i || ''))).filter(Boolean);
+          const firstImg = normalizedImgs[0] || '';
+          const groupId = item.group_id || (item.scheduled_at && firstImg ? `${item.scheduled_at}|${item.user_id || ''}|${firstImg}` : item.id);
           if (!groups[groupId]) {
               groups[groupId] = {
                   id: groupId,
                   scheduled_at: item.scheduled_at,
                   status: item.status,
-                  images: (item.payload && item.payload.images) || [],
+                  images: normalizedImgs,
                   platforms: {},
                   items: []
               };
@@ -488,87 +507,206 @@ export default class SocialShareSettingsPage extends ExtensionPage {
       });
   }
 
+  refreshBrandTokensPermanent() {
+      const w = 620, h = 740;
+      const left = Math.max(0, Math.round(window.screenX + (window.outerWidth - w) / 2));
+      const top = Math.max(0, Math.round(window.screenY + (window.outerHeight - h) / 2));
+      const popup = window.open('about:blank', 'framio_brand_oauth', `width=${w},height=${h},left=${left},top=${top},resizable=yes,scrollbars=yes`);
+      if (!popup) {
+          app.alerts.show({ type: 'error' }, 'Tarayıcı popup penceresini engelledi.');
+          return;
+      }
+      const onMsg = (ev) => {
+          if (ev.origin !== window.location.origin) return;
+          if (!ev.data || ev.data.type !== 'FRAMIO_SOCIAL_OAUTH_DONE') return;
+          window.removeEventListener('message', onMsg);
+          if (ev.data.ok) {
+              app.alerts.show({ type: 'success' }, ev.data.message || 'Marka tokenları süresiz olarak yenilendi!');
+              setTimeout(() => window.location.reload(), 900);
+          } else {
+              app.alerts.show({ type: 'error' }, ev.data.message || 'Token yenilenemedi.');
+          }
+      };
+      window.addEventListener('message', onMsg);
+      app.request({
+          method: 'GET',
+          url: app.forum.attribute('apiUrl') + '/framio-social/oauth/meta-url',
+          params: { mode: 'brand' },
+      }).then(res => {
+          if (res && res.url && !popup.closed) {
+              popup.location.href = res.url;
+          } else {
+              if (!popup.closed) popup.close();
+              window.removeEventListener('message', onMsg);
+              app.alerts.show({ type: 'error' }, (res && res.error) || 'OAuth adresi alınamadı.');
+          }
+      }).catch(() => {
+          if (!popup.closed) popup.close();
+          window.removeEventListener('message', onMsg);
+          app.alerts.show({ type: 'error' }, 'OAuth başlatılamadı.');
+      });
+  }
+
+  moveBrandAccount(index, delta) {
+      const target = index + delta;
+      if (target < 0 || target >= this.accounts.length) return;
+      const copy = this.accounts.slice();
+      const [moved] = copy.splice(index, 1);
+      copy.splice(target, 0, moved);
+      this.accounts = copy;
+      if (String(this.defaultAccountIndex) === String(index)) {
+          this.defaultAccountIndex = String(target);
+      } else if (String(this.defaultAccountIndex) === String(target)) {
+          this.defaultAccountIndex = String(index);
+      }
+      m.redraw();
+  }
+
   renderAccounts() {
       this.tokenChecking = this.tokenChecking || {};
       this.tokenStatus = this.tokenStatus || {};
+      this.expandedBrandIndex = this.expandedBrandIndex !== undefined ? this.expandedBrandIndex : null;
 
       return (
-          <div>
-            <h2>Meta (Instagram/Facebook) Hesapları</h2>
-            <p className="helpText">Gönderilerinizi paylaşacağınız sayfaları ve hesapları buradan ekleyebilirsiniz.</p>
+          <div style={{ background: '#fff', border: '1px solid #e2e8f0', borderRadius: '12px', padding: '18px' }}>
+            <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '10px', marginBottom: '14px' }}>
+                <div>
+                    <h3 style={{ margin: 0 }}>Marka Hesapları ({this.accounts.length})</h3>
+                    <p className="helpText" style={{ margin: '2px 0 0', fontSize: '12px' }}>Tek tıkla Meta üzerinden süresiz marka hesabı bağlayın veya mevcut tokenları yenileyin.</p>
+                </div>
+                <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                    <Button
+                        className="Button Button--primary"
+                        icon="fab fa-facebook"
+                        onclick={() => this.refreshBrandTokensPermanent()}
+                    >
+                        + Meta ile Marka Bağla / Yenile
+                    </Button>
+                    <Button
+                        className="Button"
+                        icon="fas fa-plus"
+                        onclick={() => {
+                            this.addAccount();
+                            this.expandedBrandIndex = this.accounts.length - 1;
+                        }}
+                    >
+                        Manuel Ekle
+                    </Button>
+                </div>
+            </div>
             
-            <div className="Framio-Accounts-List" style={{ marginBottom: '20px' }}>
-              {this.accounts.map((acc, index) => {
+            <div className="Framio-Accounts-List" style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+              {this.accounts.length === 0 ? (
+                  <div style={{ padding: '18px', textAlign: 'center', color: '#64748b', fontSize: '13px', background: '#f8fafc', borderRadius: '8px' }}>
+                      Henüz marka hesabı yok. Yukarıdaki <strong>+ Meta ile Marka Bağla / Yenile</strong> butonuyla tek tıkla ekleyebilirsiniz.
+                  </div>
+              ) : this.accounts.map((acc, index) => {
                   const status = this.tokenStatus[index];
                   const isChecking = this.tokenChecking[index];
+                  const isDefault = String(this.defaultAccountIndex) === String(index);
+                  const isExpanded = this.expandedBrandIndex === index;
 
                   return (
-                  <div className="Framio-Account-Item" style={{ border: '1px solid #ddd', padding: '18px', marginBottom: '15px', borderRadius: '10px', background: '#f9fafb', position: 'relative' }}>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px', paddingBottom: '10px', borderBottom: '1px solid #e5e7eb' }}>
-                          <div style={{ fontWeight: '700', fontSize: '15px', color: '#1f2937' }}>
-                              <i className="fas fa-user-circle" style={{ color: '#3b82f6', marginRight: '6px' }}></i>
-                              {acc.name ? acc.name : `Hesap #${index + 1}`}
+                  <div className="Framio-Account-Item" style={{ border: '1px solid ' + (isDefault ? '#6366f1' : '#e2e8f0'), borderRadius: '10px', background: '#f8fafc', overflow: 'hidden' }}>
+                      {/* Kompakt Tek Satır Özet Kart */}
+                      <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: '10px', padding: '12px 14px', background: '#ffffff' }}>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: '200px', flex: '1' }}>
+                              <div style={{ width: '34px', height: '34px', borderRadius: '50%', background: '#eef2ff', color: '#4f46e5', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 700, flexShrink: 0 }}>
+                                  {(acc.name || '#').charAt(0).toUpperCase()}
+                              </div>
+                              <div>
+                                  <div style={{ fontWeight: '700', fontSize: '14px', color: '#0f172a', display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+                                      <span>{acc.name ? acc.name : `Hesap #${index + 1}`}</span>
+                                      {isDefault && <span style={{ fontSize: '11px', padding: '1px 7px', borderRadius: '10px', background: '#eef2ff', color: '#4338ca' }}>Varsayılan</span>}
+                                  </div>
+                                  <div style={{ display: 'flex', gap: '6px', marginTop: '3px', fontSize: '11px', color: '#64748b', flexWrap: 'wrap' }}>
+                                      {acc.page_id && <span style={{ color: '#1877f2', fontWeight: 600 }}><i className="fab fa-facebook" /> FB</span>}
+                                      {acc.ig_id && <span style={{ color: '#e1306c', fontWeight: 600 }}><i className="fab fa-instagram" /> IG</span>}
+                                      {acc.threads_id && <span style={{ color: '#111827', fontWeight: 600 }}><i className="fas fa-at" /> Threads</span>}
+                                      {status && status.valid && (
+                                          <span style={{ color: '#059669', fontWeight: 600 }}>
+                                              · {status.is_never_expire ? 'Süresiz ✓' : `Kalan: ${status.days_left} gün`}
+                                          </span>
+                                      )}
+                                      {status && !status.valid && (
+                                          <span style={{ color: '#dc2626', fontWeight: 600 }}>· Token Geçersiz</span>
+                                      )}
+                                  </div>
+                              </div>
                           </div>
 
-                          {/* Token Sağlık Durumu Rozeti */}
-                          <div>
-                              {status && status.valid && (
-                                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', padding: '4px 10px', borderRadius: '20px', background: '#ecfdf5', color: '#059669', fontSize: '12px', fontWeight: '600', border: '1px solid #a7f3d0' }}>
-                                      <i className="fas fa-check-circle"></i>
-                                      {status.is_never_expire ? 'Süresiz Token (Ömürlük)' : `Kalan: ${status.days_left} Gün (${status.expiry_date})`}
-                                  </span>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+                              {this.accounts.length > 1 && (
+                                  <div style={{ display: 'inline-flex', gap: '2px' }}>
+                                      <button type="button" className="Button Button--icon" disabled={index === 0} title="Yukarı" onclick={() => this.moveBrandAccount(index, -1)}>↑</button>
+                                      <button type="button" className="Button Button--icon" disabled={index === this.accounts.length - 1} title="Aşağı" onclick={() => this.moveBrandAccount(index, 1)}>↓</button>
+                                  </div>
                               )}
-                              {status && !status.valid && (
-                                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', padding: '4px 10px', borderRadius: '20px', background: '#fef2f2', color: '#dc2626', fontSize: '12px', fontWeight: '600', border: '1px solid #fecaca' }}>
-                                      <i className="fas fa-exclamation-triangle"></i> Token Geçersiz / Süresi Dolmuş
-                                  </span>
-                              )}
-                          </div>
-                      </div>
-
-                      <div className="Form-group">
-                          <label>Hesap Adı (Kendi Anlayacağınız İsim)</label>
-                          <input className="FormControl" value={acc.name} oninput={e => { this.accounts[index].name = e.target.value; m.redraw(); }} />
-                      </div>
-                      <div className="Form-group">
-                          <label>Facebook Page ID</label>
-                          <input className="FormControl" value={acc.page_id} oninput={e => { this.accounts[index].page_id = e.target.value; m.redraw(); }} />
-                      </div>
-                      <div className="Form-group">
-                          <label>Instagram Business ID</label>
-                          <input className="FormControl" value={acc.ig_id} oninput={e => { this.accounts[index].ig_id = e.target.value; m.redraw(); }} />
-                      </div>
-                      <div className="Form-group">
-                          <label>Threads User ID</label>
-                          <input className="FormControl" value={acc.threads_id} oninput={e => { this.accounts[index].threads_id = e.target.value; m.redraw(); }} placeholder="Threads Profil / Kullanıcı ID" />
-                      </div>
-                      <div className="Form-group">
-                          <label style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                              <span>Access Token (Meta / FB & IG İçin Kalıcı Token)</span>
-                              <button type="button" onclick={() => this.checkTokenStatus(index)} disabled={isChecking || !acc.token} style={{ border: 'none', background: 'transparent', color: '#2563eb', fontSize: '12px', fontWeight: '600', cursor: 'pointer', padding: '0', display: 'flex', alignItems: 'center', gap: '4px' }}>
-                                  <i className={isChecking ? "fas fa-spinner fa-spin" : "fas fa-shield-alt"}></i> {isChecking ? "Kontrol Ediliyor..." : "Token Sağlığını Kontrol Et"}
+                              <button
+                                  type="button"
+                                  className="Button Button--icon"
+                                  title={isDefault ? 'Varsayılan Hesap' : 'Varsayılan Yap'}
+                                  style={{ color: isDefault ? '#f59e0b' : '#94a3b8', fontSize: '15px' }}
+                                  onclick={() => { this.defaultAccountIndex = String(index); m.redraw(); }}
+                              >
+                                  ★
                               </button>
-                          </label>
-                          <input className="FormControl" type="password" value={acc.token} oninput={e => { this.accounts[index].token = e.target.value; m.redraw(); }} />
+                              <Button
+                                  className="Button"
+                                  icon={isChecking ? 'fas fa-spinner fa-spin' : 'fas fa-shield-alt'}
+                                  disabled={isChecking || !acc.token}
+                                  onclick={() => this.checkTokenStatus(index)}
+                              >
+                                  Sağlık
+                              </Button>
+                              <Button
+                                  className="Button"
+                                  icon="fas fa-cog"
+                                  onclick={() => { this.expandedBrandIndex = isExpanded ? null : index; }}
+                              >
+                                  {isExpanded ? 'Kapat' : 'Manuel Düzenle'}
+                              </Button>
+                              <Button
+                                  className="Button Button--danger"
+                                  icon="fas fa-trash"
+                                  title="Bu Hesabı Sil"
+                                  onclick={() => this.removeAccount(index)}
+                              />
+                          </div>
                       </div>
-                      <div className="Form-group">
-                          <label>Threads Access Token (İsteğe Bağlı - Farklıysa)</label>
-                          <input className="FormControl" type="password" value={acc.threads_token} oninput={e => { this.accounts[index].threads_token = e.target.value; m.redraw(); }} placeholder="Boş bırakılırsa ana Access Token kullanılır" />
-                      </div>
-                      <div className="Form-group">
-                          <label>
-                              <input type="radio" name="default_account" checked={String(this.defaultAccountIndex) === String(index)} onchange={() => { this.defaultAccountIndex = String(index); m.redraw(); }} />
-                              Varsayılan Olarak Ayarla (Otomatik Paylaşım İçin)
-                          </label>
-                      </div>
-                      <Button className="Button Button--danger" onclick={() => this.removeAccount(index)}>Bu Hesabı Sil</Button>
+
+                      {/* Akordeon: Manuel Düzenle Alanları */}
+                      {isExpanded && (
+                          <div style={{ padding: '14px', borderTop: '1px solid #e2e8f0', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '12px' }}>
+                              <div className="Form-group" style={{ marginBottom: 0 }}>
+                                  <label>Hesap Adı</label>
+                                  <input className="FormControl" value={acc.name} oninput={e => { this.accounts[index].name = e.target.value; m.redraw(); }} />
+                              </div>
+                              <div className="Form-group" style={{ marginBottom: 0 }}>
+                                  <label>Facebook Page ID</label>
+                                  <input className="FormControl" value={acc.page_id} oninput={e => { this.accounts[index].page_id = e.target.value; m.redraw(); }} />
+                              </div>
+                              <div className="Form-group" style={{ marginBottom: 0 }}>
+                                  <label>Instagram Business ID</label>
+                                  <input className="FormControl" value={acc.ig_id} oninput={e => { this.accounts[index].ig_id = e.target.value; m.redraw(); }} />
+                              </div>
+                              <div className="Form-group" style={{ marginBottom: 0 }}>
+                                  <label>Threads User ID</label>
+                                  <input className="FormControl" value={acc.threads_id} oninput={e => { this.accounts[index].threads_id = e.target.value; m.redraw(); }} placeholder="Opsiyonel" />
+                              </div>
+                              <div className="Form-group" style={{ marginBottom: 0 }}>
+                                  <label>Access Token (FB & IG)</label>
+                                  <input className="FormControl" type="password" value={acc.token} oninput={e => { this.accounts[index].token = e.target.value; m.redraw(); }} />
+                              </div>
+                              <div className="Form-group" style={{ marginBottom: 0 }}>
+                                  <label>Threads Access Token (Opsiyonel)</label>
+                                  <input className="FormControl" type="password" value={acc.threads_token} oninput={e => { this.accounts[index].threads_token = e.target.value; m.redraw(); }} placeholder="Boşsa ana token kullanılır" />
+                              </div>
+                          </div>
+                      )}
                   </div>
               )})}
             </div>
-  
-            <Button className="Button Button--primary" onclick={() => this.addAccount()} style={{ marginBottom: '30px' }}>
-              + Yeni Hesap Ekle
-            </Button>
           </div>
       );
   }
@@ -3400,6 +3538,289 @@ export default class SocialShareSettingsPage extends ExtensionPage {
       });
   }
 
+  loadMemberOAuthAccounts() {
+      this.memberAccountsLoading = true;
+      m.redraw();
+      const params = {};
+      if (this.memberAccountsPlatform) params.platform = this.memberAccountsPlatform;
+      if (this.memberAccountsSearch) params.q = this.memberAccountsSearch;
+
+      app.request({
+          method: 'GET',
+          url: app.forum.attribute('apiUrl') + '/framio-social/admin/user-accounts',
+          params
+      }).then(res => {
+          this.memberAccounts = (res && res.accounts) ? res.accounts : [];
+          this.memberAccountsLoading = false;
+          this.memberAccountsLoaded = true;
+          m.redraw();
+      }).catch(err => {
+          this.memberAccountsLoading = false;
+          app.alerts.show({ type: 'error' }, 'Üye hesapları yüklenemedi.');
+          m.redraw();
+      });
+      this.loadAccessRequests();
+  }
+
+  loadAccessRequests() {
+      this.accessRequestsLoading = true;
+      app.request({
+          method: 'GET',
+          url: app.forum.attribute('apiUrl') + '/framio-social/admin/access-requests',
+      }).then(res => {
+          this.accessRequests = (res && res.requests) || [];
+          this.accessRequestsLoading = false;
+          m.redraw();
+      }).catch(() => {
+          this.accessRequestsLoading = false;
+          m.redraw();
+      });
+  }
+
+  markAccessRequestInvited(req) {
+      app.request({
+          method: 'PATCH',
+          url: app.forum.attribute('apiUrl') + '/framio-social/admin/access-requests/' + req.id,
+          body: { status: 'invited' },
+      }).then(() => {
+          req.status = 'invited';
+          app.alerts.show({ type: 'success' }, `@${req.owner_username} için "Davet Gönderildi" işaretlendi.`);
+          m.redraw();
+      });
+  }
+
+  deleteAccessRequest(req) {
+      app.request({
+          method: 'DELETE',
+          url: app.forum.attribute('apiUrl') + '/framio-social/admin/access-requests/' + req.id,
+      }).then(() => {
+          this.accessRequests = this.accessRequests.filter(r => r.id !== req.id);
+          m.redraw();
+      });
+  }
+
+  deleteMemberOAuthAccount(acc) {
+      if (!confirm(`@${acc.owner_username} üyesine ait "${acc.account_name}" (${acc.platform}) hesabının bağlantısını kaldırmak istiyor musunuz?`)) {
+          return;
+      }
+      app.request({
+          method: 'DELETE',
+          url: app.forum.attribute('apiUrl') + '/framio-social/user/accounts/' + acc.id
+      }).then(() => {
+          this.memberAccounts = this.memberAccounts.filter(item => item.id !== acc.id);
+          app.alerts.show({ type: 'success' }, 'Üye hesabı kaldırıldı.');
+          m.redraw();
+      }).catch(() => {
+          app.alerts.show({ type: 'error' }, 'Hesap silinemedi.');
+      });
+  }
+
+  renderMemberOAuthTab() {
+      const apiUrl = app.forum.attribute('apiUrl') || (window.location.origin + '/api');
+      const metaCallback = apiUrl + '/framio-social/oauth/meta-callback';
+      const threadsCallback = apiUrl + '/framio-social/oauth/threads-callback';
+
+      return (
+          <div className="Framio-MemberOAuth-Tab">
+              <div style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '12px', padding: '18px', marginBottom: '20px' }}>
+                  <h3 style={{ marginTop: 0, marginBottom: '12px' }}>Resmi Meta (FB & IG) + Threads OAuth Uygulama Ayarları</h3>
+                  <p style={{ fontSize: '13px', color: '#475569', marginBottom: '14px' }}>
+                      Üyeler kendi şahsi Facebook Sayfalarını, Instagram İşletme hesaplarını ve Threads hesaplarını tek tıkla bağlayabilir. Her üye yalnızca kendi hesaplarını görür; yöneticiler tüm üye hesaplarını aşağıdan izleyebilir.
+                  </p>
+                  <div className="Form-group" style={{ display: 'flex', flexDirection: 'column', gap: '10px', marginBottom: '16px' }}>
+                      <Switch
+                          state={this.allowMemberOAuth === '1' || this.allowMemberOAuth === 'true'}
+                          onchange={val => { this.allowMemberOAuth = val ? '1' : '0'; }}
+                      >
+                          Üyelere Şahsi Sosyal Medya Bağlantısını Aç
+                      </Switch>
+                      <Switch
+                          state={this.showDevGuide === '1' || this.showDevGuide === 'true'}
+                          onchange={val => { this.showDevGuide = val ? '1' : '0'; }}
+                      >
+                          Geliştirme Modu 3 Adımlı Rehberi Göster
+                      </Switch>
+                  </div>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '14px', alignItems: 'end' }}>
+                      <div className="Form-group" style={{ marginBottom: 0 }}>
+                          <label>Meta App ID</label>
+                          <input className="FormControl" value={this.metaAppId} oninput={e => { this.metaAppId = e.target.value; }} placeholder="123456789012345" />
+                      </div>
+                      <div className="Form-group" style={{ marginBottom: 0 }}>
+                          <label>Meta App Secret</label>
+                          <input className="FormControl" type="password" value={this.metaAppSecret} oninput={e => { this.metaAppSecret = e.target.value; }} placeholder="••••••••" />
+                      </div>
+                      <div className="Form-group" style={{ marginBottom: 0 }}>
+                          <label>Meta Config ID (Opsiyonel)</label>
+                          <input className="FormControl" value={this.metaConfigId} oninput={e => { this.metaConfigId = e.target.value; }} placeholder="config_id" />
+                      </div>
+                      <div className="Form-group" style={{ marginBottom: 0 }}>
+                          <label>Threads App ID</label>
+                          <input className="FormControl" value={this.threadsAppId} oninput={e => { this.threadsAppId = e.target.value; }} placeholder="Threads App ID" />
+                      </div>
+                      <div className="Form-group" style={{ marginBottom: 0 }}>
+                          <label>Threads App Secret</label>
+                          <input className="FormControl" type="password" value={this.threadsAppSecret} oninput={e => { this.threadsAppSecret = e.target.value; }} placeholder="••••••••" />
+                      </div>
+                  </div>
+                  <div style={{ marginTop: '10px', padding: '10px 12px', background: '#fff', border: '1px dashed #cbd5e1', borderRadius: '8px', fontSize: '12px', color: '#334155' }}>
+                      <div><strong>Meta Redirect URI:</strong> <code>{metaCallback}</code></div>
+                      <div style={{ marginTop: '4px' }}><strong>Threads Redirect URI:</strong> <code>{threadsCallback}</code></div>
+                  </div>
+              </div>
+
+              <div style={{ background: '#fff', border: '1px solid #e2e8f0', borderRadius: '12px', padding: '18px', marginBottom: '20px' }}>
+                  <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '10px', marginBottom: '12px' }}>
+                      <h3 style={{ margin: 0 }}>Bekleyen Test Erişimi İstekleri ({this.accessRequests.length})</h3>
+                      <div style={{ display: 'flex', gap: '8px' }}>
+                          {this.metaAppId && (
+                              <a
+                                  href={`https://developers.facebook.com/apps/${this.metaAppId}/roles/roles/`}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="Button Button--primary"
+                              >
+                                  <i className="fas fa-external-link-alt" /> Meta Roller Sayfasını Aç
+                              </a>
+                          )}
+                          <Button className="Button" icon="fas fa-sync-alt" loading={this.accessRequestsLoading} onclick={() => this.loadAccessRequests()}>
+                              Yenile
+                          </Button>
+                      </div>
+                  </div>
+                  {this.accessRequests.length === 0 ? (
+                      <div style={{ padding: '14px', textAlign: 'center', color: '#64748b', fontSize: '13px' }}>Bekleyen erişim isteği yok.</div>
+                  ) : (
+                      <div style={{ overflowX: 'auto' }}>
+                          <table className="Table" style={{ width: '100%', fontSize: '13px' }}>
+                              <thead>
+                                  <tr>
+                                      <th>Forum Üyesi</th>
+                                      <th>Facebook Kullanıcı Adı / Linki</th>
+                                      <th>Durum</th>
+                                      <th style={{ textAlign: 'right' }}>İşlem</th>
+                                  </tr>
+                              </thead>
+                              <tbody>
+                                  {this.accessRequests.map(req => (
+                                      <tr key={req.id}>
+                                          <td><strong>@{req.owner_username || req.user_id}</strong></td>
+                                          <td>
+                                              <code>{req.facebook_handle}</code>{' '}
+                                              <button
+                                                  type="button"
+                                                  className="Button Button--link"
+                                                  title="Kopyala"
+                                                  onclick={() => {
+                                                      navigator.clipboard && navigator.clipboard.writeText(req.facebook_handle);
+                                                      app.alerts.show({ type: 'success' }, 'Kopyalandı.');
+                                                  }}
+                                              >
+                                                  <i className="far fa-copy" />
+                                              </button>
+                                          </td>
+                                          <td>
+                                              {req.status === 'invited' ? (
+                                                  <span style={{ color: '#15803d', fontWeight: 600 }}>Davet Gönderildi</span>
+                                              ) : (
+                                                  <span style={{ color: '#d97706', fontWeight: 600 }}>Beklemede</span>
+                                              )}
+                                          </td>
+                                          <td style={{ textAlign: 'right', display: 'flex', gap: '6px', justifyContent: 'flex-end' }}>
+                                              {req.status !== 'invited' && (
+                                                  <Button className="Button Button--primary" onclick={() => this.markAccessRequestInvited(req)}>
+                                                      Davet Gönderildi
+                                                  </Button>
+                                              )}
+                                              <Button className="Button Button--danger" icon="fas fa-trash" onclick={() => this.deleteAccessRequest(req)} />
+                                          </td>
+                                      </tr>
+                                  ))}
+                              </tbody>
+                          </table>
+                      </div>
+                  )}
+              </div>
+
+              <div style={{ background: '#fff', border: '1px solid #e2e8f0', borderRadius: '12px', padding: '18px' }}>
+                  <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '10px', marginBottom: '14px' }}>
+                      <h3 style={{ margin: 0 }}>Bağlı Üye Hesapları ({this.memberAccounts.length})</h3>
+                      <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+                          <select
+                              className="FormControl"
+                              style={{ width: 'auto' }}
+                              value={this.memberAccountsPlatform}
+                              onchange={e => { this.memberAccountsPlatform = e.target.value; this.loadMemberOAuthAccounts(); }}
+                          >
+                              <option value="">Tüm Platformlar</option>
+                              <option value="facebook">Facebook</option>
+                              <option value="instagram">Instagram</option>
+                              <option value="threads">Threads</option>
+                          </select>
+                          <input
+                              className="FormControl"
+                              style={{ width: '200px' }}
+                              placeholder="Üye veya hesap ara..."
+                              value={this.memberAccountsSearch}
+                              oninput={e => { this.memberAccountsSearch = e.target.value; }}
+                              onkeydown={e => { if (e.key === 'Enter') this.loadMemberOAuthAccounts(); }}
+                          />
+                          <Button className="Button" icon="fas fa-sync-alt" loading={this.memberAccountsLoading} onclick={() => this.loadMemberOAuthAccounts()}>
+                              Yenile
+                          </Button>
+                      </div>
+                  </div>
+
+                  {this.memberAccountsLoading ? (
+                      <div style={{ padding: '20px', textAlign: 'center', color: '#64748b' }}>Yükleniyor...</div>
+                  ) : this.memberAccounts.length === 0 ? (
+                      <div style={{ padding: '20px', textAlign: 'center', color: '#64748b' }}>Henüz bağlı üye hesabı bulunmuyor.</div>
+                  ) : (
+                      <div style={{ overflowX: 'auto' }}>
+                          <table className="Table" style={{ width: '100%', fontSize: '13px' }}>
+                              <thead>
+                                  <tr>
+                                      <th>Üye</th>
+                                      <th>Platform</th>
+                                      <th>Hesap Adı</th>
+                                      <th>Token Durumu</th>
+                                      <th>Son Güncelleme</th>
+                                      <th></th>
+                                  </tr>
+                              </thead>
+                              <tbody>
+                                  {this.memberAccounts.map(acc => (
+                                      <tr key={acc.id}>
+                                          <td><strong>@{acc.owner_username}</strong></td>
+                                          <td><span style={{ textTransform: 'capitalize' }}>{acc.platform}</span></td>
+                                          <td>
+                                              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                                                  {acc.profile_picture_url && <img src={acc.profile_picture_url} alt="" style={{ width: '24px', height: '24px', borderRadius: '50%', objectFit: 'cover' }} />}
+                                                  <span>{acc.account_name}</span>
+                                              </div>
+                                          </td>
+                                          <td>
+                                              {acc.token_type === 'permanent' ? (
+                                                  <span style={{ color: '#15803d', fontWeight: 600 }}>Sınırsız (Kalıcı)</span>
+                                              ) : (
+                                                  <span style={{ color: '#0369a1' }}>Otomatik Yenilenen ({acc.token_expires_at || '-'})</span>
+                                              )}
+                                          </td>
+                                          <td>{acc.updated_at || '-'}</td>
+                                          <td style={{ textAlign: 'right' }}>
+                                              <Button className="Button Button--danger" icon="fas fa-trash" onclick={() => this.deleteMemberOAuthAccount(acc)} />
+                                          </td>
+                                      </tr>
+                                  ))}
+                              </tbody>
+                          </table>
+                      </div>
+                  )}
+              </div>
+          </div>
+      );
+  }
+
   saveCustomSettings(e) {
       e.preventDefault();
       this.loading = true;
@@ -3431,7 +3852,14 @@ export default class SocialShareSettingsPage extends ExtensionPage {
           'framio-social-share.canva_brand_client_id': this.canvaBrandClientId,
           'framio-social-share.canva_brand_client_secret': this.canvaBrandClientSecret,
           'framio-social-share.canva_brand_users': this.canvaBrandUsers,
-          'framio-social-share.canva_template_links': this.canvaTemplateLinks
+          'framio-social-share.canva_template_links': this.canvaTemplateLinks,
+          'framio-social-share.meta_app_id': this.metaAppId,
+          'framio-social-share.meta_app_secret': this.metaAppSecret,
+          'framio-social-share.meta_config_id': this.metaConfigId,
+          'framio-social-share.threads_app_id': this.threadsAppId,
+          'framio-social-share.threads_app_secret': this.threadsAppSecret,
+          'framio-social-share.allow_member_oauth': this.allowMemberOAuth,
+          'framio-social-share.show_dev_guide': this.showDevGuide
       };
 
       saveSettings(settings)

@@ -6,6 +6,7 @@ import WatermarkModal from '../../../../../../upload-exif/js/src/forum/component
 import ForumFeedPickerModal from './ForumFeedPickerModal';
 import { brand, renderCaption } from '../brand';
 import SocialActionChooserModal from './SocialActionChooserModal';
+import { groupUserAccounts } from './GroupedAccountCards';
 
 const icon = (iconName, attrs = {}) => {
   attrs.className = (attrs.className || '') + ' icon ' + iconName;
@@ -176,8 +177,9 @@ export default class ShareModal extends Modal {
             }
         } catch(e) {}
         
+        const canBrandShare = this.attrs.canBrandShare !== false;
         try {
-            let parsedAccounts = JSON.parse(accountsJson);
+            let parsedAccounts = canBrandShare ? JSON.parse(accountsJson) : [];
             
             if (isMertefeozmen) {
                 this.accounts = parsedAccounts.filter(acc => acc.name && acc.name.toLowerCase().includes('tonaj'));
@@ -186,13 +188,56 @@ export default class ShareModal extends Modal {
             }
         } catch (e) {}
 
+        // Kullanıcının kendi OAuth hesaplarını aynı Hedef Hesap listesine ekle
+        if (app.session.user && app.forum.attribute('framio-social-share.allow_member_oauth') !== '0') {
+            app.request({
+                method: 'GET',
+                url: app.forum.attribute('apiUrl') + '/framio-social/user/accounts',
+            }).then((res) => {
+                const raw = (res && res.accounts) || [];
+                const groups = groupUserAccounts(raw);
+                const personalEntries = groups.map((g) => {
+                    const fb = g.accounts.find((a) => a.platform === 'facebook');
+                    const ig = g.accounts.find((a) => a.platform === 'instagram');
+                    const th = g.accounts.find((a) => a.platform === 'threads');
+                    return {
+                        name: `${g.title} (Kişisel)`,
+                        page_id: fb ? fb.account_id : null,
+                        ig_id: ig ? (ig.ig_user_id || ig.account_id) : null,
+                        threads_id: th ? th.account_id : null,
+                        _isUserOAuth: true,
+                        _userAccounts: {
+                            facebook: fb ? fb.id : null,
+                            instagram: ig ? ig.id : null,
+                            threads: th ? th.id : null,
+                        },
+                    };
+                });
+                if (personalEntries.length > 0) {
+                    const hadBrand = this.accounts.length > 0;
+                    this.accounts = this.accounts.concat(personalEntries);
+                    if (!hadBrand) {
+                        this.selectedAccountIndex(0);
+                    }
+                    m.redraw();
+                }
+            }).catch(() => {});
+        }
+
         const defaultIndex = parseInt(app.forum.attribute('framio-social-share.default_account_index') || "0");
-        this.selectedAccountIndex = Stream(defaultIndex < this.accounts.length ? defaultIndex : 0);
-        this.scheduleTime = Stream('');
+        let initAccIdx = defaultIndex < this.accounts.length ? defaultIndex : 0;
+        if (this.attrs.initialIgId) {
+            const foundIdx = this.accounts.findIndex(a => String(a.ig_id || '') === String(this.attrs.initialIgId));
+            if (foundIdx !== -1) initAccIdx = foundIdx;
+        }
+        this.selectedAccountIndex = Stream(initAccIdx);
+        const initSched = this.attrs.initialSchedule || '';
+        this.scheduleTime = Stream(initSched);
         this.schedulePickerOpen = Stream(false);
-        this.scheduleDate = Stream(new Date().toISOString().split('T')[0]);
-        this.scheduleHour = Stream(String(new Date().getHours() + 1).padStart(2, '0'));
-        this.scheduleMinute = Stream('00');
+        const schedParts = initSched && initSched.includes('T') ? initSched.split('T') : null;
+        this.scheduleDate = Stream(schedParts ? schedParts[0] : new Date().toISOString().split('T')[0]);
+        this.scheduleHour = Stream(schedParts ? schedParts[1].slice(0, 2) : String(new Date().getHours() + 1).padStart(2, '0'));
+        this.scheduleMinute = Stream(schedParts ? schedParts[1].slice(3, 5) : '00');
         
         this.images = this.attrs.images || [];
         this.selectedImages = this.images.map(() => Stream(true));
@@ -212,11 +257,12 @@ export default class ShareModal extends Modal {
         this.loadingRecentImages = Stream(false);
         this.recentImagesSearch = Stream('');
 
-        const discussion = this.attrs.post.discussion();
+        const post = this.attrs.post || null;
+        const discussion = post && typeof post.discussion === 'function' ? post.discussion() : null;
         const discussionTitle = discussion && discussion.title() ? discussion.title() : "Bilinmeyen Konu";
         
         // Akıllı Yazar ve Instagram Künyesi
-        const user = this.attrs.post.user();
+        const user = post && typeof post.user === 'function' ? post.user() : null;
         const yazarAd = formatAuthorName(user);
         const userIg = resolveUserInstagram(user);
         const yazarKunye = userIg ? `${yazarAd} | ${userIg}` : `${yazarAd} |`;
@@ -225,7 +271,7 @@ export default class ShareModal extends Modal {
         const shortYil = "'" + fullYear.slice(-2);
 
         // Künye ayrıştırma (Bullet points or LI tags)
-        const rawHtml = this.attrs.post.contentHtml() || "";
+        const rawHtml = post && typeof post.contentHtml === 'function' ? (post.contentHtml() || "") : "";
         
         let listItems = [];
         const liRegex = /<li[^>]*>(.*?)<\/li>/gi;
@@ -359,13 +405,21 @@ export default class ShareModal extends Modal {
             safeMessage = this.buildMultiMessage();
         }
 
+        if (this.attrs.initialMessage) {
+            safeMessage = this.attrs.initialMessage;
+        }
         this.originalMessage = safeMessage;
         this.messageFb = Stream(safeMessage);
         this.messageIg = Stream(safeMessage);
         this.messageThreads = Stream(safeMessage);
         // Facebook metni fotoğraf başına modundaysa künyeleri fotoğraflara bırakır
-        if (this.captionMode() === 'multi') this.applyCaptionMode();
-        this.activePlatformTab = Stream('facebook');
+        if (this.captionMode() === 'multi' && !this.attrs.initialMessage) this.applyCaptionMode();
+        this.activePlatformTab = Stream('all');
+        this.igUserTags = Stream('');
+        this.igCollaborators = Stream('');
+        this.igPinnedTags = [];
+        this.pendingTagPos = null;
+        this.pendingTagInput = Stream('');
         
         this.postToFb = Stream(true);
         this.postToIg = Stream(true);
@@ -420,7 +474,12 @@ export default class ShareModal extends Modal {
         this.messageFb = Stream("Hata oluştu: " + err.toString());
         this.messageIg = Stream("Hata oluştu: " + err.toString());
         this.messageThreads = Stream("Hata oluştu: " + err.toString());
-        this.activePlatformTab = Stream('facebook');
+        this.activePlatformTab = Stream('all');
+        this.igUserTags = Stream('');
+        this.igCollaborators = Stream('');
+        this.igPinnedTags = [];
+        this.pendingTagPos = null;
+        this.pendingTagInput = Stream('');
         this.accounts = [];
         this.selectedAccountIndex = Stream(0);
         this.scheduleTime = Stream('');
@@ -487,6 +546,7 @@ export default class ShareModal extends Modal {
             if (this.postToIg()) this.messageIg(res.caption);
             if (this.postToThreads()) this.messageThreads(res.threads_caption || res.caption);
 
+            this.lastAiCaption = res.caption;
             this.aiLastSource(res.source || '');
             this.aiSources(Array.isArray(res.sources) ? res.sources : []);
 
@@ -1344,6 +1404,9 @@ export default class ShareModal extends Modal {
                     {selectedImagesArray.length > 1 && this.activePlatformTab() === 'facebook' && this.postToFb() ? this.renderCaptionModeSwitch() : null}
 
                     <div style={{ display: 'flex', background: '#f1f5f9', padding: '3px', borderRadius: '8px', gap: '2px' }}>
+                        <button onclick={(e) => { e.preventDefault(); this.activePlatformTab('all'); }} style={{ padding: '4px 10px', fontSize: '11px', border: 'none', background: this.activePlatformTab() === 'all' ? '#ffffff' : 'transparent', color: this.activePlatformTab() === 'all' ? '#4f46e5' : '#64748b', borderRadius: '6px', boxShadow: this.activePlatformTab() === 'all' ? '0 1px 3px rgba(0,0,0,0.08)' : 'none', cursor: 'pointer', fontWeight: '600' }} title="Yazdığınız metin FB, IG ve Threads'e aynı anda uygulanır">
+                            <i className="fas fa-layer-group" style={{ marginRight: '4px' }}></i> Ortak
+                        </button>
                         <button onclick={(e) => { e.preventDefault(); this.activePlatformTab('facebook'); }} style={{ padding: '4px 10px', fontSize: '11px', border: 'none', background: this.activePlatformTab() === 'facebook' ? '#ffffff' : 'transparent', color: this.activePlatformTab() === 'facebook' ? '#2563eb' : '#64748b', borderRadius: '6px', boxShadow: this.activePlatformTab() === 'facebook' ? '0 1px 3px rgba(0,0,0,0.08)' : 'none', cursor: 'pointer', fontWeight: '600', opacity: this.postToFb() ? 1 : 0.4 }} disabled={!this.postToFb()}>
                             <i className="fab fa-facebook" style={{ marginRight: '4px' }}></i> FB
                         </button>
@@ -1380,7 +1443,7 @@ export default class ShareModal extends Modal {
                                 📖 Uzun
                             </button>
                             <button type="button" disabled={this.aiLoading()} onclick={(e) => { e.preventDefault(); this.generateAiCaption('web'); }} style={{ padding: '5px 11px', fontSize: '11px', borderRadius: '6px', border: 'none', background: 'linear-gradient(135deg, #6366f1 0%, #4f46e5 100%)', color: '#ffffff', cursor: this.aiLoading() ? 'not-allowed' : 'pointer', fontWeight: '600', transition: 'all 0.2s', outline: 'none', boxShadow: '0 2px 6px rgba(99,102,241,0.3)' }} title="Forum arşivi, görsel ve web kaynaklarını araştırarak derin arşiv metni üretir">
-                                🌐 Web / Filo Araştır
+                                🌐 Araştır
                             </button>
                             <button type="button" onclick={(e) => { e.preventDefault(); this.resetToOriginalCaption(); }} style={{ marginLeft: '4px', padding: '5px 9px', fontSize: '11px', borderRadius: '6px', border: '1px solid #e2e8f0', background: '#ffffff', color: '#64748b', cursor: 'pointer', fontWeight: '600', transition: 'all 0.2s', outline: 'none', display: 'flex', alignItems: 'center', gap: '4px' }} title="Orijinal şablon metnine geri dön">
                                 <i className="fas fa-undo"></i> Orijinal
@@ -1429,6 +1492,21 @@ export default class ShareModal extends Modal {
                     </div>
                 ) : null}
 
+                {this.activePlatformTab() === 'all' ? (
+                    <textarea
+                        className="FormControl"
+                        value={this.messageIg() || this.messageFb() || this.messageThreads() || ''}
+                        oninput={(e) => {
+                            const v = e.target.value;
+                            this.messageFb(v);
+                            this.messageIg(v);
+                            this.messageThreads(v);
+                        }}
+                        style="border-radius: 8px; border: 1.5px solid #4f46e5; min-height: 130px; resize: vertical; padding: 12px; font-size: 13px; line-height: 1.5; background: #ffffff;"
+                        placeholder="Ortak gönderi metni (FB, IG ve Threads için aynı anda geçerlidir)..."
+                    />
+                ) : null}
+
                 {this.activePlatformTab() === 'facebook' && this.postToFb() ? (
                     <textarea bidi={this.messageFb} className="FormControl" style="border-radius: 8px; border: 1.5px solid #3b82f6; min-height: 130px; resize: vertical; padding: 12px; font-size: 13px; line-height: 1.5; background: #ffffff;" placeholder="Facebook gönderi metni..." />
                 ) : null}
@@ -1441,7 +1519,38 @@ export default class ShareModal extends Modal {
                     <textarea bidi={this.messageThreads} className="FormControl" style="border-radius: 8px; border: 1.5px solid #0f172a; min-height: 130px; resize: vertical; padding: 12px; font-size: 13px; line-height: 1.5; background: #ffffff;" placeholder="Threads gönderi metni..." />
                 ) : null}
                 
-                {(([this.postToFb(), this.postToIg(), this.postToThreads()].filter(Boolean).length) > 1) ? (
+                {this.activePlatformTab() === 'instagram' && this.postToIg() ? (
+                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', marginTop: '4px', padding: '8px 10px', background: '#fdf2f8', border: '1px solid #fbcfe8', borderRadius: '8px' }}>
+                        <div>
+                            <label style={{ display: 'block', fontSize: '11px', fontWeight: '600', color: '#9d174d', marginBottom: '4px' }}>
+                                <i className="fas fa-user-tag" style={{ marginRight: '4px' }}></i> IG Kişi Etiketle (veya sağdaki görsele tıkla)
+                            </label>
+                            <input
+                                type="text"
+                                className="FormControl"
+                                value={this.igUserTags()}
+                                oninput={(e) => this.igUserTags(e.target.value)}
+                                placeholder="@varanturkiye, @spotter..."
+                                style={{ fontSize: '11.5px', padding: '5px 8px', height: '30px', borderRadius: '6px', background: '#ffffff' }}
+                            />
+                        </div>
+                        <div>
+                            <label style={{ display: 'block', fontSize: '11px', fontWeight: '600', color: '#9d174d', marginBottom: '4px' }}>
+                                <i className="fas fa-handshake" style={{ marginRight: '4px' }}></i> IG Ortak Gönderi (Collab)
+                            </label>
+                            <input
+                                type="text"
+                                className="FormControl"
+                                value={this.igCollaborators()}
+                                oninput={(e) => this.igCollaborators(e.target.value)}
+                                placeholder="@spottersturkeycom (en fazla 3)"
+                                style={{ fontSize: '11.5px', padding: '5px 8px', height: '30px', borderRadius: '6px', background: '#ffffff' }}
+                            />
+                        </div>
+                    </div>
+                ) : null}
+
+                {this.activePlatformTab() !== 'all' && (([this.postToFb(), this.postToIg(), this.postToThreads()].filter(Boolean).length) > 1) ? (
                     <div style={{ textAlign: 'right' }}>
                         <button type="button" onclick={() => {
                             let currentText = '';
@@ -1669,19 +1778,127 @@ export default class ShareModal extends Modal {
                     {selectedImagesArray.length > 0 ? (
                         <img 
                             src={selectedImagesArray[this.activeImageIndex()]} 
-                            onclick={() => {
+                            onclick={(e) => {
+                                if (this.activePlatformTab() === 'instagram' && this.postToIg()) {
+                                    const rect = e.target.getBoundingClientRect();
+                                    const x = Math.min(0.92, Math.max(0.08, (e.clientX - rect.left) / rect.width));
+                                    const y = Math.min(0.92, Math.max(0.08, (e.clientY - rect.top) / rect.height));
+                                    this.pendingTagPos = { x: Number(x.toFixed(2)), y: Number(y.toFixed(2)) };
+                                    this.pendingTagInput('');
+                                    m.redraw();
+                                    return;
+                                }
                                 const currentUrl = selectedImagesArray[this.activeImageIndex()];
                                 const idx = this.images.indexOf(currentUrl);
                                 this.previewLightboxIndex(idx !== -1 ? idx : 0);
                             }}
-                            style="width: 100%; height: 100%; object-fit: cover; cursor: pointer; transition: transform 0.2s;" 
-                            title="Büyük boyutta görmek için tıkla (Lightbox)"
+                            style={{ width: '100%', height: '100%', objectFit: 'cover', cursor: (this.activePlatformTab() === 'instagram' && this.postToIg()) ? 'crosshair' : 'pointer', transition: 'transform 0.2s' }} 
+                            title={(this.activePlatformTab() === 'instagram' && this.postToIg()) ? 'Kişi etiketlemek için görsele tıkla' : 'Büyük boyutta görmek için tıkla (Lightbox)'}
                         />
                     ) : (
                         <div style="color: #64748b; font-size: 13px; text-align: center;">
                             <i className="far fa-image" style="font-size: 24px; display: block; margin: 0 auto 6px;"></i> Görsel Seçilmedi
                         </div>
                     )}
+
+                    {/* Instagram Görsel Üzeri Etiket Pinleri */}
+                    {this.activePlatformTab() === 'instagram' && this.postToIg() && this.igPinnedTags.map((tag, tidx) => (
+                        <div
+                            key={`pin-${tidx}`}
+                            style={{
+                                position: 'absolute',
+                                left: `${tag.x * 100}%`,
+                                top: `${tag.y * 100}%`,
+                                transform: 'translate(-50%, -50%)',
+                                background: 'rgba(15, 23, 42, 0.88)',
+                                color: '#ffffff',
+                                fontSize: '11px',
+                                fontWeight: '600',
+                                padding: '3px 7px',
+                                borderRadius: '6px',
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                gap: '5px',
+                                boxShadow: '0 2px 8px rgba(0,0,0,0.35)',
+                                zIndex: 5,
+                                whiteSpace: 'nowrap',
+                            }}
+                        >
+                            <span>@{tag.username}</span>
+                            <button
+                                type="button"
+                                onclick={(e) => { e.stopPropagation(); this.igPinnedTags.splice(tidx, 1); m.redraw(); }}
+                                style={{ background: 'none', border: 'none', color: '#f87171', cursor: 'pointer', padding: 0, fontSize: '12px', lineHeight: 1 }}
+                                title="Etiketi kaldır"
+                            >×</button>
+                        </div>
+                    ))}
+
+                    {/* Yeni Pin Giriş Kutusu */}
+                    {this.activePlatformTab() === 'instagram' && this.postToIg() && this.pendingTagPos ? (
+                        <div
+                            onclick={(e) => e.stopPropagation()}
+                            style={{
+                                position: 'absolute',
+                                left: `${Math.min(72, Math.max(28, this.pendingTagPos.x * 100))}%`,
+                                top: `${Math.min(82, Math.max(18, this.pendingTagPos.y * 100))}%`,
+                                transform: 'translate(-50%, -50%)',
+                                background: 'rgba(15, 23, 42, 0.95)',
+                                padding: '5px 6px',
+                                borderRadius: '8px',
+                                display: 'flex',
+                                alignItems: 'center',
+                                gap: '4px',
+                                boxShadow: '0 4px 14px rgba(0,0,0,0.4)',
+                                zIndex: 8,
+                            }}
+                        >
+                            <input
+                                type="text"
+                                value={this.pendingTagInput()}
+                                oninput={(e) => this.pendingTagInput(e.target.value)}
+                                onkeydown={(e) => {
+                                    if (e.key === 'Enter') {
+                                        e.preventDefault();
+                                        const u = this.pendingTagInput().trim().replace(/^@+/, '');
+                                        if (u) this.igPinnedTags.push({ username: u, x: this.pendingTagPos.x, y: this.pendingTagPos.y });
+                                        this.pendingTagPos = null;
+                                        this.pendingTagInput('');
+                                        m.redraw();
+                                    } else if (e.key === 'Escape') {
+                                        this.pendingTagPos = null;
+                                        m.redraw();
+                                    }
+                                }}
+                                oncreate={(vnode) => vnode.dom.focus()}
+                                placeholder="@kullanici"
+                                style={{ width: '105px', fontSize: '11px', padding: '3px 6px', borderRadius: '4px', border: '1px solid #475569', background: '#ffffff', color: '#0f172a', outline: 'none' }}
+                            />
+                            <button
+                                type="button"
+                                onclick={() => {
+                                    const u = this.pendingTagInput().trim().replace(/^@+/, '');
+                                    if (u) this.igPinnedTags.push({ username: u, x: this.pendingTagPos.x, y: this.pendingTagPos.y });
+                                    this.pendingTagPos = null;
+                                    this.pendingTagInput('');
+                                    m.redraw();
+                                }}
+                                style={{ background: '#22c55e', color: '#fff', border: 'none', borderRadius: '4px', padding: '3px 6px', fontSize: '11px', cursor: 'pointer', fontWeight: '700' }}
+                            >✓</button>
+                            <button
+                                type="button"
+                                onclick={() => { this.pendingTagPos = null; m.redraw(); }}
+                                style={{ background: 'none', color: '#94a3b8', border: 'none', fontSize: '12px', cursor: 'pointer', padding: '0 2px' }}
+                            >×</button>
+                        </div>
+                    ) : null}
+
+                    {this.activePlatformTab() === 'instagram' && this.postToIg() && selectedImagesArray.length > 0 ? (
+                        <div style={{ position: 'absolute', bottom: '8px', left: '8px', background: 'rgba(15, 23, 42, 0.72)', color: '#ffffff', fontSize: '10px', fontWeight: '600', padding: '3px 7px', borderRadius: '999px', pointerEvents: 'none' }}>
+                            <i className="fas fa-user-tag" style={{ marginRight: '4px' }}></i>
+                            {this.igPinnedTags.length > 0 ? `${this.igPinnedTags.length} kişi etiketli · eklemek için tıkla` : 'Kişi etiketlemek için görsele tıkla'}
+                        </div>
+                    ) : null}
                     
                     {selectedImagesArray.length > 1 && (
                         <div>
@@ -1766,23 +1983,59 @@ export default class ShareModal extends Modal {
     // Tam kalite kopyalar hazır olana kadar beklenir; adresler onlarla değiştirilir
     const swap = (u) => (this.prepared && this.prepared[u]) || u;
     const swapItem = (it) => (it && typeof it === 'object' ? Object.assign({}, it, { url: swap(it.url) }) : swap(it));
-    this.prepareImages(finalImages).then(() => app.request({
-      method: 'POST',
-      url: app.forum.attribute('apiUrl') + '/framio/social-share',
-      body: {
-        messageFb: this.postToFb() ? this.messageFb() : '',
-        messageIg: this.postToIg() ? this.messageIg() : '',
-        messageThreads: this.postToThreads() ? this.messageThreads() : '',
-        // Facebook fotoğraf başına açıklamaları görsel öğesinde taşınır; sunucu
-        // Instagram/Threads için yalnızca adresleri kullanır
-        images: (this.postToFb() ? this.facebookImages(finalImages) : finalImages).map(swapItem),
-        pageId: account.page_id,
-        igId: account.ig_id,
-        threadsId: account.threads_id,
-        // jeton sunucuda kimliğe göre bulunur
-        scheduleTime: this.scheduleTime()
+    this.prepareImages(finalImages).then(() => {
+      if (account._isUserOAuth && account._userAccounts) {
+        const accountIds = [];
+        if (this.postToFb() && account._userAccounts.facebook) accountIds.push(account._userAccounts.facebook);
+        if (this.postToIg() && account._userAccounts.instagram) accountIds.push(account._userAccounts.instagram);
+        if (this.postToThreads() && account._userAccounts.threads) accountIds.push(account._userAccounts.threads);
+        if (accountIds.length === 0) {
+          throw new Error('Seçili platformlar için bağlı kişisel hesap bulunamadı.');
+        }
+        return app.request({
+          method: 'POST',
+          url: app.forum.attribute('apiUrl') + '/framio-social/user/publish',
+          body: {
+            post_id: this.attrs.post ? this.attrs.post.id() : null,
+            account_ids: accountIds,
+            caption: this.messageFb() || this.messageIg() || this.messageThreads() || '',
+            platform_captions: {
+              facebook: this.postToFb() ? this.messageFb() : '',
+              instagram: this.postToIg() ? this.messageIg() : '',
+              threads: this.postToThreads() ? this.messageThreads() : '',
+            },
+            image_urls: (this.postToFb() ? this.facebookImages(finalImages) : finalImages).map(swapItem),
+            schedule_time: this.scheduleTime() || null,
+          }
+        });
       }
-    })).then((res) => {
+      return app.request({
+        method: 'POST',
+        url: app.forum.attribute('apiUrl') + '/framio/social-share',
+        body: {
+          messageFb: this.postToFb() ? this.messageFb() : '',
+          messageIg: this.postToIg() ? this.messageIg() : '',
+          messageThreads: this.postToThreads() ? this.messageThreads() : '',
+          // Facebook fotoğraf başına açıklamaları görsel öğesinde taşınır; sunucu
+          // Instagram/Threads için yalnızca adresleri kullanır
+          images: (this.postToFb() ? this.facebookImages(finalImages) : finalImages).map(swapItem),
+          pageId: account.page_id,
+          igId: account.ig_id,
+          threadsId: account.threads_id,
+          // jeton sunucuda kimliğe göre bulunur
+          scheduleTime: this.scheduleTime(),
+          igUserTags: this.igUserTags(),
+          igPinnedTags: this.igPinnedTags || [],
+          igCollaborators: this.igCollaborators(),
+          aiOriginal: this.lastAiCaption || '',
+          postMeta: this.postMeta ? {
+            sirket: this.postMeta.sirket || '',
+            model: this.postMeta.model || '',
+            plaka: this.postMeta.plaka || '',
+          } : null
+        }
+      });
+    }).then((res) => {
       this.loading = false;
       app.modal.close();
       if(res.errors && res.errors.length > 0) {

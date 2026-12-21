@@ -292,15 +292,21 @@
     display: inline-flex !important;
     align-items: center;
     justify-content: center !important;
+    width: 120px !important;
+    min-width: 120px !important;
+    max-width: 120px !important;
     height: 36px !important;
     min-height: 36px !important;
-    padding: 0 14px !important;
+    padding: 0 12px !important;
+    box-sizing: border-box !important;
+    flex-shrink: 0 !important;
     border-radius: 18px !important;
     gap: 6px;
     font-size: 13px !important;
     font-weight: 700;
     line-height: 1;
     white-space: nowrap;
+    overflow: hidden;
     font-variant-numeric: tabular-nums;
 
     .Button-icon {
@@ -410,17 +416,23 @@
 
       > li.TextEditor-toolbar {
         order: 1;
-        flex: 1 1 auto;
+        flex: 1 1 0;
         min-width: 0;
         flex-wrap: nowrap;
         row-gap: 0;
         gap: 0;
-        overflow: visible;
+        overflow-x: auto;
+        scrollbar-width: none;
 
-        // Masaüstünde simgeler biraz daha dar: hepsi tek satıra sığar (sığmazsa sarar, kaydırma olmaz)
+        &::-webkit-scrollbar {
+          display: none;
+        }
+
+        // Masaüstünde simgeler tek satıra sığar; ekstra buton eklense bile Gönder/Yükleme çubuğunu taşırmaz
         .Button--icon {
-          width: 30px;
+          width: 28px;
           height: 34px;
+          flex-shrink: 0;
         }
       }
 

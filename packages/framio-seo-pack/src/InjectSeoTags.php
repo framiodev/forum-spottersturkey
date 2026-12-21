@@ -270,6 +270,11 @@ class InjectSeoTags
         $pageTitle = trim(preg_replace('/\s*[-–|·]\s*$/u', '', $pageTitle)) ?: $tag->name;
 
         // Çekirdek <title>'a zaten " - {sonek}" ekliyor; marka tekrar eklenmez.
+        // Çok kısa/jenerik konu başlıklarını (örn. "BMC", "Setra") arama niyetine göre zenginleştir
+        if (mb_strlen(trim($pageTitle)) <= 16 && !preg_match('/(fotoğraf|arşiv|görsel|video|haber|forum)/iu', $pageTitle)) {
+            $pageTitle .= ' Fotoğrafları ve Arşivi';
+        }
+
         $document->title = $pageTitle;
         $document->canonicalUrl = $url;
         $document->meta['og:type'] = 'website';
@@ -484,6 +489,11 @@ class InjectSeoTags
             && Discussion::where('title', $discussion->title)->where('id', '!=', $discussion->id)
                 ->where('is_private', false)->whereNull('hidden_at')->exists()) {
             $pageTitle .= ' - ' . $top->name;
+        }
+
+        // Çok kısa/jenerik konu başlıklarını (örn. "BMC", "Setra") arama niyetine göre zenginleştir
+        if (mb_strlen(trim($pageTitle)) <= 16 && !preg_match('/(fotoğraf|arşiv|görsel|video|haber|forum)/iu', $pageTitle)) {
+            $pageTitle .= ' Fotoğrafları ve Arşivi';
         }
 
         $document->title = $pageTitle;

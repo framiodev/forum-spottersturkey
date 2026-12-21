@@ -42,6 +42,7 @@ class BackfillIndexCommand extends AbstractCommand
             ->setDescription('Eski konu/gönderi/araç sayfalarını Google Indexing API ve IndexNow\'a geriye dönük bildirir.')
             ->addOption('google', null, InputOption::VALUE_NONE, 'Google Indexing API (kaldığı yerden, kota sınırlı)')
             ->addOption('indexnow', null, InputOption::VALUE_NONE, 'IndexNow toplu bildirim (tümü)')
+            ->addOption('all-posts', null, InputOption::VALUE_NONE, 'Nitelik filtresine bakmaksızın tüm görünür yorum mesajlarını dahil et')
             ->addOption('limit', null, InputOption::VALUE_REQUIRED, 'Google için bu çalışmadaki en fazla adres', '180')
             ->addOption('reset', null, InputOption::VALUE_NONE, 'Google imlecini başa al')
             ->addOption('dry-run', null, InputOption::VALUE_NONE, 'Göndermeden say');
@@ -49,7 +50,8 @@ class BackfillIndexCommand extends AbstractCommand
 
     protected function fire(): int
     {
-        $pages = $this->pageUrls();
+        $allPosts = (bool) $this->input->getOption('all-posts');
+        $pages = $this->pageUrls($allPosts);
         $dry = (bool) $this->input->getOption('dry-run');
         $this->info(count($pages) . ' konu/gönderi adresi bulundu.');
 
@@ -58,7 +60,8 @@ class BackfillIndexCommand extends AbstractCommand
         }
 
         if ($this->input->getOption('google')) {
-            $this->google($pages, max(1, (int) $this->input->getOption('limit')), $dry);
+            $allForGoogle = array_values(array_unique(array_merge($pages, $this->hubUrls())));
+            $this->google($allForGoogle, max(1, (int) $this->input->getOption('limit')), $dry);
         }
 
         if ($this->input->getOption('indexnow')) {
@@ -73,7 +76,7 @@ class BackfillIndexCommand extends AbstractCommand
     }
 
     /** Önce konular (en çok güncellenenler önce), ardından gönderi sayfaları (eskiden yeniye) */
-    public function pageUrls(): array
+    public function pageUrls(bool $allPosts = false): array
     {
         $urls = [];
         Discussion::query()
@@ -84,7 +87,23 @@ class BackfillIndexCommand extends AbstractCommand
                 $urls[] = $this->seo->discussionUrl($d);
             });
 
-        if ($this->posts->enabled()) {
+        if ($allPosts) {
+            \Flarum\Post\Post::whereVisibleTo(new \Flarum\User\Guest())
+                ->where('posts.type', 'comment')
+                ->where('posts.number', '>', 1)
+                ->whereNull('posts.hidden_at')
+                ->with('discussion:id,slug,title,is_private,hidden_at')
+                ->select('posts.id', 'posts.discussion_id', 'posts.number')
+                ->orderBy('posts.id')
+                ->chunk(500, function ($chunk) use (&$urls) {
+                    foreach ($chunk as $post) {
+                        $d = $post->discussion;
+                        if ($d && !$d->is_private && !$d->hidden_at) {
+                            $urls[] = $this->seo->discussionUrl($d) . '/' . $post->number;
+                        }
+                    }
+                });
+        } elseif ($this->posts->enabled()) {
             $this->posts->query()
                 ->with('discussion:id,slug,title,is_private,hidden_at')
                 ->select('posts.*')

@@ -386,6 +386,10 @@ app.initializers.add('framio-custom-homepage', () => {
         if (isHomePage() && app.forum.attribute('framioSliderActive') !== '0') {
             // priority 50 is below 'hero' (100) and above 'container' (10)
             items.add('framioSlider', <HeroSlider />, 50);
+
+            if (window.FramioAds) {
+                items.add('framioAdAfterHero', <div className="container">{window.FramioAds.renderSlot('homepage_after_hero')}</div>, 35);
+            }
         }
         
         if (isHomePage()) {

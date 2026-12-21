@@ -168,5 +168,7 @@ return [
         ->command(\Framio\SeoPack\Console\IndexEntitiesCommand::class)
         // Günlük: künye dizini sürüm kontrolü + haftalık görsel/sayfa erişilebilirlik denetimi (Sistem Sağlığı)
         ->command(\Framio\SeoPack\Console\MaintenanceCommand::class)
-        ->schedule(\Framio\SeoPack\Console\MaintenanceCommand::class, fn ($e) => $e->dailyAt('04:30')->withoutOverlapping()),
+        ->schedule(\Framio\SeoPack\Console\MaintenanceCommand::class, fn ($e) => $e->dailyAt('04:30')->withoutOverlapping())
+        // Günlük: geçmiş tüm konu, tüm görünür yorum mesajları ve /arac/ hub sayfalarını (bakım sonrası) Google Indexing API + IndexNow'a bildir
+        ->schedule(\Framio\SeoPack\Console\BackfillIndexCommand::class, fn ($e) => $e->dailyAt('05:30')->withoutOverlapping(), ['--google', '--indexnow', '--all-posts', '--limit' => '150']),
 ];

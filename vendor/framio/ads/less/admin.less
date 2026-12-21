@@ -1,0 +1,44 @@
+.FramioAdsSettings {
+  .FramioAdsSettings-grid2 {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+  }
+
+  .FramioAdsSettings-grid3 {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+  }
+
+  .FramioAdsSettings-slots {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .FramioAdsSettings-slotCard {
+    border: 1px solid var(--control-bg-shaded, #e2e8f0);
+    border-radius: 8px;
+    padding: 14px;
+    background: var(--body-bg, #fff);
+  }
+
+  .FramioAdsSettings-slotHeader {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+
+    code {
+      font-size: 11px;
+      opacity: 0.7;
+    }
+  }
+
+  .FramioAdsSettings-slotBody {
+    margin-top: 14px;
+    padding-top: 12px;
+    border-top: 1px solid var(--control-bg-shaded, #e2e8f0);
+  }
+}

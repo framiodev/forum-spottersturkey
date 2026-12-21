@@ -1121,6 +1121,7 @@ export default class CustomHomepage extends Component {
             <div className="CustomHomepage-BottomArea">
                 {renderMobileHome(this)}
                 <div className="UA-DesktopHomepageGallery">
+                {window.FramioAds && window.FramioAds.renderSlot('homepage_before_gallery')}
                 <h3 className="LayoutA-SectionTitle">Son Eklenenler</h3>
                     
                     {this.loadingGallery ? (

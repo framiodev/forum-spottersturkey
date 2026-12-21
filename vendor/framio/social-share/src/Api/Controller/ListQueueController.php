@@ -23,13 +23,26 @@ class ListQueueController implements RequestHandlerInterface
         $actor = RequestUtil::getActor($request);
         $actor->assertAdmin();
 
-        $queue = $this->db->table('framio_social_queue')
-            ->orderBy('created_at', 'desc')
-            ->limit(50)
+        $queue = $this->db->table('framio_social_queue as q')
+            ->leftJoin('users as u', 'u.id', '=', 'q.user_id')
+            ->select([
+                'q.*',
+                'u.username as owner_username',
+                'u.avatar_url as owner_avatar_url',
+            ])
+            ->orderBy('q.created_at', 'desc')
+            ->limit(100)
             ->get();
 
         $formatted = $queue->map(function ($item) {
-            $item->payload = json_decode($item->payload);
+            $payload = json_decode((string) $item->payload, true);
+            if (is_array($payload)) {
+                unset($payload['userToken'], $payload['access_token'], $payload['token']);
+                $item->payload = (object) $payload;
+            } else {
+                $item->payload = null;
+            }
+            $item->owner_username = $item->owner_username ?? ('#' . ($item->user_id ?? '0'));
             return $item;
         });
 
