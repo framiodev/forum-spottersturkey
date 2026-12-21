@@ -95,7 +95,7 @@
             "type": "path",
             "url": "packages/mcp",
             "options": {
-                "symlink": true
+                "symlink": false
             }
         },
         {
