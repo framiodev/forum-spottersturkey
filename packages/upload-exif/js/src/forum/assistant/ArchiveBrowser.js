@@ -7,6 +7,33 @@ import { parseArchivePath, localStamp } from './planner';
 import { searchIndex } from './findex';
 
 const api = (path) => app.forum.attribute('apiUrl') + path;
+const LAST_DRIVE_KEY = 'framio_archive_last_drive_crumbs';
+
+function loadLastDriveCrumbs() {
+  try {
+    const raw = localStorage.getItem(LAST_DRIVE_KEY);
+    if (!raw) return null;
+    const arr = JSON.parse(raw);
+    if (!Array.isArray(arr) || !arr.length) return null;
+    const clean = arr.filter((c) => c && c.kind === 'drive' && c.id && c.name);
+    return clean.length ? clean : null;
+  } catch (e) {
+    return null;
+  }
+}
+
+function saveLastDriveCrumbs(crumbs) {
+  try {
+    const driveOnly = (crumbs || [])
+      .filter((c) => c && c.kind === 'drive' && c.id && c.name)
+      .map((c) => ({ kind: 'drive', id: c.id, name: c.name, path: c.path || c.name }));
+    if (driveOnly.length) {
+      localStorage.setItem(LAST_DRIVE_KEY, JSON.stringify(driveOnly));
+    } else {
+      localStorage.removeItem(LAST_DRIVE_KEY);
+    }
+  } catch (e) {}
+}
 
 /**
  * Framio Asistan Klasör & Fotoğraf Gezgini:
@@ -31,11 +58,28 @@ export default class ArchiveBrowser extends Component {
     this.searchQuery = '';
     this.searching = false;
     this.searchTimer = null;
+    this.crumbMenuOpen = false;
+    this._onDocClick = (e) => {
+      if (this.crumbMenuOpen && !e.target.closest('.FramioAssistant-crumbOverflow')) {
+        this.crumbMenuOpen = false;
+        m.redraw();
+      }
+    };
+  }
+
+  oncreate(vnode) {
+    super.oncreate(vnode);
+    document.addEventListener('click', this._onDocClick);
+    // Son açık olan Google Drive klasöründen otomatik devam et
+    const saved = loadLastDriveCrumbs();
+    if (saved && drive.roots().length) {
+      this.crumbs = saved;
+      this.openNode(saved[saved.length - 1], saved.length - 1);
+    }
   }
 
   async runSearch(q) {
     const term = String(q || '').trim();
-    this.searchQuery = term;
     if (!term) {
       this.searching = false;
       if (this.crumbs.length) this.openNode(this.crumbs[this.crumbs.length - 1], this.crumbs.length - 1);
@@ -97,6 +141,8 @@ export default class ArchiveBrowser extends Component {
   }
 
   onremove() {
+    document.removeEventListener('click', this._onDocClick);
+    if (this.searchTimer) clearTimeout(this.searchTimer);
     this.objectUrls.forEach((u) => URL.revokeObjectURL(u));
     this.objectUrls = [];
   }
@@ -114,6 +160,10 @@ export default class ArchiveBrowser extends Component {
     this.images = [];
     if (crumbIndex >= 0) this.crumbs = this.crumbs.slice(0, crumbIndex + 1);
     else this.crumbs.push(node);
+    this.crumbMenuOpen = false;
+    if (node && node.kind === 'drive') {
+      saveLastDriveCrumbs(this.crumbs);
+    }
     m.redraw();
 
     try {
@@ -269,38 +319,106 @@ export default class ArchiveBrowser extends Component {
     return (
       <div className="FramioAssistant-browser">
         <div className="FramioAssistant-crumbs" style="justify-content:space-between;">
-          <div style="display:flex;align-items:center;flex-wrap:wrap;gap:2px;">
-            <button
-              type="button"
-              className="FramioAssistant-crumb"
-              onclick={() => {
-                this.crumbs = [];
-                this.dirs = [];
-                this.images = [];
-                this.searchQuery = '';
-                this.searching = false;
-                this.error = '';
-                m.redraw();
-              }}
-            >
-              <i className="fas fa-hdd"></i> Kaynaklar
-            </button>
-            {this.crumbs.map((c, idx) => (
-              <span>
-                <i className="fas fa-chevron-right" style="opacity:.4;margin:0 4px;font-size:10px;"></i>
+          <div style="display:flex;align-items:center;flex-wrap:nowrap;gap:2px;min-width:0;position:relative;">
+            {this.crumbs.length > 2 ? (
+              <div className="FramioAssistant-crumbOverflow" style="position:relative;display:inline-flex;align-items:center;">
                 <button
                   type="button"
                   className="FramioAssistant-crumb"
-                  onclick={() => {
-                    this.searchQuery = '';
-                    this.searching = false;
-                    this.openNode(c, idx);
+                  title="Üst klasörleri göster"
+                  style="padding:4px 8px;"
+                  onclick={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    this.crumbMenuOpen = !this.crumbMenuOpen;
+                    m.redraw();
                   }}
                 >
-                  {c.name}
+                  <i className="fas fa-ellipsis-h"></i>
                 </button>
-              </span>
-            ))}
+                {this.crumbMenuOpen && (
+                  <div
+                    className="Dropdown-menu"
+                    style="display:block;position:absolute;top:100%;left:0;margin-top:6px;min-width:210px;max-height:280px;overflow-y:auto;padding:6px;background:var(--body-bg,#fff);border:1px solid var(--control-bg-shaded,#e5e7eb);border-radius:10px;box-shadow:0 10px 28px rgba(0,0,0,.18);z-index:1060;"
+                    onclick={(e) => e.stopPropagation()}
+                  >
+                    <button
+                      type="button"
+                      style="display:flex;align-items:center;gap:8px;width:100%;padding:7px 10px;border:none;border-radius:6px;background:transparent;text-align:left;cursor:pointer;font-size:13px;color:var(--text-color,#1f2937);"
+                      onclick={() => {
+                        this.crumbMenuOpen = false;
+                        this.crumbs = [];
+                        this.dirs = [];
+                        this.images = [];
+                        this.searchQuery = '';
+                        this.searching = false;
+                        this.error = '';
+                        saveLastDriveCrumbs([]);
+                        m.redraw();
+                      }}
+                    >
+                      <i className="fas fa-hdd" style="opacity:.7;width:16px;text-align:center;"></i>
+                      <span>Kaynaklar</span>
+                    </button>
+                    {this.crumbs.slice(0, -2).map((c, idx) => (
+                      <button
+                        type="button"
+                        key={c.id || c.path || idx}
+                        style="display:flex;align-items:center;gap:8px;width:100%;padding:7px 10px;border:none;border-radius:6px;background:transparent;text-align:left;cursor:pointer;font-size:13px;color:var(--text-color,#1f2937);"
+                        onclick={() => {
+                          this.crumbMenuOpen = false;
+                          this.searchQuery = '';
+                          this.searching = false;
+                          this.openNode(c, idx);
+                        }}
+                      >
+                        <i className={c.kind === 'drive' ? 'fab fa-google-drive' : 'fas fa-folder'} style="opacity:.7;width:16px;text-align:center;"></i>
+                        <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">{c.name}</span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            ) : (
+              <button
+                type="button"
+                className="FramioAssistant-crumb"
+                onclick={() => {
+                  this.crumbs = [];
+                  this.dirs = [];
+                  this.images = [];
+                  this.searchQuery = '';
+                  this.searching = false;
+                  this.error = '';
+                  saveLastDriveCrumbs([]);
+                  m.redraw();
+                }}
+              >
+                <i className="fas fa-hdd"></i> Kaynaklar
+              </button>
+            )}
+            {(this.crumbs.length > 2 ? this.crumbs.slice(-2) : this.crumbs).map((c, relIdx) => {
+              const idx = this.crumbs.length > 2 ? this.crumbs.length - 2 + relIdx : relIdx;
+              const isLast = idx === this.crumbs.length - 1;
+              return (
+                <span key={c.id || c.path || idx} style="display:inline-flex;align-items:center;min-width:0;">
+                  <i className="fas fa-chevron-right" style="opacity:.4;margin:0 4px;font-size:10px;flex-shrink:0;"></i>
+                  <button
+                    type="button"
+                    className="FramioAssistant-crumb"
+                    style={isLast ? 'font-weight:700;max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;' : 'max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;'}
+                    title={c.name}
+                    onclick={() => {
+                      this.searchQuery = '';
+                      this.searching = false;
+                      this.openNode(c, idx);
+                    }}
+                  >
+                    {c.name}
+                  </button>
+                </span>
+              );
+            })}
           </div>
           <div style="display:flex;align-items:center;gap:6px;min-width:200px;">
             <input
@@ -316,6 +434,7 @@ export default class ArchiveBrowser extends Component {
                 this.searchTimer = setTimeout(() => this.runSearch(v), 350);
               }}
               onkeydown={(e) => {
+                e.stopPropagation();
                 if (e.key === 'Enter') {
                   e.preventDefault();
                   clearTimeout(this.searchTimer);
