@@ -93,6 +93,13 @@
         },
         {
             "type": "path",
+            "url": "packages/mcp",
+            "options": {
+                "symlink": true
+            }
+        },
+        {
+            "type": "path",
             "url": "packages/framio-bundles/community",
             "options": {
                 "symlink": true
