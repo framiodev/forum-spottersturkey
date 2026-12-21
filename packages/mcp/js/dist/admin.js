@@ -1,5 +1,10 @@
 (function () {
-  var app = flarum.core.compat['admin/app'];
+  var app = (window.flarum && window.flarum.reg && typeof window.flarum.reg.get === 'function')
+    ? window.flarum.reg.get('core', 'admin/app')
+    : (window.flarum && window.flarum.core && window.flarum.core.compat ? window.flarum.core.compat['admin/app'] : null);
+
+  if (!app || !app.initializers) return;
+
   app.initializers.add('framio-mcp', function () {
     var apiUrl = (window.location.origin || '') + '/api/mcp';
     app.extensionData
