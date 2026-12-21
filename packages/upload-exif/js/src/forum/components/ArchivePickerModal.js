@@ -29,11 +29,12 @@ export default class ArchivePickerModal extends Modal {
     folder.load().then(() => m.redraw()).catch(() => {});
   }
 
-  onremove() {
+  onremove(vnode) {
     if (this._tickTimer) {
       clearInterval(this._tickTimer);
       this._tickTimer = null;
     }
+    super.onremove(vnode);
   }
 
   className() {
@@ -90,9 +91,12 @@ export default class ArchivePickerModal extends Modal {
     this.downloading = false;
     this.statusText = '';
     this.progress = 0;
-    this.hide();
     if (files.length && this.attrs.onPick) {
-      this.attrs.onPick(files);
+      const cb = this.attrs.onPick;
+      this.hide();
+      setTimeout(() => cb(files), 180);
+    } else {
+      this.hide();
     }
   }
 
