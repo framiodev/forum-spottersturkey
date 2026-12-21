@@ -11,7 +11,7 @@ function extractKunyeTitle(startNumber, discussion) {
   if (typeof document !== 'undefined' && startNumber) {
     const item = document.querySelector(`.PostStream-item[data-number="${startNumber}"]`);
     if (item) {
-      root = item.querySelector('.framio-kunye-card');
+      root = item.querySelector('.framio-kunye-card') || item.querySelector('.Post-body ul');
     }
   }
 
@@ -30,7 +30,7 @@ function extractKunyeTitle(startNumber, discussion) {
     if (html && typeof document !== 'undefined') {
       const div = document.createElement('div');
       div.innerHTML = html;
-      root = div.querySelector('.framio-kunye-card');
+      root = div.querySelector('.framio-kunye-card') || div.querySelector('ul');
     }
   }
 
