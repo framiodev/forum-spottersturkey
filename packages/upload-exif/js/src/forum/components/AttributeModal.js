@@ -679,8 +679,15 @@ export default class AttributeModal extends Modal {
           m.redraw();
       }).catch(err => {
           this.isAnalyzingAi = false;
-          this.aiStatus('idle');
-          this.aiMessage('');
+          if (app.session && app.session.user && app.session.user.isAdmin && app.session.user.isAdmin()) {
+              const status = err && (err.status || (err.xhr && err.xhr.status));
+              const detail = (err && err.response && (err.response.error || (err.response.errors && err.response.errors[0] && (err.response.errors[0].detail || err.response.errors[0].code)))) || (err && err.message) || 'Bilinmeyen hata';
+              this.aiStatus('error');
+              this.aiMessage(`AI hatası${status ? ' (HTTP ' + status + ')' : ''}: ${detail}`);
+          } else {
+              this.aiStatus('idle');
+              this.aiMessage('');
+          }
           m.redraw();
       });
   }
