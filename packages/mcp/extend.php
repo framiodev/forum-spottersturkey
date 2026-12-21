@@ -11,4 +11,7 @@ return [
     (new Extend\Routes('api'))
         ->post('/mcp', 'framio.mcp.post', Api\Controller\McpController::class)
         ->get('/mcp', 'framio.mcp.get', Api\Controller\McpController::class),
+
+    (new Extend\Csrf())
+        ->exemptRoute('framio.mcp.post'),
 ];
