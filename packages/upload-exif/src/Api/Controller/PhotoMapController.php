@@ -58,6 +58,7 @@ class PhotoMapController implements RequestHandlerInterface
         $cacheFile = null;
         if (!$noCache && $q === '' && $bbox === '') {
             $cacheKey = md5(implode('|', [
+                'v2',
                 $this->url->to('forum')->base(),
                 $limit,
                 $username,
@@ -240,7 +241,7 @@ class PhotoMapController implements RequestHandlerInterface
             $photoCount = $entry['photo_count'];
 
             $displayTitle = (string) ($row->title ?: ($info ? $info['discussion_title'] : ''));
-            $vehicleType = $this->detectVehicleType($displayTitle . ' ' . ($row->description ?? '') . ' ' . ($row->location_name ?? ''));
+            $vehicleType = $this->detectVehicleType($displayTitle . ' ' . ($row->description ?? ''));
             if ($vehicleFilter !== '' && $vehicleType !== $vehicleFilter) {
                 continue;
             }
@@ -342,17 +343,17 @@ class PhotoMapController implements RequestHandlerInterface
         if (preg_match('/\b(tır|tir|kamyon|çekici|cekici|scania|volvo\s*fh|volvo\s*fm|daf|xf|xg|actros|axor|arocs|f-max|fmax|ford\s*trucks|renault\s*range|t\s*evo|iveco\s*s-way|stralis|man\s*tgx|tgs|bmc\s*tuğra|tugra)\b/u', $t)) {
             return 'truck';
         }
-        if (preg_match('/\b(tren|tramvay|metro|marmaray|yht|tcdd|izban|başkentray|baskentray|lokomotif|raylı|rayli|banliyö|banliyo)\b/u', $t)) {
+        if (preg_match('/\b(otobüs|otobus|travego|tourismo|intouro|conecto|citaro|capacity|lion|coach|setra|neoplan|tourliner|starliner|cityliner|temsa|maraton|safir|prestij|avenue|otokar|kent|sultan|doruk|karsan|atak|jest|isuzu|novociti|citibus|turkuaz|bmc\s*procity|neocity|akıa|akia|güleryüz|guleryuz|cobra|iett|ego|eshot|burulaş|burulas|ulaşımpark|ulasimpark|havaist|minibüs|minibus|midibüs|midibus|sprinter|crafter|ducato|şehir\s*içi)\b/u', $t)) {
+            return 'bus';
+        }
+        if (preg_match('/\b(tren|tramvay|marmaray|yht|tcdd|izban|başkentray|baskentray|lokomotif|raylı|rayli|banliyö|banliyo|metro\s*treni|metrosu)\b/u', $t)) {
             return 'train';
         }
-        if (preg_match('/\b(uçak|ucak|airbus|boeing|havacılık|havacilik|thy|pegasus|sunexpress|ajet|helikopter)\b/u', $t)) {
+        if (preg_match('/\b(uçak|ucak|airbus|boeing|havacılık|havacilik|helikopter)\b/u', $t)) {
             return 'plane';
         }
         if (preg_match('/\b(vapur|feribot|gemi|deniz\s*otobüsü|ido|budo|şehir\s*hatları|sehir\s*hatlari)\b/u', $t)) {
             return 'ship';
-        }
-        if (preg_match('/\b(otobüs|otobus|travego|tourismo|intouro|conecto|citaro|capacity|lion|coach|setra|neoplan|tourliner|starliner|cityliner|temsa|maraton|safir|prestij|avenue|otokar|kent|sultan|doruk|karsan|atak|jest|isuzu|novociti|citibus|turkuaz|bmc\s*procity|neocity|akıa|akia|güleryüz|guleryuz|cobra|iett|ego|eshot|burulaş|burulas|ulaşımpark|ulasimpark|havaist|minibüs|minibus|midibüs|midibus|sprinter|crafter|ducato)\b/u', $t)) {
-            return 'bus';
         }
         return 'camera';
     }
