@@ -1,0 +1,40 @@
+{
+    "name": "framio/mcp",
+    "description": "Remote Streamable HTTP MCP Server for Framio Flarum forums (Antigravity, Claude & AI clients).",
+    "version": "1.0.0",
+    "type": "flarum-extension",
+    "keywords": [
+        "flarum",
+        "mcp",
+        "ai",
+        "framio"
+    ],
+    "license": "MIT",
+    "authors": [
+        {
+            "name": "Framio Dev",
+            "email": "dev@framio.info",
+            "role": "Developer"
+        }
+    ],
+    "require": {
+        "flarum/core": "^2.0.0-rc.1 || ^2.0"
+    },
+    "extra": {
+        "flarum-extension": {
+            "title": "Framio MCP Server",
+            "category": "feature",
+            "icon": {
+                "name": "fas fa-plug",
+                "backgroundColor": "#7C3AED",
+                "color": "#fff"
+            }
+        }
+    },
+    "autoload": {
+        "psr-4": {
+            "Framio\\Mcp\\": "src/"
+        }
+    },
+    "minimum-stability": "beta"
+}

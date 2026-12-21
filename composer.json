@@ -61,6 +61,7 @@
         "framio/security": "*@dev",
         "framio/seo-pack": "*@dev",
         "framio/social-share": "*@dev",
+        "framio/mcp": "*@dev",
         "framio/upload-exif": "*@dev",
         "framio/widgets": "*@dev",
         "google/cloud-storage": "^1.51",
