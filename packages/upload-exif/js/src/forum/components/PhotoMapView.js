@@ -45,7 +45,7 @@ export default class PhotoMapView extends Component {
     this.isSatellite = false;
     this.isHeatmap = false;
     this.isFullscreen = false;
-    this.showStrip = true;
+    this.showStrip = false;
     this.locating = false;
     this.loading = true;
     this.error = null;
@@ -313,33 +313,86 @@ export default class PhotoMapView extends Component {
             )}
           </div>
 
-          {/* Alt Kaydırılabilir Fotoğraf Şeridi (Görünür alandaki fotoğraflar) */}
+          {/* Alt Kaydırılabilir Fotoğraf Şeridi (Varsayılan kapalı, tek tıkla açılan şık cam şerit) */}
           {this.visibleFeatures.length > 0 && (
-            <div style={{ position: 'absolute', left: '10px', right: '52px', bottom: '10px', zIndex: 5, pointerEvents: 'none' }}>
-              <div style={{ display: 'flex', justifyContent: 'flex-start', marginBottom: '4px' }}>
+            <div style={{ position: 'absolute', left: '12px', right: '54px', bottom: '12px', zIndex: 5, pointerEvents: 'none' }}>
+              <div style={{ display: 'flex', justifyContent: 'flex-start', marginBottom: this.showStrip ? '6px' : '0' }}>
                 <button
                   type="button"
                   onclick={() => { this.showStrip = !this.showStrip; m.redraw(); }}
-                  style={{ pointerEvents: 'auto', border: '1px solid rgba(15,22,35,0.12)', background: 'rgba(255,255,255,0.92)', backdropFilter: 'blur(8px)', color: '#0F1623', borderRadius: '8px', padding: '3px 9px', fontSize: '11px', fontWeight: 700, cursor: 'pointer', boxShadow: '0 2px 8px rgba(15,22,35,0.10)' }}
+                  style={{
+                    pointerEvents: 'auto',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '6px',
+                    border: '1px solid rgba(15,22,35,0.10)',
+                    background: 'rgba(255,255,255,0.92)',
+                    backdropFilter: 'blur(12px)',
+                    WebkitBackdropFilter: 'blur(12px)',
+                    color: '#0F1623',
+                    borderRadius: '999px',
+                    padding: '6px 13px',
+                    fontSize: '12px',
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                    boxShadow: '0 4px 16px rgba(15,22,35,0.14)',
+                    transition: 'all 0.16s ease',
+                  }}
                 >
-                  <i className={this.showStrip ? 'fas fa-chevron-down' : 'fas fa-chevron-up'} style={{ marginRight: '4px' }} />
-                  {this.showStrip ? 'Şeridi Gizle' : `Bölgedeki Fotoğraflar (${this.visibleFeatures.length})`}
+                  <i className={this.showStrip ? 'fas fa-times' : 'fas fa-images'} style={{ color: '#1456D6', fontSize: '12px' }} />
+                  {this.showStrip ? 'Şeridi Kapat' : `Bölgedeki Fotoğraflar (${this.visibleFeatures.length})`}
                 </button>
               </div>
               {this.showStrip && (
-                <div style={{ pointerEvents: 'auto', display: 'flex', gap: '8px', overflowX: 'auto', padding: '6px', background: 'rgba(15,22,35,0.74)', backdropFilter: 'blur(10px)', borderRadius: '10px', scrollbarWidth: 'thin' }}>
+                <div style={{
+                  pointerEvents: 'auto',
+                  display: 'flex',
+                  gap: '10px',
+                  overflowX: 'auto',
+                  padding: '8px',
+                  background: 'rgba(255,255,255,0.90)',
+                  backdropFilter: 'blur(16px)',
+                  WebkitBackdropFilter: 'blur(16px)',
+                  border: '1px solid rgba(15,22,35,0.10)',
+                  borderRadius: '14px',
+                  boxShadow: '0 10px 30px rgba(15,22,35,0.18)',
+                  scrollbarWidth: 'thin',
+                }}>
                   {this.visibleFeatures.slice(0, 25).map((f) => {
                     const p = f.properties || {};
                     return (
                       <div
                         key={p.id}
                         onclick={() => this.focusFeature(f)}
-                        style={{ flex: '0 0 auto', width: '116px', cursor: 'pointer', borderRadius: '8px', overflow: 'hidden', background: '#fff', boxShadow: '0 2px 8px rgba(0,0,0,0.25)' }}
+                        style={{
+                          flex: '0 0 auto',
+                          width: '132px',
+                          cursor: 'pointer',
+                          borderRadius: '10px',
+                          overflow: 'hidden',
+                          background: '#fff',
+                          border: '1px solid rgba(15,22,35,0.08)',
+                          boxShadow: '0 2px 8px rgba(15,22,35,0.08)',
+                        }}
                         title={p.title || p.location_name || ''}
                       >
-                        <img src={p.thumb || p.url} style={{ width: '100%', height: '64px', objectFit: 'cover', display: 'block' }} loading="lazy" />
-                        <div style={{ padding: '4px 6px', fontSize: '10.5px', fontWeight: 600, color: '#0F1623', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                          {p.location_name || p.title || p.display_name}
+                        <div style={{ position: 'relative' }}>
+                          <img src={p.thumb || p.url} style={{ width: '100%', height: '74px', objectFit: 'cover', display: 'block' }} loading="lazy" />
+                          {Number(p.photo_count) > 1 && (
+                            <span style={{ position: 'absolute', top: '4px', right: '4px', background: 'rgba(15,22,35,0.75)', color: '#fff', fontSize: '10px', fontWeight: 700, padding: '1px 5px', borderRadius: '5px' }}>
+                              +{Number(p.photo_count) - 1}
+                            </span>
+                          )}
+                        </div>
+                        <div style={{ padding: '5px 7px' }}>
+                          <div style={{ fontSize: '11px', fontWeight: 700, color: '#0F1623', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                            {p.location_name || p.title || p.display_name}
+                          </div>
+                          {p.display_name && (
+                            <div style={{ fontSize: '10px', color: '#64748b', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', marginTop: '1px' }}>
+                              {p.display_name}
+                            </div>
+                          )}
                         </div>
                       </div>
                     );
