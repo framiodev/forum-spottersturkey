@@ -54,6 +54,15 @@ export function loadOnline(limit = 0, force = false): Promise<void> {
       live.canViewActivity = !!(res.meta && res.meta.canViewActivity);
       live.at = Date.now();
       live.limit = limit;
+      // Tarayıcı belleğindeki User modellerinin framioActivity bilgisini de anlık güncelle (UserCard vb.)
+      if (app.store && typeof app.store.getById === 'function') {
+        live.rows!.forEach((r) => {
+          const u: any = app.store.getById('users', String(r.id));
+          if (u && u.data && u.data.attributes) {
+            u.data.attributes.framioActivity = r.activity;
+          }
+        });
+      }
     })
     .catch(() => {})
     .then(() => {

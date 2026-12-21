@@ -1,4 +1,5 @@
 import app from 'flarum/forum/app';
+import { loadOnline } from '../common/onlineLive';
 
 /**
  * Giriş yapmış üyenin anlık etkinliğini sunucuya bildirir: hangi sayfada, hangi
@@ -77,6 +78,9 @@ function send(force = false) {
       body: a,
       errorHandler: () => {},
     } as any)
+    .then(() => {
+      loadOnline(0, true);
+    })
     .catch(() => {});
 }
 
@@ -85,7 +89,7 @@ function schedule() {
   pending = window.setTimeout(() => {
     pending = null;
     send();
-  }, 1500);
+  }, 500);
 }
 
 export default function startActivityTracker() {
