@@ -805,11 +805,53 @@ class AssistantController implements RequestHandlerInterface
         $wanted = [];
         foreach (array_slice($names, 0, 2000) as $n) $wanted[$norm($n)] = $n;
         if (!$wanted) return ['seen' => []];
-        $have = [];
-        $this->db->table('framio_media_images')->where('user_id', $actor->id)->select('filename')->orderBy('id')
-            ->chunk(1000, function ($rows) use (&$have, $norm) {
-                foreach ($rows as $r) $have[$norm($r->filename)] = true;
+
+        // 1) İstenen dosya adlarıyla eşleşen yüklemelerin (id => normName) haritası
+        $candidates = [];
+        $this->db->table('framio_media_images')
+            ->where('user_id', $actor->id)
+            ->select(['id', 'filename'])
+            ->orderBy('id')
+            ->chunk(1000, function ($rows) use (&$candidates, $wanted, $norm) {
+                foreach ($rows as $r) {
+                    $k = $norm($r->filename);
+                    if (isset($wanted[$k])) {
+                        $candidates[(int) $r->id] = $k;
+                    }
+                }
             });
+
+        if (!$candidates) return ['seen' => []];
+
+        // 2) Yalnızca aktif (gizlenmemiş) bir tartışma gönderisinde gerçekten yer alan görselleri say
+        $have = [];
+        foreach (array_chunk(array_keys($candidates), 40) as $idChunk) {
+            $posts = $this->db->table('posts')
+                ->join('discussions', 'discussions.id', '=', 'posts.discussion_id')
+                ->whereNull('posts.hidden_at')
+                ->whereNull('discussions.hidden_at')
+                ->where('posts.type', 'comment')
+                ->where(function ($q) use ($idChunk) {
+                    foreach ($idChunk as $id) {
+                        $q->orWhere('posts.content', 'like', '%id="' . $id . '"%')
+                          ->orWhere('posts.content', 'like', '%id=' . $id . ' %')
+                          ->orWhere('posts.content', 'like', '%id=' . $id . ']%');
+                    }
+                })
+                ->select(['posts.content'])
+                ->get();
+
+            foreach ($posts as $p) {
+                if (preg_match_all('/\bid=["\']?(\d+)["\']?/i', (string) $p->content, $m)) {
+                    foreach ($m[1] as $foundId) {
+                        $fid = (int) $foundId;
+                        if (isset($candidates[$fid])) {
+                            $have[$candidates[$fid]] = true;
+                        }
+                    }
+                }
+            }
+        }
 
         return ['seen' => array_values(array_map(fn ($k) => $wanted[$k], array_keys(array_intersect_key($wanted, $have))))];
     }
