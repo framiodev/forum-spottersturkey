@@ -58,6 +58,7 @@ export default class ArchiveBrowser extends Component {
     this.searchQuery = '';
     this.searching = false;
     this.searchTimer = null;
+    this.seenNames = new Set();
     this.crumbMenuOpen = false;
     this._onDocClick = (e) => {
       if (this.crumbMenuOpen && !e.target.closest('.FramioAssistant-crumbOverflow')) {
@@ -76,6 +77,34 @@ export default class ArchiveBrowser extends Component {
       this.crumbs = saved;
       this.openNode(saved[saved.length - 1], saved.length - 1);
     }
+  }
+
+  normName(n) {
+    return String(n || '').replace(/\.[a-z0-9]+$/i, '').trim().toLocaleLowerCase('tr');
+  }
+
+  isSeen(name) {
+    return this.seenNames && this.seenNames.has(this.normName(name));
+  }
+
+  checkSeenImages(list) {
+    const names = (list || []).map((it) => it && it.name).filter(Boolean);
+    if (!names.length) return;
+    app
+      .request({
+        method: 'POST',
+        url: api('/framio-assistant/seen'),
+        body: { names },
+        errorHandler: () => {},
+      })
+      .then((res) => {
+        const seen = (res && Array.isArray(res.seen) && res.seen) || [];
+        if (seen.length) {
+          seen.forEach((n) => this.seenNames.add(this.normName(n)));
+          m.redraw();
+        }
+      })
+      .catch(() => {});
   }
 
   async runSearch(q) {
@@ -138,6 +167,7 @@ export default class ArchiveBrowser extends Component {
     }
     this.loading = false;
     m.redraw();
+    if (this.images.length) this.checkSeenImages(this.images);
   }
 
   onremove() {
@@ -229,6 +259,7 @@ export default class ArchiveBrowser extends Component {
     }
     this.loading = false;
     m.redraw();
+    if (this.images.length) this.checkSeenImages(this.images);
   }
 
   toggleSelect(img) {
@@ -445,38 +476,54 @@ export default class ArchiveBrowser extends Component {
           </div>
         </div>
 
-        {selCount > 0 ? (
-          <div className="FramioAssistant-selBar">
-            <span>
-              <strong>{selCount}</strong> fotoğraf seçildi
-            </span>
-            <div style="display:flex;gap:6px;flex-wrap:wrap;">
-              <Button
-                className="Button Button--primary"
-                onclick={() => {
-                  const arr = Array.from(this.selected.values());
-                  this.selected.clear();
-                  if (this.attrs.onShareSelected) this.attrs.onShareSelected(arr);
-                }}
-              >
-                <i className="fas fa-share"></i> Paylaş ({selCount})
-              </Button>
-              <Button className="Button" onclick={() => (this.showPlan = !this.showPlan)}>
-                <i className="far fa-calendar-alt"></i> İçeriği Planla ({selCount})
-              </Button>
-              <Button
-                className="Button"
-                onclick={() => {
-                  this.selected.clear();
-                  this.showPlan = false;
-                  m.redraw();
-                }}
-              >
-                Temizle
-              </Button>
+        {selCount > 0 ? (() => {
+          const selArr = Array.from(this.selected.values());
+          const dupSel = selArr.filter((it) => this.isSeen(it.name));
+          return (
+            <div className="FramioAssistant-selBar">
+              <span style="display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                <span><strong>{selCount}</strong> fotoğraf seçildi</span>
+                {dupSel.length > 0 && (
+                  <span style="font-size:11.5px;font-weight:700;padding:2px 8px;border-radius:999px;background:rgba(217,119,6,.15);color:#b45309;">
+                    <i className="fas fa-exclamation-triangle" style="margin-right:4px;"></i>
+                    {dupSel.length} tanesi zaten sitede var
+                  </span>
+                )}
+              </span>
+              <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                <Button
+                  className="Button Button--primary"
+                  onclick={() => {
+                    if (dupSel.length > 0) {
+                      const listStr = dupSel.slice(0, 5).map((d) => '• ' + d.name).join('\n') + (dupSel.length > 5 ? `\n...ve ${dupSel.length - 5} fotoğraf daha` : '');
+                      const ok = window.confirm(
+                        `Seçtiğiniz şu fotoğraf(lar) zaten sitede yüklü görünüyor:\n\n${listStr}\n\nYine de yüklemek istiyor musunuz?`
+                      );
+                      if (!ok) return;
+                    }
+                    this.selected.clear();
+                    if (this.attrs.onShareSelected) this.attrs.onShareSelected(selArr);
+                  }}
+                >
+                  <i className="fas fa-share"></i> Paylaş ({selCount})
+                </Button>
+                <Button className="Button" onclick={() => (this.showPlan = !this.showPlan)}>
+                  <i className="far fa-calendar-alt"></i> İçeriği Planla ({selCount})
+                </Button>
+                <Button
+                  className="Button"
+                  onclick={() => {
+                    this.selected.clear();
+                    this.showPlan = false;
+                    m.redraw();
+                  }}
+                >
+                  Temizle
+                </Button>
+              </div>
             </div>
-          </div>
-        ) : null}
+          );
+        })() : null}
 
         {this.showPlan && selCount > 0 ? (
           <div className="FramioAssistant-planBox">
@@ -578,9 +625,15 @@ export default class ArchiveBrowser extends Component {
                   <div className="FramioAssistant-imgGrid">
                     {this.images.map((img) => {
                       const isSel = this.selected.has(img.key);
+                      const seen = this.isSeen(img.name);
                       return (
-                        <div className={'FramioAssistant-imgCard' + (isSel ? ' is-sel' : '')} onclick={() => this.toggleSelect(img)} title={img.name}>
+                        <div className={'FramioAssistant-imgCard' + (isSel ? ' is-sel' : '')} onclick={() => this.toggleSelect(img)} title={seen ? `${img.name} (Bu fotoğraf zaten sitede yüklü)` : img.name}>
                           {img.thumb ? <img src={img.thumb} alt={img.name} loading="lazy" /> : <i className="far fa-image"></i>}
+                          {seen && (
+                            <span style="position:absolute;top:6px;left:6px;background:rgba(217,119,6,.92);color:#fff;font-size:10px;font-weight:700;padding:2px 6px;border-radius:999px;pointer-events:none;box-shadow:0 2px 6px rgba(0,0,0,.25);z-index:2;">
+                              <i className="fas fa-check" style="margin-right:3px;"></i>Sitede Var
+                            </span>
+                          )}
                           <span className="FramioAssistant-imgCheck">
                             <i className={isSel ? 'fas fa-check-circle' : 'far fa-circle'}></i>
                           </span>
