@@ -278,7 +278,7 @@ class AnalyzeMediaAiController implements RequestHandlerInterface
             // Künye penceresi (elle yükleme): en hızlı yanıt + en çok 6 sn. Asistanın seçilen fotoğrafı (deep=1): doğruluk kipi.
             $deep = (bool) Arr::get($body, 'deep');
             $this->vision->fast = $quick || !$deep;
-            $this->vision->cap = ($quick || $deep) ? null : 6.0;
+            $this->vision->cap = ($quick || $deep) ? null : 11.0;
             $result = $this->vision->analyze($candidates, $bytes, $mimeType, $promptText, $quick ? null : $parallel);
         } catch (\Throwable $e) {
             return new JsonResponse(['success' => false, 'error' => 'Yapay zeka yanıt veremedi: ' . $e->getMessage()]);
