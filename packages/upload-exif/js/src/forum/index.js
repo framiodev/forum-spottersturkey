@@ -740,8 +740,10 @@ app.initializers.add('framio/upload-exif', () => {
     }
     try {
       const QuickShareComposer = await getQuickShareComposerClass();
+      app.composer.clear();
       await app.composer.load(QuickShareComposer, {
         user: app.session.user,
+        discussion: null,
       });
       app.composer.show();
     } catch (e) {

@@ -153,7 +153,7 @@ export function prefetchAi(file, deep = false) {
   if (store.has(file)) return store.get(file);
   const formData = new FormData();
   if (deep) formData.append('deep', '1');
-  const discussion = app.current && typeof app.current.get === 'function' ? app.current.get('discussion') : null;
+  const discussion = !window.__framioActiveQuickShare && app.current && typeof app.current.get === 'function' ? app.current.get('discussion') : null;
   if (discussion && discussion.id) {
     formData.append('discussion_id', discussion.id());
     const tags = discussion.tags && discussion.tags();
@@ -2446,7 +2446,7 @@ export default class AttributeModal extends Modal {
       if (!raw || !raw.model || !this.model()) return;
       const fold = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9çğıöşü]+/g, ' ').trim();
       if (fold(raw.brand + ' ' + raw.model) === fold(this.brand() + ' ' + this.model())) return;
-      const discussion = app.current && typeof app.current.get === 'function' ? app.current.get('discussion') : null;
+      const discussion = !window.__framioActiveQuickShare && app.current && typeof app.current.get === 'function' ? app.current.get('discussion') : null;
       app.request({
           method: 'POST',
           url: app.forum.attribute('apiUrl') + '/framio-media/ai-alias',

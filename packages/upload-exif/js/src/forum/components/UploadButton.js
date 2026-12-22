@@ -106,11 +106,11 @@ export default class UploadButton extends Component {
     if (!discussionId && app.composer && app.composer.body && app.composer.body.attrs && app.composer.body.attrs.discussion) {
         discussionId = app.composer.body.attrs.discussion.id();
     }
-    if (!discussionId && app.current && typeof app.current.get === 'function') {
+    if (!discussionId && !window.__framioActiveQuickShare && app.current && typeof app.current.get === 'function') {
         const discussion = app.current.get('discussion');
         if (discussion) discussionId = discussion.id();
     }
-    if (!discussionId) {
+    if (!discussionId && !window.__framioActiveQuickShare) {
         const match = window.location.pathname.match(/\/d\/(\d+)/);
         if (match) discussionId = match[1];
     }
