@@ -93,44 +93,89 @@ class SaveTaxonomyController implements RequestHandlerInterface
         }
 
         if ($action === 'import_trucks') {
-            $catalog = [
-                'Mercedes-Benz' => [
-                    'Actros MP1 1840', 'Actros MP1 1843', 'Actros MP2 1844', 'Actros MP2 1846',
-                    'Actros MP3 1844', 'Actros MP3 1846', 'Actros MP3 1848',
-                    'Actros MP4 1842', 'Actros MP4 1845', 'Actros MP4 1848', 'Actros MP4 1851',
-                    'Actros MP5 1845', 'Actros MP5 1848', 'Actros MP5 1851', 'Actros MP5 1853',
-                    'Actros L MP5 1848', 'Actros L MP5 1851', 'Actros L MP6 1848', 'Actros L MP6 1851', 'Actros L MP6 1853',
-                    'Arocs 1842', 'Arocs 1845', 'Arocs 3236', 'Arocs 3240', 'Arocs 3242',
-                    'Arocs 3342', 'Arocs 3345', 'Arocs 3351', 'Arocs 3363', 'Arocs 4142', 'Arocs 4145', 'Arocs 4151',
-                    'Axor MP1 1840', 'Axor MP2 1840', 'Axor MP2 1843', 'Axor MP2 2529', 'Axor MP2 3029',
-                    'Axor MP2 3228', 'Axor MP2 3229', 'Axor MP2 3240', 'Axor MP2 3340', 'Axor MP2 4140',
-                    'Atego 1517', 'Atego 1518', 'Atego 1524', 'Atego 1624', '2521', '3228', 'SK 1838',
+            $groups = [
+                [
+                    'brand' => 'Mercedes-Benz',
+                    'title_match' => 'Mercedes-Benz Actros',
+                    'models' => [
+                        'Actros MP1 1840', 'Actros MP1 1843', 'Actros MP2 1844', 'Actros MP2 1846',
+                        'Actros MP3 1844', 'Actros MP3 1846', 'Actros MP3 1848',
+                        'Actros MP4 1842', 'Actros MP4 1845', 'Actros MP4 1848', 'Actros MP4 1851',
+                        'Actros MP5 1845', 'Actros MP5 1848', 'Actros MP5 1851', 'Actros MP5 1853',
+                        'Actros L MP5 1848', 'Actros L MP5 1851', 'Actros L MP6 1848', 'Actros L MP6 1851', 'Actros L MP6 1853',
+                    ],
+                ],
+                [
+                    'brand' => 'Mercedes-Benz',
+                    'title_match' => 'Mercedes-Benz Arocs',
+                    'models' => [
+                        'Arocs 1842', 'Arocs 1845', 'Arocs 3236', 'Arocs 3240', 'Arocs 3242',
+                        'Arocs 3342', 'Arocs 3345', 'Arocs 3351', 'Arocs 3363', 'Arocs 4142', 'Arocs 4145', 'Arocs 4151',
+                    ],
+                ],
+                [
+                    'brand' => 'Mercedes-Benz',
+                    'title_match' => 'Mercedes-Benz Axor',
+                    'models' => [
+                        'Axor MP1 1840', 'Axor MP2 1840', 'Axor MP2 1843', 'Axor MP2 2529', 'Axor MP2 3029',
+                        'Axor MP2 3228', 'Axor MP2 3229', 'Axor MP2 3240', 'Axor MP2 3340', 'Axor MP2 4140',
+                    ],
+                ],
+                [
+                    'brand' => 'Mercedes-Benz',
+                    'title_match' => 'Mercedes-Benz Kamyonlar',
+                    'models' => [
+                        'Atego 1517', 'Atego 1518', 'Atego 1524', 'Atego 1624', '2521', '3228', 'SK 1838',
+                    ],
                 ],
             ];
 
             $existing = [];
-            foreach (MediaTaxonomy::where('category', 'truck')->whereNull('discussion_id')->get(['brand', 'model']) as $row) {
-                $existing[mb_strtolower(trim($row->brand) . '|' . trim($row->model), 'UTF-8')] = true;
+            foreach (MediaTaxonomy::where('category', 'truck')->get(['brand', 'model', 'discussion_id']) as $row) {
+                $dk = $row->discussion_id ? (string) $row->discussion_id : '0';
+                $existing[mb_strtolower(trim($row->brand) . '|' . trim($row->model) . '|' . $dk, 'UTF-8')] = true;
             }
 
             $maxOrder = (int) MediaTaxonomy::max('sort_order');
             $added = 0;
-            foreach ($catalog as $brand => $models) {
-                foreach ($models as $model) {
-                    $k = mb_strtolower($brand . '|' . $model, 'UTF-8');
-                    if (isset($existing[$k])) continue;
-                    $maxOrder++;
-                    MediaTaxonomy::create([
-                        'brand' => $brand,
-                        'model' => $model,
-                        'category' => 'truck',
-                        'tag_slug' => null,
-                        'discussion_id' => null,
-                        'city' => null,
-                        'sort_order' => $maxOrder,
-                    ]);
-                    $existing[$k] = true;
-                    $added++;
+
+            foreach ($groups as $g) {
+                $brand = $g['brand'];
+                $models = $g['models'];
+                $discIds = \Flarum\Discussion\Discussion::whereNull('hidden_at')
+                    ->where('title', 'like', '%' . $g['title_match'] . '%')
+                    ->orderBy('id')
+                    ->pluck('id')
+                    ->all();
+
+                // Eşleşen başlıklar bulunduysa daha önce "Genel" (discussion_id = null) eklenen kopyaları temizle
+                if (!empty($discIds)) {
+                    MediaTaxonomy::where('category', 'truck')
+                        ->where('brand', $brand)
+                        ->whereNull('discussion_id')
+                        ->whereIn('model', $models)
+                        ->delete();
+                }
+
+                $targets = !empty($discIds) ? $discIds : [null];
+                foreach ($targets as $discId) {
+                    $dk = $discId ? (string) $discId : '0';
+                    foreach ($models as $model) {
+                        $k = mb_strtolower($brand . '|' . $model . '|' . $dk, 'UTF-8');
+                        if (isset($existing[$k])) continue;
+                        $maxOrder++;
+                        MediaTaxonomy::create([
+                            'brand' => $brand,
+                            'model' => $model,
+                            'category' => 'truck',
+                            'tag_slug' => null,
+                            'discussion_id' => $discId ? (int) $discId : null,
+                            'city' => null,
+                            'sort_order' => $maxOrder,
+                        ]);
+                        $existing[$k] = true;
+                        $added++;
+                    }
                 }
             }
 
