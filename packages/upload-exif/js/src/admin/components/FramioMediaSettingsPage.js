@@ -1619,10 +1619,39 @@ export default class FramioMediaSettingsPage extends ExtensionPage {
 
     return (
       <div className="TaxonomyManager-section" style={{ background: '#fff', padding: '25px', borderRadius: '10px', border: '1px solid #e5e5e5' }}>
-        <h3 style={{ color: '#1e88e5', margin: '0 0 8px 0', display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <i className="fas fa-bus"></i>
-          Marka & Model Yönetimi
-        </h3>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '10px', marginBottom: '8px' }}>
+          <h3 style={{ color: '#1e88e5', margin: 0, display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <i className="fas fa-bus"></i>
+            Marka & Model Yönetimi
+          </h3>
+          <Button
+            className="Button Button--primary"
+            icon="fas fa-truck"
+            loading={this.importingTrucks}
+            onclick={() => {
+              if (!window.confirm('9 ana TIR/Kamyon markasının (Mercedes-Benz, Scania, MAN, Volvo, DAF, Iveco, Renault, Ford, BMC) güncel kataloğu mevcut otobüs listenize dokunulmadan eklensin mi?')) return;
+              this.importingTrucks = true;
+              m.redraw();
+              app.request({
+                method: 'POST',
+                url: app.forum.attribute('apiUrl') + '/framio-media/taxonomy',
+                body: { action: 'import_trucks' }
+              }).then(res => {
+                this.importingTrucks = false;
+                this.selectedTaxonomyType = 'truck';
+                this.loadTaxonomy();
+                app.alerts.show({ type: 'success' }, `${res.added || 0} adet yeni TIR/Kamyon modeli taksonomiye eklendi.`);
+                m.redraw();
+              }).catch(() => {
+                this.importingTrucks = false;
+                app.alerts.show({ type: 'error' }, 'TIR/Kamyon kataloğu içe aktarılırken hata oluştu.');
+                m.redraw();
+              });
+            }}
+          >
+            TIR / Kamyon Kataloğunu Tek Tıkla İçe Aktar
+          </Button>
+        </div>
         <p className="helpText" style={{ marginBottom: '20px', color: '#666', fontSize: '13px' }}>
           Buradan eklediğiniz marka ve modeller, kullanıcıların fotoğraf yükleme modalında ve Framio AI künye otomatik doldurucusunda listelenir. Konu URL tanımlayarak marka ve modelleri konuya özel filtreleyebilirsiniz.
         </p>
