@@ -394,6 +394,13 @@ class VisionAnalyzer
 
             default:
                 $p = $c['provider'];
+                if ($p === 'groq') {
+                    [$gBytes, $gMime] = $this->shrink(base64_decode($b64) ?: '', $mime, 768, true);
+                    if ($gBytes !== '') {
+                        $b64 = base64_encode($gBytes);
+                        $mime = $gMime;
+                    }
+                }
                 $body = [
                     'model' => $c['model'],
                     'messages' => [['role' => 'user', 'content' => array_merge(
