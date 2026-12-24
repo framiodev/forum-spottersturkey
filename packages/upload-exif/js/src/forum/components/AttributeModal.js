@@ -1209,6 +1209,10 @@ export default class AttributeModal extends Modal {
           seen.add(key);
           return true;
       });
+      if (this.availableModels.length === 1 && !this.model()) {
+          this.model(this.availableModels[0].model);
+          if (this.dynamicFields) this.dynamicFields['model'] = this.availableModels[0].model;
+      }
       m.redraw();
   }
 
@@ -1540,10 +1544,21 @@ export default class AttributeModal extends Modal {
                                         <option>Yükleniyor...</option>
                                     </select>
                                 ) : brands.length > 0 ? (
-                                    <select className="FormControl" value={this.model()} onchange={e => this.model(e.target.value)} disabled={!this.brand()}>
-                                        <option value="">-- Model Seç --</option>
-                                        {this.availableModels.map(mod => <option value={mod.model}>{mod.model}</option>)}
-                                    </select>
+                                    <div>
+                                        <input
+                                            type="text"
+                                            list="framio-model-datalist"
+                                            className="FormControl"
+                                            value={this.model()}
+                                            oninput={e => this.model(e.target.value)}
+                                            onchange={e => this.model(e.target.value)}
+                                            disabled={!this.brand()}
+                                            placeholder="Model seçin veya yazın"
+                                        />
+                                        <datalist id="framio-model-datalist">
+                                            {this.availableModels.map(mod => <option value={mod.model} />)}
+                                        </datalist>
+                                    </div>
                                 ) : (
                                     <input 
                                         className="FormControl" 
@@ -1734,10 +1749,21 @@ export default class AttributeModal extends Modal {
                                         <option>Yükleniyor...</option>
                                     </select>
                                 ) : brands.length > 0 ? (
-                                    <select className="FormControl" value={this.model()} onchange={e => this.model(e.target.value)} disabled={!this.brand()}>
-                                        <option value="">-- Model Seç --</option>
-                                        {this.availableModels.map(mod => <option value={mod.model}>{mod.model}</option>)}
-                                    </select>
+                                    <div>
+                                        <input
+                                            type="text"
+                                            list="framio-model-datalist"
+                                            className="FormControl"
+                                            value={this.model()}
+                                            oninput={e => this.model(e.target.value)}
+                                            onchange={e => this.model(e.target.value)}
+                                            disabled={!this.brand()}
+                                            placeholder="Model seçin veya yazın"
+                                        />
+                                        <datalist id="framio-model-datalist">
+                                            {this.availableModels.map(mod => <option value={mod.model} />)}
+                                        </datalist>
+                                    </div>
                                 ) : (
                                     <input 
                                         className="FormControl" 
@@ -2158,12 +2184,22 @@ export default class AttributeModal extends Modal {
                   <option>Yükleniyor...</option>
               </select>
           ) : brands.length > 0 ? (
-              <select className="FormControl" value={val} style={inputStyle}
-                  onchange={e => { this.dynamicFields[field.key] = e.target.value; this.model(e.target.value); }}
-                  disabled={!this.dynamicFields['brand']}>
-                  <option value="">-- {field.label} Seç --</option>
-                  {this.availableModels.map(mod => <option value={mod.model}>{mod.model}</option>)}
-              </select>
+              <div>
+                  <input
+                      type="text"
+                      list={`framio-model-datalist-${field.key}`}
+                      className="FormControl"
+                      value={val}
+                      style={inputStyle}
+                      oninput={e => { this.dynamicFields[field.key] = e.target.value; this.model(e.target.value); }}
+                      onchange={e => { this.dynamicFields[field.key] = e.target.value; this.model(e.target.value); }}
+                      disabled={!this.dynamicFields['brand']}
+                      placeholder={`${field.label} seçin veya yazın`}
+                  />
+                  <datalist id={`framio-model-datalist-${field.key}`}>
+                      {this.availableModels.map(mod => <option value={mod.model} />)}
+                  </datalist>
+              </div>
           ) : (
               <input className="FormControl" value={val} style={inputStyle}
                   oninput={e => { this.dynamicFields[field.key] = e.target.value; this.model(e.target.value); }}
