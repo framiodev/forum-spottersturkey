@@ -423,14 +423,19 @@ class AnalyzeMediaAiController implements RequestHandlerInterface
             }
         }
         if (!$loc && $nearest) {
-            // En az %95: daha düşük bir eşik kaydedilmiş olsa bile uygulanmaz
+            // %95+ benzerlik: tam yer + harita pini. %80-%94 benzerlik: pin eklemeden yalnızca şehir adı.
             $placeThreshold = max(0.95, (float) ($this->settings->get('framio-upload-exif.ai_location_threshold') ?: 0.95));
+            $cityThreshold = 0.80;
             foreach ($nearest as $n) {
-                if ($n['score'] < $placeThreshold) break;
+                if ($n['score'] < $cityThreshold) break;
                 if ($s = $this->location->entitiesLocation([$n['post_id']], $n['image_url'])) {
                     $loc = $s;
-                    $locSource = 'similar';
-                    $similar = $this->history->describe($n);
+                    if ($n['score'] >= $placeThreshold) {
+                        $locSource = 'similar';
+                        $similar = $this->history->describe($n);
+                    } else {
+                        $locSource = 'similar_city';
+                    }
                     break;
                 }
             }
