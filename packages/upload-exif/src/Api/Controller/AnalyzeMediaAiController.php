@@ -246,26 +246,29 @@ class AnalyzeMediaAiController implements RequestHandlerInterface
                     . "SADECE JSON.");
             }
 
-            // Çoklu AI marka/model konsensüsü: bağlı TÜM yapay zeka sağlayıcılarına eşzamanlı sorulur
-            $vehiclePrompt = "Bu fotoğraftaki ana aracın markasını ve TAM modelini belirle.\n"
-                . "Kurallar:\n"
-                . "1. Önce MARKAYI kesinleştir: ön/arka amblem/logo, far geometrisi, ızgara, ön cam/A sütunu eğimi, tavan çizgisi ve yan pencere dizilimine dikkatle bak (ör. Neoplan'ın keskin açılı farları ve eğimli ön camı, Temsa Safir/Maraton ön maske ve far yapısı, Mercedes-Benz yıldızı ve Tourismo/Travego maskesi, Setra şerit/logo yapısı, MAN aslan/ızgara tasarımı birbirine karıştırılmamalı).\n"
-                . "2. Örnek fotoğraflar ve forum listesi YALNIZCA aynı marka içindeki alt kasa/varyantı (ör. Tourismo 15 vs 16, Travego 15 vs 16) ayırt etmek içindir; aracın markası veya kasası örneklerle uyuşmuyorsa ASLA örnekteki modele zorlama, araç gerçekten neyse onu yaz.\n"
-                . "3. Yalnızca marka ve modelden kesin eminsen confidence='high' ver; en ufak şüphede 'medium' veya 'low' ver.\n"
-                . $cues . $learnedCuesText . ($isTruck ? self::TRUCK_RULE : '') . $modelList
-                . "Yalnızca şu JSON'u döndür: {\"brand\": \"\", \"model\": \"marka adı olmadan\", \"confidence\": \"high|medium|low\", \"cues\": \"bu aracı diğerlerinden ayıran en belirgin 1 kısa görsel detay\"}. SADECE JSON.";
+            // Çoklu AI marka/model konsensüsü: yalnızca doğrulama (deep) kipinde çalışır;
+            // hızlı ilk okumada sağlayıcı kotalarını (özellikle Groq ITPM) boğmaz.
+            if (!$this->vision->fast) {
+                $vehiclePrompt = "Bu fotoğraftaki ana aracın markasını ve TAM modelini belirle.\n"
+                    . "Kurallar:\n"
+                    . "1. Önce MARKAYI kesinleştir: ön/arka amblem/logo, far geometrisi, ızgara, ön cam/A sütunu eğimi, tavan çizgisi ve yan pencere dizilimine dikkatle bak (ör. Neoplan'ın keskin açılı farları ve eğimli ön camı, Temsa Safir/Maraton ön maske ve far yapısı, Mercedes-Benz yıldızı ve Tourismo/Travego maskesi, Setra şerit/logo yapısı, MAN aslan/ızgara tasarımı birbirine karıştırılmamalı).\n"
+                    . "2. Örnek fotoğraflar ve forum listesi YALNIZCA aynı marka içindeki alt kasa/varyantı (ör. Tourismo 15 vs 16, Travego 15 vs 16) ayırt etmek içindir; aracın markası veya kasası örneklerle uyuşmuyorsa ASLA örnekteki modele zorlama, araç gerçekten neyse onu yaz.\n"
+                    . "3. Yalnızca marka ve modelden kesin eminsen confidence='high' ver; en ufak şüphede 'medium' veya 'low' ver.\n"
+                    . $cues . $learnedCuesText . ($isTruck ? self::TRUCK_RULE : '') . $modelList
+                    . "Yalnızca şu JSON'u döndür: {\"brand\": \"\", \"model\": \"marka adı olmadan\", \"confidence\": \"high|medium|low\", \"cues\": \"bu aracı diğerlerinden ayıran en belirgin 1 kısa görsel detay\"}. SADECE JSON.";
 
-            $vehicleTimeout = ($this->vision->accurate() || !$this->vision->fast) ? 30.0 : 5.5;
-            foreach ($candidates as $idx => $cand) {
-                $jobs['vehicle_' . $idx] = $this->vision->askAsync(
-                    $client,
-                    ['deep' => $this->vision->accurate()] + $cand,
-                    $b64,
-                    $mime,
-                    $vehiclePrompt,
-                    $vehicleTimeout,
-                    $refs
-                );
+                $vehicleTimeout = 30.0;
+                foreach ($candidates as $idx => $cand) {
+                    $jobs['vehicle_' . $idx] = $this->vision->askAsync(
+                        $client,
+                        ['deep' => $this->vision->accurate()] + $cand,
+                        $b64,
+                        $mime,
+                        $vehiclePrompt,
+                        $vehicleTimeout,
+                        $refs
+                    );
+                }
             }
 
             return $jobs;
