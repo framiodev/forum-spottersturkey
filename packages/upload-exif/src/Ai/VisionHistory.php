@@ -38,6 +38,8 @@ class VisionHistory
         if (!$this->available()) return false;
         $allowed = array_filter(array_map('trim', explode(',', (string) $this->settings->get('framio-upload-exif.ai_history_tags', ''))));
         if (!$allowed) return true;
+        // Header Hızlı Paylaşım'dan henüz konu/etiket seçilmeden gelindiyse geçmiş yine aktif olsun
+        if ($discussionId === null && ($tagSlug === null || $tagSlug === '')) return true;
 
         $slugs = $tagSlug ? [$tagSlug] : [];
         if ($discussionId && $this->db->getSchemaBuilder()->hasTable('discussion_tag')) {

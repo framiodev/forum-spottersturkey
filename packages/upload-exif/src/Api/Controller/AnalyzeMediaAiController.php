@@ -604,6 +604,7 @@ class AnalyzeMediaAiController implements RequestHandlerInterface
         . "  • Travego (2016+ yeni kasa, ör. Travego 15 SHD / 16 SHD): keskin modern farlar, parlak siyah ızgara, yan cam alt çizgisinde yine karakteristik arkaya yükselen kavis.\n"
         . "  • DİKKAT: Beyaz ön maskeli, düz yan cam alt çizgili eski kasa otobüs Travego DEĞİL, Tourismo'dur.\n"
         . "  • Kasa uzunluğu ve dingil (15 vs 16 vs 17): Arkada ÇİFT dingil (toplam 3 aks) varsa mutlaka 17 (ör. Tourismo 17 RHD / Travego 17 SHD); arkada tek dingil (2 aks) varsa asla 17 yazma. 2 akslı modellerde dingil mesafesine ve gövde uzunluğuna bak: kısa 12m kasa = 15 (ör. Tourismo 15 RHD, Travego 15 SHD), uzun 13m kasa (ön-arka tekerlek arası belirgin uzun, daha fazla yan cam/bagaj kapağı) = 16 (ör. Tourismo 16 RHD, Travego 16 SHD).\n"
+        . "  • Temsa Safir / Safir Plus: ön tamponda her iki yanda 3'er adet yuvarlak far dizilimi, ortada Temsa logosu — asla Mercedes-Benz Tourismo/Travego ile karıştırma.\n"
         . "  • Emin değilsen modeli boş bırak.\n";
 
     /**
