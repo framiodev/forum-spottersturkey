@@ -501,6 +501,7 @@ class AnalyzeMediaAiController implements RequestHandlerInterface
             'source' => $result['source'],
             'cached' => $result['cached'],
             'ms' => $result['ms'],
+            'ai_error' => $result['error'] ?? null,
             'data' => $data,
         ]);
     }

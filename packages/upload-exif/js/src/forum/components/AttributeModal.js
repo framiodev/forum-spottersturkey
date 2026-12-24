@@ -670,7 +670,8 @@ export default class AttributeModal extends Modal {
               const hist = res.history || [];
               const locLabel = { gps: 'çekim yeri fotoğrafın GPS bilgisinden', session: 'çekim yeri aynı çekim oturumundaki fotoğraflarınızdan', similar: 'çekim yeri forumdaki %' + Math.round(((res.similar && res.similar.score) || 0) * 100) + ' benzeyen fotoğraftan', ai_guess: 'çekim yeri tahmin, lütfen kontrol edin' }[res.location_source];
               const source = (locLabel ? ' · ' + locLabel : '') + (hist.includes('plate') ? ' (plaka forumda kayıtlı, bilgiler o künyeden)' : '');
-              this.aiMessage(filledCount ? `${filledCount} alan dolduruldu${source}, kontrol etmeyi unutmayın.` : '');
+              const adminErr = (res.ai_error && app.session && app.session.user && app.session.user.isAdmin && app.session.user.isAdmin()) ? ' · AI hatası: ' + res.ai_error : '';
+              this.aiMessage((filledCount ? `${filledCount} alan dolduruldu${source}, kontrol etmeyi unutmayın.` : '') + adminErr);
           } else {
               this.aiStatus('idle');
           }
