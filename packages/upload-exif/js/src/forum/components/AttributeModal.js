@@ -3,6 +3,7 @@ import Button from 'flarum/common/components/Button';
 import Stream from 'flarum/common/utils/Stream';
 import app from 'flarum/forum/app';
 import CustomizePostModal from './CustomizePostModal';
+import ModelCombobox from './ModelCombobox';
 import { fileUrl, warm, drawThumb, drawPreview } from '../utils/previewCache';
 
 // Formdaki bütün eylem düğmeleri aynı ölçüde (sol ve sağ sütun alt hizası eşit kalsın)
@@ -1544,21 +1545,13 @@ export default class AttributeModal extends Modal {
                                         <option>Yükleniyor...</option>
                                     </select>
                                 ) : brands.length > 0 ? (
-                                    <div>
-                                        <input
-                                            type="text"
-                                            list="framio-model-datalist"
-                                            className="FormControl"
-                                            value={this.model()}
-                                            oninput={e => this.model(e.target.value)}
-                                            onchange={e => this.model(e.target.value)}
-                                            disabled={!this.brand()}
-                                            placeholder="Model seçin veya yazın"
-                                        />
-                                        <datalist id="framio-model-datalist">
-                                            {this.availableModels.map(mod => <option value={mod.model} />)}
-                                        </datalist>
-                                    </div>
+                                    <ModelCombobox
+                                        value={this.model()}
+                                        options={this.availableModels.map(mod => mod.model)}
+                                        disabled={!this.brand()}
+                                        placeholder="Model seçin veya yazın"
+                                        onChange={val => this.model(val)}
+                                    />
                                 ) : (
                                     <input 
                                         className="FormControl" 
@@ -1749,21 +1742,13 @@ export default class AttributeModal extends Modal {
                                         <option>Yükleniyor...</option>
                                     </select>
                                 ) : brands.length > 0 ? (
-                                    <div>
-                                        <input
-                                            type="text"
-                                            list="framio-model-datalist"
-                                            className="FormControl"
-                                            value={this.model()}
-                                            oninput={e => this.model(e.target.value)}
-                                            onchange={e => this.model(e.target.value)}
-                                            disabled={!this.brand()}
-                                            placeholder="Model seçin veya yazın"
-                                        />
-                                        <datalist id="framio-model-datalist">
-                                            {this.availableModels.map(mod => <option value={mod.model} />)}
-                                        </datalist>
-                                    </div>
+                                    <ModelCombobox
+                                        value={this.model()}
+                                        options={this.availableModels.map(mod => mod.model)}
+                                        disabled={!this.brand()}
+                                        placeholder="Model seçin veya yazın"
+                                        onChange={val => this.model(val)}
+                                    />
                                 ) : (
                                     <input 
                                         className="FormControl" 
@@ -2184,22 +2169,14 @@ export default class AttributeModal extends Modal {
                   <option>Yükleniyor...</option>
               </select>
           ) : brands.length > 0 ? (
-              <div>
-                  <input
-                      type="text"
-                      list={`framio-model-datalist-${field.key}`}
-                      className="FormControl"
-                      value={val}
-                      style={inputStyle}
-                      oninput={e => { this.dynamicFields[field.key] = e.target.value; this.model(e.target.value); }}
-                      onchange={e => { this.dynamicFields[field.key] = e.target.value; this.model(e.target.value); }}
-                      disabled={!this.dynamicFields['brand']}
-                      placeholder={`${field.label} seçin veya yazın`}
-                  />
-                  <datalist id={`framio-model-datalist-${field.key}`}>
-                      {this.availableModels.map(mod => <option value={mod.model} />)}
-                  </datalist>
-              </div>
+              <ModelCombobox
+                  value={val}
+                  options={this.availableModels.map(mod => mod.model)}
+                  disabled={!this.dynamicFields['brand']}
+                  style={inputStyle}
+                  placeholder={`${field.label} seçin veya yazın`}
+                  onChange={nextVal => { this.dynamicFields[field.key] = nextVal; this.model(nextVal); }}
+              />
           ) : (
               <input className="FormControl" value={val} style={inputStyle}
                   oninput={e => { this.dynamicFields[field.key] = e.target.value; this.model(e.target.value); }}
