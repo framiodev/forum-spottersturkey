@@ -199,7 +199,7 @@ class VisionAnalyzer
     }
 
     /** Görseli en fazla $max px'e küçültüp JPEG yapar (GD yoksa olduğu gibi döner) */
-    public function shrink(string $bytes, string $mime, int $max = 768, bool $forceJpeg = false): array
+    public function shrink(string $bytes, string $mime, int $max = 1024, bool $forceJpeg = false): array
     {
         if (!function_exists('imagecreatefromstring') || (!$forceJpeg && strlen($bytes) < 150 * 1024)) {
             return [$bytes, $mime];

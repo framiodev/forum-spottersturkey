@@ -113,7 +113,7 @@ function bestMatch(text, options) {
 /** Framio AI için görseli en fazla 768 px JPEG'e küçültür (başarısızsa özgün dosya) */
 // Hızlı ve doğruluk kipi aynı küçültülmüş görseli paylaşır (dosya başına bir kez çözülür)
 const shrunk = new WeakMap();
-function shrinkForAi(file, max = 768) {
+function shrinkForAi(file, max = 1024) {
   if (!file || !window.createImageBitmap || !/^image\//.test(file.type || 'image/')) return Promise.resolve(file);
   if (shrunk.has(file)) return shrunk.get(file);
   // Tam çözünürlükte çözmek yerine tarayıcı arka planda doğrudan küçük boyutta çözer (telefonda çok daha hafif)

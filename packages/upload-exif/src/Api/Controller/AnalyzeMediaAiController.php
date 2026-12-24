@@ -395,32 +395,13 @@ class AnalyzeMediaAiController implements RequestHandlerInterface
             ['data' => $data, 'notes' => $notes] = $this->history->enrich($data);
         }
 
-        // ── Çekim yeri: 1) fotoğrafın GPS bilgisi  2) yapay zekanın kendi tespiti (yüksek/orta güven)
-        //               3) bulunamazsa forumda %95+ benzeyen fotoğrafın çekim yeri
+        // ── Çekim yeri: 1) fotoğrafın GPS bilgisi  2) arka plan benzerliği (%95+ pin, %90-94 çoğunlukla şehir)
+        //               3) benzer arka plan yoksa AI'nın yüksek güvenli (%90-95+) kendi tespiti
         $loc = null;
         $locSource = null;
         if (!empty($side['gps'])) {
             $loc = $side['gps'];
             $locSource = 'gps';
-        }
-        if (!$loc) {
-            foreach ([$side['geo'] ?? [], $data] as $guess) {
-                $conf = strtolower((string) ($guess['location_confidence'] ?? ''));
-                $cityVal = trim((string) ($guess['city'] ?? ''));
-                $placeVal = trim((string) ($guess['place'] ?? ''));
-                if ($cityVal === '') {
-                    $rawLoc = trim((string) ($guess['location'] ?? ($guess['location_guess'] ?? '')));
-                    if ($rawLoc !== '' && $conf !== 'low') {
-                        $cityVal = $rawLoc;
-                        if ($conf === '') $conf = 'medium';
-                    }
-                }
-                if ($cityVal !== '' && in_array($conf, ['high', 'medium'], true)) {
-                    $loc = ['city' => $cityVal, 'place' => $placeVal];
-                    $locSource = $conf === 'high' ? 'ai' : 'ai_guess';
-                    break;
-                }
-            }
         }
         if (!$loc && $nearest) {
             // %95+ benzerlik: tam yer + harita pini.
@@ -451,6 +432,21 @@ class AnalyzeMediaAiController implements RequestHandlerInterface
                 if ($top['n'] >= 2 || $top['best'] >= 0.93) {
                     $loc = ['city' => $top['city'], 'place' => ''];
                     $locSource = 'similar_city';
+                }
+            }
+        }
+        if (!$loc) {
+            foreach ([$side['geo'] ?? [], $data] as $guess) {
+                $conf = strtolower((string) ($guess['location_confidence'] ?? ''));
+                $cityVal = trim((string) ($guess['city'] ?? ''));
+                $placeVal = trim((string) ($guess['place'] ?? ''));
+                if ($cityVal === '' && $conf === 'high') {
+                    $cityVal = trim((string) ($guess['location'] ?? ($guess['location_guess'] ?? '')));
+                }
+                if ($cityVal !== '' && $conf === 'high') {
+                    $loc = ['city' => $cityVal, 'place' => $placeVal];
+                    $locSource = 'ai';
+                    break;
                 }
             }
         }
