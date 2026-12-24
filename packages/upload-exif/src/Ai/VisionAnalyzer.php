@@ -45,7 +45,7 @@ class VisionAnalyzer
     // bunlar kayıtlıysa sağlayıcının güncel varsayılanı kullanılır
     protected const INVALID_MODELS = ['default', 'custom',
         'google/gemma-4-31b-it',
-        'gemini-3.7-flash', 'gemini-3.1-pro', 'gemini-3.1-flash', 'gemini-3.0-pro', 'gemini-3.0-flash', 'gemini-2.0-flash', 'gemini-2.0-flash-lite', 'gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-2.5-pro', 'gemini-1.5-pro', 'gemini-1.5-flash',
+        'gemini-3.1-pro', 'gemini-3.1-flash', 'gemini-3.0-pro', 'gemini-3.0-flash', 'gemini-2.0-flash', 'gemini-2.0-flash-lite', 'gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-2.5-pro', 'gemini-1.5-pro', 'gemini-1.5-flash',
         'claude-sonnet-4.6', 'claude-opus-4.6', 'claude-3-7-sonnet-20250219', 'claude-3-5-sonnet-20241022', 'claude-3-5-haiku-20241022',
         'gpt-oss-120b', 'gpt-4.5-preview', 'gpt-4-turbo',
         'grok-2-vision-1212', 'grok-2-vision', 'grok-vision-beta', 'grok-beta',
@@ -187,11 +187,11 @@ class VisionAnalyzer
         }
 
         $list = array_values(array_filter($list));
-        // Aynı sağlayıcı + anahtar iki kez denenmesin
+        // Aynı sağlayıcı + anahtar + model üçlüsü iki kez denenmesin (aynı anahtarla farklı modeller denenebilir)
         $seen = [];
 
         return array_values(array_filter($list, function ($c) use (&$seen) {
-            $k = $c['provider'] . '|' . $c['key'];
+            $k = $c['provider'] . '|' . $c['key'] . '|' . $c['model'];
             if (isset($seen[$k])) return false;
 
             return $seen[$k] = true;
