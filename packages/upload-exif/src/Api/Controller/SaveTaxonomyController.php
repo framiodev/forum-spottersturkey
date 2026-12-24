@@ -229,6 +229,45 @@ class SaveTaxonomyController implements RequestHandlerInterface
                         'F2000 19.403', 'F2000 19.414', 'F2000 19.464', 'F2000 26.403', 'L2000',
                     ],
                 ],
+                [
+                    'brand' => 'Volvo',
+                    'title_match' => 'Volvo FH',
+                    'models' => [
+                        'FH12 380', 'FH12 420', 'FH12 460',
+                        'FH II 420', 'FH II 460',
+                        'FH III 420', 'FH III 440', 'FH III 460', 'FH III 500', 'FH III 540',
+                        'FH IV 420', 'FH IV 460', 'FH IV 500', 'FH IV 540',
+                        'FH V 420', 'FH V 460', 'FH V 500', 'FH V 540',
+                        'FH16 550', 'FH16 600', 'FH16 650', 'FH16 700', 'FH16 750', 'FH16 780',
+                    ],
+                ],
+                [
+                    'brand' => 'Volvo',
+                    'title_match' => 'Volvo Aero',
+                    'models' => [
+                        'Aero 420', 'Aero 460', 'Aero 500', 'Aero 540',
+                        'FH16 Aero 600', 'FH16 Aero 700', 'FH16 Aero 780',
+                    ],
+                ],
+                [
+                    'brand' => 'Volvo',
+                    'title_match' => 'Volvo FM',
+                    'models' => [
+                        'FM 380', 'FM 410', 'FM 420', 'FM 450', 'FM 460', 'FM 500',
+                        'FMX 420', 'FMX 460', 'FMX 500', 'FMX 540',
+                    ],
+                ],
+                [
+                    'brand' => 'Volvo',
+                    'title_match' => 'Volvo Kamyonlar',
+                    'models' => [
+                        'FM 300', 'FM 330', 'FM 380', 'FM 420', 'FM 460',
+                        'FMX 420', 'FMX 460', 'FMX 500', 'FMX 540',
+                        'FL 210', 'FL 250', 'FL 280',
+                        'FE 280', 'FE 320', 'FE 350',
+                        'F10', 'F12', 'F16',
+                    ],
+                ],
             ];
 
             // Önceki içe aktarmada seri başlıklarına eklenen kamyon şasilerini temizle
