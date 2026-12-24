@@ -98,37 +98,58 @@ class SaveTaxonomyController implements RequestHandlerInterface
                     'brand' => 'Mercedes-Benz',
                     'title_match' => 'Mercedes-Benz Actros',
                     'models' => [
-                        'Actros MP1 1840', 'Actros MP1 1843', 'Actros MP2 1844', 'Actros MP2 1846',
-                        'Actros MP3 1844', 'Actros MP3 1846', 'Actros MP3 1848',
-                        'Actros MP4 1842', 'Actros MP4 1845', 'Actros MP4 1848', 'Actros MP4 1851',
-                        'Actros MP5 1845', 'Actros MP5 1848', 'Actros MP5 1851', 'Actros MP5 1853',
-                        'Actros L MP5 1848', 'Actros L MP5 1851', 'Actros L MP6 1848', 'Actros L MP6 1851', 'Actros L MP6 1853',
+                        'Actros MP1 1840', 'Actros MP1 1843',
+                        'Actros MP2 1841', 'Actros MP2 1844', 'Actros MP2 1846', 'Actros MP2 1848',
+                        'Actros MP3 1841', 'Actros MP3 1844', 'Actros MP3 1846', 'Actros MP3 1848',
+                        'Actros MP4 1842', 'Actros MP4 1843', 'Actros MP4 1845', 'Actros MP4 1848', 'Actros MP4 1851', 'Actros MP4 1853',
+                        'Actros MP5 1842', 'Actros MP5 1843', 'Actros MP5 1845', 'Actros MP5 1848', 'Actros MP5 1851', 'Actros MP5 1853',
+                        'Actros L MP5 1845', 'Actros L MP5 1848', 'Actros L MP5 1851', 'Actros L MP5 1853',
+                        'Actros L MP6 1845', 'Actros L MP6 1848', 'Actros L MP6 1851', 'Actros L MP6 1853',
                     ],
                 ],
                 [
                     'brand' => 'Mercedes-Benz',
                     'title_match' => 'Mercedes-Benz Arocs',
                     'models' => [
-                        'Arocs 1842', 'Arocs 1845', 'Arocs 3236', 'Arocs 3240', 'Arocs 3242',
-                        'Arocs 3342', 'Arocs 3345', 'Arocs 3351', 'Arocs 3363', 'Arocs 4142', 'Arocs 4145', 'Arocs 4151',
+                        'Arocs 1842', 'Arocs 1845',
+                        'Arocs 3233', 'Arocs 3236', 'Arocs 3240', 'Arocs 3242',
+                        'Arocs 3340', 'Arocs 3342', 'Arocs 3345', 'Arocs 3348', 'Arocs 3351', 'Arocs 3363',
+                        'Arocs 4140', 'Arocs 4142', 'Arocs 4145', 'Arocs 4148', 'Arocs 4151',
                     ],
                 ],
                 [
                     'brand' => 'Mercedes-Benz',
                     'title_match' => 'Mercedes-Benz Axor',
                     'models' => [
-                        'Axor MP1 1840', 'Axor MP2 1840', 'Axor MP2 1843', 'Axor MP2 2529', 'Axor MP2 3029',
-                        'Axor MP2 3228', 'Axor MP2 3229', 'Axor MP2 3240', 'Axor MP2 3340', 'Axor MP2 4140',
+                        'Axor MP1 1835', 'Axor MP1 1840', 'Axor MP1 1843',
+                        'Axor MP2 1836', 'Axor MP2 1840', 'Axor MP2 1843',
+                        'Axor MP3 1840',
                     ],
                 ],
                 [
                     'brand' => 'Mercedes-Benz',
                     'title_match' => 'Mercedes-Benz Kamyonlar',
                     'models' => [
-                        'Atego 1517', 'Atego 1518', 'Atego 1524', 'Atego 1624', '2521', '3228', 'SK 1838',
+                        'Axor MP2 2528', 'Axor MP2 2529', 'Axor MP2 3028', 'Axor MP2 3029',
+                        'Axor MP2 3228', 'Axor MP2 3229', 'Axor MP2 3240', 'Axor MP2 3340', 'Axor MP2 4140',
+                        'Atego 1218', 'Atego 1517', 'Atego 1518', 'Atego 1524', 'Atego 1624',
+                        '2521', '2524', '3228', 'SK 1838', 'SK 2521', 'SK 2524', 'NG 1622',
                     ],
                 ],
             ];
+
+            // Önceki içe aktarmada Axor başlığına yanlışlıkla eklenen Axor kamyon şasilerini temizle
+            $axorDiscIds = \Flarum\Discussion\Discussion::whereNull('hidden_at')
+                ->where('title', 'like', '%Mercedes-Benz Axor%')
+                ->pluck('id')
+                ->all();
+            if (!empty($axorDiscIds)) {
+                MediaTaxonomy::where('category', 'truck')
+                    ->where('brand', 'Mercedes-Benz')
+                    ->whereIn('discussion_id', $axorDiscIds)
+                    ->whereIn('model', ['Axor MP2 2529', 'Axor MP2 3029', 'Axor MP2 3228', 'Axor MP2 3229', 'Axor MP2 3240', 'Axor MP2 3340', 'Axor MP2 4140'])
+                    ->delete();
+            }
 
             $existing = [];
             foreach (MediaTaxonomy::where('category', 'truck')->get(['brand', 'model', 'discussion_id']) as $row) {
