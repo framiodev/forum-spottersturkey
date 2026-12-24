@@ -410,6 +410,30 @@ class SaveTaxonomyController implements RequestHandlerInterface
                         'Cargo 3530', 'Cargo 3535', 'Cargo 3536', 'Cargo 3542', 'Cargo 4135', 'Cargo 4142',
                     ],
                 ],
+                [
+                    'brand' => 'BMC',
+                    'title_match' => 'BMC Tuğra',
+                    'models' => [
+                        'Tuğra TGR 1846',
+                    ],
+                ],
+                [
+                    'brand' => 'BMC',
+                    'title_match' => 'BMC Fatih',
+                    'models' => [
+                        'PRO 827', 'PRO 935', 'PRO 938', 'PRO 940', 'PRO 1142', 'PRO 1144',
+                        'Fatih 280',
+                    ],
+                ],
+                [
+                    'brand' => 'BMC',
+                    'title_match' => 'BMC Kamyonlar',
+                    'models' => [
+                        'Tuğra TGR 1832', 'Tuğra TGR 2532', 'Tuğra TGR 3232', 'Tuğra TGR 3540', 'Tuğra TGR 4340',
+                        'PRO 522', 'PRO 625', 'PRO 822', 'PRO 827', 'PRO 935', 'PRO 938', 'PRO 940', 'PRO 1142',
+                        'Fatih 162', 'Fatih 180', 'Fatih 200', 'Fatih 220', 'Fatih 280',
+                    ],
+                ],
             ];
 
             // Önceki içe aktarmada seri başlıklarına eklenen kamyon şasilerini temizle
