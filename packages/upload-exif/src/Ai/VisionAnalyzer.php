@@ -274,9 +274,8 @@ class VisionAnalyzer
         }
 
         $errors = [];
-        $promises = [];
-        foreach ($candidates as $i => $c) {
-            $promises[$i] = $this->request($client, $c, $b64, $mime, $prompt)->then(
+        $makePromise = function (array $c) use ($client, $b64, $mime, $prompt, &$errors) {
+            return $this->request($client, $c, $b64, $mime, $prompt)->then(
                 function ($response) use ($c) {
                     $data = $this->parse($c['provider'], (string) $response->getBody());
                     if (!$data) {
@@ -290,11 +289,12 @@ class VisionAnalyzer
                     throw $e instanceof \Throwable ? $e : new \RuntimeException((string) $e);
                 }
             );
-        }
+        };
 
         try {
             if ($accurate) {
                 // Doğruluk: tüm yanıtlar beklenir, alanlar oylanır (güçlü modelin oyu ağır basar)
+                $promises = array_map($makePromise, $candidates);
                 $ok = [];
                 foreach (Utils::settle($promises)->wait() as $s) {
                     if (($s['state'] ?? '') === 'fulfilled') $ok[] = $s['value'];
@@ -305,8 +305,34 @@ class VisionAnalyzer
                 $result['data'] = count($ok) > 1 ? $this->vote($ok) : $ok[0]['data'];
                 $result['votes'] = count($ok);
             } else {
-                // İlk başarılı yanıt kazanır; diğerleri beklenmez
-                $result = Utils::any($promises)->wait();
+                // Hızlı kip: öncelik sırasıyla (Gemini anahtarları önce ve rotasyonla);
+                // yalnızca birincil sağlayıcı başarısız olursa yedek sağlayıcılar çağrılır (kota tasarrufu + tutarlı doğruluk).
+                $primary = array_values(array_filter($candidates, fn ($c) => $c['provider'] === 'gemini'));
+                $fallback = array_values(array_filter($candidates, fn ($c) => $c['provider'] !== 'gemini'));
+                if (!$primary) {
+                    $primary = [$candidates[0]];
+                    $fallback = array_slice($candidates, 1);
+                } elseif (count($primary) > 1) {
+                    // Birden fazla Gemini anahtarı varsa yükü eşit dağıt
+                    shuffle($primary);
+                }
+
+                $result = null;
+                // Birden fazla Gemini anahtarı varsa sırayla dene (biri 429/503 verirse diğer anahtara geç)
+                foreach ($primary as $pc) {
+                    try {
+                        $result = $makePromise($pc)->wait();
+                        break;
+                    } catch (\Throwable $e) {
+                        // Sonraki birincil anahtara geç
+                    }
+                }
+                if (!$result && $fallback) {
+                    $result = Utils::any(array_map($makePromise, $fallback))->wait();
+                }
+                if (!$result) {
+                    throw new \RuntimeException('yanıt yok');
+                }
             }
         } catch (\Throwable $e) {
             $message = $errors ? implode(' · ', $errors) : $this->errorMessage($e);
