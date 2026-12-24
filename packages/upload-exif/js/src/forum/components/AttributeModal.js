@@ -2231,8 +2231,9 @@ export default class AttributeModal extends Modal {
           customGps: this.customGps(),
           customScope: this.customScope(),
       };
-      // Dinamik alanları da ekle (kullanıcının dinamik formda değiştirdiği değerler önceliklidir)
-      if (this.dynamicFields) {
+      // Dinamik alanları yalnızca aktif bir kategori şeması (dinamik form) kullanılıyorsa önceliklendir;
+      // standart formdayken AI'nın dynamicFields'a yazdığı eski değerler kullanıcının düzenlemelerini ezmemeli!
+      if (this.categorySchema && this.categorySchema.fields_config && this.dynamicFields) {
           base.dynamicFields = { ...this.dynamicFields };
           Object.keys(this.dynamicFields).forEach(key => {
               const v = this.dynamicFields[key];
