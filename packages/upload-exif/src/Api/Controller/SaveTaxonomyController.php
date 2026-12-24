@@ -378,6 +378,38 @@ class SaveTaxonomyController implements RequestHandlerInterface
                         'Midlum 220', 'Midlum 240', 'Kerax 410', 'Kerax 440', 'Kerax 450',
                     ],
                 ],
+                [
+                    'brand' => 'Ford',
+                    'title_match' => 'Ford F-MAX',
+                    'models' => [
+                        'F-MAX', 'F-MAX L', 'F-MAX Blackline', 'F-MAX Select', 'F-MAX Gen 2',
+                    ],
+                ],
+                [
+                    'brand' => 'Ford',
+                    'title_match' => 'Ford F-LINE',
+                    'models' => [
+                        'F-LINE 1842 T', 'F-LINE 1845 T', 'F-LINE 1848 T',
+                    ],
+                ],
+                [
+                    'brand' => 'Ford',
+                    'title_match' => 'Ford Cargo',
+                    'models' => [
+                        'Cargo 1830', 'Cargo 1835 T', 'Cargo 1838 T', 'Cargo 1842 T', 'Cargo 1846 T', 'Cargo 1848 T',
+                    ],
+                ],
+                [
+                    'brand' => 'Ford',
+                    'title_match' => 'Ford Kamyonlar',
+                    'models' => [
+                        'F-LINE 1833', 'F-LINE 2533', 'F-LINE 2633', 'F-LINE 3233S', 'F-LINE 3542', 'F-LINE 3545', 'F-LINE 4142', 'F-LINE 4145',
+                        'Cargo 1824', 'Cargo 1826', 'Cargo 1832', 'Cargo 1833',
+                        'Cargo 2520', 'Cargo 2524', 'Cargo 2530', 'Cargo 2532', 'Cargo 2533', 'Cargo 2633',
+                        'Cargo 3226', 'Cargo 3230', 'Cargo 3232 C', 'Cargo 3232S', 'Cargo 3233S', 'Cargo 3238S',
+                        'Cargo 3530', 'Cargo 3535', 'Cargo 3536', 'Cargo 3542', 'Cargo 4135', 'Cargo 4142',
+                    ],
+                ],
             ];
 
             // Önceki içe aktarmada seri başlıklarına eklenen kamyon şasilerini temizle
