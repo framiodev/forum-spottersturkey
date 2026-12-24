@@ -166,7 +166,10 @@ class AnalyzeMediaAiController implements RequestHandlerInterface
                 . "  \"company\": \"Araç gövdesinde yazan firma / kurum adının TAMAMI\",\n"
                 . "  \"plate\": \"Plaka, ör. 34 ABC 123\",\n"
                 . "  \"brand\": \"Marka\",\n"
-                . "  \"model\": \"Model (marka adı olmadan)\"\n"
+                . "  \"model\": \"Model (marka adı olmadan)\",\n"
+                . "  \"city\": \"Çekim yapılan il (ör. İstanbul, Ankara; emin değilsen boş)\",\n"
+                . "  \"place\": \"Çekim yapılan spesifik yer/otogar/semt (ör. Esenler Otogarı, AŞTİ; emin değilsen boş)\",\n"
+                . "  \"location_confidence\": \"high|medium|low\"\n"
                 . "}\n"
             );
         }
@@ -560,9 +563,13 @@ class AnalyzeMediaAiController implements RequestHandlerInterface
 
     /** Konum sorusu için yer tanımada güçlü bir Gemini sağlayıcısı (varsa) */
     /** Sık karıştırılan modelleri ayırt etme ipuçları (ana istem ve model doğrulama sorusunda) */
-    public const MODEL_CUES = "- Sık karıştırılanlar: Mercedes-Benz Tourismo (2017 sonrası, ör. Tourismo 16 RHD): köşeli, ince uzun farlar; siyah, geniş ön panelde büyük yıldız; düz tavan çizgisi; ön camın üstü düz. "
-        . "Mercedes-Benz Travego (ör. Travego 15 SHD): yuvarlak hatlı, oval/damla farlar; krom çerçeveli ızgara; SHD'de arka bölüm belirgin yüksek (yükseltilmiş tavan); yan camların alt çizgisi arkaya doğru yükselir. "
-        . "Emin değilsen modeli boş bırak.\n";
+    public const MODEL_CUES = "- Sık karıştırılanlar (Mercedes-Benz Tourismo vs Travego):\n"
+        . "  • Tourismo (2006-2017 eski kasa, ör. Tourismo 15 RHD / 16 RHD / 17 RHD): gövde rengi/beyaz ön maske, düz yatay/yamuk farlar, YAN CAMLARIN ALT ÇİZGİSİ BAŞTAN SONA DÜZDÜR (arkaya doğru yükselmez), tavan çizgisi düzdür, ön cam üstü düzdür.\n"
+        . "  • Tourismo (2017+ yeni kasa, ör. Tourismo 16 RHD): köşeli ince uzun farlar, siyah geniş ön panelde büyük yıldız, düz yan cam alt çizgisi ve düz tavan.\n"
+        . "  • Travego (eski kasa 2005-2016, ör. Travego 15 SHD / 17 SHD): oval/damla farlar, krom çerçeveli ızgara, YAN CAMLARIN ALT ÇİZGİSİ ÖN KAPIDAN SONRA ARKAYA DOĞRU BELİRGİN ŞEKİLDE YÜKSELİR (kavisli/basamaklı cam hattı), SHD tavanı daha yüksektir.\n"
+        . "  • Travego (2016+ yeni kasa, ör. Travego 15 SHD / 16 SHD): keskin modern farlar, parlak siyah ızgara, yan cam alt çizgisinde yine karakteristik arkaya yükselen kavis.\n"
+        . "  • DİKKAT: Beyaz ön maskeli, düz yan cam alt çizgili eski kasa otobüs Travego DEĞİL, Tourismo'dur (genelde Tourismo 15 RHD veya 16 RHD).\n"
+        . "  • Emin değilsen modeli boş bırak.\n";
 
     /**
      * Admin ayarı "framio-upload-exif.ai_model_cues": bölümler halinde ipuçları.
