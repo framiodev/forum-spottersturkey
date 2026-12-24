@@ -286,7 +286,8 @@ export default class AttributeModal extends Modal {
     this.isCityMode = false;
     this._currentTagSlugs = []; // Konunun tag slug'ları
 
-    if (!this.attrs.globalContext && app.current && typeof app.current.get === 'function') {
+    const isGlobalContext = Boolean(this.attrs.globalContext || window.__framioActiveQuickShare);
+    if (!isGlobalContext && app.current && typeof app.current.get === 'function') {
         const discussion = app.current.get('discussion');
         if (discussion) {
             const tags = discussion.tags();
@@ -299,7 +300,7 @@ export default class AttributeModal extends Modal {
             }
         }
     }
-    if (!this.isCityMode) {
+    if (!this.isCityMode && !isGlobalContext) {
         const path = window.location.pathname;
         if (path.includes(cityTagSlug) || path.includes('sehirici') || path.includes('sehir-ici')) {
             this.isCityMode = true;
@@ -991,7 +992,7 @@ export default class AttributeModal extends Modal {
               const taxCity = this.taxonomy.find(t => t.city);
               if (taxCity) matchedCity = taxCity.city;
           }
-          if (!matchedCity && app.current && typeof app.current.get === 'function') {
+          if (!matchedCity && !this.attrs.globalContext && !window.__framioActiveQuickShare && app.current && typeof app.current.get === 'function') {
               const discussion = app.current.get('discussion');
               if (discussion) {
                   if (typeof discussion.tags === 'function') {
@@ -1077,12 +1078,13 @@ export default class AttributeModal extends Modal {
 
   loadTaxonomy() {
       let discussionId = null;
-      if (!this.attrs.globalContext && app.current && typeof app.current.get === 'function') {
+      const isGlobal = Boolean(this.attrs.globalContext || window.__framioActiveQuickShare);
+      if (!isGlobal && app.current && typeof app.current.get === 'function') {
           const discussion = app.current.get('discussion');
           if (discussion) discussionId = discussion.id();
       }
       
-      if (!discussionId && !this.attrs.globalContext) {
+      if (!discussionId && !isGlobal) {
           const match = window.location.pathname.match(/\/d\/(\d+)/);
           if (match) discussionId = match[1];
       }
