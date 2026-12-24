@@ -306,6 +306,42 @@ class SaveTaxonomyController implements RequestHandlerInterface
                         '95 ATI', '85 CF',
                     ],
                 ],
+                [
+                    'brand' => 'Iveco',
+                    'title_match' => 'Iveco S-WAY',
+                    'models' => [
+                        'S-WAY 460', 'S-WAY 480', 'S-WAY 490', 'S-WAY 500', 'S-WAY 510', 'S-WAY 520', 'S-WAY 530', 'S-WAY 570', 'S-WAY 580',
+                    ],
+                ],
+                [
+                    'brand' => 'Iveco',
+                    'title_match' => 'Iveco Stralis',
+                    'models' => [
+                        'Stralis 420', 'Stralis 430', 'Stralis 450', 'Stralis 480', 'Stralis 500', 'Stralis 540', 'Stralis 560',
+                        'Stralis Hi-Way 420', 'Stralis Hi-Way 460', 'Stralis Hi-Way 480', 'Stralis Hi-Way 500', 'Stralis Hi-Way 510', 'Stralis Hi-Way 560', 'Stralis Hi-Way 570',
+                        'Stralis XP 480', 'Stralis XP 510', 'Stralis XP 570', 'Stralis NP 460',
+                    ],
+                ],
+                [
+                    'brand' => 'Iveco',
+                    'title_match' => 'Iveco Trakker',
+                    'models' => [
+                        'Trakker 410', 'Trakker 450', 'Trakker 500',
+                        'T-WAY 450', 'T-WAY 510',
+                        'X-WAY 460', 'X-WAY 480', 'X-WAY 510', 'X-WAY 570',
+                    ],
+                ],
+                [
+                    'brand' => 'Iveco',
+                    'title_match' => 'Iveco Kamyonlar',
+                    'models' => [
+                        'Trakker 380', 'Trakker 410', 'Trakker 450',
+                        'T-WAY 410', 'T-WAY 450', 'T-WAY 510',
+                        'X-WAY 460', 'X-WAY 480',
+                        'Eurocargo 120E', 'Eurocargo 150-210', 'Eurocargo 160E22', 'Eurocargo 180E',
+                        'EuroStar', 'EuroTech', 'EuroTrakker',
+                    ],
+                ],
             ];
 
             // Önceki içe aktarmada seri başlıklarına eklenen kamyon şasilerini temizle
