@@ -423,20 +423,34 @@ class AnalyzeMediaAiController implements RequestHandlerInterface
             }
         }
         if (!$loc && $nearest) {
-            // %95+ benzerlik: tam yer + harita pini. %80-%94 benzerlik: pin eklemeden yalnızca şehir adı.
+            // %95+ benzerlik: tam yer + harita pini.
+            // %90-%94 benzerlik: yalnızca en az 2 fotoğraf aynı şehirde eşleşirse (veya %93+ tek eşleşme) pin eklemeden şehir adı.
             $placeThreshold = max(0.95, (float) ($this->settings->get('framio-upload-exif.ai_location_threshold') ?: 0.95));
-            $cityThreshold = 0.80;
+            $cityVotes = [];
             foreach ($nearest as $n) {
-                if ($n['score'] < $cityThreshold) break;
+                $sc = (float) ($n['score'] ?? 0);
+                if ($sc < 0.90) break;
                 if ($s = $this->location->entitiesLocation([$n['post_id']], $n['image_url'])) {
-                    $loc = $s;
-                    if ($n['score'] >= $placeThreshold) {
+                    if ($sc >= $placeThreshold) {
+                        $loc = $s;
                         $locSource = 'similar';
                         $similar = $this->history->describe($n);
-                    } else {
-                        $locSource = 'similar_city';
+                        break;
                     }
-                    break;
+                    $ck = mb_strtolower(trim((string) ($s['city'] ?? '')), 'UTF-8');
+                    if ($ck !== '') {
+                        $cityVotes[$ck] ??= ['city' => $s['city'], 'n' => 0, 'best' => 0.0];
+                        $cityVotes[$ck]['n']++;
+                        $cityVotes[$ck]['best'] = max($cityVotes[$ck]['best'], $sc);
+                    }
+                }
+            }
+            if (!$loc && $cityVotes) {
+                usort($cityVotes, fn ($a, $b) => [$b['n'], $b['best']] <=> [$a['n'], $a['best']]);
+                $top = $cityVotes[0];
+                if ($top['n'] >= 2 || $top['best'] >= 0.93) {
+                    $loc = ['city' => $top['city'], 'place' => ''];
+                    $locSource = 'similar_city';
                 }
             }
         }
