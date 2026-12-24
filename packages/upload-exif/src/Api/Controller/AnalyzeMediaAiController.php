@@ -150,6 +150,16 @@ class AnalyzeMediaAiController implements RequestHandlerInterface
 
                 $schemaFieldsPrompt[] = "  \"{$key}\": \"{$aiInstruction}\"";
             }
+            $existingKeys = array_column($fieldsConfig, 'key');
+            if (!in_array('city', $existingKeys, true)) {
+                $schemaFieldsPrompt[] = '  "city": "Çekim yapılan il (ör. İstanbul, Ankara; emin değilsen boş)"';
+            }
+            if (!in_array('place', $existingKeys, true)) {
+                $schemaFieldsPrompt[] = '  "place": "Çekim yapılan spesifik yer/otogar/semt (ör. Esenler Otogarı, AŞTİ; emin değilsen boş)"';
+            }
+            if (!in_array('location_confidence', $existingKeys, true)) {
+                $schemaFieldsPrompt[] = '  "location_confidence": "high|medium|low"';
+            }
 
             $fieldsJsonExample = "{\n" . implode(",\n", $schemaFieldsPrompt) . "\n}";
             $categoryName = $schema->name ?? 'Ulaşım Aracı';
@@ -396,8 +406,17 @@ class AnalyzeMediaAiController implements RequestHandlerInterface
         if (!$loc) {
             foreach ([$side['geo'] ?? [], $data] as $guess) {
                 $conf = strtolower((string) ($guess['location_confidence'] ?? ''));
-                if (!empty($guess['city']) && in_array($conf, ['high', 'medium'], true)) {
-                    $loc = ['city' => $guess['city'], 'place' => (string) ($guess['place'] ?? '')];
+                $cityVal = trim((string) ($guess['city'] ?? ''));
+                $placeVal = trim((string) ($guess['place'] ?? ''));
+                if ($cityVal === '') {
+                    $rawLoc = trim((string) ($guess['location'] ?? ($guess['location_guess'] ?? '')));
+                    if ($rawLoc !== '' && $conf !== 'low') {
+                        $cityVal = $rawLoc;
+                        if ($conf === '') $conf = 'medium';
+                    }
+                }
+                if ($cityVal !== '' && in_array($conf, ['high', 'medium'], true)) {
+                    $loc = ['city' => $cityVal, 'place' => $placeVal];
                     $locSource = $conf === 'high' ? 'ai' : 'ai_guess';
                     break;
                 }
@@ -568,7 +587,8 @@ class AnalyzeMediaAiController implements RequestHandlerInterface
         . "  • Tourismo (2017+ yeni kasa, ör. Tourismo 16 RHD): köşeli ince uzun farlar, siyah geniş ön panelde büyük yıldız, düz yan cam alt çizgisi ve düz tavan.\n"
         . "  • Travego (eski kasa 2005-2016, ör. Travego 15 SHD / 17 SHD): oval/damla farlar, krom çerçeveli ızgara, YAN CAMLARIN ALT ÇİZGİSİ ÖN KAPIDAN SONRA ARKAYA DOĞRU BELİRGİN ŞEKİLDE YÜKSELİR (kavisli/basamaklı cam hattı), SHD tavanı daha yüksektir.\n"
         . "  • Travego (2016+ yeni kasa, ör. Travego 15 SHD / 16 SHD): keskin modern farlar, parlak siyah ızgara, yan cam alt çizgisinde yine karakteristik arkaya yükselen kavis.\n"
-        . "  • DİKKAT: Beyaz ön maskeli, düz yan cam alt çizgili eski kasa otobüs Travego DEĞİL, Tourismo'dur (genelde Tourismo 15 RHD veya 16 RHD).\n"
+        . "  • DİKKAT: Beyaz ön maskeli, düz yan cam alt çizgili eski kasa otobüs Travego DEĞİL, Tourismo'dur.\n"
+        . "  • Kasa uzunluğu ve dingil (15 vs 16 vs 17): Arkada ÇİFT dingil (toplam 3 aks) varsa mutlaka 17 (ör. Tourismo 17 RHD / Travego 17 SHD); arkada tek dingil (2 aks) varsa asla 17 yazma. 2 akslı modellerde dingil mesafesine ve gövde uzunluğuna bak: kısa 12m kasa = 15 (ör. Tourismo 15 RHD, Travego 15 SHD), uzun 13m kasa (ön-arka tekerlek arası belirgin uzun, daha fazla yan cam/bagaj kapağı) = 16 (ör. Tourismo 16 RHD, Travego 16 SHD).\n"
         . "  • Emin değilsen modeli boş bırak.\n";
 
     /**
