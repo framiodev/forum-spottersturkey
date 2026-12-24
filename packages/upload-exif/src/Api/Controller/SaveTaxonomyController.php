@@ -342,6 +342,42 @@ class SaveTaxonomyController implements RequestHandlerInterface
                         'EuroStar', 'EuroTech', 'EuroTrakker',
                     ],
                 ],
+                [
+                    'brand' => 'Renault',
+                    'title_match' => 'Renault Range T',
+                    'models' => [
+                        'T 380', 'T 430', 'T 440', 'T 460', 'T 480', 'T 520',
+                        'T High 440', 'T High 480', 'T High 520',
+                        'T Evo 430', 'T Evo 440', 'T Evo 460', 'T Evo 480', 'T Evo 520',
+                        'T High Evo 440', 'T High Evo 480', 'T High Evo 520',
+                    ],
+                ],
+                [
+                    'brand' => 'Renault',
+                    'title_match' => 'Renault Magnum',
+                    'models' => [
+                        'Magnum 440', 'Magnum 460', 'Magnum 480', 'Magnum 500', 'Magnum 520',
+                        'Premium 410', 'Premium 420', 'Premium 430', 'Premium 440', 'Premium 450', 'Premium 460',
+                    ],
+                ],
+                [
+                    'brand' => 'Renault',
+                    'title_match' => 'Renault C / D / K',
+                    'models' => [
+                        'C 430', 'C 440', 'C 460', 'C 480', 'C 520',
+                        'K 440', 'K 480', 'K 520',
+                    ],
+                ],
+                [
+                    'brand' => 'Renault',
+                    'title_match' => 'Renault Kamyonlar',
+                    'models' => [
+                        'C 380', 'C 430', 'C 440', 'C 460', 'C 480', 'C 520',
+                        'K 440', 'K 480', 'K 520',
+                        'D 210', 'D 240', 'D 250', 'D 280', 'D Wide 320',
+                        'Midlum 220', 'Midlum 240', 'Kerax 410', 'Kerax 440', 'Kerax 450',
+                    ],
+                ],
             ];
 
             // Önceki içe aktarmada seri başlıklarına eklenen kamyon şasilerini temizle
