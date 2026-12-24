@@ -39,6 +39,7 @@ class ModelRefsController implements RequestHandlerInterface
             if (($q['find'] ?? '') === 'forum') return new JsonResponse(['data' => $this->findForum((string) ($q['brand'] ?? ''), (string) ($q['model'] ?? ''))]);
             if (($q['find'] ?? '') === 'web') return $this->findWeb((string) ($q['q'] ?? ''));
 
+            resolve(ModelRefs::class)->maybeSyncFromForum();
             return new JsonResponse(['data' => $table->orderBy('brand')->orderBy('model')->orderByDesc('id')->get()]);
         }
 

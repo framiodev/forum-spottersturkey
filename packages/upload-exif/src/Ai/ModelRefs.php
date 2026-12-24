@@ -31,6 +31,7 @@ class ModelRefs
     public function forCategory(array $slugs, int $max = 10): array
     {
         if (!$this->available()) return [];
+        $this->maybeSyncFromForum();
         $rows = $this->db->table(self::TABLE)->orderByDesc('id')->limit(300)->get();
         $per = [];
         $picked = [];
@@ -70,5 +71,74 @@ class ModelRefs
         $this->cache->put($key, $b64, $b64 !== '' ? 60 * 60 * 24 * 7 : 600);
 
         return $b64 !== '' ? $b64 : null;
+    }
+
+    /** 12 saatte bir (veya tablo boşsa hemen) forumdaki künyeli gönderilerden sıfır API kotasıyla referans toplar */
+    public function maybeSyncFromForum(): void
+    {
+        if (!$this->available()) return;
+        $cacheKey = 'framio_ai_refs_autosync_v1';
+        if ($this->cache->get($cacheKey) && $this->db->table(self::TABLE)->exists()) return;
+        $this->cache->put($cacheKey, 1, 60 * 60 * 12);
+        try {
+            $this->syncFromForum();
+        } catch (Throwable $e) {
+        }
+    }
+
+    /** Forumdaki en çok paylaşılan marka/modellerin gerçek fotoğraflarını admin referans tablosuna otomatik ekler */
+    public function syncFromForum(int $limit = 40): int
+    {
+        $schema = $this->db->getSchemaBuilder();
+        if (!$this->available() || !$schema->hasTable('framio_seo_entities') || !$schema->hasTable('framio_vision_index')) {
+            return 0;
+        }
+        $existing = [];
+        foreach ($this->db->table(self::TABLE)->get(['brand', 'model']) as $r) {
+            $existing[mb_strtolower(trim((string) $r->brand) . '|' . trim((string) $r->model), 'UTF-8')] = true;
+        }
+
+        $rows = $this->db->table('framio_seo_entities as em')
+            ->join('framio_seo_entities as eb', function ($j) {
+                $j->on('eb.post_id', '=', 'em.post_id')->where('eb.type', '=', 'brand');
+            })
+            ->join('framio_vision_index as vi', 'vi.post_id', '=', 'em.post_id')
+            ->where('em.type', '=', 'model')
+            ->where('vi.image_url', 'like', 'http%')
+            ->groupBy('eb.name', 'em.name')
+            ->selectRaw('eb.name as brand, em.name as model, MAX(vi.image_url) as image_url, COUNT(DISTINCT em.post_id) as cnt')
+            ->orderByDesc('cnt')
+            ->limit($limit * 2)
+            ->get();
+
+        $added = 0;
+        $now = \Carbon\Carbon::now();
+        foreach ($rows as $row) {
+            if ($added >= $limit) break;
+            $brand = trim((string) ($row->brand ?? ''));
+            $model = trim((string) ($row->model ?? ''));
+            $url = trim((string) ($row->image_url ?? ''));
+            if ($brand === '' || $model === '' || $url === '') continue;
+            if (stripos($model, $brand . ' ') === 0) {
+                $model = trim(mb_substr($model, mb_strlen($brand)));
+            }
+            if ($model === '') continue;
+            $key = mb_strtolower($brand . '|' . $model, 'UTF-8');
+            if (isset($existing[$key])) continue;
+            $existing[$key] = true;
+
+            $this->db->table(self::TABLE)->insert([
+                'brand' => mb_substr($brand, 0, 100),
+                'model' => mb_substr($model, 0, 160),
+                'tag_slugs' => null,
+                'source' => 'forum',
+                'url' => mb_substr($url, 0, 2000),
+                'note' => 'Otomatik (forum)',
+                'created_at' => $now,
+            ]);
+            $added++;
+        }
+
+        return $added;
     }
 }
