@@ -682,9 +682,9 @@ export default class UploadButton extends Component {
     const targetWatermarkType = result.targetWatermarkType || '';
     const customFileNames = result.customFileNames || [];
 
-    // Paylaşımlı sunucu aynı anda çok sayıda ağır yüklemeyi (filigran + bulut) reddedebiliyor:
-    // en fazla 2 fotoğraf aynı anda gider, başarısız olan 2 kez daha denenir.
-    const CONCURRENCY = 2;
+    // Paylaşımlı sunucu aynı anda çok sayıda ağır yüklemeyi (filigran + bulut + AI + crosspost) 503 ile reddedebiliyor:
+    // fotoğraflar sırayla (1'er) gider, başarısız olan 2 kez daha denenir.
+    const CONCURRENCY = 1;
     const results = new Array(fileList.length).fill(null);
     const uploadOne = (index, attempt = 0) => {
         const file = fileList[index];

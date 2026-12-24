@@ -625,11 +625,11 @@ class AnalyzeMediaAiController implements RequestHandlerInterface
 
     protected const PLATE_CITIES = [1 => 'Adana', 'Adıyaman', 'Afyonkarahisar', 'Ağrı', 'Amasya', 'Ankara', 'Antalya', 'Artvin', 'Aydın', 'Balıkesir', 'Bilecik', 'Bingöl', 'Bitlis', 'Bolu', 'Burdur', 'Bursa', 'Çanakkale', 'Çankırı', 'Çorum', 'Denizli', 'Diyarbakır', 'Edirne', 'Elazığ', 'Erzincan', 'Erzurum', 'Eskişehir', 'Gaziantep', 'Giresun', 'Gümüşhane', 'Hakkari', 'Hatay', 'Isparta', 'Mersin', 'İstanbul', 'İzmir', 'Kars', 'Kastamonu', 'Kayseri', 'Kırklareli', 'Kırşehir', 'Kocaeli', 'Konya', 'Kütahya', 'Malatya', 'Manisa', 'Kahramanmaraş', 'Mardin', 'Muğla', 'Muş', 'Nevşehir', 'Niğde', 'Ordu', 'Rize', 'Sakarya', 'Samsun', 'Siirt', 'Sinop', 'Sivas', 'Tekirdağ', 'Tokat', 'Trabzon', 'Tunceli', 'Şanlıurfa', 'Uşak', 'Van', 'Yozgat', 'Zonguldak', 'Aksaray', 'Bayburt', 'Karaman', 'Kırıkkale', 'Batman', 'Şırnak', 'Bartın', 'Ardahan', 'Iğdır', 'Yalova', 'Karabük', 'Kilis', 'Osmaniye', 'Düzce'];
 
-    /** Çekim yeri yalnızca plakanın ili ya da firma adındaki şehirse tahmindir: at */
+    /** Çekim yeri yalnızca düşük güvenle plakanın ili ya da firma adındaki şehirse tahmindir: at */
     protected function dropGuessedLocation(array $data): array
     {
         $low = fn ($s) => mb_strtolower(str_replace(['I', 'İ'], ['ı', 'i'], trim((string) $s)), 'UTF-8');
-        if (strtolower((string) ($data['location_confidence'] ?? '')) === 'high') return $data;
+        if (in_array(strtolower((string) ($data['location_confidence'] ?? '')), ['high', 'medium'], true)) return $data;
         foreach (['location', 'location_guess', 'city'] as $k) {
             if (empty($data[$k])) continue;
             $loc = $low($data[$k]);

@@ -392,9 +392,13 @@ export default class AttributeModal extends Modal {
       this.crosspostNodes = null;
       this.crosspost = (this.attrs.session && this.attrs.session.crosspost) || { mode: 'off', payload: null };
       if (!window.flarum || !flarum.extensions || !flarum.extensions['framio-network-crosspost'] || !app.session.user) return;
-      app.request({ method: 'GET', url: app.forum.attribute('apiUrl') + '/framio/crosspost/nodes' })
+      if (!window.__framioCrosspostNodesPromise) {
+          window.__framioCrosspostNodesPromise = app.request({ method: 'GET', url: app.forum.attribute('apiUrl') + '/framio/crosspost/nodes' })
+              .catch((err) => { window.__framioCrosspostNodesPromise = null; throw err; });
+      }
+      window.__framioCrosspostNodesPromise
           .then((res) => {
-              if (!res.can_crosspost || !(res.nodes || []).length) return;
+              if (!res || !res.can_crosspost || !(res.nodes || []).length) return;
               this.crosspostNodes = res.nodes;
               m.redraw();
           })
