@@ -111,10 +111,8 @@ class SaveTaxonomyController implements RequestHandlerInterface
                     'brand' => 'Mercedes-Benz',
                     'title_match' => 'Mercedes-Benz Arocs',
                     'models' => [
-                        'Arocs 1842', 'Arocs 1845',
-                        'Arocs 3233', 'Arocs 3236', 'Arocs 3240', 'Arocs 3242',
-                        'Arocs 3340', 'Arocs 3342', 'Arocs 3345', 'Arocs 3348', 'Arocs 3351', 'Arocs 3363',
-                        'Arocs 4140', 'Arocs 4142', 'Arocs 4145', 'Arocs 4148', 'Arocs 4151',
+                        'Arocs 1842', 'Arocs 1845', 'Arocs 1848', 'Arocs 1851',
+                        'Arocs 3342', 'Arocs 3345', 'Arocs 3348', 'Arocs 3351', 'Arocs 3358', 'Arocs 3363',
                     ],
                 ],
                 [
@@ -130,13 +128,30 @@ class SaveTaxonomyController implements RequestHandlerInterface
                     'brand' => 'Mercedes-Benz',
                     'title_match' => 'Mercedes-Benz Kamyonlar',
                     'models' => [
+                        'Arocs 3233', 'Arocs 3236', 'Arocs 3240', 'Arocs 3242', 'Arocs 3340',
+                        'Arocs 4140', 'Arocs 4142', 'Arocs 4145', 'Arocs 4148', 'Arocs 4151',
                         'Axor MP2 2528', 'Axor MP2 2529', 'Axor MP2 3028', 'Axor MP2 3029',
                         'Axor MP2 3228', 'Axor MP2 3229', 'Axor MP2 3240', 'Axor MP2 3340', 'Axor MP2 4140',
+                        'Antos 1835', 'Antos 1840', 'Antos 1843', 'Antos 2535', 'Antos 2540',
                         'Atego 1218', 'Atego 1517', 'Atego 1518', 'Atego 1524', 'Atego 1624',
                         '2521', '2524', '3228', 'SK 1838', 'SK 2521', 'SK 2524', 'NG 1622',
+                        'Econic', 'Zetros', 'Unimog',
                     ],
                 ],
             ];
+
+            // Önceki içe aktarmada seri başlıklarına eklenen kamyon şasilerini temizle
+            $arocsDiscIds = \Flarum\Discussion\Discussion::whereNull('hidden_at')
+                ->where('title', 'like', '%Mercedes-Benz Arocs%')
+                ->pluck('id')
+                ->all();
+            if (!empty($arocsDiscIds)) {
+                MediaTaxonomy::where('category', 'truck')
+                    ->where('brand', 'Mercedes-Benz')
+                    ->whereIn('discussion_id', $arocsDiscIds)
+                    ->whereIn('model', ['Arocs 3233', 'Arocs 3236', 'Arocs 3240', 'Arocs 3242', 'Arocs 3340', 'Arocs 4140', 'Arocs 4142', 'Arocs 4145', 'Arocs 4148', 'Arocs 4151'])
+                    ->delete();
+            }
 
             // Önceki içe aktarmada Axor başlığına yanlışlıkla eklenen Axor kamyon şasilerini temizle
             $axorDiscIds = \Flarum\Discussion\Discussion::whereNull('hidden_at')
