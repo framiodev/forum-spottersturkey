@@ -20,9 +20,13 @@ export const AI_PROVIDERS = {
       { id: 'gemini-4-neon', label: 'Gemini 4 Neon (Kasım 2026, hız + yüksek zekâ)' },
       { id: 'gemini-4-argon', label: 'Gemini 4 Argon (amiral gemisi, güçlü)' },
       { id: 'gemini-4-carbon', label: 'Gemini 4 Carbon (en üst düzey akıl yürütme)' },
+      { id: 'gemini-4-helium', label: 'Gemini 4 Helium' },
       { id: 'gemini-3.8-flash', label: 'Gemini 3.8 Flash (hızlı ve isabetli)' },
+      { id: 'gemini-3.7-flash', label: 'Gemini 3.7 Flash' },
       { id: 'gemini-3.6-flash', label: 'Gemini 3.6 Flash' },
       { id: 'gemini-3.5-flash-lite', label: 'Gemini 3.5 Flash-Lite (en ekonomik, ücretsiz katman)' },
+      { id: 'gemini-flash-latest', label: 'Gemini Flash Latest (otomatik en güncel Flash)' },
+      { id: 'gemma-4-31b-it', label: 'Gemma 4 31B IT (yüksek ücretsiz kota)' },
     ],
   },
   groq: {
