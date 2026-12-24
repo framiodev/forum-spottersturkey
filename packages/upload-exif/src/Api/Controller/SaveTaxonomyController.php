@@ -448,6 +448,20 @@ class SaveTaxonomyController implements RequestHandlerInterface
                         'StonePower', 'StonePower 8x2', 'StonePower 8x4',
                     ],
                 ],
+                [
+                    'brand' => 'Sany',
+                    'title_match' => 'Sany Çekiciler',
+                    'models' => [
+                        'E636', 'e263S',
+                    ],
+                ],
+                [
+                    'brand' => 'Sany',
+                    'title_match' => 'Sany Kamyonlar',
+                    'models' => [
+                        'e435', 'e263R', 'SYZ 320', 'SYZ 420',
+                    ],
+                ],
             ];
 
             // Önceki içe aktarmada seri başlıklarına eklenen kamyon şasilerini temizle
