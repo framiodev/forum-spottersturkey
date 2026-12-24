@@ -184,6 +184,51 @@ class SaveTaxonomyController implements RequestHandlerInterface
                         '114C', '124C', '113M', '143M',
                     ],
                 ],
+                [
+                    'brand' => 'MAN',
+                    'title_match' => 'MAN TGX',
+                    'models' => [
+                        'TGX (TG1) 18.400', 'TGX (TG1) 18.440', 'TGX (TG1) 18.480', 'TGX (TG1) 18.540',
+                        'TGX (TG2) 18.420', 'TGX (TG2) 18.440', 'TGX (TG2) 18.460', 'TGX (TG2) 18.480', 'TGX (TG2) 18.500',
+                        'TGX (TG2) 18.540', 'TGX (TG2) 18.560', 'TGX (TG2) 18.580', 'TGX (TG2) 18.640',
+                        'TGX (TG2) 26.480', 'TGX (TG2) 33.480',
+                        'TGX (TG3) 18.430', 'TGX (TG3) 18.470', 'TGX (TG3) 18.480', 'TGX (TG3) 18.510', 'TGX (TG3) 18.520',
+                        'TGX (TG3) 18.540', 'TGX (TG3) 18.580', 'TGX (TG3) 18.640',
+                        'TGX (TG3) 26.510', 'TGX (TG3) 33.510', 'TGX (TG3) 33.540', 'TGX (TG3) 33.580', 'TGX (TG3) 33.640', 'TGX (TG3) 41.640',
+                    ],
+                ],
+                [
+                    'brand' => 'MAN',
+                    'title_match' => 'MAN TGS',
+                    'models' => [
+                        'TGS (TG1) 18.400', 'TGS (TG1) 18.440', 'TGS (TG1) 18.480', 'TGS (TG1) 33.400', 'TGS (TG1) 33.440',
+                        'TGS (TG2) 18.400', 'TGS (TG2) 18.420', 'TGS (TG2) 18.440', 'TGS (TG2) 18.460', 'TGS (TG2) 18.480', 'TGS (TG2) 18.500',
+                        'TGS (TG2) 33.400', 'TGS (TG2) 33.440', 'TGS (TG2) 33.480',
+                        'TGS (TG3) 18.430', 'TGS (TG3) 18.470', 'TGS (TG3) 18.480', 'TGS (TG3) 18.510', 'TGS (TG3) 18.520',
+                        'TGS (TG3) 33.430', 'TGS (TG3) 33.470', 'TGS (TG3) 33.480', 'TGS (TG3) 33.510',
+                    ],
+                ],
+                [
+                    'brand' => 'MAN',
+                    'title_match' => 'MAN TGA',
+                    'models' => [
+                        'TGA 18.390', 'TGA 18.410', 'TGA 18.430', 'TGA 18.440', 'TGA 18.460', 'TGA 18.480', 'TGA 18.530',
+                        'TGA 33.410', 'TGA 33.430', 'TGA 33.480',
+                    ],
+                ],
+                [
+                    'brand' => 'MAN',
+                    'title_match' => 'MAN Kamyonlar',
+                    'models' => [
+                        'TGS (TG1) 33.400', 'TGS (TG1) 41.400',
+                        'TGS (TG2) 26.400', 'TGS (TG2) 33.400', 'TGS (TG2) 41.400', 'TGS (TG2) 41.440',
+                        'TGS (TG3) 26.430', 'TGS (TG3) 33.430', 'TGS (TG3) 33.470', 'TGS (TG3) 41.430', 'TGS (TG3) 41.470', 'TGS (TG3) 41.480', 'TGS (TG3) 41.510',
+                        'TGA 26.410', 'TGA 33.410', 'TGA 41.410', 'TGA 41.480',
+                        'TGM 15.250', 'TGM 18.250', 'TGM 18.290', 'TGM 18.320',
+                        'TGL 8.180', 'TGL 12.180', 'TGL 12.190', 'TGL 12.220', 'TGL 12.250',
+                        'F2000 19.403', 'F2000 19.414', 'F2000 19.464', 'F2000 26.403', 'L2000',
+                    ],
+                ],
             ];
 
             // Önceki içe aktarmada seri başlıklarına eklenen kamyon şasilerini temizle
