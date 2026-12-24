@@ -138,6 +138,52 @@ class SaveTaxonomyController implements RequestHandlerInterface
                         'Econic', 'Zetros', 'Unimog',
                     ],
                 ],
+                [
+                    'brand' => 'Scania',
+                    'title_match' => 'Scania Next Generation',
+                    'models' => [
+                        // 2016-2019 S Serisi (harf önce)
+                        'S 450', 'S 500', 'S 520', 'S 580', 'S 650', 'S 730',
+                        // 2019+ S Serisi (beygir önce)
+                        '450 S', '500 S', '530 S', '540 S', '580 S', '590 S', '650 S', '660 S', '730 S', '770 S',
+                        // Super 13L S Serisi (420/460/500/560)
+                        '420 S Super', '460 S Super', '500 S Super', '560 S Super',
+                        // R Serisi (harf önce + Super)
+                        'R 410', 'R 450', 'R 500', 'R 520', 'R 530', 'R 540', 'R 580', 'R 590', 'R 650', 'R 660', 'R 730', 'R 770',
+                        '420 R Super', '460 R Super', '500 R Super', '560 R Super',
+                        // G Serisi NTG Çekici
+                        'G 410', 'G 450', 'G 500', '420 G Super', '460 G Super', '500 G Super',
+                    ],
+                ],
+                [
+                    'brand' => 'Scania',
+                    'title_match' => 'Scania G',
+                    'models' => [
+                        'R 380', 'R 400', 'R 420', 'R 440', 'R 450 Streamline', 'R 470', 'R 480',
+                        'R 490 Streamline', 'R 500', 'R 520 Streamline', 'R 560', 'R 580 Streamline', 'R 620', 'R 730 Streamline',
+                        'G 380', 'G 400', 'G 420', 'G 440', 'G 450 Streamline',
+                        'P 340', 'P 360', 'P 380', 'P 400',
+                    ],
+                ],
+                [
+                    'brand' => 'Scania',
+                    'title_match' => 'Diğer Scania Serileri',
+                    'models' => [
+                        '114L 340', '114L 380', '124G 400', '124G 420', '124L 400', '124L 420', '124L 470',
+                        '144L 460', '144L 530', '164L 480', '164L 580', 'T 124', 'T 144', '113H', '143M',
+                    ],
+                ],
+                [
+                    'brand' => 'Scania',
+                    'title_match' => 'Scania Kamyonlar',
+                    'models' => [
+                        'P 280', 'P 310', 'P 320', 'P 340', 'P 360', 'P 380', 'P 400', 'P 410',
+                        'G 380', 'G 400', 'G 410', 'G 420', 'G 440', 'G 450', 'G 500',
+                        'L 320', 'L 360',
+                        'XT G 450', 'XT G 500', 'XT P 410',
+                        '114C', '124C', '113M', '143M',
+                    ],
+                ],
             ];
 
             // Önceki içe aktarmada seri başlıklarına eklenen kamyon şasilerini temizle
