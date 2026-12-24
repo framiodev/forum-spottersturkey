@@ -428,11 +428,19 @@ class AnalyzeMediaAiController implements RequestHandlerInterface
             $data['plate_source'] = 'filename';
         }
         if ($loc) {
-            $data['location'] = $this->location->format($loc['city'], $loc['place'] ?? '', $detailed);
+            // Sadece kesin konumda (EXIF GPS, %95+ arka plan eşleşmesi veya yüksek güvenli AI tespiti) spesifik yer yazılır;
+            // aksi halde yalnızca şehir adı yazılır ve harita pini eklenmez.
+            $isConfidentLoc = in_array($locSource, ['gps', 'similar', 'ai'], true);
+            $data['location'] = $isConfidentLoc
+                ? $this->location->format($loc['city'], $loc['place'] ?? '', $detailed)
+                : $loc['city'];
             $data['city'] = $loc['city'];
         }
 
-        // Harita koordinatı (GPS): EXIF GPS -> benzer fotoğrafın kesin pini -> AI spesifik yer adı
+        // Harita koordinatı (GPS pini):
+        // 1) EXIF GPS  2) %95+ benzer geçmiş forum fotoğrafının doğrulanmış pini
+        // 3) Görsel detaylardan yüksek güvenle (location_confidence=high) tespit edilen spesifik yer
+        // Bu eşiklerin altındaysa pin eklenmez, sadece şehir adı yazılır.
         $resolvedGps = null;
         if (!empty($exif['lat']) && !empty($exif['lon'])) {
             $resolvedGps = [
@@ -441,23 +449,27 @@ class AnalyzeMediaAiController implements RequestHandlerInterface
                 'source' => 'exif',
             ];
         } elseif (!empty($similar['image_url'])) {
-            $simImg = resolve(\Illuminate\Database\ConnectionInterface::class)->table('framio_media_images')
-                ->where(function ($q) use ($similar) {
-                    $q->where('path', $similar['image_url'])->orWhere('thumb_path', $similar['image_url']);
-                })
-                ->whereNotNull('latitude')
-                ->whereNotNull('longitude')
-                ->whereIn('location_source', ['manual', 'exif', 'ai'])
-                ->first(['latitude', 'longitude']);
-            if ($simImg && !\Framio\UploadExif\Helpers\LocationGeocoder::isGenericCityCenter((float) $simImg->latitude, (float) $simImg->longitude)) {
-                $resolvedGps = [
-                    'lat' => round((float) $simImg->latitude, 6),
-                    'lon' => round((float) $simImg->longitude, 6),
-                    'source' => 'scene',
-                ];
+            try {
+                $simImg = resolve(\Illuminate\Database\ConnectionInterface::class)->table('framio_media_images')
+                    ->where(function ($q) use ($similar) {
+                        $q->where('path', $similar['image_url'])->orWhere('thumb_path', $similar['image_url']);
+                    })
+                    ->whereNotNull('latitude')
+                    ->whereNotNull('longitude')
+                    ->whereIn('location_source', ['manual', 'exif', 'ai'])
+                    ->first(['latitude', 'longitude']);
+                if ($simImg && !\Framio\UploadExif\Helpers\LocationGeocoder::isGenericCityCenter((float) $simImg->latitude, (float) $simImg->longitude)) {
+                    $resolvedGps = [
+                        'lat' => round((float) $simImg->latitude, 6),
+                        'lon' => round((float) $simImg->longitude, 6),
+                        'source' => 'scene',
+                    ];
+                }
+            } catch (\Throwable $e) {
+                // Harita tablosu sorgusu künye akışını kesmesin
             }
         }
-        if (!$resolvedGps && $loc && !empty($loc['place'])) {
+        if (!$resolvedGps && $locSource === 'ai' && $loc && !empty($loc['place'])) {
             $geo = \Framio\UploadExif\Helpers\LocationGeocoder::geocode($loc['place'] . ' - ' . ($loc['city'] ?? ''), true);
             if ($geo && !\Framio\UploadExif\Helpers\LocationGeocoder::isGenericCityCenter((float) $geo['lat'], (float) $geo['lon'])) {
                 $resolvedGps = [
@@ -471,7 +483,8 @@ class AnalyzeMediaAiController implements RequestHandlerInterface
             $data['gps'] = $resolvedGps;
         }
 
-        if (!$data && !empty($result['error'])) {
+        $meaningful = array_diff_key($data, array_flip(['year', 'year_source', 'gps']));
+        if (!$meaningful && !empty($result['error'])) {
             return new JsonResponse(['success' => false, 'error' => 'Yapay zeka yanıt veremedi: ' . $result['error']]);
         }
 

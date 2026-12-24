@@ -169,8 +169,6 @@ export function prefetchAi(file, deep = false) {
   });
   p.catch(() => store.delete(file));
   store.set(file, p);
-  // Hızlı okuma ile birlikte doğruluk kipi de başlar (güçlü model marka/modeli doğrular)
-  if (!deep) prefetchAi(file, true);
   return p;
 }
 

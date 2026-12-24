@@ -310,8 +310,10 @@ class VisionAnalyzer
             }
         } catch (\Throwable $e) {
             $message = $errors ? implode(' · ', $errors) : $this->errorMessage($e);
-            // Yapay zeka yanıt veremese de benzer fotoğraf bulunduysa o kullanılır
-            if (($sv = $sideValue()) !== null) {
+            // Yapay zeka yanıt veremese de benzer fotoğraf veya yan veri bulunduysa o kullanılır
+            $sv = $sideValue();
+            $hasSide = is_array($sv) ? (bool) array_filter($sv, fn ($v) => !empty($v)) : ($sv !== null);
+            if ($hasSide) {
                 return ['data' => [], 'provider' => '', 'model' => '', 'source' => '', 'cached' => false, 'side' => $sv, 'error' => $message, 'ms' => (int) ((microtime(true) - $start) * 1000)];
             }
             throw new \RuntimeException($message);
@@ -349,18 +351,6 @@ class VisionAnalyzer
                     'temperature' => 0,
                     'maxOutputTokens' => empty($c['deep']) ? 500 : 6000,
                     'responseMimeType' => 'application/json',
-                    'responseSchema' => [
-                        'type' => 'OBJECT',
-                        'properties' => [
-                            'company' => ['type' => 'STRING'],
-                            'plate' => ['type' => 'STRING'],
-                            'brand' => ['type' => 'STRING'],
-                            'model' => ['type' => 'STRING'],
-                            'location' => ['type' => 'STRING'],
-                            'year' => ['type' => 'STRING'],
-                            'subject' => ['type' => 'STRING'],
-                        ],
-                    ],
                 ];
                 // Hızlı kipte düşünme en aza indirilir; güçlü (deep) çağrıda model düşünerek yanıtlar
                 $config['thinkingConfig'] = str_starts_with($c['model'], 'gemini-2.5') ? ['thinkingBudget' => empty($c['deep']) ? 0 : 2048] : ['thinkingLevel' => empty($c['deep']) ? 'minimal' : 'high'];

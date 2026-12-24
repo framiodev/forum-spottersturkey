@@ -3,6 +3,7 @@ import Modal from 'flarum/common/components/Modal';
 import ArchiveBrowser from '../assistant/ArchiveBrowser';
 import drive from '../assistant/drive';
 import folder from '../assistant/folder';
+import { prefetchAi } from './AttributeModal';
 
 /** Kullanıcının bağlı bir Google Drive veya yerel klasörü var mı? */
 export function hasArchiveSources() {
@@ -68,9 +69,10 @@ export default class ArchivePickerModal extends Modal {
     }, 150);
 
     const results = await Promise.all(
-      arr.map(async (it) => {
+      arr.map(async (it, idx) => {
         try {
           const file = it.file || (await drive.download(it.id, it.name));
+          if (idx === 0 && file) prefetchAi(file);
           doneCount++;
           this.currentIndex = doneCount;
           this.currentName = it.name || '';
