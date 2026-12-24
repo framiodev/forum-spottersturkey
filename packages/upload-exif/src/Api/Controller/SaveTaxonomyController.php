@@ -434,6 +434,20 @@ class SaveTaxonomyController implements RequestHandlerInterface
                         'Fatih 162', 'Fatih 180', 'Fatih 200', 'Fatih 220', 'Fatih 280',
                     ],
                 ],
+                [
+                    'brand' => 'HABAŞ',
+                    'title_match' => 'HABAŞ SteelPower',
+                    'models' => [
+                        'SteelPower 450', 'SteelPower 480', 'SteelPower 530', 'SteelPower-e',
+                    ],
+                ],
+                [
+                    'brand' => 'HABAŞ',
+                    'title_match' => 'HABAŞ Kamyonlar',
+                    'models' => [
+                        'StonePower', 'StonePower 8x2', 'StonePower 8x4',
+                    ],
+                ],
             ];
 
             // Önceki içe aktarmada seri başlıklarına eklenen kamyon şasilerini temizle
