@@ -268,6 +268,44 @@ class SaveTaxonomyController implements RequestHandlerInterface
                         'F10', 'F12', 'F16',
                     ],
                 ],
+                [
+                    'brand' => 'DAF',
+                    'title_match' => 'DAF XF / XG',
+                    'models' => [
+                        'XF 430', 'XF 450', 'XF 480', 'XF 530',
+                        'XG 450', 'XG 480', 'XG 530',
+                        'XG+ 450', 'XG+ 480', 'XG+ 530',
+                    ],
+                ],
+                [
+                    'brand' => 'DAF',
+                    'title_match' => 'DAF XF',
+                    'title_exclude' => 'XG',
+                    'models' => [
+                        'XF 95.380', 'XF 95.430', 'XF 95.480', 'XF 95.530',
+                        'XF 105.410', 'XF 105.460', 'XF 105.510',
+                        'XF 106.440', 'XF 106.460', 'XF 106.480', 'XF 106.510', 'XF 106.530',
+                    ],
+                ],
+                [
+                    'brand' => 'DAF',
+                    'title_match' => 'DAF CF',
+                    'models' => [
+                        'CF 85.410', 'CF 85.460',
+                        'CF 400', 'CF 410', 'CF 440', 'CF 450', 'CF 460', 'CF 480', 'CF 510', 'CF 530',
+                    ],
+                ],
+                [
+                    'brand' => 'DAF',
+                    'title_match' => 'DAF Kamyonlar',
+                    'models' => [
+                        'XD 340', 'XD 370', 'XD 410', 'XD 450', 'XDC 410', 'XDC 450',
+                        'XB 190', 'XB 230', 'XB 260', 'XB 290',
+                        'LF 180', 'LF 210', 'LF 230', 'LF 260', 'LF 290',
+                        'CF 340', 'CF 370', 'CF 410', 'CF 450', 'CF 480',
+                        '95 ATI', '85 CF',
+                    ],
+                ],
             ];
 
             // Önceki içe aktarmada seri başlıklarına eklenen kamyon şasilerini temizle
@@ -308,11 +346,12 @@ class SaveTaxonomyController implements RequestHandlerInterface
             foreach ($groups as $g) {
                 $brand = $g['brand'];
                 $models = $g['models'];
-                $discIds = \Flarum\Discussion\Discussion::whereNull('hidden_at')
-                    ->where('title', 'like', '%' . $g['title_match'] . '%')
-                    ->orderBy('id')
-                    ->pluck('id')
-                    ->all();
+                $discQuery = \Flarum\Discussion\Discussion::whereNull('hidden_at')
+                    ->where('title', 'like', '%' . $g['title_match'] . '%');
+                if (!empty($g['title_exclude'])) {
+                    $discQuery->where('title', 'not like', '%' . $g['title_exclude'] . '%');
+                }
+                $discIds = $discQuery->orderBy('id')->pluck('id')->all();
 
                 // Eşleşen başlıklar bulunduysa daha önce "Genel" (discussion_id = null) eklenen kopyaları temizle
                 if (!empty($discIds)) {
