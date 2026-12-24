@@ -462,6 +462,20 @@ class SaveTaxonomyController implements RequestHandlerInterface
                         'e435', 'e263R', 'SYZ 320', 'SYZ 420',
                     ],
                 ],
+                [
+                    'brand' => 'Sitrak',
+                    'title_match' => 'Sitrak C7H',
+                    'models' => [
+                        'C7H 500', 'C7H 540',
+                    ],
+                ],
+                [
+                    'brand' => 'Sitrak',
+                    'title_match' => 'Sitrak Kamyonlar',
+                    'models' => [
+                        'C7H 460', 'C7H 480', 'C7H 540',
+                    ],
+                ],
             ];
 
             // Önceki içe aktarmada seri başlıklarına eklenen kamyon şasilerini temizle
