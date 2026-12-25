@@ -98,17 +98,24 @@ function bestMatch(text, options) {
   found = options.filter((o) => norm(o).includes(t) || t.includes(norm(o))).sort((a, b) => Math.abs(norm(a).length - t.length) - Math.abs(norm(b).length - t.length))[0];
   if (found) return found;
   const words = t.split(' ');
+  const codeTokens = (arr) => arr.filter((w) => /\d/.test(w));
+  const tCodes = codeTokens(words);
   let best = '';
   let score = 0;
   options.forEach((o) => {
     const ow = norm(o).split(' ');
+    // Sayısal/nesil kodu çakışması varsa (ör. MP6 vs MP5, 16 vs 15, 500 vs 480) asla yanlış modele zorlama
+    const oCodes = codeTokens(ow);
+    if (tCodes.length && oCodes.length && tCodes.some((c) => !oCodes.includes(c))) {
+      return;
+    }
     const sc = ow.filter((w) => words.includes(w)).length / Math.max(ow.length, words.length);
     if (sc > score) {
       score = sc;
       best = o;
     }
   });
-  return score >= 0.5 ? best : '';
+  return score >= 0.6 ? best : '';
 }
 
 /** Framio AI için görseli en fazla 768 px JPEG'e küçültür (başarısızsa özgün dosya) */
@@ -118,7 +125,7 @@ function shrinkForAi(file, max = 1024) {
   if (!file || !window.createImageBitmap || !/^image\//.test(file.type || 'image/')) return Promise.resolve(file);
   if (shrunk.has(file)) return shrunk.get(file);
   // Tam çözünürlükte çözmek yerine tarayıcı arka planda doğrudan küçük boyutta çözer (telefonda çok daha hafif)
-  const p = createImageBitmap(file, { resizeWidth: max, resizeQuality: 'low' })
+  const p = createImageBitmap(file, { resizeWidth: max, resizeQuality: 'high' })
     .then((bmp) => {
       const scale = Math.min(1, max / Math.max(bmp.width, bmp.height));
       const w = Math.max(1, Math.round(bmp.width * scale));
