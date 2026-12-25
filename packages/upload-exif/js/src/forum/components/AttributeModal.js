@@ -155,12 +155,13 @@ function shrinkForAi(file, max = 1024) {
  */
 const aiRequests = new WeakMap();
 const aiDeep = new WeakMap();
-export function prefetchAi(file, deep = false) {
+export function prefetchAi(file, deep = false, hintBrand = '') {
   const store = deep ? aiDeep : aiRequests;
   if (!file || app.forum.attribute('framio-upload-exif.ai_enabled') === '0') return null;
   if (store.has(file)) return store.get(file);
   const formData = new FormData();
   if (deep) formData.append('deep', '1');
+  if (hintBrand) formData.append('hint_brand', hintBrand);
   const discussion = !window.__framioActiveQuickShare && app.current && typeof app.current.get === 'function' ? app.current.get('discussion') : null;
   if (discussion && discussion.id) {
     formData.append('discussion_id', discussion.id());
@@ -709,7 +710,7 @@ export default class AttributeModal extends Modal {
    * Framio AI işaretiyle kalır ve sonuç çubuğunda belirtilir.
    */
   refineWithDeep(file) {
-      const p = prefetchAi(file, true);
+      const p = prefetchAi(file, true, this.brand ? this.brand() : '');
       if (!p) return;
       const before = { brand: this.brand(), model: this.model() };
       p.then((res) => {

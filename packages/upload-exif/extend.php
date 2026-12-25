@@ -351,6 +351,7 @@ return [
         ->command(\Framio\UploadExif\Console\BackfillPhotoLocationsCommand::class)
         ->schedule(\Framio\UploadExif\Console\BackfillPhotoLocationsCommand::class, fn ($e) => $e->dailyAt('04:45')->withoutOverlapping(), ['--sync-from=https://forum.ulasimarsiv.com', '--ai', '--ai-limit=25'])
         ->command(\Framio\UploadExif\Console\VisionIndexCommand::class)
+        ->command(\Framio\UploadExif\Console\LearnModelCuesCommand::class)
         ->command(\Framio\UploadExif\Console\AssistantRunCommand::class)
         // Planlı paylaşımlar dakikada bir (Flarum zamanlayıcısı: cron'da "php flarum schedule:run")
         ->schedule(\Framio\UploadExif\Console\AssistantRunCommand::class, fn ($event) => $event->everyMinute()->withoutOverlapping()),

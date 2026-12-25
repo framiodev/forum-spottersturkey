@@ -231,8 +231,9 @@ class AnalyzeMediaAiController implements RequestHandlerInterface
         $geoCandidate = $this->geoCandidate($candidates);
         // Kullanıcının son 2 saatteki künyeli fotoğrafları: dizine girmemiş olsalar da aynı yerde art arda çekimler yakalanır
         $recent = $similarityOn ? $this->location->recentUserImages((int) $actor->id) : [];
-        // Model referans görselleri (admin) + forum gönderilerinden öğrenilen marka/model ayrımları
-        $refs = $this->refs->forCategory($slugs);
+        // Model referans görselleri (varsa tespit edilen markaya hedefli) + forum gönderilerinden öğrenilen marka/model ayrımları
+        $hintBrand = trim((string) Arr::get($body, 'hint_brand', ''));
+        $refs = $this->refs->forCategory($slugs, 10, $hintBrand !== '' ? $hintBrand : null);
         $learnedCuesService = resolve(\Framio\UploadExif\Ai\LearnedVehicleCues::class);
         $learnedCuesText = $learnedCuesService->promptText();
         $modelList = !empty($lines) ? "Forumda kullanılan model adları (uygunsa birebir bu yazımı kullan):\n" . mb_substr(implode("\n", $lines), 0, 2500) . "\n" : '';

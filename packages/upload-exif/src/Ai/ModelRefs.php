@@ -25,24 +25,31 @@ class ModelRefs
     }
 
     /**
-     * Kategoriye uyan referanslar: her modelden en çok 2 görsel, toplam en çok $max görsel.
+     * Kategoriye (ve varsa tespit edilen markaya) uyan referanslar: her modelden en çok 2 görsel, toplam en çok $max görsel.
      * @return array<int, array{label:string, b64:string, mime:string}>
      */
-    public function forCategory(array $slugs, int $max = 10): array
+    public function forCategory(array $slugs, int $max = 10, ?string $brandHint = null): array
     {
         if (!$this->available()) return [];
         $this->maybeSyncFromForum();
         $rows = $this->db->table(self::TABLE)->orderByDesc('id')->limit(300)->get();
-        $per = [];
-        $picked = [];
-        foreach ($rows as $r) {
-            $scope = array_filter(array_map('trim', explode(',', (string) $r->tag_slugs)));
-            if ($scope && !array_intersect($scope, $slugs)) continue;
-            $key = mb_strtolower($r->brand . '|' . $r->model);
-            if (($per[$key] ?? 0) >= 2) continue;
-            $per[$key] = ($per[$key] ?? 0) + 1;
-            $picked[] = $r;
-        }
+        $brandNorm = $brandHint ? mb_strtolower(trim($brandHint), 'UTF-8') : '';
+        $pick = function (bool $filterBrand) use ($rows, $slugs, $brandNorm) {
+            $per = [];
+            $picked = [];
+            foreach ($rows as $r) {
+                $scope = array_filter(array_map('trim', explode(',', (string) $r->tag_slugs)));
+                if ($scope && !array_intersect($scope, $slugs)) continue;
+                if ($filterBrand && $brandNorm !== '' && mb_strtolower(trim((string) $r->brand), 'UTF-8') !== $brandNorm) continue;
+                $key = mb_strtolower($r->brand . '|' . $r->model);
+                if (($per[$key] ?? 0) >= 2) continue;
+                $per[$key] = ($per[$key] ?? 0) + 1;
+                $picked[] = $r;
+            }
+            return $picked;
+        };
+        $picked = $brandNorm !== '' ? $pick(true) : [];
+        if (!$picked) $picked = $pick(false);
         $out = [];
         $client = new Client(['timeout' => 4, 'connect_timeout' => 2]);
         foreach ($picked as $r) {
