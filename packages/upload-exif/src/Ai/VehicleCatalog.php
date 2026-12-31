@@ -208,6 +208,51 @@ class VehicleCatalog
         return '';
     }
 
+    /** Araç dışında da yazan (dorse, firma, tabela) ya da tek başına model göstermeyen kelimeler */
+    protected const LOOSE_WORDS = ['cargo', 'coach', 'super', 'premium', 'select', 'mega', 'plus', 'wide', 'high', 'line', 'aero', 'fatih', 'blackline', 'streamline'];
+
+    /**
+     * Aracın üstünde OKUNAN yazıdan marka ve model ailesi: "MAN FORTUNA" → MAN + [fortuna].
+     * Yazı biçimden üstündür; karar bu aileyle çelişemez. Firma adındaki kelimeler sayılmaz ("Safir Turizm").
+     *
+     * @return array{brand:string, words:string[]} okunamadıysa boş
+     */
+    public function badge(string $text, string $company = ''): array
+    {
+        $seen = array_values(array_diff(self::tokens($text), self::tokens($company)));
+        $brands = [];
+        $words = [];
+        foreach ($this->all() as $brand => $models) {
+            $first = self::tokens((string) $brand)[0] ?? '';
+            if ($first !== '' && in_array($first, $seen, true)) $brands[$brand] = true;
+            foreach ($models as $model => $info) {
+                if ($info['cat'] === '') continue;
+                foreach (self::tokens((string) $model) as $w) {
+                    if (ctype_digit($w) || in_array($w, self::LOOSE_WORDS, true) || !(strlen($w) >= 4 || preg_match('/^tg[aslmx]$/', $w))) continue;
+                    foreach ($seen as $x) {
+                        // Süslü yazıda tek harf yanlış okunabilir ("FOBTUNA")
+                        if ($x === $w || (strlen($w) >= 6 && strlen($x) >= 6 && levenshtein($x, $w) === 1)) $words[$brand][$w] = true;
+                    }
+                }
+            }
+        }
+        // Karede başka araç da varsa iki marka okunmuş olabilir: o zaman yazı kanıt sayılmaz
+        if (count($brands) > 1 || (!$brands && count($words) > 1)) return ['brand' => '', 'words' => []];
+        $brand = (string) (array_key_first($brands) ?? array_key_first($words) ?? '');
+
+        return ['brand' => $brand, 'words' => array_keys($words[$brand] ?? [])];
+    }
+
+    /** Okunan kelimelerin hepsini taşıyan panel modelleri, forumda çok geçenden aza */
+    public function withWords(string $brand, array $words): array
+    {
+        $models = $this->all()[$brand] ?? [];
+        $out = array_filter(array_keys($models), fn ($m) => $models[$m]['cat'] !== '' && !array_diff($words, self::tokens((string) $m)));
+        usort($out, fn ($x, $y) => $models[$y]['n'] <=> $models[$x]['n']);
+
+        return array_map('strval', $out);
+    }
+
     /** Forumdaki paylaşım sayısı */
     public function count(string $brand, string $model): int
     {
@@ -218,9 +263,9 @@ class VehicleCatalog
      * Yapay zekâya verilecek liste. Beygir/tonaj seçenekleri seriye göre toplanır ("TGX (TG3): 18.430, 18.470")
      * ki bütün liste kısa kalsın. Konu biliniyorsa o konunun modelleri başta, tür biliniyorsa yalnız o tür.
      */
-    public function promptText(?int $topic = null): string
+    public function promptText(?int $topic = null, array $brands = [], ?string $kind = null): string
     {
-        $all = $this->all();
+        $all = $brands ? array_intersect_key($this->all(), array_flip($brands)) : $this->all();
         $own = [];
         $cats = [];
         foreach ($all as $brand => $models) {
@@ -236,6 +281,7 @@ class VehicleCatalog
             $groups = [];
             foreach ($models as $model => $i) {
                 if ($cats && $i['cat'] !== '' && !isset($cats[$i['cat']])) continue;
+                if (in_array($kind, ['bus', 'truck'], true) && $i['cat'] !== '' && $this->isTruck((string) $brand, (string) $model) !== ($kind === 'truck')) continue;
                 $m = (string) $model;
                 if (preg_match('/^(.*\S)\s+(\d[\d.]{2,})$/u', $m, $x)) $groups[$x[1]][] = $x[2];
                 else $groups[$m] ??= [];
@@ -250,6 +296,6 @@ class VehicleCatalog
             foreach ($own as $brand => $models) $text .= $brand . ' → ' . implode(' | ', $models) . "\n";
         }
 
-        return $text . "Sitedeki bütün modeller:\n" . mb_substr(implode("\n", $lines), 0, 24000) . "\n";
+        return $text . ($brands ? "Sitedeki modeller:\n" : "Sitedeki bütün modeller:\n") . mb_substr(implode("\n", $lines), 0, 24000) . "\n";
     }
 }

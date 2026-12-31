@@ -117,6 +117,7 @@ return [
         // Framio AI model referans görselleri (admin)
         ->get('/framio-media/ai-refs', 'framio.media.ai_refs', \Framio\UploadExif\Api\Controller\ModelRefsController::class)
         ->post('/framio-media/ai-refs', 'framio.media.ai_refs.save', \Framio\UploadExif\Api\Controller\ModelRefsController::class)
+        ->get('/framio-media/ai-usage', 'framio.media.ai_usage', \Framio\UploadExif\Api\Controller\AiUsageController::class)
         ->get('/framio-media/pins', 'framio.media.pins', \Framio\UploadExif\Api\Controller\PhotoPinsController::class)
         ->post('/framio-media/pins', 'framio.media.pins.save', \Framio\UploadExif\Api\Controller\PhotoPinsController::class)
         ->get('/framio-media/ai-test', 'framio.media.ai_test', \Framio\UploadExif\Api\Controller\AiTestController::class)

@@ -636,7 +636,7 @@ class Panel extends Component {
       if (!f.brand || !f.model) {
         this.step(`"${main.name}" analiz ediliyor…`);
         const fd = new FormData();
-        fd.append('image', await shrink(main.file), 'ai.jpg');
+        fd.append('image', await shrink(main.file, 2048), 'ai.jpg');
         fd.append('file_name', main.name);
         if (aiPick()) fd.append('ai_pick', aiPick());
         const ai = await app.request({ method: 'POST', url: api('/framio-media/analyze-ai'), body: fd });
@@ -2029,7 +2029,7 @@ class Panel extends Component {
 
     try {
       const fd = new FormData();
-      fd.append('image', await shrink(file), 'ai.jpg');
+      fd.append('image', await shrink(file, 2048), 'ai.jpg');
       fd.append('exif_head', file.slice(0, 256 * 1024), 'head.jpg'); fd.append('file_name', file.name);
       if (intent.tag) fd.append('tag_slug', intent.tag);
       const ai = await app.request({ method: 'POST', url: api('/framio-media/analyze-ai'), body: fd });
@@ -2927,7 +2927,7 @@ class Panel extends Component {
             this.step(`"${c.name}" ayrıntılı inceleniyor…`);
             const fd = new FormData();
             fd.append('deep', '1');
-            fd.append('image', await shrink(await this.img(c)), 'ai.jpg');
+            fd.append('image', await shrink(await this.img(c), 2048), 'ai.jpg');
             if (c.file) fd.append('exif_head', c.file.slice(0, 256 * 1024), 'head.jpg');
             fd.append('file_name', c.name);
     if (aiPick()) fd.append('ai_pick', aiPick());

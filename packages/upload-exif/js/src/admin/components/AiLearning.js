@@ -8,8 +8,48 @@ const rate = (t) => {
 };
 const total = (rows) => rows.reduce((s, t) => ({ right: s.right + t.right, wrong: s.wrong + t.wrong, blank: s.blank + t.blank }), { right: 0, wrong: 0, blank: 0 });
 
-/** Yapay zekâ bölümü: gece öğrenmesinin açma düğmesi ve son sınama sonucu */
+/** Yapay zekâ bölümü: günlük kullanım, gece öğrenmesinin açma düğmesi ve son sınama sonucu */
 export default class AiLearning extends Component {
+  oninit(vnode) {
+    super.oninit(vnode);
+    app.request({ method: 'GET', url: app.forum.attribute('apiUrl') + '/framio-media/ai-usage', errorHandler: () => {} })
+      .then((r) => { this.usage = r; m.redraw(); }).catch(() => {});
+  }
+
+  usageView() {
+    const u = this.usage;
+    const limit = this.attrs.limit;
+    const n = (v) => Number(v || 0).toLocaleString('tr-TR');
+    const max = parseInt(limit(), 10) || 0;
+    const used = u ? u.today : 0;
+    return (
+      <div className="AiLearning-usage">
+        <h4>Günlük kullanım</h4>
+        <p>
+          {!u ? 'Yükleniyor…' : max ? `Bugün ${n(used)} / ${n(max)} soru (%${Math.round((used / max) * 100)})` : `Bugün ${n(used)} soru`}
+        </p>
+        <label>
+          <span>Günlük soru sınırı</span>
+          <input className="FormControl" type="number" min="0" placeholder="Sınır yok" value={limit() || ''} oninput={(e) => limit(e.target.value)} />
+        </label>
+        <p className="helpText">
+          Google AI Studio'nun limit sayfasındaki günlük istek sayısını (RPD) yazın. Kullanım bu sayının %70'ine gelince gece öğrenmesi ve sınama durur,
+          kalan hak üyelerin yüklemelerine ayrılır. Sayaç Türkiye saatiyle 10.00'da (yazın) ya da 11.00'de sıfırlanır.
+        </p>
+        {u && u.days.length ? (
+          <table>
+            <thead><tr><th>Gün</th><th>Soru</th><th>Sınıra takılan</th><th>Giden birim</th><th>Gelen birim</th></tr></thead>
+            <tbody>
+              {u.days.map((d) => (
+                <tr key={d.day}><th>{new Date(d.day + 'T12:00:00').toLocaleDateString('tr-TR', { day: 'numeric', month: 'long' })}</th><td>{n(d.requests)}</td><td>{n(d.limited)}</td><td>{n(d.tokens_in)}</td><td>{n(d.tokens_out)}</td></tr>
+              ))}
+            </tbody>
+          </table>
+        ) : null}
+      </div>
+    );
+  }
+
   view() {
     const setting = this.attrs.setting;
     let r = null;
@@ -24,6 +64,7 @@ export default class AiLearning extends Component {
 
     return (
       <section className="AiLearning">
+        {this.usageView()}
         <h4>Gece öğrenmesi</h4>
         <Switch state={setting() !== '0'} onchange={(on) => setting(on ? '1' : '0')}>
           Her gece forumdan ve internetten öğrensin
@@ -39,7 +80,7 @@ export default class AiLearning extends Component {
           </table>,
           <p className="helpText">
             Son çalışma: {new Date(r.at).toLocaleString('tr-TR', { dateStyle: 'long', timeStyle: 'short' })}. {r.indexed} fotoğraf dizinde, {r.known.pair} model farkı ve {r.known.place} çekim yeri
-            öğrenildi, {r.feedback} üye onayı kayıtlı.{r.ms ? ` Ortanca yanıt süresi ${(r.ms / 1000).toLocaleString('tr-TR', { maximumFractionDigits: 1 })} saniye.` : ''}
+            öğrenildi, {r.feedback} üye onayı kayıtlı.{r.ms ? ` Ortanca yanıt süresi ${(r.ms / 1000).toLocaleString('tr-TR', { maximumFractionDigits: 1 })} saniye.` : ''}{r.tokens ? ` Fotoğraf başına ortalama ${r.tokens.toLocaleString('tr-TR')} birim.` : ''}
           </p>,
         ] : <p className="helpText">Henüz çalışmadı. İlk çalışmayı beklemeden başlatmak için sunucuda <code>php flarum media:ai-learn</code> komutunu çalıştırın.</p>}
       </section>

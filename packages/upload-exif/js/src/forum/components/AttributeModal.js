@@ -105,10 +105,10 @@ function bestMatch(text, options) {
   return near.length === 1 ? near[0] : '';
 }
 
-/** Framio AI için görseli en fazla 768 px JPEG'e küçültür (başarısızsa özgün dosya) */
+/** Framio AI için görseli en fazla 2048 px JPEG'e (sunucu aracın yakın parçalarını bundan keser) küçültür (başarısızsa özgün dosya) */
 // Hızlı ve doğruluk kipi aynı küçültülmüş görseli paylaşır (dosya başına bir kez çözülür)
 const shrunk = new WeakMap();
-function shrinkForAi(file, max = 1024) {
+function shrinkForAi(file, max = 2048) {
   if (!file || !window.createImageBitmap || !/^image\//.test(file.type || 'image/')) return Promise.resolve(file);
   if (shrunk.has(file)) return shrunk.get(file);
   // Tam çözünürlükte çözmek yerine tarayıcı arka planda doğrudan küçük boyutta çözer (telefonda çok daha hafif)

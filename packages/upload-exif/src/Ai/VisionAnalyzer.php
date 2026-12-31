@@ -104,6 +104,9 @@ class VisionAnalyzer
     /** Bu istek için en uzun bekleme (sn); künye penceresinde 6 */
     public ?float $cap = null;
 
+    /** Yapay zekâya giden görselin uzun kenarı (px) */
+    public int $side = 1024;
+
     /** true: bu istek için hızlı kip (çok fotoğraf taranırken) */
     public bool $fast = false;
 
@@ -236,7 +239,7 @@ class VisionAnalyzer
         }
         $start = microtime(true);
         $original = $bytes;
-        [$bytes, $mime] = $this->shrink($bytes, $mime);
+        [$bytes, $mime] = $this->shrink($bytes, $mime, $this->side);
         $b64 = base64_encode($bytes);
 
         $timeout = max(3, min(30, (float) $this->setting('ai_timeout', 10)));
@@ -337,12 +340,41 @@ class VisionAnalyzer
         return $result + ['cached' => false, 'side' => $sideValue(), 'ms' => (int) ((microtime(true) - $start) * 1000)];
     }
 
+    /** Bu istekte harcanan: soru sayısı ve birim (token) */
+    public array $spent = ['requests' => 0, 'in' => 0, 'cached' => 0, 'out' => 0];
+
+    /** İsteği gönderir ve kullanımı sayar */
     protected function request(Client $client, array $c, string $b64, string $mime, string $prompt, array $options = []): PromiseInterface
+    {
+        return $this->dispatch($client, $c, $b64, $mime, $prompt, $options)->then(function ($res) use ($c) {
+            $used = AiUsage::read((string) $res->getBody());
+            $this->spent['requests']++;
+            foreach ($used as $k => $n) $this->spent[$k] += $n;
+            resolve(AiUsage::class)->add($c['provider'], $c['model'], $c['source'] ?? 'site', $used);
+
+            return $res;
+        }, function ($e) use ($c) {
+            if ($e instanceof \GuzzleHttp\Exception\RequestException && $e->hasResponse() && $e->getResponse()->getStatusCode() === 429) {
+                resolve(AiUsage::class)->add($c['provider'], $c['model'], $c['source'] ?? 'site', null);
+            }
+            throw $e instanceof \Throwable ? $e : new \RuntimeException((string) $e);
+        });
+    }
+
+    protected function dispatch(Client $client, array $c, string $b64, string $mime, string $prompt, array $options = []): PromiseInterface
     {
         // Model referans görselleri (varsa): "Örnek: <model>" etiketiyle, en sonda asıl fotoğraf
         $refs = $options['refs'] ?? [];
         unset($options['refs']);
-        if ($refs) $prompt = "Önce karşılaştırma için bilinen modellerin ÖRNEK fotoğrafları geliyor; her örneğin adı üstünde yazıyor. EN SONDAKİ fotoğraf incelenecek fotoğraftır.\n" . $prompt;
+        // Aynı fotoğrafın adlandırılmış parçaları (ikinci bakış): sonuncusu asıl görselin yerine geçer
+        $tag = 'Örnek: ';
+        $lastLabel = 'İncelenecek fotoğraf:';
+        if (!empty($options['shots'])) {
+            $refs = $options['shots'];
+            $last = array_pop($refs);
+            [$b64, $mime, $tag, $lastLabel] = [$last['b64'], $last['mime'], '', $last['label'] . ':'];
+            unset($options['shots']);
+        } elseif ($refs) $prompt = "Önce karşılaştırma için bilinen modellerin ÖRNEK fotoğrafları geliyor; her örneğin adı üstünde yazıyor. EN SONDAKİ fotoğraf incelenecek fotoğraftır.\n" . $prompt;
         switch ($c['provider']) {
             case 'claude':
                 $body = [
@@ -351,8 +383,8 @@ class VisionAnalyzer
                     // Hız için düşünme kapalı (güçlü çağrıda açık); model kabul etmezse ayarsız tekrar denenir
                     'thinking' => empty($c['deep']) ? ['type' => 'disabled'] : ['type' => 'enabled', 'budget_tokens' => 3000],
                     'messages' => [['role' => 'user', 'content' => array_merge(
-                        $refs ? array_merge(...array_map(fn ($r) => [['type' => 'text', 'text' => 'Örnek: ' . $r['label']], ['type' => 'image', 'source' => ['type' => 'base64', 'media_type' => $r['mime'], 'data' => $r['b64']]]], $refs)) : [],
-                        $refs ? [['type' => 'text', 'text' => 'İncelenecek fotoğraf:']] : [],
+                        $refs ? array_merge(...array_map(fn ($r) => [['type' => 'text', 'text' => $tag . $r['label']], ['type' => 'image', 'source' => ['type' => 'base64', 'media_type' => $r['mime'], 'data' => $r['b64']]]], $refs)) : [],
+                        $refs ? [['type' => 'text', 'text' => $lastLabel]] : [],
                         [['type' => 'image', 'source' => ['type' => 'base64', 'media_type' => $mime, 'data' => $b64]], ['type' => 'text', 'text' => $prompt]]
                     )]],
                 ];
@@ -370,8 +402,8 @@ class VisionAnalyzer
                 $body = [
                     'contents' => [['parts' => array_merge(
                         [['text' => $prompt]],
-                        $refs ? array_merge(...array_map(fn ($r) => [['text' => 'Örnek: ' . $r['label']], ['inline_data' => ['mime_type' => $r['mime'], 'data' => $r['b64']]]], $refs)) : [],
-                        $refs ? [['text' => 'İncelenecek fotoğraf:']] : [],
+                        $refs ? array_merge(...array_map(fn ($r) => [['text' => $tag . $r['label']], ['inline_data' => ['mime_type' => $r['mime'], 'data' => $r['b64']]]], $refs)) : [],
+                        $refs ? [['text' => $lastLabel]] : [],
                         [['inline_data' => ['mime_type' => $mime, 'data' => $b64]]]
                     )]],
                     'generationConfig' => $config,
@@ -392,8 +424,8 @@ class VisionAnalyzer
                     'model' => $c['model'],
                     'messages' => [['role' => 'user', 'content' => array_merge(
                         [['type' => 'text', 'text' => $prompt]],
-                        $refs ? array_merge(...array_map(fn ($r) => [['type' => 'text', 'text' => 'Örnek: ' . $r['label']], ['type' => 'image_url', 'image_url' => ['url' => "data:{$r['mime']};base64,{$r['b64']}"] + ($p === 'openai' ? ['detail' => 'low'] : [])]], $refs)) : [],
-                        $refs ? [['type' => 'text', 'text' => 'İncelenecek fotoğraf:']] : [],
+                        $refs ? array_merge(...array_map(fn ($r) => [['type' => 'text', 'text' => $tag . $r['label']], ['type' => 'image_url', 'image_url' => ['url' => "data:{$r['mime']};base64,{$r['b64']}"] + ($p === 'openai' ? ['detail' => 'low'] : [])]], $refs)) : [],
+                        $refs ? [['type' => 'text', 'text' => $lastLabel]] : [],
                         [['type' => 'image_url', 'image_url' => ['url' => "data:{$mime};base64,{$b64}"] + ($p === 'openai' ? ['detail' => 'low'] : [])]]
                     )]],
                     'response_format' => ['type' => 'json_object'],
@@ -1227,11 +1259,11 @@ class VisionAnalyzer
     }
 
     /** Fotoğraf hakkında ayrı bir soru, race() ile; $think: Gemini'nin düşünme düzeyi (minimal | low) */
-    public function askFast(Client $client, array $candidates, string $b64, string $mime, string $prompt, float $timeout = 6, string $think = 'low'): PromiseInterface
+    public function askFast(Client $client, array $candidates, string $b64, string $mime, string $prompt, float $timeout = 6, string $think = 'low', array $shots = []): PromiseInterface
     {
         $errors = [];
 
-        return $this->race(fn (array $c, array $options) => $this->request($client, ['think' => $think] + $c, $b64, $mime, $prompt, $options)
+        return $this->race(fn (array $c, array $options) => $this->request($client, ['think' => $think] + $c, $b64, $mime, $prompt, $options + ($shots ? ['shots' => $shots] : []))
             ->then(function ($res) use ($c) {
                 $data = $this->parse($c['provider'], (string) $res->getBody());
                 if (!$data) throw new \RuntimeException('boş yanıt');
@@ -1292,7 +1324,7 @@ class VisionAnalyzer
         if (!is_array($data)) {
             return [];
         }
-        $data = array_filter(array_map(fn ($v) => is_scalar($v) ? trim((string) $v) : '', $data), fn ($v) => $v !== '' && !in_array(mb_strtolower($v), ['null', 'yok', 'bilinmiyor', 'unknown', 'n/a', '-'], true));
+        $data = array_filter(array_map(fn ($v) => is_scalar($v) ? trim((string) $v) : (is_array($v) && $v === array_filter($v, 'is_scalar') ? implode(', ', $v) : ''), $data), fn ($v) => $v !== '' && !in_array(mb_strtolower($v), ['null', 'yok', 'bilinmiyor', 'unknown', 'n/a', '-'], true));
 
         return $data;
     }

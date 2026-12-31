@@ -28,50 +28,40 @@ class VehicleReader
      * Marka ve modelin tanınma kuralları: üretici bilgisi ve forumdaki fotoğraflardan çıkarılmış kartlar
      * (resources/data/model-kartlari.json), sitenin listesi ve geçmiş hatalar.
      *
-     * @param string|null $kind bus | truck; bilinmiyorsa ikisi de
+     * @param string|null $kind   bus | truck | city; bilinmiyorsa otobüs ve tır birlikte. Şehir içinin kartı yoktur
+     * @param string[]    $brands yalnız bu markaların kartları ve modelleri; boşsa hepsi
      */
-    public function rules(?int $topic = null, ?string $kind = null): string
+    public function rules(?int $topic = null, ?string $kind = null, array $brands = []): string
     {
         static $cards;
         $cards ??= json_decode((string) @file_get_contents(__DIR__ . '/../../resources/data/model-kartlari.json'), true) ?: [];
         $lines = [];
-        if ($kind !== 'truck') $lines = array_merge($lines, ['OTOBÜSLER'], $cards['bus'] ?? []);
-        if ($kind !== 'bus') $lines = array_merge($lines, ['TIR VE KAMYONLAR'], $cards['truck'] ?? []);
+        $mine = function (array $list) use ($brands): array {
+            if (!$brands) return $list;
+
+            return array_values(array_filter($list, function ($x) use ($brands) {
+                if (preg_match('/^(KURAL|BAGAJ|Karede)/u', $x)) return true;
+                foreach ($brands as $b) if (preg_match('/^' . preg_quote(explode('-', $b)[0], '/') . '\b/iu', $x) || (str_starts_with($x, 'Sitrak') && mb_stripos($x, $b) !== false)) return true;
+
+                return false;
+            }));
+        };
+        if (!in_array($kind, ['truck', 'city'], true)) $lines = array_merge($lines, ['OTOBÜSLER'], $mine($cards['bus'] ?? []));
+        if (!in_array($kind, ['bus', 'city'], true)) $lines = array_merge($lines, ['TIR VE KAMYONLAR'], $mine($cards['truck'] ?? []));
 
         return "MARKA VE MODEL (deneyimli bir otobüs ve tır gözlemcisi gibi):\n"
-            . "1. Önce yazı ve amblem ara: marka amblemi, model yazısı, rozetteki sayı. Okuduklarını \"badge\" alanına olduğu gibi yaz.\n"
-            . "2. Sonra aşağıdaki tanıma kartlarını uygula. Firma renginden ya da firmanın adından model ÇIKARMA.\n"
-            . "3. Modeli sitenin listesindeki yazımıyla yaz (marka adı olmadan). Listede yoksa bildiğin adı yaz.\n"
-            . "4. confidence: \"high\" kartlardaki ayırt edici ayrıntıyı gördüysen; iki model arasında kaldıysan \"medium\" ve ötekini \"others\" alanına yaz; tahminse \"low\".\n"
-            . "TANIMA KARTLARI\n- " . implode("\n- ", $lines) . "\n"
-            . $this->confusions()
-            . $this->catalog->promptText($topic);
-    }
-
-    /** Tek başına model sorusu (doğruluk kipi ve gece sınaması) */
-    public function prompt(?int $topic = null, string $extra = ''): string
-    {
-        return "Fotoğraftaki ANA aracın markasını ve modelini belirle.\n" . $extra . $this->rules($topic)
-            . 'Yalnız şu JSON\'u döndür: {"badge": "", "brand": "", "model": "", "confidence": "high|medium|low", "others": ""}';
-    }
-
-    /**
-     * Kararsız kalınan modeller arasında ikinci ve son soru; yalnız adayların kartları gider.
-     *
-     * @param array<int,array{brand:string,model:string}> $options
-     */
-    public function tieBreak(array $options): string
-    {
-        $names = array_map(fn ($o) => trim($o['brand'] . ' ' . $o['model']), array_slice($options, 0, 4));
-
-        return 'Bu araç şunlardan biri: ' . implode(' | ', $names) . ".\n"
-            . "Aşağıdaki kartlara göre her aday için fotoğrafta gördüğün ayrıntıyı tek tek karşılaştır (bagaj kapağı, aks sayısı, ızgara, far, direk), sonra karar ver.\n"
-            . $this->rules(null, array_filter($options, fn ($o) => $this->catalog->isTruck($o['brand'], $o['model'])) ? 'truck' : 'bus')
-            . 'Yalnız şu JSON\'u döndür: {"seen": "gördüğün ayrıntılar, kısa", "badge": "", "brand": "", "model": "", "confidence": "high|medium|low", "others": ""}';
+            . "1. Önce ANA aracın üstündeki yazıları ara: ön yüzdeki marka adı ve amblemi, ön kapının ve yan camın yanındaki KÜÇÜK model yazısı (FORTUNA, TOURISMO, TRAVEGO, SAFIR, TOURLINER gibi), rozetteki sayı. Gördüğün harfleri \"badge\" alanına tek metin olarak yaz; görmediğin yazıyı ve yandaki aracın yazısını YAZMA.\n"
+            . "2. Okuduğun yazı biçimden ÜSTÜNDÜR: yazıyla çelişen modeli asla seçme. Markayı neyle bildiğini \"brand_seen\" alanına yaz: \"text\" (adını okudum), \"emblem\" (amblemini tanıdım), \"shape\" (yalnız biçiminden tahmin). \"shape\" ise confidence \"high\" olamaz.\n"
+            . "3. Sonra aşağıdaki tanıma kartlarını uygula. Firma renginden ya da firmanın adından model ÇIKARMA.\n"
+            . "4. Modeli sitenin listesindeki yazımıyla yaz (marka adı olmadan). Listede yoksa bildiğin adı yaz.\n"
+            . "5. confidence: \"high\" kartlardaki ayırt edici ayrıntıyı gördüysen; iki model arasında kaldıysan \"medium\" ve ötekini \"others\" alanına yaz; tahminse \"low\".\n"
+            . ($lines ? "TANIMA KARTLARI\n- " . implode("\n- ", $lines) . "\n" : '')
+            . $this->confusions($brands)
+            . $this->catalog->promptText($topic, $brands, $kind);
     }
 
     /** Sık karıştırılanlar: üyelerin düzeltmeleri ve gece çıkarılan ayırt edici özellikler */
-    protected function confusions(): string
+    protected function confusions(array $brands = []): string
     {
         $lines = [];
         foreach ($this->memory->known('pair') as $pair => $text) $lines[$pair] = '- ' . $pair . ': ' . $text;
@@ -80,6 +70,8 @@ class VehicleReader
                 $lines[] = '- "' . $guess . '" denilen araç çoğu kez "' . $actual . '" çıktı; ikisini dikkatle ayır.';
             }
         }
+
+        if ($brands) $lines = array_filter($lines, fn ($x) => (bool) array_filter($brands, fn ($b) => mb_stripos($x, $b) !== false));
 
         return $lines ? "Bu sitede daha önce yapılan hatalar:\n" . implode("\n", array_slice($lines, 0, 24)) . "\n" : '';
     }
@@ -107,6 +99,24 @@ class VehicleReader
     }
 
     /**
+     * İki bakışın yanıtları, ağırlıklarıyla. Kartsız verilen ilk yanıt tek başına kesinleştirmez.
+     *
+     * @param bool $needed ikinci bakış gerekiyordu; yanıt gelmediyse ilk yanıt en çok "medium" sayılır
+     */
+    public function answers(array $first, array $second, bool $needed): array
+    {
+        $out = [];
+        if (!empty($second['brand']) || !empty($second['model'])) $out[] = $second + ['confidence' => 'medium'];
+        if (!empty($first['brand']) || !empty($first['model'])) {
+            $first += ['confidence' => 'medium'];
+            if (($needed || $out) && strtolower((string) $first['confidence']) === 'high') $first['confidence'] = 'medium';
+            $out[] = $first + ($out ? ['weight' => 0.7] : []);
+        }
+
+        return $out;
+    }
+
+    /**
      * @param array $answers    [['brand','model','confidence','others','weight'?], …]
      * @param array $neighbors  benzer fotoğraflar: [['brand','model','score','post_id'], …]
      * @return array{brand:string, model:string, sure:bool, options:array<int,array{brand:string,model:string}>, variants:array, guess:string}
@@ -127,13 +137,35 @@ class VehicleReader
         $named = [];
         $variants = [];
 
+        // Araçta okunan yazı kesin sınırdır: "FORTUNA" okunduysa Lion's Coach, "NEOPLAN" okunduysa TEMSA aday olamaz
+        $text = ['brand' => '', 'words' => []];
+        foreach ($answers as $a) {
+            $x = $this->catalog->badge((string) ($a['badge'] ?? ''), $company);
+            if ($x['brand'] !== '' && ($text['brand'] === '' || ($x['words'] && !$text['words'] && $x['brand'] === $text['brand']))) $text = $x;
+        }
+        $fits = fn (string $brand, string $model): bool => $text['brand'] === ''
+            || ($brand === $text['brand'] && !array_diff($text['words'], VehicleCatalog::tokens($model)));
+
         foreach ($answers as $a) {
             $r = $this->catalog->resolve($a['brand'] ?? '', $a['model'] ?? '');
-            $rawBrand = $rawBrand ?: $r['brand'];
-            $w = ['high' => 3.0, 'medium' => 1.6, 'low' => 0.6][strtolower((string) ($a['confidence'] ?? 'medium'))] ?? 1.6;
-            $w *= $a['weight'] ?? 1;
             $label = trim($r['brand'] . ' ' . ($r['model'] ?: ($a['model'] ?? '')));
             $guess = $guess ?: $label;
+            if (!$fits($r['brand'], $r['model'] ?: (string) ($a['model'] ?? ''))) {
+                // Yanıt kendi okuduğu yazıyla çelişiyor: modeli sayılmaz, yazıyı taşıyan modeller aday olur
+                $rawBrand = $text['brand'];
+                $models = $this->catalog->withWords($text['brand'], $text['words']);
+                foreach (array_slice($models, 0, 5) as $i => $m) {
+                    $add($text['brand'], $m, count($models) === 1 ? 3.0 : 1.2 - $i * 0.1);
+                    $named[$text['brand'] . '|' . $m] = true;
+                }
+                continue;
+            }
+            $rawBrand = $rawBrand ?: $r['brand'];
+            $sureness = strtolower((string) ($a['confidence'] ?? 'medium'));
+            // Marka yalnız biçimden tahmin edildiyse tek yanıtla kesinleşmez: ikinci soru sorulur
+            if ($sureness === 'high' && ($a['brand_seen'] ?? '') === 'shape') $sureness = 'medium';
+            $w = ['high' => 3.0, 'medium' => 1.6, 'low' => 0.6][$sureness] ?? 1.6;
+            $w *= $a['weight'] ?? 1;
 
             // Karne: bu tahmin sitede ne kadar tuttu, tutmayınca ne çıktı
             $past = $record[VehicleCatalog::key($label)] ?? null;
@@ -191,6 +223,9 @@ class VehicleReader
             $add($r['brand'], $m, $w);
             $named[$r['brand'] . '|' . $m] = true;
         }
+
+        // Yazıyla çelişen her aday (karne, "others", benzer fotoğraf) elenir
+        foreach ($names as $k => $v) if (!$fits($v['brand'], $v['model'])) unset($names[$k], $score[$k]);
 
         // Firmanın forumdaki filosu yalnız adaylar arasında ağırlık verir, yeni aday eklemez
         foreach ($this->fleet($company) as $label => $share) {

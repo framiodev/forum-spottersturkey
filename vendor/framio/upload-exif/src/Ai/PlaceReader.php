@@ -28,46 +28,29 @@ class PlaceReader
     ) {
     }
 
-    /** Çekim yerini bulma kuralları; hazır kartlar (resources/data/yer-kartlari.json) ve sitede öğrenilen yerler */
-    public function rules(bool $city = false): string
+    /** İlk bakıştaki kısa yer sorusu: yalnız okunan tabela ve kesin tanınan yapı */
+    public function brief(bool $city = false): string
     {
-        static $cards;
-        $cards ??= json_decode((string) @file_get_contents(__DIR__ . '/../../resources/data/yer-kartlari.json'), true) ?: [];
-        $known = [];
-        foreach (array_slice($this->memory->known('place') + $cards, 0, 60, true) as $name => $text) $known[] = '- ' . $name . ': ' . mb_substr($text, 0, 320);
-
-        return "ÇEKİM YERİ (araca değil ARKA PLANA bak; küçük ayrıntılar da kanıttır):\n"
-            . "1. Önce yazıları oku: otogar adı, peron levhası, yol levhasındaki yer adları, mahalle/cadde levhası, dükkân, tesis, bayi adı, belediye logosu, alan kodu. Yeri gösterenleri \"signs\" alanına olduğu gibi yaz.\n"
-            . "2. Sonra yapıya bak: saçak ve çatı biçimi, kolonlar, bina rengi, bordür, aydınlatma direği, ağaç türü, tepe, deniz, köprü. Aşağıdaki yer kartlarıyla tek tek karşılaştır.\n"
-            . "3. ARACIN üstündeki şehir, firma adı, plaka kodu ve ön camdaki güzergâh çekim yerini GÖSTERMEZ. Yol levhasındaki uzak iller de yalnız yönü gösterir; levhanın tamamını kartlarla eşleştir.\n"
-            . "4. evidence: \"sign\" (yeri gösteren yazı okundu), \"landmark\" (kartlardaki ya da bildiğin yapıyı tanıdın), \"guess\" (tahmin).\n"
-            . "5. location_confidence: \"high\" en az iki ayrıntı aynı yeri gösteriyorsa. İli biliyor, yeri bilmiyorsan \"place\" boş kalsın. Hiçbir ipucu yoksa il de boş kalsın; yanlış şehir yazmak boş bırakmaktan kötüdür.\n"
-            . '6. "place": ' . ($city ? 'semt, durak, istasyon, garaj, meydan ya da cadde' : 'otogar, dinlenme tesisi, bayi, ilçe ya da otoyol numarası') . "; aşağıdaki listelerde varsa oradaki yazımıyla.\n"
-            . "YER KARTLARI\n" . implode("\n", $known) . "\n"
-            . 'Forumda sık geçen yerler: ' . implode(', ', $this->used()) . "\n"
-            . 'Otogarlar ve tesisler: ' . $this->venueList() . "\n";
+        return "ÇEKİM YERİ (arka plana bak): \"signs\" yeri gösteren yazılar (otogar adı, peron, yol levhası, mahalle, tesis); \"city\" il; \"place\" " . ($city ? 'semt, durak, istasyon, garaj ya da cadde' : 'otogar, dinlenme tesisi, bayi, ilçe ya da otoyol numarası') . "; "
+            . "\"evidence\" sign | landmark | guess; \"location_confidence\" high | medium | low. ARACIN üstündeki şehir, firma, plaka kodu ve ön camdaki güzergâh çekim yerini GÖSTERMEZ. Bilmiyorsan boş bırak; yanlış şehir yazmak boş bırakmaktan kötüdür.\n";
     }
 
-    /** Tek başına yer sorusu (gece sınaması ve eski fotoğraflar) */
-    public function prompt(bool $city = false): string
+    /** İkinci bakıştaki yer kartları: il biliniyorsa yalnız o ilinkiler; metin sınırlıdır */
+    public function cards(string $city = '', bool $detailed = false, int $max = 4500): string
     {
-        return "Bu ulaşım fotoğrafının Türkiye'de NEREDE çekildiğini bul.\n" . $this->rules($city)
-            . 'Yalnız şu JSON\'u döndür: {"signs": "", "city": "il", "place": "", "evidence": "sign|landmark|guess", "location_confidence": "high|medium|low"}';
-    }
+        $cards = json_decode((string) @file_get_contents(__DIR__ . '/../../resources/data/yer-kartlari.json'), true) ?: [];
+        $c = NameList::fold($city);
+        $lines = [];
+        $length = 0;
+        foreach ($cards + $this->memory->known('place') as $name => $text) {
+            if ($c !== '' && !str_contains(NameList::fold((string) $name), $c) && !($c === 'istanbul' && str_contains((string) $name, 'Esenler'))) continue;
+            $line = '- ' . $name . ': ' . mb_substr((string) $text, 0, 260);
+            if (($length += mb_strlen($line)) > $max) break;
+            $lines[] = $line;
+        }
 
-    protected function used(): array
-    {
-        return array_slice(array_map(fn ($s) => $s[0], array_filter($this->names->suggestions('place'), fn ($s) => $s[2] > 0 && !$s[4])), 0, 60);
-    }
-
-    protected function venueList(): string
-    {
-        return $this->cache->remember('framio_ai_venues', 3600, function () {
-            if (!$this->db->getSchemaBuilder()->hasTable(NameList::TABLE)) return '';
-
-            return mb_substr(implode(', ', $this->db->table(NameList::TABLE)->where('type', 'place')->whereIn('kind', ['terminal', 'tesis', 'nokta'])->where('hidden', false)
-                ->orderBy('kind', 'desc')->orderBy('fold')->pluck('name')->all()), 0, 9000);
-        });
+        return "ÇEKİM YERİ: \"Fotoğrafın tamamı\" görselinin ARKA PLANINA bak (saçak, çatı, kolon, bina rengi, bordür, tepe, levha).\n" . $this->brief($detailed)
+            . ($lines ? "Yer kartları; ancak en az iki ayrıntı tutuyorsa \"high\":\n" . implode("\n", $lines) . "\n" : '');
     }
 
     protected function venues(): array

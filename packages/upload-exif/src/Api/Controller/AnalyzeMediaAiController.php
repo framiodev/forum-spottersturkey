@@ -16,7 +16,7 @@ use Framio\UploadExif\Ai\VisionHistory;
 
 class AnalyzeMediaAiController implements RequestHandlerInterface
 {
-    public function __construct(protected SettingsRepositoryInterface $settings, protected VisionAnalyzer $vision, protected VisionHistory $history, protected \Framio\UploadExif\Ai\VisionSimilarity $similarity, protected \Framio\UploadExif\Ai\VisionLocation $location, protected \Framio\UploadExif\Ai\ModelRefs $refs, protected \Framio\UploadExif\Ai\VehicleReader $vehicles, protected \Framio\UploadExif\Ai\VehicleCatalog $catalog, protected \Framio\UploadExif\Ai\PlaceReader $places)
+    public function __construct(protected SettingsRepositoryInterface $settings, protected VisionAnalyzer $vision, protected VisionHistory $history, protected \Framio\UploadExif\Ai\VisionSimilarity $similarity, protected \Framio\UploadExif\Ai\VisionLocation $location, protected \Framio\UploadExif\Ai\ModelRefs $refs, protected \Framio\UploadExif\Ai\VehicleReader $vehicles, protected \Framio\UploadExif\Ai\VehicleCatalog $catalog, protected \Framio\UploadExif\Ai\PlaceReader $places, protected \Framio\UploadExif\Ai\TwoLook $looks, protected \Illuminate\Contracts\Cache\Repository $cache)
     {
     }
 
@@ -229,19 +229,8 @@ class AnalyzeMediaAiController implements RequestHandlerInterface
         $head = $request->getUploadedFiles()['exif_head'] ?? null;
         $exif = $this->location->readExif($head && $head->getError() === UPLOAD_ERR_OK ? (string) $head->getStream() : $bytes);
 
-        if (!$quick) {
-            // Tek soru: firma, plaka, marka, model ve çekim yeri birlikte. Dosya adındaki plaka forumda kayıtlıysa
-            // marka ve model o künyeden gelir, tanıma kartları hiç gönderilmez.
-            $plateKnown = $namePlate !== null && $useHistory && $this->history->hasPlate($namePlate);
-            if (!$plateKnown) {
-                $promptText .= "\n" . $this->vehicles->rules($topic, $isTruck ? 'truck' : null) . ($cues === self::MODEL_CUES ? '' : $cues)
-                    . "JSON'a ayrıca \"badge\", \"confidence\" (high | medium | low) ve \"others\" ekle. Karede ikinci bir araç da belirginse \"brand2\", \"model2\" ve \"confidence2\" ekle; değilse boş bırak.\n";
-            }
-            if ($exif['lat'] === null) {
-                $promptText .= "\n" . $this->places->rules($detailed)
-                    . "JSON'a ayrıca \"signs\", \"city\", \"place\", \"evidence\" (sign | landmark | guess) ve \"location_confidence\" (high | medium | low) ekle.\n";
-            }
-        }
+        // İlk bakış: yazılar, plaka, firma, marka ve aracın karedeki yeri. Tanıma kartları gönderilmez.
+        if (!$quick) $promptText .= $this->looks->first($exif['lat'] === null, $detailed);
         $promptText .= "\n- Okuyamadığın her alanı boş string bırak; uydurma.\nSADECE geçerli JSON döndür, açıklama ekleme.";
 
         // Yapay zeka isteğiyle eşzamanlı yan işler: görsel benzerlik (parmak izi) ve GPS ters adres
@@ -273,9 +262,9 @@ class AnalyzeMediaAiController implements RequestHandlerInterface
             $this->vision->pick = ((string) Arr::get($body, 'ai_pick', '')) ?: null;
             // Künye penceresi (elle yükleme): en hızlı yanıt, en çok 10 sn. Asistanın seçilen fotoğrafı (deep=1): doğruluk kipi.
             $this->vision->fast = $quick || !$deep;
-            $this->vision->cap = ($quick || $deep) ? null : 10.0;
-            // Tanıma kartlarını uygulayabilmesi için kısa düşünme payı
-            if (!$quick) $candidates = array_map(fn ($c) => ['think' => 'low'] + $c, $candidates);
+            if (!$quick) $this->vision->side = \Framio\UploadExif\Ai\TwoLook::FIRST;
+            $this->vision->cap = ($quick || $deep) ? null : 6.0;
+            $started = microtime(true);
             $result = $this->vision->analyze($candidates, $bytes, $mimeType, $promptText, $quick ? null : $parallel);
         } catch (\Throwable $e) {
             return new JsonResponse(['success' => false, 'error' => 'Yapay zeka yanıt veremedi: ' . $e->getMessage()]);
@@ -305,18 +294,46 @@ class AnalyzeMediaAiController implements RequestHandlerInterface
             // Plaka forumda birebir kayıtlıysa (ve firma çelişmiyorsa) forum geçmişi KESİN önceliklidir
             ['data' => $data, 'notes' => $notes] = $this->history->enrich($data);
         }
+        $scenes = [];
+        $first = $data;
+        $second = [];
         if (!$quick) {
-            $fromPlate = in_array('plate', $notes, true);
-            $read = $data;
-            [$data, $vehicle] = $this->decideVehicle($read, $side, $fromPlate, $deep);
-            if (!$fromPlate && !$vehicle['sure'] && $result['data'] && (count($vehicle['options']) > 1 || $vehicle['options'])) {
-                // Kararsız: yalnız adayların kartlarıyla ikinci ve son soru
-                try {
-                    [$small, $smallMime] = $this->vision->shrink($bytes, $mimeType);
-                    $second = $this->vision->askFast(new Client(['timeout' => 7, 'connect_timeout' => 3]), $candidates, base64_encode($small), $smallMime, $this->vehicles->tieBreak($vehicle['options']), 7)->wait();
-                    [$data, $vehicle] = $this->decideVehicle($read, $side, false, $deep, $second);
-                } catch (\Throwable $e) {
+            foreach ($nearest as $n) {
+                if ($n['score'] < 0.86) break;
+                if ($s = $this->location->entitiesLocation([$n['post_id']], $n['image_url'])) {
+                    $scenes[] = $s + ['score' => (float) $n['score'], 'post_id' => $n['post_id']];
+                    if (!$similar && $n['score'] >= 0.9) $similar = $this->history->describe($n);
                 }
+            }
+            $session = $exif['lat'] === null ? $this->location->sessionPlaces((int) $actor->id, $exif['date']) : [];
+            $fromPlate = in_array('plate', $notes, true);
+            // Aynı aracın birkaç fotoğrafı art arda yükleniyorsa model bir kez sorulur
+            $same = !empty($data['plate']) && !$fromPlate ? 'framio_look_' . $actor->id . '_' . VehicleCatalog::key($data['plate']) : null;
+            $known = $same ? $this->cache->get($same) : null;
+            if ($known && ($b = $this->catalog->badge((string) ($first['badge'] ?? ''))['brand']) !== '' && $b !== $known['brand']) $known = null;
+
+            $before = $this->places->decide([$this->placeFields($first)], $scenes, $session, $detailed);
+            $need = [
+                'vehicle' => !$fromPlate && !$known && $this->looks->needsVehicle($first, (string) ($first['company'] ?? '')),
+                'place' => $exif['lat'] === null && $before['place'] === '' && !in_array(strtolower((string) ($first['subject'] ?? '')), ['person', 'interior', 'detail'], true),
+                'city' => $before['city'],
+                'detailed' => $detailed,
+                'topic' => $topic,
+                'cues' => $cues === self::MODEL_CUES ? '' : $cues,
+            ];
+            // Tek başına yer için ikinci bakışa ancak karşılaştırılacak kart varsa değer
+            if (!$need['vehicle'] && $need['place'] && !str_contains($this->places->cards($need['city'], $detailed), 'Yer kartları')) $need['place'] = false;
+            if ($result['data'] && ($need['vehicle'] || $need['place'])) {
+                $left = $deep ? 12.0 : max(3.0, 10.0 - (microtime(true) - $started));
+                $second = $this->looks->second(new Client(['timeout' => $left, 'connect_timeout' => 3]), $candidates, $bytes, $first, $need, $left);
+            }
+            [$data, $vehicle] = $this->decideVehicle($data, $side, $fromPlate, $deep, $need['vehicle'], $second);
+            if ($known) {
+                [$data['brand'], $data['model']] = [$known['brand'], $known['model']];
+                unset($data['model_guess']);
+                $vehicle = $known['vehicle'];
+            } elseif ($same && $vehicle['sure']) {
+                $this->cache->put($same, ['brand' => $data['brand'], 'model' => $data['model'], 'vehicle' => $vehicle], 900);
             }
         } elseif (!empty($data['model'])) {
             // Toplu tarama: listede tek karşılığı varsa o yazım, yoksa okunan ad kalır
@@ -324,7 +341,7 @@ class AnalyzeMediaAiController implements RequestHandlerInterface
             if ($r['model'] !== '') [$data['brand'], $data['model']] = [$r['brand'], $r['model']];
         }
 
-        $data = $this->addSecondVehicle($data, $vehicle);
+        $data = $this->addSecondVehicle(array_intersect_key($second, array_flip(['brand2', 'model2', 'confidence2'])) + array_diff_key($data, array_flip(['brand2', 'model2', 'confidence2'])), $vehicle);
 
         // Firma adı paneldeki listenin yazımıyla (plaka geçmişinden geldiyse zaten forumdaki yazımdır)
         if (!empty($data['company']) && !in_array('plate', $notes, true)) {
@@ -345,15 +362,10 @@ class AnalyzeMediaAiController implements RequestHandlerInterface
                 $loc['place'] = preg_replace('/\s+-\s+' . preg_quote($loc['city'], '/') . '$/u', '', $venue);
             }
         } elseif (!$quick) {
-            $scenes = [];
-            foreach ($nearest as $n) {
-                if ($n['score'] < 0.86) break;
-                if ($s = $this->location->entitiesLocation([$n['post_id']], $n['image_url'])) {
-                    $scenes[] = $s + ['score' => (float) $n['score'], 'post_id' => $n['post_id']];
-                    if (!$similar && $n['score'] >= 0.9) $similar = $this->history->describe($n);
-                }
-            }
-            $d = $this->places->decide([array_intersect_key($data, array_flip(['signs', 'city', 'place', 'evidence', 'location_confidence']))], $scenes, $this->location->sessionPlaces((int) $actor->id, $exif['date']), $detailed);
+            $answers = [];
+            if (!empty($second['city']) || !empty($second['signs'])) $answers[] = $this->placeFields($second);
+            $answers[] = $this->placeFields($first) + ($answers ? ['weight' => 0.5] : []);
+            $d = $this->places->decide($answers, $scenes, $session, $detailed);
             $placeOptions = $d['options'];
             $placeGuess = $d['guess'];
             $pin = $d['pin'];
@@ -364,7 +376,7 @@ class AnalyzeMediaAiController implements RequestHandlerInterface
             if ($locSource !== 'similar') $similar = null;
         }
         unset($data['city'], $data['place'], $data['location_confidence'], $data['location'], $data['location_guess'],
-            $data['signs'], $data['evidence'], $data['badge'], $data['confidence'], $data['others']);
+            $data['signs'], $data['evidence'], $data['badge'], $data['brand_seen'], $data['confidence'], $data['others'], $data['kind'], $data['box'], $data['face'], $data['seen']);
 
         // Künyedeki yıl ÇEKİM yılıdır ('26): fotoğrafın EXIF tarihinden alınır. Yapay zekanın tahmin
         // ettiği model yılı (ör. 2012) bu alana yazılmaz; EXIF yoksa yıl boş kalır (tarayıcı dosya tarihini kullanır).
@@ -446,7 +458,8 @@ class AnalyzeMediaAiController implements RequestHandlerInterface
             'model' => $result['model'],
             'source' => $result['source'],
             'cached' => $result['cached'],
-            'ms' => $result['ms'],
+            'ms' => isset($started) ? (int) ((microtime(true) - $started) * 1000) : $result['ms'],
+            'looks' => $second ? 2 : 1,
             'ai_error' => $result['error'] ?? null,
             'data' => $data,
         ]);
@@ -472,18 +485,21 @@ class AnalyzeMediaAiController implements RequestHandlerInterface
         return $data;
     }
 
+    protected function placeFields(array $data): array
+    {
+        return array_intersect_key($data, array_flip(['signs', 'city', 'place', 'evidence', 'location_confidence']));
+    }
+
     /**
      * Marka ve model kararı. Plaka forumda kayıtlıysa o künye esastır. Kesin değilse model boş kalır, olası modeller
      * künyedeki listede öne çıkar; doğruluk kipinde (asistan) en güçlü aday yine de yazılır.
      *
      * @return array{0:array, 1:array{sure:bool, guess:string, options:array}}
      */
-    protected function decideVehicle(array $data, array $side, bool $fromPlate, bool $deep, ?array $second = null): array
+    protected function decideVehicle(array $data, array $side, bool $fromPlate, bool $deep, bool $needed = false, array $second = []): array
     {
-        $answers = [];
-        if (!empty($data['model']) || !empty($data['brand'])) $answers[] = array_intersect_key($data, array_flip(['badge', 'brand', 'model', 'confidence', 'others'])) + ['confidence' => 'medium'];
-        // İkinci soru adayları kart kart karşılaştırır: sözü daha ağırdır
-        if ($second && !empty($second['model'])) $answers[] = $second + ['weight' => 1.3];
+        $fields = array_flip(['badge', 'brand', 'brand_seen', 'model', 'confidence', 'others']);
+        $answers = $this->vehicles->answers(array_intersect_key($data, $fields), array_intersect_key($second, $fields), $needed);
         $near = [];
         foreach ((array) ($side['vehicle_sim'] ?? []) as $n) {
             if ((float) ($n['score'] ?? 0) < 0.87) break;

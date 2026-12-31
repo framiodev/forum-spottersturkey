@@ -3032,7 +3032,7 @@ export default class FramioMediaSettingsPage extends ExtensionPage {
             ) : null}
           </div>
 
-          <AiLearning setting={this.setting('framio-upload-exif.ai_learn', '1')} />
+          <AiLearning setting={this.setting('framio-upload-exif.ai_learn', '1')} limit={this.setting('framio-upload-exif.ai_day_limit', '')} />
 
           <div className="Form-group" style={{ marginTop: '14px', maxWidth: '260px' }}>
             <label style={{ fontWeight: 'bold', fontSize: '13px' }}>Zaman aşımı (saniye)</label>

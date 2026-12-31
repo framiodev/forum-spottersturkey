@@ -5,9 +5,11 @@ namespace Framio\UploadExif\Console;
 use Carbon\Carbon;
 use Flarum\Settings\SettingsRepositoryInterface;
 use Framio\UploadExif\Ai\AiMemory;
+use Framio\UploadExif\Ai\AiUsage;
 use Framio\UploadExif\Ai\AutoPin;
 use Framio\UploadExif\Ai\ModelRefs;
 use Framio\UploadExif\Ai\PlaceReader;
+use Framio\UploadExif\Ai\TwoLook;
 use Framio\UploadExif\Ai\VehicleCatalog;
 use Framio\UploadExif\Ai\VehicleReader;
 use Framio\UploadExif\Ai\VisionAnalyzer;
@@ -28,7 +30,7 @@ use Illuminate\Database\ConnectionInterface;
  */
 class AiLearnCommand extends Command
 {
-    protected $signature = 'media:ai-learn {--limit=6 : Bu gece yapay zekâya sorulacak en çok soru} {--test=20 : Sınamada kullanılacak fotoğraf} {--index=400 : Dizine eklenecek en çok fotoğraf} {--only= : index, pins, pairs, places, web, test (virgülle)}';
+    protected $signature = 'media:ai-learn {--limit=6 : Bu gece yapay zekâya sorulacak en çok soru} {--test=20 : Sınamada kullanılacak fotoğraf} {--index=400 : Dizine eklenecek en çok fotoğraf} {--posts= : Sınama yalnız bu gönderilerle (virgülle); daha önce sorulmuş olsa da} {--only= : index, pins, pairs, places, web, test (virgülle)}';
     protected $description = 'Yapay zekâ marka, model ve çekim yerini forumdan ve internetten öğrenir, sonra kendini sınar';
 
     protected Client $client;
@@ -47,7 +49,9 @@ class AiLearnCommand extends Command
         VisionHistory $history,
         VisionLocation $location,
         VisionSimilarity $similarity,
-        AutoPin $pins
+        AutoPin $pins,
+        TwoLook $looks,
+        AiUsage $usage
     ): int {
         if ($settings->get('framio-upload-exif.ai_learn', '1') === '0' || !$vision->enabled()) {
             $this->info('Gece öğrenmesi kapalı.');
@@ -114,7 +118,7 @@ class AiLearnCommand extends Command
             return '';
         };
         $fresh = fn (string $kind, string $name, int $days) => $db->table(AiMemory::KNOWLEDGE)->where('kind', $kind)->where('name', $name)->where('updated_at', '>', Carbon::now()->subDays($days))->exists();
-        $go = fn () => $this->budget > 0 && $this->failed < 4;
+        $go = fn () => $this->budget > 0 && $this->failed < 4 && $usage->spare();
         $web = [];
 
         if ($on('pairs')) {
@@ -192,11 +196,11 @@ class AiLearnCommand extends Command
             }
         }
 
-        if ($on('test')) $report += $this->exam($db, $candidates, $memory, $catalog, $vehicles, $places, $vision, $history, $location, $similarity);
+        if ($on('test')) $report += $this->exam($db, $candidates, $memory, $catalog, $vehicles, $places, $vision, $history, $location, $similarity, $looks, $usage);
 
         $old = json_decode((string) $settings->get('framio-upload-exif.ai_learn_report', ''), true) ?: [];
         $trail = array_slice(array_merge($old['trail'] ?? [], isset($report['model']) ? [['at' => $report['at'], 'model' => $report['model'], 'city' => $report['city']]] : []), -30);
-        $report += array_intersect_key($old, array_flip(['model', 'city', 'place', 'ms']));
+        $report += array_intersect_key($old, array_flip(['model', 'city', 'place', 'ms', 'tokens']));
         $report['trail'] = $trail;
         $report['indexed'] = $similarity->available() ? $db->table(VisionSimilarity::TABLE)->whereNotNull('vec')->count() : 0;
         $report['known'] = ['pair' => count($memory->known('pair')), 'place' => count($memory->known('place'))];
@@ -244,35 +248,37 @@ class AiLearnCommand extends Command
     }
 
     /** Künyesi belli fotoğrafları, künyesini göstermeden okutur */
-    protected function exam($db, array $candidates, AiMemory $memory, VehicleCatalog $catalog, VehicleReader $vehicles, PlaceReader $places, VisionAnalyzer $vision, VisionHistory $history, VisionLocation $location, VisionSimilarity $similarity): array
+    protected function exam($db, array $candidates, AiMemory $memory, VehicleCatalog $catalog, VehicleReader $vehicles, PlaceReader $places, VisionAnalyzer $vision, VisionHistory $history, VisionLocation $location, VisionSimilarity $similarity, TwoLook $looks, AiUsage $usage): array
     {
         $want = max(0, (int) $this->option('test'));
         if (!$want || $this->failed >= 4) return [];
         $done = $db->table(AiMemory::FEEDBACK)->where('source', 'test')->where('created_at', '>', Carbon::now()->subDays(90))->whereNotNull('post_id')->distinct()->pluck('post_id')->all();
         $rows = $db->table('framio_seo_entities')->where('type', 'model')->whereNotNull('image_url')->whereNotIn('post_id', $done ?: [0])->get(['post_id', 'image_url', 'discussion_id'])->unique('post_id')->shuffle();
+        if ($posts = array_filter(array_map('intval', explode(',', (string) $this->option('posts'))))) {
+            $rows = $db->table('framio_seo_entities')->where('type', 'model')->whereNotNull('image_url')->whereIn('post_id', $posts)->get(['post_id', 'image_url', 'discussion_id'])->unique('post_id')->values();
+        }
         $model = ['right' => 0, 'wrong' => 0, 'blank' => 0];
         $city = $model;
         $place = $model;
         $ms = [];
+        $tokens = [];
         $n = 0;
         $mark = function (array &$t, string $got, string $real) {
             $t[$got === '' ? 'blank' : (VehicleCatalog::key($got) === VehicleCatalog::key($real) ? 'right' : 'wrong')]++;
         };
 
         foreach ($rows as $row) {
-            if ($n >= $want || $this->failed >= 4) break;
+            if ($n >= $want || $this->failed >= 4 || !$usage->spare()) break;
             $k = $history->kunyeOf(['post_id' => $row->post_id, 'image_url' => $row->image_url]);
             $real = $catalog->resolve($k['brand'] ?? '', $k['model'] ?? '');
             if ($real['model'] === '') continue;
             try {
                 $bytes = (string) $this->client->get(str_replace(' ', '%20', $row->image_url))->getBody();
-                [$small, $mime] = $vision->shrink($bytes, 'image/jpeg', 1024, true);
-                $b64 = base64_encode($small);
+                [$small, $mime] = $vision->shrink($bytes, 'image/jpeg', TwoLook::FIRST, true);
+                [$large] = $vision->shrink($bytes, 'image/jpeg', TwoLook::SOURCE, true);
                 $t0 = microtime(true);
-                $ask = [
-                    'v' => $vision->askFast($this->client, $candidates, $b64, $mime, $vehicles->prompt((int) $row->discussion_id)),
-                    'p' => $vision->askFast($this->client, $candidates, $b64, $mime, $places->prompt()),
-                ];
+                $spent = $vision->spent;
+                $ask = ['v' => $vision->askFast($this->client, $candidates, base64_encode($small), $mime, $looks->alone(), 6, 'minimal')];
                 if ($similarity->available()) {
                     $ask['full'] = $similarity->embedAsync($this->client, $bytes, false, 10);
                     $ask['scene'] = $similarity->embedAsync($this->client, $bytes, true, 10);
@@ -283,7 +289,6 @@ class AiLearnCommand extends Command
                     continue;
                 }
                 $this->failed = 0;
-                $ms[] = (int) ((microtime(true) - $t0) * 1000);
                 $n++;
 
                 // Aynı aracın öbür fotoğrafları kopya sayılır: sınamada kullanılmaz
@@ -294,22 +299,34 @@ class AiLearnCommand extends Command
                     $o = $history->kunyeOf($x);
                     if (!empty($o['model'])) $near[] = ['brand' => $o['brand'] ?? '', 'model' => $o['model'], 'score' => $x['score'], 'post_id' => $x['post_id']];
                 }
-                $d = $vehicles->decide([$r['v']], $near, (string) ($k['company'] ?? ''));
+                $first = $r['v'];
+                $scenes = [];
+                foreach (!empty($r['scene']) ? $similarity->nearestMany($r['scene'], 10, 'scene_vec', [$row->post_id]) : [] as $x) {
+                    if ($s = $location->entitiesLocation([$x['post_id']], $x['image_url'])) $scenes[] = $s + ['score' => $x['score'], 'post_id' => $x['post_id']];
+                }
+                // Yüklemedeki akışın aynısı: gerekiyorsa ikinci, yakından bakış
+                $where = fn (array $a) => array_intersect_key($a, array_flip(['signs', 'city', 'place', 'evidence', 'location_confidence']));
+                $before = $places->decide([$where($first)], $scenes);
+                $need = ['vehicle' => $looks->needsVehicle($first, (string) ($first['company'] ?? '')), 'place' => $before['place'] === '', 'city' => $before['city'], 'topic' => (int) $row->discussion_id];
+                $second = $need['vehicle'] || $need['place'] ? $looks->second($this->client, $candidates, $large, $first, $need, 8) : [];
+                $ms[] = (int) ((microtime(true) - $t0) * 1000);
+                $tokens[] = $vision->spent['in'] + $vision->spent['out'] - $spent['in'] - $spent['out'];
+                $asked = $vision->spent['requests'] - $spent['requests'];
+                $d = $vehicles->decide($vehicles->answers($first, $second, $need['vehicle']), $near, (string) ($k['company'] ?? ''));
                 $label = $real['brand'] . ' ' . $real['model'];
-                $mark($model, $d['model'] === '' ? '' : $d['brand'] . ' ' . $d['model'], $label);
+                $got = $d['model'] === '' ? '' : $d['brand'] . ' ' . $d['model'];
+                // Beygir okunmadığı için yalnız seri yazıldıysa ("Renault T Evo") ve seri doğruysa yanlış sayılmaz
+                $same = $got === $real['brand'] . ' ' . $catalog->series($real['brand'], $real['model']);
+                $mark($model, $same ? $label : $got, $label);
                 $memory->feedback('model', $d['guess'], $label, 'test', null, (int) $row->post_id);
 
                 if (!empty($k['city'])) {
-                    $scenes = [];
-                    foreach (!empty($r['scene']) ? $similarity->nearestMany($r['scene'], 10, 'scene_vec', [$row->post_id]) : [] as $x) {
-                        if ($s = $location->entitiesLocation([$x['post_id']], $x['image_url'])) $scenes[] = $s + ['score' => $x['score'], 'post_id' => $x['post_id']];
-                    }
-                    $w = $places->decide([$r['p'] ?? []], $scenes);
+                    $w = $places->decide(!empty($second['city']) ? [$where($second), $where($first) + ['weight' => 0.5]] : [$where($first)], $scenes);
                     $mark($city, $w['city'], $k['city']);
                     if (!empty($k['place'])) $mark($place, $w['place'], $places->canonical($k['city'], $k['place']) ?: $k['place'] . ' - ' . $k['city']);
-                    if (!empty($r['p']['city'])) $memory->feedback('place', $w['guess'], !empty($k['place']) ? ($places->canonical($k['city'], $k['place']) ?: $k['city']) : $k['city'], 'test', null, (int) $row->post_id);
+                    if ($w['guess'] !== '') $memory->feedback('place', $w['guess'], !empty($k['place']) ? ($places->canonical($k['city'], $k['place']) ?: $k['city']) : $k['city'], 'test', null, (int) $row->post_id);
                 }
-                $this->line(sprintf('Sınama %d/%d: %s → %s', $n, $want, $label, $d['model'] === '' ? 'kararsız (' . $d['guess'] . ')' : $d['brand'] . ' ' . $d['model']));
+                $this->line(sprintf('Sınama %d/%d [gönderi %d, %d bakış, %s sn, %s birim]: %s → %s', $n, $want, $row->post_id, $asked, number_format(end($ms) / 1000, 1, ',', ''), number_format(end($tokens), 0, ',', '.'), $label, $got === '' ? 'kararsız (' . $d['guess'] . ')' : $got));
                 sleep(2);
             } catch (\Throwable $e) {
                 $this->failed++;
@@ -317,6 +334,6 @@ class AiLearnCommand extends Command
         }
         sort($ms);
 
-        return $n ? ['model' => $model, 'city' => $city, 'place' => $place, 'ms' => $ms[intdiv(count($ms), 2)]] : [];
+        return $n ? ['model' => $model, 'city' => $city, 'place' => $place, 'ms' => $ms[intdiv(count($ms), 2)], 'tokens' => (int) (array_sum($tokens) / count($tokens))] : [];
     }
 }
