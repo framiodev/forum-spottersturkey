@@ -1,6 +1,7 @@
 import Component from 'flarum/common/Component';
 import app from 'flarum/forum/app';
 import { track } from '../insights/tracker';
+import { isModernView } from '../utils/modernView';
 
 // SpotterCarousel component wraps the actual images into a slider.
 // It will render the EXIF card (SpotterImageCard) for the currently visible image.
@@ -305,6 +306,21 @@ export default class SpotterCarousel extends Component {
           )}
 
         </div>
+
+        {/* Yeni tasarım: fotoğrafla kartın arasında ince çizgiler; dokununca o fotoğrafa geçer */}
+        {isModernView() && this.images.length > 1 ? (
+          <div className="SpotterCarousel-Bar">
+            {this.images.map((_, idx) => (
+              <button
+                type="button"
+                className={idx === this.currentIndex ? 'is-on' : ''}
+                aria-label={`${idx + 1}. fotoğraf`}
+                aria-current={idx === this.currentIndex ? 'true' : undefined}
+                onclick={(e) => { e.stopPropagation(); this.setSlide(idx); }}
+              ></button>
+            ))}
+          </div>
+        ) : null}
 
         {/* EXIF CARD (updates based on currently visible image ID) */}
         {/* Anahtarlı öğe kendi dizisinde: kardeşleri anahtarsız, karışık anahtar hatası vermesin */}
