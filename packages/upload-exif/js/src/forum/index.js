@@ -736,6 +736,8 @@ app.initializers.add('framio/upload-exif', () => {
                     app.alerts.show({ type: 'error' }, 'İmza güncellenemedi.');
                   }
                   m.redraw();
+                  // Mesajın verisi eski adresleri taşımasın: büyük görünüm ve küçük resimler oradan okur
+                  if (okCount > 0) app.store.find('posts', post.id()).then(() => m.redraw()).catch(() => {});
                 }).catch((err) => {
                   app.alerts.dismiss(savingAlert);
                   app.alerts.show({ type: 'error' }, (err && err.message) || 'İmza güncellenirken hata oluştu.');

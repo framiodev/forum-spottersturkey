@@ -16,6 +16,9 @@ class AddImageDimensions
     /** @var array<int, array{0:int,1:int}|null> İstek boyunca önbellek */
     protected static array $cache = [];
 
+    /** @var array<int, string> görselin güncel adresi */
+    protected static array $paths = [];
+
     public function __construct(protected ConnectionInterface $db, protected SettingsRepositoryInterface $settings)
     {
     }
@@ -25,7 +28,7 @@ class AddImageDimensions
      * ("…/ad.webp?w=1024") çevrilir: ziyaretçi ve arama motoru aynı görseli tek adresle görür, yönlendirme olmaz.
      * İçerik veritabanında değişmez; yalnızca HTML'e çevrilirken uygulanır.
      */
-    protected function pageUrl(string $url): string
+    protected function pageUrl(string $url, int $id = 0): string
     {
         static $conf = null;
         if ($conf === null) {
@@ -40,6 +43,12 @@ class AddImageDimensions
             return $url;
         }
         $raw = preg_replace('/\?.*$/', '', preg_replace('#/(?:thumb_|mini_)([^/]+)$#i', '/$1', $raw));
+        // İmzası değişen görselin eski dosyası silinir: gönderide eski adres kaldıysa kayıttaki güncel adres kullanılır
+        $current = preg_replace('/\?.*$/', '', self::$paths[$id] ?? '');
+        if ($current !== '' && strtolower((string) parse_url($current, PHP_URL_HOST)) === $host
+            && rawurldecode(pathinfo($current, PATHINFO_FILENAME)) !== rawurldecode(pathinfo($raw, PATHINFO_FILENAME))) {
+            $raw = $current;
+        }
 
         return htmlspecialchars($raw . '?w=' . $width, ENT_QUOTES | ENT_XML1);
     }
@@ -57,8 +66,9 @@ class AddImageDimensions
             }
             try {
                 $rows = $this->db->table('framio_media_images')->whereIn('id', $ids)
-                    ->get(['id', 'width', 'height', 'thumb_width', 'thumb_height']);
+                    ->get(['id', 'path', 'width', 'height', 'thumb_width', 'thumb_height']);
                 foreach ($rows as $r) {
+                    self::$paths[(int) $r->id] = (string) $r->path;
                     $w = (int) ($r->thumb_width ?: $r->width);
                     $h = (int) ($r->thumb_height ?: $r->height);
                     if ($w > 0 && $h > 0) {
@@ -74,7 +84,8 @@ class AddImageDimensions
             '/<(FRAMIO-IMAGE|SPOTTER-IMAGE|ULASIMARSIV-IMAGE|UPL-IMAGE-PREVIEW)\b([^>]*)>/',
             function ($tag) {
                 // Görsel adresi tek adrese (thumb_ / farklı ?w= → ?w=1024)
-                $tag[2] = preg_replace_callback('/\b(url|src)="([^"]*)"/', fn ($u) => $u[1] . '="' . $this->pageUrl($u[2]) . '"', $tag[2]);
+                $imageId = preg_match('/\bid="(\d+)"/', $tag[2], $own) ? (int) $own[1] : 0;
+                $tag[2] = preg_replace_callback('/\b(url|src)="([^"]*)"/', fn ($u) => $u[1] . '="' . $this->pageUrl($u[2], $imageId) . '"', $tag[2]);
                 $tag[0] = '<' . $tag[1] . $tag[2] . '>';
                 if (str_contains($tag[2], ' w="') || !preg_match('/\bid="(\d+)"/', $tag[2], $id)) {
                     return $tag[0];

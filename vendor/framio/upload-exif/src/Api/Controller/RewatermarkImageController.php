@@ -92,8 +92,9 @@ class RewatermarkImageController implements RequestHandlerInterface
             $driver = extension_loaded('imagick') ? new ImagickDriver() : new GdDriver();
             $manager = new ImageManager($driver);
             $img = $manager->read($tempOriginal);
-            $width = $img->width();
-            $height = $img->height();
+            // Yüklemedeki en büyük genişlik (orijinal boyutu yayına çıkmaz)
+            $img->scaleDown(width: (int) ($this->settings->get('framio-upload-exif.resize_width', 3840) ?: 3840));
+            $wmPath = null;
 
             if ($watermarkMode === 'custom' && is_string($customWatermark) && $customWatermark !== '') {
                 $raw = preg_replace('/^data:image\/\w+;base64,/', '', $customWatermark);
@@ -167,15 +168,27 @@ class RewatermarkImageController implements RequestHandlerInterface
             // 5. DB görsel kaydını güncelle (original_path korunur!)
             $image->path = $newMainUrl;
             $image->thumb_path = $newThumbUrl;
+            // Sosyal paylaşımda orijinalin üstüne yeni imza basılır
+            if ($image->getConnection()->getSchemaBuilder()->hasColumn('framio_media_images', 'watermark')) {
+                $image->watermark = $wmPath ? basename($wmPath) : null;
+                $image->watermark_owner = $wmPath ? basename(dirname($wmPath)) : null;
+            }
             $image->save();
 
-            // 6. Gönderi içeriğindeki BBCode url="..." adresini güncelle
-            if ($post && !empty($post->content)) {
-                $updatedContent = $this->replaceImageUrlInContent($post->content, $image->id, $oldPath, $oldThumbPath, $newThumbUrl);
-                if ($updatedContent !== $post->content) {
-                    $post->content = $updatedContent;
-                    $post->save();
-                }
+            // 6. Gönderi içeriğindeki BBCode url="..." adresini güncelle. Aynı gönderinin fotoğrafları aynı anda işlenir:
+            // içerik kilitlenip yeniden okunur, yoksa son biten istek öbürlerinin yeni adreslerini eskisiyle ezer
+            if ($post) {
+                $post->getConnection()->transaction(function () use ($post, $image, $oldPath, $oldThumbPath, $newThumbUrl) {
+                    $fresh = CommentPost::query()->whereKey($post->id)->lockForUpdate()->first();
+                    if (!$fresh || empty($fresh->content)) {
+                        return;
+                    }
+                    $updatedContent = $this->replaceImageUrlInContent($fresh->content, $image->id, $oldPath, $oldThumbPath, $newThumbUrl);
+                    if ($updatedContent !== $fresh->content) {
+                        $fresh->content = $updatedContent;
+                        $fresh->save();
+                    }
+                });
             }
 
             // 7. Eski imzalı kopyaları buluttan güvenli şekilde sil (original_path ASLA silinmez)
