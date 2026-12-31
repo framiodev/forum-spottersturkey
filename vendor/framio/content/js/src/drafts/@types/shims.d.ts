@@ -14,6 +14,12 @@ declare module 'flarum/forum/states/ComposerState' {
     saving?: boolean;
     justSaved?: boolean;
     autosaveInterval?: ReturnType<typeof setInterval>;
+    /** Penceredeki bileşen (gönderim sürerken loading: true) */
+    bodyView?: { loading?: boolean } | null;
+    /** Süren ya da son taslak kaydı */
+    draftRequest?: Promise<any> | null;
+    /** Pencere her boşaldığında artar: eski kaydın yanıtı yeni içeriğe karışmasın */
+    draftSession?: number;
 
     // Custom methods added by fof/drafts
     changed?(): boolean;

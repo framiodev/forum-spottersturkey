@@ -278,8 +278,13 @@ export async function switchComposerToReply(discussion) {
 
     try {
         const ReplyComposer = (await import('flarum/forum/components/ReplyComposer')).default;
+        // Taslak da yazıyla birlikte yeni konuya geçer; eskisi ortada kalmaz (süren kayıt önce biter)
+        await Promise.resolve(composer.draftRequest).catch(() => null);
+        const draft = composer.draft && composer.draft.exists ? composer.draft : undefined;
         composer.hide();
-        await composer.load(ReplyComposer, { user, discussion, originalContent: saved });
+        // Yeni pencere sıfırdan kurulsun: yoksa eski bileşen ekranda kalır, taslak ona bağlanmaz
+        m.redraw.sync();
+        await composer.load(ReplyComposer, { user, discussion, originalContent: saved, draft });
         await composer.show();
     } catch (e) {
         app.alerts.show({ type: 'error' }, 'Yazma ekranı yanıt moduna geçirilemedi. Sayfayı yenileyip tekrar deneyin.');

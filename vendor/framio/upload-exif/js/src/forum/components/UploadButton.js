@@ -211,10 +211,17 @@ export default class UploadButton extends Component {
         m.route.set(app.route.discussion(targetDiscussion));
         await new Promise((resolve) => setTimeout(resolve, 80));
 
+        // Taslak da yazıyla birlikte yeni konuya geçer; eskisi ortada kalmaz (süren kayıt önce biter)
+        await Promise.resolve(app.composer.draftRequest).catch(() => null);
+        const draft = app.composer.draft && app.composer.draft.exists ? app.composer.draft : undefined;
+
         app.composer.clear();
+        // Yeni pencere sıfırdan kurulsun: yoksa eski bileşen ekranda kalır, taslak ona bağlanmaz
+        m.redraw.sync();
         await app.composer.load(ReplyComposerClass, {
             user: app.session.user,
             discussion: targetDiscussion,
+            draft,
         });
         app.composer.show();
 

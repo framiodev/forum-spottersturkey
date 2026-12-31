@@ -561,8 +561,6 @@ export async function getQuickShareComposerClass() {
       .createRecord('posts')
       .save(data)
       .then((post) => {
-        this.loading = false;
-
         // AI analizinden gelen araç bilgisini seçilen tartışmayla eşleştirerek öğret
         if (this.aiMeta && (this.aiMeta.brand || this.aiMeta.model || this.aiMeta.company)) {
           let apiUrl = app.forum.attribute('apiUrl');
@@ -579,10 +577,7 @@ export async function getQuickShareComposerClass() {
           }).catch(() => {});
         }
 
-        if (this.composer && this.composer.draft) {
-          this.composer.draft.delete().catch(() => {});
-        }
-
+        // loading açıkken kapanır: content eklentisi paylaşılan içeriğin taslağını buna bakarak siler
         this.composer.hide();
         app.alerts.show({ type: 'success' }, 'Yanıtınız paylaşıldı: ' + discussion.title());
         m.route.set(app.route.post(post));

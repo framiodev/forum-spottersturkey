@@ -98,13 +98,29 @@ export default function () {
     return false;
   };
 
+  /** Gönderi sunucuya gidiyor mu? (loading, pencerenin içindeki bileşendedir; ComposerState'te yoktur) */
+  const isSubmitting = (state: ComposerState): boolean => Boolean(state.bodyView?.loading);
+
   // Add saveDraft() method to ComposerState
   ComposerState.prototype['saveDraft'] = function (this: ComposerState): Promise<any> {
+    // Paylaşılmakta olan içerik taslağa yazılmaz
+    if (isSubmitting(this)) return Promise.resolve(this.draft);
+
+    const request = writeDraft.call(this);
+    this.draftRequest = request;
+    return request;
+  };
+
+  function writeDraft(this: ComposerState): Promise<any> {
+    const session = this.draftSession;
     this.saving = true;
     this.lastSaveTime = null;
     m.redraw();
 
     const afterSave = (): void => {
+      // Kayıt sürerken pencere kapandıysa durum artık başka bir içeriğindir
+      if (this.draftSession !== session) return;
+
       this.saving = false;
       this.justSaved = true;
       const now = new Date();
@@ -214,7 +230,7 @@ export default function () {
         .save(createPayload)
         .then((savedDraft: any) => {
           savedDraft.loadRelationships(true);
-          this.draft = savedDraft;
+          if (this.draftSession === session) this.draft = savedDraft;
           afterSave();
           return savedDraft;
         })
@@ -226,7 +242,7 @@ export default function () {
           throw createError;
         });
     }
-  };
+  }
 
   const isSupportedComposer = (state: ComposerState): boolean =>
     state.bodyMatches('flarum/forum/components/DiscussionComposer') ||
@@ -337,6 +353,7 @@ export default function () {
 
   // Set up autosave and keyup listener for local storage backup
   extend(ComposerState.prototype, 'load', function (this: ComposerState) {
+    if (this.autosaveInterval) clearInterval(this.autosaveInterval);
     if (!app.forum.attribute('canSaveDrafts')) return;
 
     if (isSupportedComposer(this)) {
@@ -364,7 +381,7 @@ export default function () {
 
       if (isAutoSaveEnabled) {
         this.autosaveInterval = setInterval(() => {
-          if (this.changed?.() && !this.saving && !this.loading) {
+          if (this.changed?.() && !this.saving && !isSubmitting(this)) {
             this.saveDraft?.();
           }
         }, 1000 * intervalSec);
@@ -372,8 +389,38 @@ export default function () {
     }
   });
 
+  // Gönderinin sürdüğünü (loading) bilen bileşen. Pencere hemen yeniden açılınca bileşen yeniden kurulmayabilir: her çizimde işaretlenir
+  extend('flarum/forum/components/ComposerBody', 'view', function (this: any) {
+    this.composer.bodyView = this;
+  });
+
+  /** Paylaşılan içeriğin taslağını siler; o sırada süren bir kayıt varsa önce onun bitmesi beklenir */
+  function discardDraft(state: ComposerState): void {
+    const current = state.draft;
+
+    Promise.resolve(state.draftRequest)
+      .catch(() => null)
+      .then((saved: any) => {
+        const draft = saved || current;
+        if (!draft || !draft.exists) return;
+
+        return draft.delete().then(() => {
+          adjustDraftCount(-1);
+          m.redraw();
+        });
+      })
+      .catch(() => {});
+  }
+
   // Clear draft on composer clear
   extend(ComposerState.prototype, 'clear', function (this: ComposerState) {
+    // Gönderim sürerken pencere yalnız paylaşım başarılı olunca kapanır; gönderilemezse taslak durur
+    if (isSubmitting(this)) discardDraft(this);
+    this.bodyView = null;
+    this.draftRequest = null;
+    this.draftSession = (this.draftSession || 0) + 1;
+    this.saving = false;
+
     try {
       const key = getDraftKeyForComposer(this);
       removeLocalDraft(key);
@@ -450,28 +497,4 @@ export default function () {
   extend('flarum/forum/components/DiscussionComposer', 'oninit', initComposerBody);
   extend('flarum/forum/components/ReplyComposer', 'oninit', initComposerBody);
 
-  // Delete drafts when submitted
-  function deleteDraftsOnSubmit(this: any): void {
-    try {
-      const key = getDraftKeyForComposer(this.composer);
-      removeLocalDraft(key);
-    } catch (e) {}
-
-    if (this.composer.draft) {
-      this.composer.draft.delete().then(() => {
-        adjustDraftCount(-1);
-        m.redraw();
-      });
-    }
-  }
-
-  extend('flarum/forum/components/DiscussionComposer', 'onsubmit', deleteDraftsOnSubmit);
-  extend('flarum/forum/components/ReplyComposer', 'onsubmit', deleteDraftsOnSubmit);
-
-
-
-  // Handle byobu extension if present
-  if ('fof-byobu' in flarum.extensions) {
-    extend('ext:fof/byobu/forum/pages/discussions/PrivateDiscussionComposer', 'onsubmit', deleteDraftsOnSubmit);
-  }
 }
