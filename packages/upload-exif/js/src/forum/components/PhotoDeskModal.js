@@ -322,16 +322,14 @@ export default class PhotoDeskModal extends AttributeModal {
       if (this.isLoadingTaxonomy) return <input {...base} disabled placeholder="Yükleniyor" />;
       if (brands.length) {
         return (
-          <select {...base} value={brands.includes(value) ? value : ''} onchange={(e) => {
-            f.set(e.target.value);
+          <ModelCombobox strict value={brands.includes(value) ? value : ''} options={brands} label={f.label} placeholder="Seçin" onChange={(v) => {
+            if (v === value) return;
+            f.set(v);
             this.isDefaultBrand = false;
             this.model('');
             if ('model' in this.dynamicFields) this.dynamicFields.model = '';
-            this.updateModels(e.target.value);
-          }}>
-            {brands.length > 1 || !brands.includes(value) ? <option value="">Seç</option> : null}
-            {brands.map((b) => <option value={b}>{b}</option>)}
-          </select>
+            this.updateModels(v);
+          }} />
         );
       }
     }

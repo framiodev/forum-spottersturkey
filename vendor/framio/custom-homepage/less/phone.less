@@ -394,6 +394,8 @@
         .PhotoDesk .PhotoDesk-bar { flex-wrap: wrap; height: auto; padding: 6px var(--g); gap: 0 14px; }
         .PhotoDesk .PhotoDesk-close { position: fixed; top: 8px; right: 8px; z-index: 5; background: rgba(10, 12, 16, 0.55); border-radius: 50%; }
         .PhotoDesk .PhotoDesk-pane { height: auto; padding: 18px var(--g) 24px; overflow: visible; }
+        .PhotoDesk.is-panel .PhotoDesk-field { margin: 0 ~"calc(var(--g) * -1)"; padding: 0 var(--g); &::before { left: var(--g); right: var(--g); } &:last-child:not(:focus-within) { box-shadow: ~"inset var(--g) 0 0 var(--st-canvas), inset calc(var(--g) * -1) 0 0 var(--st-canvas), inset 0 -1px 0 var(--st-rule)"; } }
+        .PhotoDesk.PhotoDesk.is-panel.is-panel .PhotoDesk-strip { margin: 0; }
         .PhotoDesk .PhotoDesk-head { padding-left: var(--g); padding-right: var(--g); }
         .PhotoDesk .PhotoDesk-pane .PhotoDesk-head { padding: 0; }
         .PhotoDesk .PhotoDesk-foot { flex-wrap: wrap; height: auto; padding: 16px var(--g) 24px; gap: 12px 18px; }

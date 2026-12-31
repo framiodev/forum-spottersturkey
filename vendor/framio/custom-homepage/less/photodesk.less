@@ -457,17 +457,6 @@
                 }
             }
 
-            select.FormControl {
-                padding-right: 22px !important;
-                background: ~"linear-gradient(45deg, transparent 50%, var(--st-text-muted) 50%) right 6px center / 5px 5px no-repeat, linear-gradient(-45deg, transparent 50%, var(--st-text-muted) 50%) right 1px center / 5px 5px no-repeat";
-                cursor: pointer;
-
-                option {
-                    color: var(--st-text-strong);
-                    background: var(--st-canvas);
-                }
-            }
-
             .FramioModelCombobox {
                 height: 100%;
 
@@ -477,6 +466,13 @@
 
                 input {
                     padding-right: 46px !important;
+                }
+
+                /* Telefonda marka yalnız listeden seçilir (klavye açılmaz), değer soluk görünmesin */
+                input[readonly] {
+                    color: var(--st-text-strong);
+                    opacity: 1;
+                    cursor: pointer;
                 }
 
                 button {
@@ -506,12 +502,29 @@
                 border: 1px solid var(--st-rule) !important;
                 border-radius: 0 !important;
                 box-shadow: var(--st-float) !important;
+                scrollbar-width: thin;
+                scrollbar-color: var(--st-rule) transparent;
+                overscroll-behavior: contain;
+
+                &.is-up {
+                    top: auto !important;
+                    bottom: ~"calc(100% + 4px)";
+                }
 
                 > div {
-                    min-height: 36px;
+                    min-height: 38px;
                     padding: 7px 14px !important;
-                    font-size: 15px !important;
+                    font-size: 16px !important;
                     border-radius: 0 !important;
+                }
+
+                > .is-active {
+                    background: var(--st-surface-hover) !important;
+                }
+
+                > .is-selected {
+                    font-weight: 700 !important;
+                    color: var(--st-accent) !important;
                 }
             }
         }
@@ -552,7 +565,7 @@
             pointer-events: none;
         }
 
-        .PhotoDesk-field.is-waiting:not(:focus-within) select {
+        .PhotoDesk-field.is-brand.is-waiting:not(:focus-within) input {
             opacity: 0;
         }
 

@@ -1,4 +1,5 @@
 import Component from 'flarum/common/Component';
+import { isModernView } from '../utils/modernView';
 
 const normalizeTr = (str) =>
     String(str || '')
@@ -12,12 +13,19 @@ const normalizeTr = (str) =>
         .replace(/ç/g, 'c')
         .trim();
 
+const isTouch = () => window.matchMedia('(pointer: coarse)').matches;
+
+/**
+ * Yazarak süzülen açılır liste. strict: yalnız listedeki değerler seçilir (marka); yazılan metin aramadır, seçim
+ * yapılmadan kapanırsa eski değer kalır.
+ */
 export default class ModelCombobox extends Component {
     oninit(vnode) {
         super.oninit(vnode);
         this.isOpen = false;
         this.isFiltering = false;
         this.highlightIndex = -1;
+        this.query = '';
         this._handleOutsideClick = (e) => {
             if (this.isOpen && this.element && !this.element.contains(e.target)) {
                 this.isOpen = false;
@@ -36,6 +44,31 @@ export default class ModelCombobox extends Component {
     onremove(vnode) {
         super.onremove(vnode);
         document.removeEventListener('mousedown', this._handleOutsideClick);
+    }
+
+    onupdate(vnode) {
+        super.onupdate(vnode);
+        const menu = this.isOpen && isModernView() ? this.element.querySelector('.FramioModelCombobox-menu') : null;
+        if (!menu) {
+            this.menuShown = false;
+            return;
+        }
+        if (!this.menuShown) {
+            this.menuShown = true;
+            // Liste ekrana sığar: altta yer azsa yukarı açılır
+            const box = this.element.getBoundingClientRect();
+            const below = window.innerHeight - box.bottom - 20;
+            const above = box.top - 20;
+            const up = getComputedStyle(menu).top === 'auto' || menu.getBoundingClientRect().bottom <= box.top || (below < 230 && above > below);
+            menu.classList.toggle('is-up', up);
+            menu.style.maxHeight = Math.max(150, Math.min(336, up ? above : below)) + 'px';
+            const selected = menu.querySelector('.is-selected');
+            if (selected) menu.scrollTop = selected.offsetTop - (menu.clientHeight - selected.offsetHeight) / 2;
+        } else if (this.byKey) {
+            const row = menu.querySelector('.is-active');
+            if (row) row.scrollIntoView({ block: 'nearest' });
+        }
+        this.byKey = false;
     }
 
     getFilteredOptions(options, value) {
@@ -61,16 +94,19 @@ export default class ModelCombobox extends Component {
             placeholder = 'Model seçin veya yazın',
             style = {},
             label = 'Model',
+            strict = false,
             onChange = () => {},
         } = vnode.attrs;
 
-        const filtered = this.getFilteredOptions(options, value);
+        const shown = strict && this.isFiltering ? this.query : value;
+        const filtered = this.getFilteredOptions(options, shown);
         const trimmedVal = String(value || '').trim();
         const hasExactMatch = options.some((opt) => normalizeTr(opt) === normalizeTr(trimmedVal));
-        const showCustomRow = this.isFiltering && trimmedVal.length > 0 && !hasExactMatch;
+        const showCustomRow = !strict && this.isFiltering && trimmedVal.length > 0 && !hasExactMatch;
 
         const handleKeyDown = (e) => {
             if (disabled) return;
+            this.byKey = e.key === 'ArrowDown' || e.key === 'ArrowUp';
             if (e.key === 'ArrowDown') {
                 e.preventDefault();
                 if (!this.isOpen) {
@@ -112,7 +148,8 @@ export default class ModelCombobox extends Component {
                     <input
                         type="text"
                         className="FormControl"
-                        value={value}
+                        value={shown}
+                        readonly={strict && isTouch()}
                         disabled={disabled}
                         placeholder={placeholder}
                         aria-label={label}
@@ -122,22 +159,26 @@ export default class ModelCombobox extends Component {
                             width: '100%',
                             paddingRight: value && !disabled ? '54px' : '32px',
                         }}
-                        onfocus={() => {
+                        onfocus={(e) => {
                             if (disabled) return;
+                            if (strict && !isTouch()) e.target.select();
                             this.isOpen = true;
                             this.isFiltering = false;
                             this.highlightIndex = -1;
                         }}
-                        onclick={() => {
+                        onclick={(e) => {
                             if (disabled) return;
+                            if (strict && !isTouch()) e.target.select();
                             this.isOpen = true;
                             this.isFiltering = false;
                         }}
                         oninput={(e) => {
-                            onChange(e.target.value);
+                            if (strict) this.query = e.target.value;
+                            else onChange(e.target.value);
                             this.isOpen = true;
                             this.isFiltering = true;
-                            this.highlightIndex = -1;
+                            // Listeden seçilecekse Enter ilk sonucu alır
+                            this.highlightIndex = strict && e.target.value ? 0 : -1;
                         }}
                         onkeydown={handleKeyDown}
                         onblur={() => {
@@ -185,8 +226,8 @@ export default class ModelCombobox extends Component {
                     <button
                         type="button"
                         disabled={disabled}
-                        title="Modelleri göster"
-                        aria-label="Modelleri göster"
+                        title={label + ' listesi'}
+                        aria-label={label + ' listesi'}
                         onmousedown={(e) => {
                             e.preventDefault();
                             if (disabled) return;
@@ -197,7 +238,10 @@ export default class ModelCombobox extends Component {
                                 this.isFiltering = false;
                                 this.highlightIndex = -1;
                                 const input = this.element && this.element.querySelector('input');
-                                if (input) input.focus();
+                                if (input) {
+                                    input.focus();
+                                    if (strict && !isTouch()) input.select();
+                                }
                             }
                         }}
                         style={{
@@ -248,6 +292,7 @@ export default class ModelCombobox extends Component {
                                 return (
                                     <div
                                         key={opt}
+                                        className={(isSelected ? 'is-selected' : '') + (isHighlighted ? ' is-active' : '')}
                                         onmousedown={(e) => {
                                             e.preventDefault();
                                             this.selectValue(opt, onChange);
@@ -282,7 +327,7 @@ export default class ModelCombobox extends Component {
                             })
                         ) : !showCustomRow ? (
                             <div style={{ padding: '8px 10px', fontSize: '12px', color: 'var(--muted-color, #888)' }}>
-                                Kayıtlı model bulunamadı — elle yazabilirsiniz.
+                                {strict ? 'Listede yok' : 'Kayıtlı model bulunamadı, elle yazabilirsiniz.'}
                             </div>
                         ) : null}
 
