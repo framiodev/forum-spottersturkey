@@ -101,7 +101,7 @@ class VehicleReader
     /**
      * İki bakışın yanıtları, ağırlıklarıyla. Kartsız verilen ilk yanıt tek başına kesinleştirmez.
      *
-     * @param bool $needed ikinci bakış gerekiyordu; yanıt gelmediyse ilk yanıt en çok "medium" sayılır
+     * @param bool $needed ikinci bakış gerekiyordu; yanıt gelmediyse ilk yanıt yalnız tahmin sayılır
      */
     public function answers(array $first, array $second, bool $needed): array
     {
@@ -109,7 +109,8 @@ class VehicleReader
         if (!empty($second['brand']) || !empty($second['model'])) $out[] = $second + ['confidence' => 'medium'];
         if (!empty($first['brand']) || !empty($first['model'])) {
             $first += ['confidence' => 'medium'];
-            if (($needed || $out) && strtolower((string) $first['confidence']) === 'high') $first['confidence'] = 'medium';
+            if ($needed && !$out) $first['confidence'] = 'low';
+            elseif ($out && strtolower((string) $first['confidence']) === 'high') $first['confidence'] = 'medium';
             $out[] = $first + ($out ? ['weight' => 0.7] : []);
         }
 
@@ -145,6 +146,16 @@ class VehicleReader
         }
         $fits = fn (string $brand, string $model): bool => $text['brand'] === ''
             || ($brand === $text['brand'] && !array_diff($text['words'], VehicleCatalog::tokens($model)));
+
+        // Beygir ancak rozette okunduysa yazılır; "FH V 500" görünüp 500 okunmadıysa yalnız "FH V" kalır
+        $digits = array_filter(VehicleCatalog::tokens(implode(' ', array_map(fn ($a) => 'x ' . ($a['badge'] ?? ''), $answers))), 'ctype_digit');
+        foreach ($answers as $i => $a) {
+            $r = $this->catalog->resolve($a['brand'] ?? '', $a['model'] ?? '');
+            $series = $r['model'] !== '' ? $this->catalog->series($r['brand'], $r['model']) : '';
+            if ($series === '' || $series === $r['model']) continue;
+            $power = array_diff(VehicleCatalog::tokens($r['model']), VehicleCatalog::tokens($series));
+            if (array_diff($power, $digits)) $answers[$i]['model'] = $series;
+        }
 
         foreach ($answers as $a) {
             $r = $this->catalog->resolve($a['brand'] ?? '', $a['model'] ?? '');

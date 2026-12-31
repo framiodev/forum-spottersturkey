@@ -36,6 +36,16 @@ export default class AiLearning extends Component {
           Google AI Studio'nun limit sayfasındaki günlük istek sayısını (RPD) yazın. Kullanım bu sayının %70'ine gelince gece öğrenmesi ve sınama durur,
           kalan hak üyelerin yüklemelerine ayrılır. Sayaç Türkiye saatiyle 10.00'da (yazın) ya da 11.00'de sıfırlanır.
         </p>
+        {u && u.models && u.models.length ? (
+          <table>
+            <thead><tr><th>Bugün</th><th>Soru</th><th>Sınıra takılan</th><th>Bildirilen sınır</th></tr></thead>
+            <tbody>
+              {u.models.map((d) => (
+                <tr key={d.provider + d.model}><th>{d.model}</th><td>{n(d.requests)}</td><td>{n(d.limited)}</td><td>{d.value ? `${d.kind === 'day' ? 'günde' : 'dakikada'} ${n(d.value)} soru` : 'bildirilmedi'}</td></tr>
+              ))}
+            </tbody>
+          </table>
+        ) : null}
         {u && u.days.length ? (
           <table>
             <thead><tr><th>Gün</th><th>Soru</th><th>Sınıra takılan</th><th>Giden birim</th><th>Gelen birim</th></tr></thead>

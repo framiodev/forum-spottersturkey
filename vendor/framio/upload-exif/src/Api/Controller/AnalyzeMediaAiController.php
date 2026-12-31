@@ -261,7 +261,8 @@ class AnalyzeMediaAiController implements RequestHandlerInterface
         try {
             $this->vision->pick = ((string) Arr::get($body, 'ai_pick', '')) ?: null;
             // Künye penceresi (elle yükleme): en hızlı yanıt, en çok 10 sn. Asistanın seçilen fotoğrafı (deep=1): doğruluk kipi.
-            $this->vision->fast = $quick || !$deep;
+            // Asistan da iki bakışı kullanır; aynı soru birkaç modele birden yalnız üye kendisi model seçtiyse gider
+            $this->vision->fast = $quick || !$this->vision->pick;
             if (!$quick) $this->vision->side = \Framio\UploadExif\Ai\TwoLook::FIRST;
             $this->vision->cap = ($quick || $deep) ? null : 6.0;
             $started = microtime(true);

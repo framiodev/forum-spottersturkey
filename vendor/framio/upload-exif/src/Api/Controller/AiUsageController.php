@@ -20,6 +20,6 @@ class AiUsageController implements RequestHandlerInterface
     {
         RequestUtil::getActor($request)->assertAdmin();
 
-        return new JsonResponse(['today' => $this->usage->today(), 'limit' => $this->usage->limit(), 'days' => $this->usage->days()]);
+        return new JsonResponse(['today' => $this->usage->today(), 'limit' => $this->usage->limit(), 'days' => $this->usage->days(), 'models' => $this->usage->models()]);
     }
 }

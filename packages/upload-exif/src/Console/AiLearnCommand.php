@@ -286,6 +286,8 @@ class AiLearnCommand extends Command
                 $r = array_map(fn ($s) => $s['value'] ?? null, \GuzzleHttp\Promise\Utils::settle($ask)->wait());
                 if (!$r['v']) {
                     $this->failed++;
+                    $this->warn("Gönderi {$row->post_id} sorulamadı: " . mb_substr($vision->lastError, 0, 160));
+                    if ($vision->lastError === 'Bütün modellerin kotası dolu') break;
                     continue;
                 }
                 $this->failed = 0;
@@ -309,6 +311,7 @@ class AiLearnCommand extends Command
                 $before = $places->decide([$where($first)], $scenes);
                 $need = ['vehicle' => $looks->needsVehicle($first, (string) ($first['company'] ?? '')), 'place' => $before['place'] === '', 'city' => $before['city'], 'topic' => (int) $row->discussion_id];
                 $second = $need['vehicle'] || $need['place'] ? $looks->second($this->client, $candidates, $large, $first, $need, 8) : [];
+                $missed = ($need['vehicle'] || $need['place']) && !$second ? mb_substr($vision->lastError ?: 'boş yanıt', 0, 120) : '';
                 $ms[] = (int) ((microtime(true) - $t0) * 1000);
                 $tokens[] = $vision->spent['in'] + $vision->spent['out'] - $spent['in'] - $spent['out'];
                 $asked = $vision->spent['requests'] - $spent['requests'];
@@ -317,6 +320,12 @@ class AiLearnCommand extends Command
                 $got = $d['model'] === '' ? '' : $d['brand'] . ' ' . $d['model'];
                 // Beygir okunmadığı için yalnız seri yazıldıysa ("Renault T Evo") ve seri doğruysa yanlış sayılmaz
                 $same = $got === $real['brand'] . ' ' . $catalog->series($real['brand'], $real['model']);
+                // Kota yüzünden yarım kalan yanıt başarı ölçüsüne ve karneye girmez
+                if ($missed !== '') {
+                    $this->warn("Sınama $n/$want [gönderi {$row->post_id}]: $label, yakından bakış yapılamadı (ilk tahmin {$d['guess']}): $missed");
+                    sleep(2);
+                    continue;
+                }
                 $mark($model, $same ? $label : $got, $label);
                 $memory->feedback('model', $d['guess'], $label, 'test', null, (int) $row->post_id);
 

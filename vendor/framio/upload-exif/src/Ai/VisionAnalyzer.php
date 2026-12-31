@@ -341,6 +341,9 @@ class VisionAnalyzer
     }
 
     /** Bu istekte harcanan: soru sayısı ve birim (token) */
+    /** Son sorunun neden yanıtsız kaldığı; yanıt geldiyse boş */
+    public string $lastError = '';
+
     public array $spent = ['requests' => 0, 'in' => 0, 'cached' => 0, 'out' => 0];
 
     /** İsteği gönderir ve kullanımı sayar */
@@ -355,7 +358,10 @@ class VisionAnalyzer
             return $res;
         }, function ($e) use ($c) {
             if ($e instanceof \GuzzleHttp\Exception\RequestException && $e->hasResponse() && $e->getResponse()->getStatusCode() === 429) {
-                resolve(AiUsage::class)->add($c['provider'], $c['model'], $c['source'] ?? 'site', null);
+                $quota = AiUsage::quota((string) $e->getResponse()->getBody());
+                // Dolan model, sınırı açılana kadar hiç denenmez
+                $this->cache->put($this->restKey($c), $quota['kind'], $quota['rest']);
+                resolve(AiUsage::class)->add($c['provider'], $c['model'], $c['source'] ?? 'site', null, $quota);
             }
             throw $e instanceof \Throwable ? $e : new \RuntimeException((string) $e);
         });
@@ -1228,31 +1234,48 @@ class VisionAnalyzer
     }
 
     /**
-     * Soruyu önce ilk modele sorar; $gap saniyede (kota boşa gitmesin diye geniş tutulur) yanıt gelmezse ikinciye, sonra üçüncüye de sorar ve ilk geçerli
-     * yanıtı alır. Yanıt erken gelirse sıradakilere istek hiç gitmez.
+     * Soruyu ilk modele sorar. Hata gelirse beklemeden sıradakine geçer; $gap saniyede yanıt gelmezse (kota boşa gitmesin
+     * diye geniş tutulur) ikinci bir modele de sorar ve ilk geçerli yanıtı alır. Kotası dolmuş modellere istek hiç gitmez.
      *
      * @param callable $make fn(array $candidate, array $options): PromiseInterface
      */
     public function race(callable $make, array $candidates, float $timeout, array &$errors = [], float $gap = 4.0): PromiseInterface
     {
-        $promises = [];
-        $order = array_slice($this->fastOrder($candidates), 0, 3);
-        foreach ($order as $i => $c) {
-            $next = $i === 0 ? ($order[1] ?? null) : null;
-            $promises[] = $make($c, ['timeout' => $timeout, 'delay' => (int) ($i * $gap * 1000)])->otherwise(function ($e) use ($c, $next, $make, $timeout, &$errors) {
-                $errors[] = self::PROVIDERS[$c['provider']]['name'] . ': ' . $this->errorMessage($e);
-                if ($e instanceof \GuzzleHttp\Exception\RequestException && $e->hasResponse()) {
-                    $code = $e->getResponse()->getStatusCode();
-                    if (in_array($code, [401, 403, 404, 429, 503], true)) $this->cache->put($this->restKey($c), 1, $code === 503 ? 60 : 300);
+        $this->lastError = '';
+        $order = array_values(array_filter($this->fastOrder($candidates), fn ($c) => !in_array($this->cache->get($this->restKey($c)), ['day', 'minute'], true)));
+        if (!$order) {
+            $this->lastError = $errors[] = 'Bütün modellerin kotası dolu';
+
+            return new \GuzzleHttp\Promise\RejectedPromise(new \RuntimeException($this->lastError));
+        }
+        $start = microtime(true);
+        $next = 0;
+        $spare = null;
+        $run = function (float $delay) use (&$run, &$next, &$spare, &$errors, $order, $make, $timeout, $start, $gap): PromiseInterface {
+            $c = $order[$next++];
+
+            return $make($c, ['timeout' => $timeout] + ($delay ? ['delay' => (int) ($delay * 1000)] : []))->otherwise(function ($e) use (&$run, &$next, &$spare, &$errors, $order, $c, $start, $gap, $timeout) {
+                $this->lastError = $errors[] = self::PROVIDERS[$c['provider']]['name'] . ' ' . $c['model'] . ': ' . $this->errorMessage($e);
+                $code = $e instanceof \GuzzleHttp\Exception\RequestException && $e->hasResponse() ? $e->getResponse()->getStatusCode() : 0;
+                if (in_array($code, [401, 403, 404, 503], true)) $this->cache->put($this->restKey($c), 'error', $code === 503 ? 60 : 300);
+                $passed = microtime(true) - $start;
+                // Yedek henüz yola çıkmadıysa onun sırası şimdi gelir
+                if ($spare && $passed < $gap) {
+                    $spare->cancel();
+                    $spare = null;
+                    $next--;
                 }
-                // İlk model hata verdiyse sıradaki beklemeden denenir
-                if ($next) return $make($next, ['timeout' => $timeout]);
+                if (isset($order[$next]) && $passed < $timeout) return $run(0);
                 throw $e instanceof \Throwable ? $e : new \RuntimeException((string) $e);
             });
-        }
+        };
+        $first = $run(0);
+        $promises = [$first];
+        if (isset($order[$next]) && $gap < $timeout) $promises[] = $spare = $run($gap);
 
         return Utils::any($promises)->then(function ($value) use ($promises) {
             foreach ($promises as $p) $p->cancel();
+            $this->lastError = '';
 
             return $value;
         });
