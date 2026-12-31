@@ -46,7 +46,7 @@ export const SECTIONS = {
   ],
   'framio-upload-exif': [
     ['Yükleme', [['general', 'Boyut ve kalite'], ['watermarks', 'İmza ve filigran'], ['download_meta', 'İndirme bilgileri'], ['firebase', 'Depolama']]],
-    ['Künye', [['kunye_exif', 'Künye ve EXIF'], ['categories', 'Kategori yapısı'], ['taxonomy', 'Marka ve model'], ['companies', 'Firmalar'], ['places', 'Çekim yerleri'], ['city_settings', 'Şehir içi hatlar']]],
+    ['Künye', [['kunye_exif', 'Künye ve EXIF'], ['categories', 'Kategori yapısı'], ['taxonomy', 'Marka ve model'], ['companies', 'Firmalar'], ['places', 'Çekim yerleri'], ['city_places', 'Şehir içi yerler'], ['city_settings', 'Şehir içi hatlar']]],
     ['Araçlar', [['ai', 'Yapay zekâ'], ['media', 'Medya yönetimi'], ['converter', 'Biçim dönüştürücü']]],
   ],
   'framio-seo-pack': [
@@ -114,7 +114,7 @@ export const OWN_SAVE = ['framio-upload-exif', 'framio-seo-pack'];
 /** Bölüm simgeleri (Font Awesome adı); aynı anahtar başka eklentide başka anlama geliyorsa 'eklenti:anahtar' */
 export const ICONS = {
   general: 'sliders-h', menu: 'bars', slider: 'th-large', 'framio-custom-homepage:pages': 'stream', explore: 'compass', 'framio-custom-homepage:categories': 'tags', gallery: 'images', categoryGallery: 'folder-open', covers: 'crown', performance: 'bolt', izinler: 'key',
-  'framio-upload-exif:general': 'expand', watermarks: 'stamp', download_meta: 'download', firebase: 'cloud', kunye_exif: 'camera', categories: 'sitemap', taxonomy: 'bus', companies: 'building', places: 'map-marker-alt', city_settings: 'route', ai: 'robot', media: 'photo-video', converter: 'exchange-alt',
+  'framio-upload-exif:general': 'expand', watermarks: 'stamp', download_meta: 'download', firebase: 'cloud', kunye_exif: 'camera', categories: 'sitemap', taxonomy: 'bus', companies: 'building', places: 'map-marker-alt', city_places: 'city', city_settings: 'route', ai: 'robot', media: 'photo-video', converter: 'exchange-alt',
   dashboard: 'tachometer-alt', looker: 'chart-area', keywords: 'search', indexing: 'list-ol', audit: 'clipboard-check', redirects: 'directions', appearance: 'desktop', site: 'id-badge', images: 'image', niche: 'share-square', social: 'hashtag', ads: 'ad', orphans: 'trash-alt', logs: 'bug', settings: 'plug',
   accounts: 'store', member_oauth: 'users', business: 'briefcase', queue: 'clock', story_bg: 'mobile-alt', format: 'align-left', permissions: 'key',
   nodes: 'network-wired', mapping: 'link', watermark: 'signature', bulk: 'layer-group',

@@ -623,6 +623,7 @@ export default class FramioMediaSettingsPage extends ExtensionPage {
             <option value="taxonomy">Marka & Model</option>
             <option value="companies">Firmalar</option>
             <option value="places">Çekim Yerleri</option>
+            <option value="city_places">Şehir İçi Yerler</option>
             <option value="city_settings">Şehiriçi Hatlar</option>
             <option value="media">Medya Yönetimi</option>
           </select>
@@ -641,6 +642,7 @@ export default class FramioMediaSettingsPage extends ExtensionPage {
           {this.activeTab === 'taxonomy' && this.renderTaxonomyTab()}
           {this.activeTab === 'companies' && [<NamesManager key="company" type="company" />]}
           {this.activeTab === 'places' && [<NamesManager key="place" type="place" />]}
+          {this.activeTab === 'city_places' && [<NamesManager key="cityplace" type="cityplace" />]}
           {this.activeTab === 'city_settings' && this.renderCitySettingsTab()}
           {this.activeTab === 'media' && this.renderMediaTab()}
         </div>

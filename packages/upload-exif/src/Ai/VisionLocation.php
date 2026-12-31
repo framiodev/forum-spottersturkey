@@ -55,7 +55,7 @@ class VisionLocation
         $place = trim((string) $place);
         // Merkez ilçelerde yalnız il, uzak ilçe ve bilinen tesislerde "Polatlı - Ankara"
         if (!$detailed) return $this->names->place($city, array_filter([$place, ...$address]));
-        if ($place !== '' && $city !== '' && mb_stripos($place, $city) === false) return $place . ' - ' . $city;
+        if ($place !== '' && $city !== '') return $this->names->cityPlace($city, $place);
 
         return $place !== '' ? $place : $city;
     }

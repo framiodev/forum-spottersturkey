@@ -4,7 +4,9 @@ import Stream from 'flarum/common/utils/Stream';
 import app from 'flarum/forum/app';
 import CustomizePostModal from './CustomizePostModal';
 import ModelCombobox from './ModelCombobox';
-import { kunyePlace, loadNames, mergePlace, names } from '../utils/names';
+import { cityKunyePlace, fold, kunyePlace, loadNames, mergePlace, names, placeCity } from '../utils/names';
+import { isModernView } from '../utils/modernView';
+import { isCityDiscussion, isCitySlug } from '../utils/cityMode';
 import { fileUrl, warm, drawThumb, drawPreview } from '../utils/previewCache';
 
 // Formdaki bütün eylem düğmeleri aynı ölçüde (sol ve sağ sütun alt hizası eşit kalsın)
@@ -163,7 +165,11 @@ export function prefetchAi(file, deep = false, hintBrand = '') {
   const formData = new FormData();
   if (deep) formData.append('deep', '1');
   if (hintBrand) formData.append('hint_brand', hintBrand);
-  const discussion = !window.__framioActiveQuickShare && app.current && typeof app.current.get === 'function' ? app.current.get('discussion') : null;
+  // İçerik Paylaş'ta şehir içi konusu baştan seçildiyse yapay zekâ hat ve filo kodunu da arar
+  const quick = window.__framioActiveQuickShare;
+  const discussion = quick
+    ? (isCityDiscussion(quick.selectedDiscussion) ? quick.selectedDiscussion : null)
+    : app.current && typeof app.current.get === 'function' ? app.current.get('discussion') : null;
   if (discussion && discussion.id) {
     formData.append('discussion_id', discussion.id());
     const tags = discussion.tags && discussion.tags();
@@ -293,34 +299,20 @@ export default class AttributeModal extends Modal {
     this.isLoadingSchema = false;
 
     // Şehiriçi Modu Kontrolü
-    const cityTagSlug = app.forum.attribute('framio-upload-exif.city_tag_slug') || 'sehirici-ulasim-araclari-fotograflari';
-    this.isCityMode = false;
-    this._currentTagSlugs = []; // Konunun tag slug'ları
-
     const isGlobalContext = Boolean(this.attrs.globalContext || window.__framioActiveQuickShare);
-    if (!isGlobalContext && app.current && typeof app.current.get === 'function') {
-        const discussion = app.current.get('discussion');
-        if (discussion) {
-            const tags = discussion.tags();
-            if (Array.isArray(tags)) {
-                this._currentTagSlugs = tags.map(t => (t && typeof t.slug === 'function') ? t.slug() : '').filter(Boolean);
-                this.isCityMode = tags.some(t => {
-                    const s = (t && typeof t.slug === 'function') ? t.slug() : '';
-                    return s === cityTagSlug || s.includes('sehirici') || s.includes('sehir-ici');
-                });
-            }
-        }
-    }
-    if (!this.isCityMode && !isGlobalContext) {
-        const path = window.location.pathname;
-        if (path.includes(cityTagSlug) || path.includes('sehirici') || path.includes('sehir-ici')) {
-            this.isCityMode = true;
-        }
+    this._currentTagSlugs = []; // Konunun tag slug'ları
+    this.isCityMode = Boolean(this.attrs.cityMode);
+    if (!isGlobalContext) {
+        const discussion = app.current && typeof app.current.get === 'function' ? app.current.get('discussion') : null;
+        const tags = discussion && typeof discussion.tags === 'function' ? discussion.tags() : null;
+        if (Array.isArray(tags)) this._currentTagSlugs = tags.map(t => (t && typeof t.slug === 'function') ? t.slug() : '').filter(Boolean);
+        if (this.attrs.cityMode === undefined) this.isCityMode = isCityDiscussion(discussion) || isCitySlug(window.location.pathname);
     }
 
     if (this.isCityMode) {
         this.loadCitiesAndRoutes();
     }
+    this.syncCityMode();
 
     // Dinamik kategori şeması yüklemeyi dene (haritadan dönüşte önbellekten anında kullan)
     if (this.attrs.fromCustomize && this.attrs.cachedCategorySchema) {
@@ -663,8 +655,13 @@ export default class AttributeModal extends Modal {
 
               if ((ai.location || ai.location_guess) && !this.location()) {
                   const loc = ai.location || ai.location_guess;
-                  this.location(loc);
-                  this.aiFilledLocation = true;
+                  this.aiCityBus = Boolean(ai.city_bus);
+                  this.syncCityMode();
+                  // Şehir içinde il ayrı alandadır; yalnız il bulunduysa çekim yeri boş kalır, öneriler açılabilsin
+                  if (!(this.isCityMode && isModernView() && fold(loc) === fold(ai.city))) {
+                      this.location(loc);
+                      this.aiFilledLocation = true;
+                  }
                   if (!this.city()) this.city(ai.city || loc);
                   filledCount++;
               }
@@ -687,6 +684,9 @@ export default class AttributeModal extends Modal {
                   this.fleetCode(ai.fleetCode);
                   filledCount++;
               }
+              this.aiCityBus = Boolean(ai.city_bus);
+              this.syncCityMode();
+              if (this.isCityMode && this.city()) this.loadRoutesForCity(this.city());
 
               // 2. Dinamik şema alanlarını doldur (Kategoriye özel alanlar)
               Object.keys(ai).forEach(key => {
@@ -1016,10 +1016,31 @@ export default class AttributeModal extends Modal {
       super.onremove(vnode);
   }
 
+  /**
+   * İçerik Paylaş: künye düzeni seçilen konuya uyar. Konu daha seçilmediyse yapay zekânın gördüğü araca bakılır.
+   */
+  syncCityMode() {
+      const quick = window.__framioActiveQuickShare;
+      if (this.editMode || !quick) return;
+      const city = quick.selectedDiscussion ? isCityDiscussion(quick.selectedDiscussion) : Boolean(this.aiCityBus);
+      if (city === this.isCityMode) return;
+      this.isCityMode = city;
+      if (city) this.loadCitiesAndRoutes();
+  }
+
+  onbeforeupdate(vnode, old) {
+      const result = super.onbeforeupdate(vnode, old);
+      this.syncCityMode();
+      return result;
+  }
+
   applyMatchedCity() {
       if (!this.city()) {
-          let matchedCity = null;
-          if (this.taxonomy && this.taxonomy.length > 0) {
+          // Düzenlenen künyede il, çekim yerinin sonundadır: "Sıhhiye - Ankara"
+          const words = (text) => ' ' + fold(text) + ' ';
+          const within = (text) => this.cityList.find((c) => words(text).includes(words(c)));
+          let matchedCity = this.cityList.find((c) => fold(c) === fold(placeCity(this.location()))) || null;
+          if (!matchedCity && this.taxonomy && this.taxonomy.length > 0) {
               const taxCity = this.taxonomy.find(t => t.city);
               if (taxCity) matchedCity = taxCity.city;
           }
@@ -1030,25 +1051,22 @@ export default class AttributeModal extends Modal {
                       const tags = discussion.tags();
                       if (Array.isArray(tags)) {
                           tags.forEach(t => {
-                              const slug = (t && typeof t.slug === 'function') ? t.slug().toLowerCase() : '';
-                              const found = this.cityList.find(c => slug.includes(c.toLowerCase()) || c.toLowerCase().includes(slug.replace('-sehirici', '')));
+                              const found = within((t && typeof t.slug === 'function') ? t.slug() : '');
                               if (found) matchedCity = found;
                           });
                       }
                   }
                   if (!matchedCity && typeof discussion.title === 'function') {
-                      const title = discussion.title();
-                      matchedCity = this.cityList.find(c => title.toLowerCase().includes(c.toLowerCase()));
+                      matchedCity = within(discussion.title());
                   }
               }
           }
           if (!matchedCity) {
-              const path = window.location.pathname.toLowerCase();
-              matchedCity = this.cityList.find(c => path.includes(c.toLowerCase()));
+              matchedCity = within(window.location.pathname);
           }
           if (matchedCity) {
               this.city(matchedCity);
-              if (!this.location()) this.location(matchedCity);
+              if (!this.location() && !isModernView()) this.location(matchedCity);
           }
       }
 
@@ -2340,7 +2358,8 @@ export default class AttributeModal extends Modal {
         }
         if (line3) lines.push(`- **${line3}**`);
 
-        const locVal = this.location();
+        // Şehir içinde semt önemlidir: "Kadıköy - İstanbul" merkez ilçede de tam yazılır
+        const locVal = cityKunyePlace(this.location(), this.city());
         let yearVal = this.year();
         if (yearVal) yearVal = "'" + yearVal.toString().slice(-2);
         let line4 = '';

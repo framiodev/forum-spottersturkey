@@ -13,6 +13,7 @@ use Psr\Http\Server\RequestHandlerInterface;
 
 /**
  * GET  /api/framio-media/names?type=company|place          → künye ekranının önerileri (üyeler)
+ * GET  /api/framio-media/names?type=cityplace&city=Bursa   → şehir içi künyenin önerileri, yalnız o ilin yerleri
  * GET  /api/framio-media/names?type=…&manage=1             → paneldeki liste (yönetici)
  * POST /api/framio-media/names {action: save|delete|seed}  → yönetici
  */
@@ -47,7 +48,7 @@ class MediaNamesController implements RequestHandlerInterface
             return new JsonResponse(['items' => $items, 'unlisted' => $this->names->unlisted($type)]);
         }
 
-        return new JsonResponse(['data' => $this->names->suggestions($type)]);
+        return new JsonResponse(['data' => $type === 'cityplace' ? $this->names->cityPlaces((string) Arr::get($input, 'city')) : $this->names->suggestions($type)]);
     }
 
     protected function change(string $type, array $input): ResponseInterface

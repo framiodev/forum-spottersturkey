@@ -185,7 +185,9 @@ class AnalyzeMediaAiController implements RequestHandlerInterface
         }
         // Kategori türü: şehir içi (hat, filo kodu, şehir içi konum) ve kamyon/çekici (ayrıntılı model)
         $slugs = $this->categorySlugs($discussionId ? (int) $discussionId : null, $tagSlug ?: null);
-        $isCity = $this->matchesKind($slugs, 'city');
+        // Şehir içi konusu ayrı kategoride olmayabilir ("Şehir İçi Otobüsler"): konunun kendi adresine de bakılır
+        $topicSlug = $discussionId ? (string) resolve(\Illuminate\Database\ConnectionInterface::class)->table('discussions')->where('id', (int) $discussionId)->value('slug') : '';
+        $isCity = $this->matchesKind(array_filter([...$slugs, $topicSlug]), 'city');
         $isTruck = !$isCity && $this->matchesKind($slugs, 'truck');
         // Kategoriye özel model ipuçları (admin): otobüs, şehir içi, kamyon/çekici için ayrı ayırt edici özellikler
         $cues = $this->modelCues($tagSlug ?: null, $isCity || $isTruck);
@@ -200,6 +202,7 @@ class AnalyzeMediaAiController implements RequestHandlerInterface
             . $cues
             . ($isTruck ? self::TRUCK_RULE : '')
             . ($isCity ? self::CITY_RULE : '')
+            . (!$isCity && !$discussionId && !$tagSlug ? self::CITY_HINT : '')
             . $locationRule
             . "- JSON'a ayrıca \"subject\" ekle: fotoğrafın ANA konusu araçsa \"vehicle\"; ön planda insan/portre varsa \"person\"; araç içi \"interior\"; yakın detay (logo, far, jant) \"detail\"; diğer \"other\".\n"
             . "- Okuyamadığın ya da emin olmadığın her alanı boş string bırak; uydurma.\n"
@@ -389,6 +392,11 @@ class AnalyzeMediaAiController implements RequestHandlerInterface
                 $learnedCuesService->record($v['brand'], $v['model'], '', '', $observedCues);
             }
         }
+        // Konu seçilmeden yüklenen şehir içi aracı: yer ve yazım şehir içi kurallarıyla
+        $data['city_bus'] = !$isTruck && ($isCity || !empty($data['city_bus']));
+        if ($data['city_bus']) $isCity = $detailed = true;
+        else unset($data['city_bus']);
+
         // Şehir içi / kamyon: kullanıcı düzeltmelerinden öğrenilen yazım (AI'nın yazımı → forumdaki yazım)
         if ($isCity || $isTruck) resolve(\Framio\UploadExif\Ai\ModelAliases::class)->apply($isCity ? 'city' : 'truck', $data);
         if ($useHistory) {
@@ -563,6 +571,9 @@ class AnalyzeMediaAiController implements RequestHandlerInterface
 
         return $rule;
     }
+
+    /** Konu seçilmeden yüklenen fotoğraf: şehir içi aracıysa künye penceresi şehir içi düzenine geçer */
+    public const CITY_HINT = "- Araç belediye ya da halk otobüsü, metrobüs gibi ŞEHİR İÇİ toplu taşıma aracıysa JSON'a \"city_bus\": true, \"route\" (tabelada okunan hat numarası ve varsa güzergâh) ve \"fleetCode\" (kapı/filo numarası) ekle; okunmayanı boş bırak. Şehirlerarası, turizm ve servis araçlarında bu alanları HİÇ ekleme.\n";
 
     /** Şehir içi: hat ve filo (kapı/garaj) kodu da okunur */
     public const CITY_RULE = "- Şehir içi araç: JSON'a ayrıca \"route\" (hat numarası/kodu ve varsa güzergâh; ön/yan LED tabelada ya da camdaki levhada yazan, ör. \"504\", \"104-1\", \"M12 Kadıköy - Tavşantepe\") ve \"fleetCode\" (kapı/filo/garaj numarası; genelde ön, yan ya da arkada küçük harf-rakam, ör. \"A-1234\", \"06-1234\", \"M-105\", \"C-1453\"; plakayla karıştırma) ekle. Okunmuyorsa boş bırak.\n";

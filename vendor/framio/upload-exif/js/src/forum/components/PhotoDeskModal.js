@@ -5,7 +5,7 @@ import WatermarkModal from './WatermarkModal';
 import CustomizePostModal from './CustomizePostModal';
 import InfoModal, { infoResult } from './InfoModal';
 import ModelCombobox from './ModelCombobox';
-import { names, mergePlace } from '../utils/names';
+import { cityPlaces, names, mergePlace, placeCity } from '../utils/names';
 import { drawPreview, drawThumbFull } from '../utils/previewCache';
 
 /**
@@ -223,6 +223,12 @@ export default class PhotoDeskModal extends AttributeModal {
           this.location(place);
           this.dynamicFields.location = place;
           this.aiFilledLocation = false;
+          const city = placeCity(place);
+          if (this.isCityMode && city !== this.city() && this.cityList.includes(city)) {
+            this.city(city);
+            this.route('');
+            this.loadRoutesForCity(city);
+          }
           if (this.session) this.session.resolvedCity = data.city;
         }
         app.modal.close();
@@ -346,7 +352,9 @@ export default class PhotoDeskModal extends AttributeModal {
         const same = v === f.get();
         f.set(v);
         if (same) return;
-        this.location(v);
+        // Başka ilin yeri kalmasın; boş kutuda seçilen ilin yerleri önerilir
+        this.location('');
+        this.aiFilledLocation = false;
         this.route('');
         if (this.cityList.includes(v)) this.loadRoutesForCity(v);
         else this.cityRoutes = [];
@@ -380,9 +388,10 @@ export default class PhotoDeskModal extends AttributeModal {
     }
     if (f.type === 'company') return combo(names.company, f.set, { suggest: true, placeholder: base.placeholder });
     if (f.type === 'place') {
-      return combo(names.place, (v) => { this.aiFilledLocation = false; f.set(v); }, {
+      const city = this.isCityMode && this.cityList.includes(this.city()) ? this.city() : '';
+      return combo(city ? cityPlaces(city) : names.place, (v) => { this.aiFilledLocation = false; f.set(v); }, {
         suggest: true,
-        placeholder: base.placeholder,
+        placeholder: city || base.placeholder,
         onTouch: () => {
           // Yapay zekânın bulduğu yere ilk dokunuş haritayı açar: konum orada doğrulanır
           if (!this.aiFilledLocation || !f.get()) return false;

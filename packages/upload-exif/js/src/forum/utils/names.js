@@ -47,6 +47,32 @@ function places() {
 /** Yol numarası: "O-31", "D-100", "E-80" */
 const isRoad = (text) => /^[OED]-?\d+\b/i.test(text);
 
+const cityLists = {};
+/** Bir ilin şehir içi çekim yerleri (semt, istasyon, iskele, meydan, garaj); ilk istekte indirilir, gelince ekran yenilenir */
+export function cityPlaces(city) {
+  if (!city) return [];
+  if (!cityLists[city]) {
+    cityLists[city] = [];
+    app.request({ method: 'GET', url: app.forum.attribute('apiUrl') + '/framio-media/names', params: { type: 'cityplace', city }, errorHandler: () => {} })
+      .then((res) => { cityLists[city] = (res.data || []).map(([value, note, count]) => ({ value, note, count, label: split(value)[0] })); m.redraw(); })
+      .catch(() => {});
+  }
+  return cityLists[city];
+}
+
+/** "Sıhhiye - Ankara" → "Ankara"; tek parçaysa kendisi */
+export const placeCity = (text) => split(text)[1] || split(text)[0];
+
+/** Şehir içi künyede çekim yeri: il yazılmamışsa eklenir ("Kadıköy" → "Kadıköy - İstanbul"), yer boşsa yalnız il */
+export function cityKunyePlace(text, city) {
+  const raw = String(text || '').trim();
+  if (!city) return raw;
+  if (!raw) return city;
+  if (isRoad(raw) || split(raw)[1] || fold(raw) === fold(city)) return raw;
+  const known = cityPlaces(city).find((p) => fold(p.value) === fold(raw + ' ' + city));
+  return known ? known.value : `${raw} - ${city}`;
+}
+
 /**
  * Künyeye yazılacak çekim yeri: merkez ilçede yalnız il ("Çankaya - Ankara" → "Ankara"),
  * uzak ilçe, terminal, tesis ve bayide tamamı ("Polatlı - Ankara"). İl yazılmamış ilçeye ("Polatlı") ili eklenir.

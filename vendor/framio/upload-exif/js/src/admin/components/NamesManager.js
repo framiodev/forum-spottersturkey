@@ -6,12 +6,13 @@ import LoadingIndicator from 'flarum/common/components/LoadingIndicator';
 const TYPES = {
   company: { title: 'Firmalar', about: 'Künye ekranında Firma alanına yazarken bu adlar önerilir; yapay zekâ da okuduğu adı buradaki yazıma göre düzeltir.', one: 'Firma', example: 'Örn: Varan Turizm', kinds: [['bus', 'Otobüs ve turizm'], ['truck', 'Nakliyat ve diğer']] },
   place: { title: 'Çekim yerleri', about: 'Künye ekranında Çekim yeri alanına yazarken bu adlar önerilir; yapay zekâ ve harita da bulduğu yeri buradaki yazıma göre yazar. "Künyede yalnız il" işaretli yerlerde künyeye ilin adı girer (Çankaya için Ankara), öbürlerinde tamamı (Polatlı - Ankara).', one: 'Çekim yeri', example: 'Örn: Bucak - Burdur', kinds: [['il', 'İl'], ['ilce', 'İlçe'], ['otoyol', 'Otoyol'], ['terminal', 'Otogar ve terminal'], ['tesis', 'Dinlenme tesisi'], ['bayi', 'Bayi ve servis'], ['nokta', 'Fabrika, TIR parkı ve diğer']] },
+  cityplace: { title: 'Şehir içi yerler', about: 'Şehir içi araçların künyesinde, seçilen ilin buradaki yerleri önerilir; ilçeler ve terminaller "Çekim yerleri" listesinden gelir. Adı "Yer - İl" biçiminde yazın, künyeye de böyle girer.', one: 'Şehir içi yer', example: 'Örn: Sıhhiye - Ankara', kinds: [['semt', 'Semt'], ['istasyon', 'İstasyon ve durak'], ['iskele', 'İskele'], ['meydan', 'Meydan ve cadde'], ['garaj', 'Garaj ve aktarma']] },
 };
 const PAGE = 60;
 const fold = (s) =>
   String(s || '').toLocaleLowerCase('tr-TR').replace(/[ıçğöşüâîû]/g, (c) => 'icgosuaiu'['ıçğöşüâîû'.indexOf(c)]).trim();
 
-/** Künyede yazarken önerilen adlar (Upload & EXIF → Firmalar, Çekim yerleri). attrs.type: company | place */
+/** Künyede yazarken önerilen adlar (Upload & EXIF → Firmalar, Çekim yerleri). attrs.type: company | place | cityplace */
 export default class NamesManager extends Component {
   oninit(vnode) {
     super.oninit(vnode);

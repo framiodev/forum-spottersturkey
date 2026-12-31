@@ -15,6 +15,8 @@ class NameList
     public const KINDS = [
         'company' => ['bus' => 'Otobüs ve turizm', 'truck' => 'Nakliyat ve diğer'],
         'place' => ['il' => 'İl', 'ilce' => 'İlçe', 'otoyol' => 'Otoyol', 'terminal' => 'Otogar ve terminal', 'tesis' => 'Dinlenme tesisi', 'bayi' => 'Bayi ve servis', 'nokta' => 'Fabrika, TIR parkı ve diğer'],
+        // Şehir içi araçların künyesi: yalnız seçilen ilin yerleri önerilir
+        'cityplace' => ['semt' => 'Semt', 'istasyon' => 'İstasyon ve durak', 'iskele' => 'İskele', 'meydan' => 'Meydan ve cadde', 'garaj' => 'Garaj ve aktarma'],
     ];
     protected const ENTITIES = 'framio_seo_entities';
     protected const CACHE = 'framio_media_names_';
@@ -39,21 +41,26 @@ class NameList
         $read = fn (string $file) => json_decode((string) file_get_contents(__DIR__ . '/../../resources/data/' . $file), true) ?: [];
         $rows = [];
         $add = function (string $t, string $kind, string $name, ?string $note = null) use (&$rows) {
-            $rows[self::fold($name)] = ['type' => $t, 'kind' => $kind, 'name' => $name, 'fold' => self::fold($name), 'note' => $note, 'short' => false];
+            $rows[$t . '|' . self::fold($name)] = ['type' => $t, 'kind' => $kind, 'name' => $name, 'fold' => self::fold($name), 'note' => $note, 'short' => false];
         };
-        if ($type !== 'place') {
+        if ($type === null || $type === 'company') {
             foreach ($read('firmalar.json') as $kind => $names) {
                 foreach ($names as $name) $add('company', $kind, $name);
             }
         }
-        if ($type !== 'company') {
+        if ($type === null || $type === 'place') {
             $places = $read('yerler.json');
             $central = $places['merkez'] ?? [];
             unset($places['merkez']);
             foreach ($places as $kind => $names) {
                 foreach ($names as $n) is_array($n) ? $add('place', $kind, $n[0], $n[1] ?: null) : $add('place', $kind, $n);
             }
-            foreach ($central as $name) $rows[self::fold($name)]['short'] = true;
+            foreach ($central as $name) $rows['place|' . self::fold($name)]['short'] = true;
+        }
+        if ($type === null || $type === 'cityplace') {
+            foreach ($read('sehir-ici.json') as $kind => $names) {
+                foreach ($names as $n) is_array($n) ? $add('cityplace', $kind, $n[0], $n[1]) : $add('cityplace', $kind, $n);
+            }
         }
 
         $added = 0;
@@ -74,7 +81,7 @@ class NameList
         // Dosyalar yüklenmiş ama tablo henüz kurulmamış olabilir (migrate): öneri yok, künye ve yapay zekâ çalışır
         if (!$this->db->getSchemaBuilder()->hasTable(self::TABLE)) return [];
 
-        return $this->cache->remember(self::CACHE . $type, self::MINUTES * 60, function () use ($type) {
+        return $this->cache->remember($this->key($type), self::MINUTES * 60, function () use ($type) {
             $used = $this->used($type);
             $out = [];
             $hidden = [];
@@ -96,6 +103,54 @@ class NameList
 
             return array_values($out);
         });
+    }
+
+    /**
+     * Bir ilin şehir içi çekim yerleri (biçim suggestions ile aynı): şehir içi liste, ilin ilçeleri ve terminalleri,
+     * forumda o il için yazılmış yerler. Künyeye olduğu gibi yazılır ("Kadıköy - İstanbul").
+     */
+    public function cityPlaces(string $city): array
+    {
+        $tail = ' ' . self::fold($city);
+        if ($tail === ' ' || !$this->db->getSchemaBuilder()->hasTable(self::TABLE)) return [];
+        if (!$this->db->table(self::TABLE)->where('type', 'place')->where('kind', 'il')->where('fold', trim($tail))->exists()) return [];
+
+        return $this->cache->remember($this->key('city_' . trim($tail)), self::MINUTES * 60, function () use ($tail) {
+            $used = $this->used('place');
+            $hidden = [];
+            $out = [];
+            $rows = $this->db->table(self::TABLE)->where('fold', 'like', '%' . $tail)
+                ->where(fn ($q) => $q->where('type', 'cityplace')->orWhere(fn ($p) => $p->where('type', 'place')->whereIn('kind', ['ilce', 'terminal', 'nokta'])))
+                ->orderBy('fold')->get(['name', 'fold', 'note', 'hidden']);
+            foreach ($rows as $r) {
+                if ($r->hidden) $hidden[$r->fold] = true;
+                else $out[$r->fold] ??= [$r->name, (string) $r->note, $used[$r->fold][1] ?? 0, 0, 0];
+            }
+            foreach ($used as $fold => [$name, $count]) {
+                if (str_ends_with((string) $fold, $tail) && !isset($out[$fold]) && !isset($hidden[$fold])) $out[$fold] = [$name, '', $count, 0, 0];
+            }
+            // Çok kullanılan önce; eşitse kısa ad (Kadıköy, sonra Kadıköy İskelesi)
+            uasort($out, fn ($a, $b) => $b[2] <=> $a[2] ?: mb_strlen($a[0]) <=> mb_strlen($b[0]));
+
+            return array_values($out);
+        });
+    }
+
+    /** Yapay zekânın bulduğu semt ya da istasyon, ilin listesindeki yazımıyla; tanınmıyorsa "Yer - İl" */
+    public function cityPlace(string $city, string $place): string
+    {
+        $fold = self::fold($place);
+        $tail = ' ' . self::fold($city);
+        if ($fold === '' || $fold === trim($tail)) return $city;
+        $starts = [];
+        foreach ($this->cityPlaces($city) as $s) {
+            $name = substr(self::fold($s[0]), 0, -strlen($tail));
+            if ($name === $fold || $name . $tail === $fold) return $s[0];
+            if (str_starts_with($name, $fold . ' ')) $starts[] = $s[0];
+        }
+        if (count($starts) === 1) return $starts[0];
+
+        return str_contains(' ' . $fold . ' ', $tail . ' ') ? $place : $place . ' - ' . $city;
     }
 
     /**
@@ -170,6 +225,8 @@ class NameList
     /** Forumda yazılmış ama listede olmayan adlar (panel) */
     public function unlisted(string $type): array
     {
+        // Şehir içi künyelerdeki yerler "Çekim yerleri" altında görünür
+        if ($type === 'cityplace') return [];
         $listed = $this->db->table(self::TABLE)->where('type', $type)->pluck('fold')->flip()->all();
         $out = [];
         foreach ($this->used($type) as $fold => [$name, $count]) {
@@ -187,7 +244,13 @@ class NameList
 
     public function forget(): void
     {
-        foreach (array_keys(self::KINDS) as $type) $this->cache->forget(self::CACHE . $type);
+        // İl başına ayrı kayıt tutulduğu için tek tek silmek yerine sürüm değişir
+        $this->cache->forever(self::CACHE . 'v', uniqid());
+    }
+
+    protected function key(string $part): string
+    {
+        return self::CACHE . $this->cache->get(self::CACHE . 'v', '0') . '_' . $part;
     }
 
     /**

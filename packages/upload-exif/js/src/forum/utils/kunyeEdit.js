@@ -1,3 +1,4 @@
+import { isCityDiscussion, isCitySlug } from './cityMode';
 import app from 'flarum/forum/app';
 import AttributeModal from '../components/AttributeModal';
 import PhotoDeskModal from '../components/PhotoDeskModal';
@@ -238,23 +239,10 @@ export function replaceKunyeBlocks(content, resultText) {
  * Mevcut gönderinin şehiriçi modunda olup olmadığını tespit eder.
  */
 function detectCityMode(post) {
-  const cityTagSlug = app.forum.attribute('framio-upload-exif.city_tag_slug') || 'sehirici-ulasim-araclari-fotograflari';
   const discussion = (post && typeof post.discussion === 'function' && post.discussion())
     || (app.current && typeof app.current.get === 'function' && app.current.get('discussion'));
 
-  if (discussion && typeof discussion.tags === 'function') {
-    const tags = discussion.tags();
-    if (Array.isArray(tags)) {
-      const matched = tags.some((t) => {
-        const s = t && typeof t.slug === 'function' ? t.slug() : '';
-        return s === cityTagSlug || s.includes('sehirici') || s.includes('sehir-ici');
-      });
-      if (matched) return true;
-    }
-  }
-
-  const path = window.location.pathname || '';
-  return path.includes(cityTagSlug) || path.includes('sehirici') || path.includes('sehir-ici');
+  return isCityDiscussion(discussion) || isCitySlug(window.location.pathname || '');
 }
 
 /**
@@ -356,6 +344,7 @@ export function openKunyeEditModal(post, openTextEditor) {
     const showModal = (values) => {
       app.modal.show(isModernView() ? PhotoDeskModal : AttributeModal, {
         editMode: true,
+        cityMode: isCityMode,
         post: resolvedPost,
         editImages,
         editBlockCount: Math.max(blocks.length, 1),

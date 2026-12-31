@@ -21,16 +21,9 @@ class ListCityRoutesController implements RequestHandlerInterface
         if ($allCities) {
             $dbCities = MediaCityRoute::select('city')->distinct()->pluck('city')->toArray();
             
-            $defaultCities = [
-                'Adana', 'Ankara', 'Antalya', 'Aydın', 'Balıkesir', 'Bursa', 
-                'Çanakkale', 'Denizli', 'Diyarbakır', 'Erzurum', 'Eskişehir', 
-                'Gaziantep', 'İstanbul', 'İzmir', 'Kayseri', 'Kocaeli', 
-                'Konya', 'Malatya', 'Manisa', 'Mersin', 'Muğla', 'Sakarya', 
-                'Samsun', 'Şanlıurfa', 'Tekirdağ', 'Trabzon'
-            ];
-            
-            $merged = array_values(array_unique(array_merge($dbCities, $defaultCities)));
-            sort($merged, SORT_LOCALE_STRING);
+            // 81 il, alfabetik; elle eklenmiş başka adlar sonda
+            $provinces = json_decode((string) file_get_contents(__DIR__ . '/../../../resources/data/yerler.json'), true)['il'] ?? [];
+            $merged = array_values(array_unique(array_merge($provinces, $dbCities)));
 
             $counts = MediaCityRoute::selectRaw('city, COUNT(*) as count')
                 ->groupBy('city')

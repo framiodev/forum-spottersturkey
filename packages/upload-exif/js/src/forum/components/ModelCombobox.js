@@ -20,14 +20,17 @@ const SHOWN = 40;
 const FREQUENT = 8;
 
 /**
- * Uzun öneri listesinde arama (firma, çekim yeri). Her öneri: { value, note, count }.
+ * Uzun öneri listesinde arama (firma, çekim yeri). Her öneri: { value, note, count, label }; label listede görünen kısa addır.
  * Kelimeler ayrı ayrı da aranır ("burdur bucak"), yol numarası tiresiz de bulunur ("o31").
  * Sıra: adı yazılanla başlayanlar, bir kelimesi başlayanlar, içinde geçenler; her grupta forumda çok kullanılan önce.
  */
 function findSuggestions(options, text) {
     const q = normalizeTr(text);
-    // Kutu boşken forumda en çok kullanılanlar
-    if (!q) return options.filter((o) => o.count).slice(0, FREQUENT);
+    // Kutu boşken forumda en çok kullanılanlar; hiç kullanılmamışsa listenin başı
+    if (!q) {
+        const used = options.filter((o) => o.count);
+        return (used.length ? used : options).slice(0, FREQUENT);
+    }
     const words = q.split(/[\s-]+/).filter(Boolean);
     const groups = [[], [], [], []];
     options.forEach((o) => {
@@ -360,7 +363,7 @@ export default class ModelCombobox extends Component {
                                         }}
                                     >
                                         <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                                            {opt}
+                                            {(details && details.get(opt).label) || opt}
                                             {details && details.get(opt).note ? <small>{details.get(opt).note}</small> : null}
                                         </span>
                                         {details && details.get(opt).count && !isSelected ? <em>{details.get(opt).count}</em> : null}
