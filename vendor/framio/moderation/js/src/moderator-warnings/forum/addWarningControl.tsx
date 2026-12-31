@@ -4,6 +4,8 @@ import PostControls from 'flarum/forum/utils/PostControls';
 import UserControls from 'flarum/forum/utils/UserControls';
 import Button from 'flarum/common/components/Button';
 import type User from 'flarum/common/models/User';
+import { openAct } from '../../modern/ActModal';
+import { isModern } from '../../modern/util';
 
 /**
  * Keep the profile warnings badge in step after a warning is issued. The count is
@@ -28,6 +30,7 @@ export default function () {
       <Button
         icon="fas fa-exclamation-circle"
         onclick={() =>
+          isModern() ? openAct({ user: post.user(), post }) :
           app.modal.show(() => import('./components/WarningModal'), {
             callback: (warning: any) => {
               // Show the warning in the post footer straight away. The relationship
@@ -62,6 +65,7 @@ export default function () {
       <Button
         icon="fas fa-exclamation-circle"
         onclick={() =>
+          isModern() ? openAct({ user }) :
           app.modal.show(() => import('./components/WarningModal'), {
             callback: () => {
               bumpWarningCount(user);

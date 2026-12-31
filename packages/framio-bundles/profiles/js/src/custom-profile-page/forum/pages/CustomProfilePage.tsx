@@ -3,6 +3,7 @@ import app from 'flarum/forum/app';
 import LoadingIndicator from 'flarum/common/components/LoadingIndicator';
 import Button from 'flarum/common/components/Button';
 import EditCustomPageModal from '../components/EditCustomPageModal';
+import { isModern } from '../../../modern/util';
 
 export default class CustomProfilePage extends UserPage {
     loading: boolean = true;
@@ -28,7 +29,14 @@ export default class CustomProfilePage extends UserPage {
 
     oncreate(vnode) {
         super.oncreate(vnode);
+        this.onsaved = (e) => { if (this.user && e.detail.user === this.user.id()) { this.customPage = e.detail.page; m.redraw(); } };
+        window.addEventListener('framio:about', this.onsaved);
         this.processMediaLinks();
+    }
+
+    onremove(vnode) {
+        super.onremove(vnode);
+        window.removeEventListener('framio:about', this.onsaved);
     }
 
     onupdate(vnode) {
@@ -95,7 +103,33 @@ export default class CustomProfilePage extends UserPage {
         }, 100);
     }
 
+    // Yeni tasarım: önce yazı, altında ekipman, yanda bağlantılar ve rozetler (custom-homepage AboutSide, Gear)
     content() {
+        const S = isModern() && this.user ? window.FramioShowcase : null;
+        if (!S) return this.page();
+        const user = this.user;
+        const own = app.session.user === user;
+        const html = this.customPage?.attribute('contentHtml') || '';
+        const gear = Object.keys(user.attribute('gear') || {}).length > 0;
+        const edit = S.canEditAbout(user);
+        return (
+            <div className="Pf-about">
+                <div>
+                    {html || (edit && own && !this.loading) ? (
+                        <section className="Pf-text">
+                            <header><h2>Hakkında</h2>{edit ? <button type="button" onclick={() => S.editProfile(user, 'about')}>{html ? 'Düzenle' : 'Yaz'}</button> : null}</header>
+                            {html ? <div className="CustomProfilePage-content Post-body">{m.trust(html)}</div> : <p>Kendinizi birkaç cümleyle anlatın, profilinize bakanlar sizi tanısın.</p>}
+                        </section>
+                    ) : null}
+                    {gear || own ? <S.GearList user={user} onedit={own || user.canEdit() ? () => S.editProfile(user, 'gear') : null} /> : null}
+                    {this.loading ? <p className="Tp-none">Yazı geliyor</p> : this.error ? <p className="Tp-none">{this.error}</p> : !html && !gear && !own ? <p className="Tp-none">Henüz kendini anlatmamış.</p> : null}
+                </div>
+                <S.AboutSide user={user} />
+            </div>
+        );
+    }
+
+    page() {
         if (this.loading) {
             return <LoadingIndicator />;
         }
@@ -185,9 +219,11 @@ export default class CustomProfilePage extends UserPage {
         app.request({
             method: 'GET',
             url: app.forum.attribute('apiUrl') + '/users/' + this.user.id() + '/custom-page',
+            // Yazıyı görme izni olmayan üye sayfanın kalanını görür, uyarı çıkmaz
+            ...(isModern() ? { errorHandler: () => {} } : {}),
         })
         .then((response) => {
-            if (response.data) {
+            if (response.data && (response.data.id || !isModern())) {
                 this.customPage = app.store.pushPayload(response);
             }
         })

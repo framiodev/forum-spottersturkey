@@ -1,15 +1,15 @@
-import Modal, { IInternalModalAttrs } from 'flarum/common/components/Modal';
+import FormModal, { IFormModalAttrs } from 'flarum/common/components/FormModal';
 import Button from 'flarum/common/components/Button';
 import app from 'flarum/admin/app';
 import type Mithril from 'mithril';
 
-export interface CreateBundleModalAttrs extends IInternalModalAttrs {
+export interface CreateBundleModalAttrs extends IFormModalAttrs {
   onsubmit: (bundleData: any) => Promise<void>;
 }
 
-export default class CreateBundleModal extends Modal<CreateBundleModalAttrs> {
+export default class CreateBundleModal extends FormModal<CreateBundleModalAttrs> {
   name: string = '';
-  title: string = '';
+  bundleTitle: string = '';
   description: string = '';
   iconName: string = 'fas fa-cubes';
   iconBg: string = '#0b5c4e';
@@ -43,8 +43,8 @@ export default class CreateBundleModal extends Modal<CreateBundleModalAttrs> {
           <input
             className="FormControl"
             placeholder="Framio Sosyal Araçlar"
-            value={this.title}
-            oninput={(e: InputEvent) => (this.title = (e.target as HTMLInputElement).value)}
+            value={this.bundleTitle}
+            oninput={(e: InputEvent) => (this.bundleTitle = (e.target as HTMLInputElement).value)}
             disabled={this.loading}
           />
         </div>
@@ -93,7 +93,7 @@ export default class CreateBundleModal extends Modal<CreateBundleModalAttrs> {
             className="Button Button--primary"
             type="submit"
             loading={this.loading}
-            disabled={!this.name || !this.title}
+            disabled={!this.name || !this.bundleTitle}
           >
             Paketi Oluştur
           </Button>
@@ -109,7 +109,7 @@ export default class CreateBundleModal extends Modal<CreateBundleModalAttrs> {
     this.attrs
       .onsubmit({
         name: this.name,
-        title: this.title,
+        title: this.bundleTitle,
         description: this.description,
         icon_name: this.iconName,
         icon_bg: this.iconBg,

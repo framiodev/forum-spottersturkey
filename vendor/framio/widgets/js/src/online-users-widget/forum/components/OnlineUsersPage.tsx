@@ -7,6 +7,8 @@ import Link from 'flarum/common/components/Link';
 import humanTime from 'flarum/common/utils/humanTime';
 import type Mithril from 'mithril';
 import { live, loadOnline, onlinePageUrl, type OnlineRow } from '../../common/onlineLive';
+import { onlinePage } from '../../../modern/Online';
+import { isModern } from '../../../modern/util';
 
 type Filter = 'all' | 'writing' | 'reading' | 'browsing';
 
@@ -45,6 +47,8 @@ export default class OnlineUsersPage extends Page {
   }
 
   view() {
+    if (isModern()) return onlinePage(this);
+
     return (
       <PageStructure className="FramioOnlinePage" sidebar={() => <IndexSidebar />}>
         {this.content()}
@@ -118,7 +122,7 @@ export default class OnlineUsersPage extends Page {
           </span>
           <span className="FramioOnlinePage-name">
             {r.displayName}
-            {r.isMe ? <em> (sen)</em> : null}
+            {r.isMe ? <em> (siz)</em> : null}
           </span>
         </Link>
         <div className="FramioOnlinePage-activity">

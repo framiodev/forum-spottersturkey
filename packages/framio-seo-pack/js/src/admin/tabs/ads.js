@@ -89,7 +89,7 @@ function livePreview(page, ad) {
                 st.device === 'desktop' ? m('div.FramioAdPreview-side', [m('div.FramioAdPreview-line'), m('div.FramioAdPreview-line'), ghost('sidebar')]) : null
             ]),
             ghost('footer'),
-            ad.format !== 'inline' ? unit : null
+            ad.format !== 'inline' ? [unit] : null // anahtarlı öğe kendi dizisinde
         ]),
         m('p.FramioAdPreview-hint', ad.format === 'inline' ? 'Önizlemedeki kesik çizgili alanlara tıklayarak konumu değiştirebilirsiniz. AdSense birimleri önizlemede yer tutucu olarak gösterilir.' : 'Yapışkan şerit ve açılır pencere, sayfanın üzerinde gösterilir.')
     ]);
@@ -113,7 +113,7 @@ function editor(page) {
             field('Reklam türü', m('select.FormControl', { value: ad.type, onchange: set('type') }, Object.keys(TYPES).map(k => m('option', { value: k, disabled: k === 'adsense' && ad.format === 'popup' }, TYPES[k])))),
 
             ad.type === 'adsense' ? [
-                !client ? m('div.Alert.Alert--warning', { style: 'margin-bottom:12px' }, 'Önce aşağıdaki "Genel ayarlar" bölümüne AdSense yayıncı kimliğinizi (ca-pub-…) girin.') : null,
+                !client ? m('div.Alert.Alert--warning', { style: 'margin-bottom:12px' }, 'Önce aşağıdaki "Genel ayarlar" bölümüne AdSense yayıncı kimliğini (ca-pub-…) girin.') : null,
                 field('Reklam birimi (data-ad-slot)', m('input.FormControl', { value: val(ad, 'adsense_slot'), placeholder: '1234567890', oninput: set('adsense_slot') }), 'AdSense → Reklamlar → Reklam birimine göre → birim oluşturun; koddaki data-ad-slot numarasını yapıştırın.'),
                 field('Birim boyutu', m('select.FormControl', { value: ad.adsense_format, onchange: set('adsense_format') }, [
                     m('option', { value: 'auto' }, 'Duyarlı (önerilen)'), m('option', { value: 'horizontal' }, 'Yatay'), m('option', { value: 'rectangle' }, 'Dikdörtgen'), m('option', { value: 'vertical' }, 'Dikey'), m('option', { value: 'fluid' }, 'Akışkan (yazı içi)')
@@ -172,7 +172,7 @@ function generalSettings(page) {
 
     return page.seoBox('Genel ayarlar & Google AdSense', [
         page.seoToggle('ads_enabled', 'Reklamlar sitede gösterilsin', '0', 'Kapalıyken hiçbir reklam ve AdSense betiği yüklenmez.'),
-        page.seoField('ads_client', 'AdSense yayıncı kimliği', { placeholder: 'ca-pub-1234567890123456', help: valid || !client ? 'AdSense → Hesap → Hesap bilgileri → Yayıncı kimliği. "ca-pub-" ile başlar.' : '⚠ Biçim "ca-pub-" + 16 rakam olmalı.' }),
+        page.seoField('ads_client', 'AdSense yayıncı kimliği', { placeholder: 'ca-pub-1234567890123456', help: valid || !client ? 'AdSense → Hesap → Hesap bilgileri → Yayıncı kimliği. "ca-pub-" ile başlar.' : 'Biçim "ca-pub-" + 16 rakam olmalı.' }),
         page.seoToggle('ads_auto_ads', 'Otomatik reklamlar (Auto ads)', '0', 'Google sayfaları tarar ve uygun yerlere kendisi reklam yerleştirir (yapışkan şerit ve vinyet dahil). Yerleşimleri AdSense panelinden yönetirsiniz; yukarıdaki elle eklenen alanlarla birlikte çalışır.'),
         page.seoToggle('ads_hide_members', 'Giriş yapmış üyelere hiç reklam gösterme', '0', 'Aktif topluluğu rahatsız etmeden gelir: reklamlar yalnızca arama motorundan gelen ziyaretçilere gösterilir.'),
         page.seoField('ads_label', 'Reklam etiketi', { placeholder: 'Reklam', help: 'Birimlerin üstünde görünür. Google, reklamların içerikten ayırt edilebilmesini ister; "Reklam" veya "Sponsorlu" önerilir.' }),
@@ -181,7 +181,7 @@ function generalSettings(page) {
             m('a.Button.Button--small', { href: base + '/ads.txt', target: '_blank' }, [m('i.fas.fa-file-alt'), ' ads.txt dosyasını aç']),
             m('a.Button.Button--small', { href: 'https://www.google.com/adsense/', target: '_blank', rel: 'noopener' }, [m('i.fab.fa-google'), ' AdSense paneli'])
         ]),
-        m('button.Button.Button--primary', { disabled: page.isSaving, onclick: e => page.save(e) }, page.isSaving ? 'Kaydediliyor…' : 'Genel ayarları kaydet')
+        m('button.Button.Button--primary.Pn-own', { disabled: page.isSaving, onclick: e => page.save(e) }, page.isSaving ? 'Kaydediliyor…' : 'Genel ayarları kaydet')
     ]);
 }
 

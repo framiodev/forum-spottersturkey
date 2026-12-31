@@ -25,6 +25,32 @@ class BundleManager
     }
 
     /**
+     * packages/ altındaki eklentiler: ya doğrudan (packages/x) ya da bir üst
+     * klasörün içinde (packages/framio-bundles/x) durur.
+     *
+     * @return array<string, string> klasör adı => tam yol
+     */
+    private function packageDirs(): array
+    {
+        $dirs = [];
+        foreach (glob($this->paths->base . '/packages/*', GLOB_ONLYDIR) ?: [] as $dir) {
+            $candidates = file_exists($dir . '/composer.json') ? [$dir] : (glob($dir . '/*', GLOB_ONLYDIR) ?: []);
+            foreach ($candidates as $candidate) {
+                if (file_exists($candidate . '/composer.json') && file_exists($candidate . '/extend.php')) {
+                    $dirs[basename($candidate)] = $candidate;
+                }
+            }
+        }
+
+        return $dirs;
+    }
+
+    private function packageDir(string $name): string
+    {
+        return $this->packageDirs()[$name] ?? $this->paths->base . '/packages/' . $name;
+    }
+
+    /**
      * Tüm packages/ dizinini tarar, konsolide paketleri (alt modülleriyle)
      * ve izole eklentileri ayıklar.
      */
@@ -44,12 +70,8 @@ class BundleManager
         $bundles = [];
         $isolated = [];
 
-        $items = array_diff(scandir($packagesDir), ['.', '..']);
-        foreach ($items as $item) {
-            $itemPath = $packagesDir . '/' . $item;
-            if (!is_dir($itemPath) || $item === 'common') {
-                continue;
-            }
+        foreach ($this->packageDirs() as $item => $itemPath) {
+            $relPath = 'packages' . str_replace('\\', '/', substr($itemPath, strlen($packagesDir)));
 
             $composerJsonPath = $itemPath . '/composer.json';
             $composerData = file_exists($composerJsonPath) ? json_decode(file_get_contents($composerJsonPath), true) : [];
@@ -99,7 +121,7 @@ class BundleManager
                         'original_package' => $meta['original_package'] ?? null,
                         'latest_version' => $meta['latest_version'] ?? null,
                         'has_update' => $meta['has_update'] ?? false,
-                        'path' => "packages/{$item}/modules/{$modItem}",
+                        'path' => "{$relPath}/modules/{$modItem}",
                     ];
                 }
 
@@ -114,7 +136,7 @@ class BundleManager
                         'backgroundColor' => '#0b5c4e',
                         'color' => '#fff'
                     ],
-                    'path' => "packages/{$item}",
+                    'path' => $relPath,
                     'modules' => $modules,
                 ];
             } else {
@@ -131,7 +153,7 @@ class BundleManager
                         'color' => '#fff'
                     ],
                     'authors' => $composerData['authors'] ?? [],
-                    'path' => "packages/{$item}",
+                    'path' => $relPath,
                 ];
             }
         }
@@ -147,7 +169,7 @@ class BundleManager
      */
     public function getModuleMeta(string $bundle, string $module, ?array $bundleComposer = null, ?array $modComposer = null): array
     {
-        $modPath = $this->paths->base . "/packages/{$bundle}/modules/{$module}";
+        $modPath = $this->packageDir($bundle) . "/modules/{$module}";
         $metaPath = $modPath . '/.framio-meta.json';
 
         $meta = [];
@@ -157,7 +179,7 @@ class BundleManager
 
         if (empty($meta['original_package'])) {
             if ($bundleComposer === null) {
-                $bComposerPath = $this->paths->base . "/packages/{$bundle}/composer.json";
+                $bComposerPath = $this->packageDir($bundle) . "/composer.json";
                 $bundleComposer = file_exists($bComposerPath) ? json_decode(file_get_contents($bComposerPath), true) : [];
             }
             if ($modComposer === null) {
@@ -183,7 +205,7 @@ class BundleManager
      */
     public function setModuleMeta(string $bundle, string $module, string $originalPackage, ?string $version = null): array
     {
-        $modPath = $this->paths->base . "/packages/{$bundle}/modules/{$module}";
+        $modPath = $this->packageDir($bundle) . "/modules/{$module}";
         if (!is_dir($modPath)) {
             throw new \RuntimeException("Modül klasörü bulunamadı: {$module}");
         }
@@ -321,7 +343,7 @@ class BundleManager
         $hasUpdate = !empty($latestVersion) && version_compare($latestVersion, $installedVersion, '>');
 
         // Sonucu metadata dosyasına da kaydet
-        $modPath = $this->paths->base . "/packages/{$bundle}/modules/{$module}";
+        $modPath = $this->packageDir($bundle) . "/modules/{$module}";
         $metaPath = $modPath . '/.framio-meta.json';
         $meta['latest_version'] = $latestVersion;
         $meta['has_update'] = $hasUpdate;
@@ -364,7 +386,7 @@ class BundleManager
             throw new \RuntimeException("Yeni sürüm arşivi indirilemedi: {$zipUrl}");
         }
 
-        $modPath = $this->paths->base . "/packages/{$bundle}/modules/{$module}";
+        $modPath = $this->packageDir($bundle) . "/modules/{$module}";
 
         // 2. Güvenlik Yedeği Al (Snapshot)
         $backupDir = $this->paths->storage . "/framio-backups/{$bundle}_{$module}_" . date('Ymd_His');
@@ -508,7 +530,7 @@ class BundleManager
         $targetBundle = trim(str_replace('packages/', '', $targetBundle), '/');
         $moduleKey = strtolower(preg_replace('/[^a-z0-9\-_]/', '', str_replace(' ', '-', $moduleKey)));
 
-        $bundleDir = $this->paths->base . "/packages/{$targetBundle}";
+        $bundleDir = $this->packageDir($targetBundle);
         if (!is_dir($bundleDir)) {
             throw new \RuntimeException("Hedef konsolide paket bulunamadı: {$targetBundle}");
         }
@@ -671,7 +693,7 @@ class BundleManager
      */
     public function deleteModule(string $bundle, string $module): void
     {
-        $bundleDir = $this->paths->base . "/packages/{$bundle}";
+        $bundleDir = $this->packageDir($bundle);
         $moduleDir = $bundleDir . "/modules/{$module}";
 
         if (is_dir($moduleDir)) {

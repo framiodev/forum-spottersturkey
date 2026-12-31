@@ -1,0 +1,1699 @@
+/* ==========================================================================
+   ANA SAYFA (yeni tasarım, 768px ve üstü)
+   Karşılama alanı → kategoriler → son mesajlar → son eklenenler.
+   İlk ekranda karşılama, bütün kategoriler ve son mesajların başı görünür: seçeneklere kaydırmadan ulaşılır.
+   Bileşenler: HomeWelcome, HomeShowcase, TagCarousel, HomeMessages, HomeAside, InstagramFeed
+   ========================================================================== */
+@media all {
+    .St-New body.Framio-HomePage-Active {
+        .Page-content {
+            margin-top: 0;
+        }
+
+        /* Ana sayfada boş; yalnızca satır aralığı kadar yer kaplıyor */
+        .Page-sidebar {
+            display: none;
+        }
+    }
+
+    /* Karşılama alanı olan sayfalar: ana sayfa, Akış, Galeri */
+    .St-New.W-any body {
+        /* Üst menü fotoğrafın üstünde saydam, sayfa kayınca koyulaşır */
+        #header,
+        .App-header {
+            transition: background-color 0.25s ease;
+        }
+
+        .App:not(.scrolled) #header,
+        .App:not(.scrolled) .App-header {
+            background: transparent !important;
+            border-color: transparent;
+        }
+
+        .App.scrolled .App-header {
+            background: rgba(18, 21, 26, 0.88);
+            border-color: transparent;
+            backdrop-filter: blur(16px) saturate(1.4);
+        }
+
+        .App-header {
+            --header-color: #fff;
+            --header-control-color: #fff;
+
+            .Header-controls > li > .Button,
+            .Header-controls > li > .Search .Button,
+            .Header-controls > li > .Dropdown > .Dropdown-toggle,
+            .Header-controls > li > * > .Button {
+                &,
+                .icon,
+                .username {
+                    color: #fff !important;
+                }
+            }
+
+            /* İnce simge ve yazılar hareketli zeminden ayrışsın */
+            .Header-controls > li > *,
+            .Header-primary,
+            .Header-title {
+                filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.55));
+            }
+
+            /* filter açık menünün konumunu bozar: açıkken kaldırılır */
+            .Header-controls > li > .open {
+                filter: none;
+            }
+        }
+    }
+}
+
+/* ── Karşılama alanı ─────────────────────────────────────────────────────── */
+.Welcome {
+    /* Araç rahat seçilsin, ama kategoriler ve mesajların başı ilk ekranda kalsın */
+    --band: ~"clamp(340px, min(56vh, 29vw), 580px)";
+    /* Yazı sütunu günün en geniş fotoğrafına göre ayrılır: fotoğraf değişince yazı oynamaz, üstüne de binmez */
+    --photo-max: ~"calc(var(--band) * var(--wide, 1.5))";
+    position: relative;
+    height: var(--band);
+    margin-top: ~"calc(var(--header-height) * -1)";
+    overflow: hidden;
+    color: #fff;
+    background: #1d2128;
+    font-family: var(--st-font);
+
+    a {
+        color: inherit;
+        text-decoration: none;
+    }
+
+    a:focus-visible,
+    button:focus-visible {
+        outline: 3px solid #fff;
+        outline-offset: 2px;
+    }
+}
+
+/* Akış ve Galeri: içerik ana sayfadakinden de önde olsun diye daha alçak */
+.Welcome.is-page {
+    --band: ~"clamp(280px, min(40vh, 23vw), 420px)";
+}
+
+.Welcome.is-tag {
+    /* Kategori adı ve açıklaması uzun olabiliyor */
+    --band: ~"clamp(320px, min(45vh, 25vw), 440px)";
+
+    h1 {
+        font-size: ~"clamp(24px, 2vw, 34px)";
+    }
+
+    .Welcome-parent + h1 {
+        margin-top: 0;
+    }
+
+    .Welcome-message {
+        display: -webkit-box;
+        overflow: hidden;
+        flex-shrink: 0;
+        font-size: 15px;
+        -webkit-line-clamp: 3;
+        -webkit-box-orient: vertical;
+    }
+}
+
+.Welcome-parent {
+    margin-top: auto;
+    font-size: 15px;
+    font-weight: 600;
+    opacity: 0.85;
+
+    &:hover {
+        text-decoration: underline !important;
+        opacity: 1;
+    }
+}
+
+.Welcome-slides {
+    position: absolute;
+    inset: 0;
+
+    /* Üstte menü bandı: bembeyaz bir fotoğrafta bile menü yazısı 4.5:1 kontrastın üstünde kalır,
+       altında çizgi bırakmadan erir. Soldaki karartma yazı içindir, fotoğrafa varmadan biter. */
+    &::after {
+        content: '';
+        position: absolute;
+        inset: 0;
+        background:
+            linear-gradient(rgba(10, 12, 16, 0.76), rgba(10, 12, 16, 0.64) 44px, rgba(10, 12, 16, 0.3) 86px, rgba(10, 12, 16, 0) 140px),
+            linear-gradient(90deg, rgba(10, 12, 16, 0.32) 0%, rgba(10, 12, 16, 0.3) 34%, rgba(10, 12, 16, 0) 52%);
+        pointer-events: none;
+    }
+}
+
+.Welcome-slide {
+    --photo-width: ~"min(var(--photo-max), calc(var(--band) * var(--ratio, 1.5)))";
+    --photo-right: ~"max(0px, calc((100% - var(--sc-width)) / 2 + 15px))";
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    visibility: hidden;
+    transition: opacity 0.9s ease, visibility 0s 0.9s;
+
+    &.is-active {
+        opacity: 1;
+        visibility: visible;
+        transition: opacity 0.9s ease;
+    }
+}
+
+/* Fotoğraf bandın boyunda, kendi oranında: hiçbir kenarı kesilmez */
+.Welcome-scene {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    right: var(--photo-right);
+    width: var(--photo-width);
+}
+
+/* Net fotoğrafın arkasından çıkan, aynı fotoğrafın büyütülmüş flu hali. Kadrajı iki uç arasında durur: tam net
+   fotoğrafın arkasında ortalansa araç gizlenir, sola ortalansa ikinci bir araç gibi öne çıkar. Sağdaki dar
+   boşlukta fotoğrafın sağ kenarı sürer; ikisi net fotoğrafın altında birleştiği için ek yeri görünmez. */
+.Welcome-blur {
+    /* Net halinin kaç katı. Kareyi dolduran araçlarda 1.9 bile büyük durdu; 1.3 küçük bulundu */
+    --zoom: 1.5;
+    /* Flu fotoğrafın sol kenarı ekranın solundan ne kadar içeride başlar */
+    --shift: ~"calc(var(--photo-width) * 0.36)";
+    /* Net fotoğrafın altına, yumuşak geçişin bittiği yere kadar girer */
+    --under: ~"calc(var(--photo-width) * 0.12 + 30px)";
+    position: absolute;
+    inset: 0;
+    isolation: isolate;
+    /* Görseli kendisi çizmez, katmanlarına miras verir */
+    background-size: 0 0;
+    background-repeat: no-repeat;
+
+    &::before,
+    &::after {
+        content: '';
+        position: absolute;
+        top: -24px;
+        bottom: -24px;
+        background-image: inherit;
+        background-repeat: no-repeat;
+        background-size: ~"max(100%, calc(var(--photo-width) * var(--zoom))) auto";
+        filter: blur(12px) brightness(0.6);
+    }
+
+    &::before {
+        left: -24px;
+        right: ~"calc(var(--photo-right) + var(--photo-width) - var(--under))";
+        background-position: var(--shift) 66%;
+        -webkit-mask-image: ~"linear-gradient(90deg, transparent var(--shift), #000 calc(var(--shift) + var(--photo-width) * 0.45))";
+        mask-image: ~"linear-gradient(90deg, transparent var(--shift), #000 calc(var(--shift) + var(--photo-width) * 0.45))";
+    }
+
+    &::after {
+        right: -24px;
+        width: ~"calc(var(--photo-right) + var(--under) + 24px)";
+        background-position: 100% 66%;
+    }
+
+    /* En sol: şekil seçilmez, yalnız fotoğrafın renkleri */
+    span {
+        position: absolute;
+        z-index: -1;
+        inset: -100px;
+        background-image: inherit;
+        background-size: cover;
+        background-position: 50% 50%;
+        filter: blur(50px) brightness(0.6);
+    }
+}
+
+.Welcome-photo {
+    position: absolute;
+    inset: 0;
+    /* Kenar flu zemine yumuşak geçer; basamaklı eğri, geçişin başında ve sonunda çizgi bırakmaz */
+    --soft: ~"transparent, rgba(0, 0, 0, 0.16) 2%, rgba(0, 0, 0, 0.5) 5%, rgba(0, 0, 0, 0.84) 8%, #000 10%, #000 90%, rgba(0, 0, 0, 0.84) 92%, rgba(0, 0, 0, 0.5) 95%, rgba(0, 0, 0, 0.16) 98%, transparent";
+    -webkit-mask-image: ~"linear-gradient(90deg, var(--soft))";
+    mask-image: ~"linear-gradient(90deg, var(--soft))";
+
+    img {
+        display: block;
+        width: 100%;
+        height: 100%;
+        object-fit: contain;
+    }
+}
+
+.Welcome-inner {
+    position: relative;
+    width: var(--sc-width);
+    height: 100%;
+    margin: 0 auto;
+    padding: ~"calc(var(--header-height) + 16px) 15px 22px";
+    pointer-events: none;
+}
+
+.Welcome-text {
+    display: flex;
+    flex-direction: column;
+    width: ~"min(620px, calc(100% - var(--photo-max) - 32px))";
+    height: 100%;
+    text-shadow: 0 1px 12px rgba(0, 0, 0, 0.45);
+
+    > * {
+        pointer-events: auto;
+    }
+
+    button {
+        text-shadow: none;
+    }
+
+    /* Karşılama ortada, fotoğraf bilgisi altta */
+    h1 {
+        margin: auto 0 0;
+        font-size: ~"clamp(28px, 2.5vw, 42px)";
+        font-weight: 800;
+        line-height: 1.18;
+        letter-spacing: -0.02em;
+        text-wrap: balance;
+    }
+}
+
+.Welcome-message {
+    margin-top: 8px;
+    font-size: 17px;
+    line-height: 1.5;
+    text-wrap: balance;
+    color: rgba(255, 255, 255, 0.92);
+
+    p {
+        margin: 0;
+    }
+}
+
+.Welcome-actions {
+    display: flex;
+    gap: 10px;
+    margin-top: 22px;
+
+    button {
+        height: 46px;
+        font-family: inherit;
+        font-size: 15px;
+        border: 0;
+        border-radius: 6px;
+    }
+}
+
+.Welcome-search {
+    flex: 1;
+    min-width: 0;
+    max-width: 400px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    padding: 0 16px;
+    text-align: left;
+    color: #fff;
+    background: rgba(255, 255, 255, 0.16);
+    backdrop-filter: blur(8px);
+
+    .icon {
+        margin-right: 8px;
+    }
+
+    &:hover {
+        background: rgba(255, 255, 255, 0.28);
+    }
+}
+
+.Welcome-new {
+    padding: 0 24px;
+    font-weight: 700;
+    color: #fff;
+    background: #a50000;
+
+    &:hover {
+        background: #c62828;
+    }
+}
+
+.Welcome-credit {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    margin-top: auto;
+    padding-top: 16px;
+
+    a {
+        display: flex;
+        flex-direction: column;
+        min-width: 0;
+        order: 1;
+        font-size: 14px;
+        line-height: 1.4;
+
+        strong {
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        span {
+            color: rgba(255, 255, 255, 0.8);
+        }
+    }
+}
+
+.Welcome-nav {
+    display: flex;
+    flex-shrink: 0;
+    gap: 4px;
+
+    button {
+        width: 30px;
+        height: 30px;
+        padding: 0;
+        font-size: 11px;
+        color: #fff;
+        background: rgba(255, 255, 255, 0.18);
+        border: 0;
+        border-radius: 50%;
+
+        &:hover {
+            background: rgba(255, 255, 255, 0.34);
+        }
+    }
+}
+
+/* ── Kategoriler ─────────────────────────────────────────────────────────── */
+/* Canlı sitenin kategori kartları (TagCarousel). Kart görünümü forum.less'te; burada yerleşim ve keskin köşe */
+.Home > .Home-head:first-child {
+    padding-top: 28px;
+}
+
+.Home .Framio-Carousel-Wrapper {
+    --per-view: 5;
+    margin: 6px 0 0;
+
+    .Framio-Carousel-Track {
+        gap: 12px;
+    }
+
+    .Framio-Carousel-Card {
+        flex: ~"0 0 calc((100% - 12px * (var(--per-view) - 1)) / var(--per-view))";
+        aspect-ratio: ~"3 / 2";
+        /* Üç satırlık ad + açıklama bundan kısa karta sığmaz */
+        min-height: 172px;
+        padding: 12px 14px;
+        border-radius: 0;
+    }
+
+    .Framio-Carousel-Card-Title {
+        display: block;
+        font-size: 17px;
+        line-height: 1.3;
+        text-wrap: balance;
+    }
+
+    /* Dar kartta açıklama daha çok satır tutar; canlıdaki üç satır sınırı onu yarıda keserdi */
+    .Framio-Carousel-Desc {
+        font-size: 12.5px;
+        -webkit-line-clamp: 7;
+    }
+
+    .Framio-Carousel-Card:hover .Framio-Carousel-Desc,
+    .Framio-Carousel-Card:focus-visible .Framio-Carousel-Desc {
+        max-height: 130px;
+        margin-top: 6px;
+        opacity: 0.92;
+    }
+
+    /* Hepsi görünüyorsa oklara gerek yok */
+    &.is-complete .Framio-Carousel-Btn {
+        display: none;
+    }
+}
+
+/* ── Bölüm başlığı ───────────────────────────────────────────────────────── */
+.Home-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 16px;
+
+    h2 {
+        margin: 0;
+        font-size: 26px;
+        font-weight: 800;
+        line-height: 1.2;
+        letter-spacing: -0.025em;
+    }
+
+    a {
+        flex-shrink: 0;
+        font-size: 15px;
+        font-weight: 700;
+        color: var(--st-accent);
+
+        &:hover {
+            text-decoration: underline;
+        }
+    }
+}
+
+/* ── Forum alanı: son mesajlar + geçmişte bugün ──────────────────────────── */
+.Showcase.Home section,
+.Showcase.Home aside {
+    margin-top: 0;
+}
+
+.Home-forum {
+    display: grid;
+    grid-template-columns: ~"minmax(0, 9fr) minmax(0, 4fr)";
+    gap: 56px;
+    padding: 30px 0 48px;
+
+    &.is-single {
+        grid-template-columns: ~"minmax(0, 1fr)";
+    }
+}
+
+.Messages {
+    ul {
+        margin: 18px 0 0;
+        padding: 0;
+        list-style: none;
+    }
+}
+
+.Messages-loading {
+    height: 460px;
+    margin-top: 18px;
+    background: var(--st-surface);
+    border-radius: 6px;
+}
+
+.Messages-row {
+    display: grid;
+    grid-template-columns: ~"120px minmax(0, 1fr) 170px 60px";
+    align-items: center;
+    gap: 18px;
+    margin: 0 -12px;
+    padding: 8px 12px;
+    border-radius: 6px;
+
+    &:hover {
+        background: var(--st-surface-hover);
+
+        .Messages-main strong {
+            color: var(--st-accent);
+        }
+    }
+}
+
+.Messages-photo {
+    display: grid;
+    place-items: center;
+    aspect-ratio: ~"3 / 2";
+    overflow: hidden;
+    font-size: 20px;
+    color: var(--st-text-muted);
+    background: var(--st-surface-hover);
+    border-radius: 4px;
+
+    img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+    }
+}
+
+.Messages-main {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+
+    strong {
+        overflow: hidden;
+        font-size: 18px;
+        font-weight: 700;
+        line-height: 1.35;
+        letter-spacing: -0.01em;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    span {
+        overflow: hidden;
+        font-size: 15px;
+        color: var(--st-text-muted);
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+}
+
+.Messages-who {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+}
+
+.Messages-avatars {
+    display: flex;
+    flex-shrink: 0;
+
+    .Avatar {
+        width: 32px;
+        height: 32px;
+        font-size: 15px;
+        line-height: 32px;
+        box-shadow: 0 0 0 2px var(--st-canvas);
+
+        + .Avatar {
+            margin-left: -12px;
+        }
+    }
+}
+
+.Messages-name {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    overflow: hidden;
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 1.35;
+    text-overflow: ellipsis;
+
+    small {
+        font-size: 13px;
+        font-weight: 400;
+        color: var(--st-text-muted);
+    }
+}
+
+.Messages-replies {
+    font-size: 13px;
+    line-height: 1.2;
+    text-align: right;
+    color: var(--st-text-muted);
+
+    strong {
+        display: block;
+        font-size: 20px;
+        font-weight: 800;
+        color: var(--st-text-strong);
+        font-variant-numeric: tabular-nums;
+    }
+}
+
+/* Kaydırmalı alan: geçmişte bugün + Instagram */
+.Home-aside {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.Home-asideHead {
+    display: flex;
+    gap: 22px;
+
+    h2,
+    button {
+        margin: 0;
+        padding: 0;
+        font-family: inherit;
+        font-size: 22px;
+        font-weight: 800;
+        line-height: 32px;
+        letter-spacing: -0.02em;
+        color: var(--st-text-strong);
+        background: none;
+        border: 0;
+    }
+
+    button {
+        color: var(--st-text-muted);
+        border-bottom: 3px solid transparent;
+        transition: color 0.2s ease, border-color 0.2s ease;
+
+        &:hover {
+            color: var(--st-text-strong);
+        }
+
+        &.is-active {
+            color: var(--st-text-strong);
+            border-bottom-color: var(--st-accent-fill);
+        }
+
+        &:focus-visible {
+            outline: 3px solid var(--st-accent-fill);
+            outline-offset: 3px;
+        }
+    }
+}
+
+.Home-asideTrack {
+    flex: 1;
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: 100%;
+    /* Yandaki panelin kenarlığı sızmasın */
+    column-gap: 16px;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x mandatory;
+    scrollbar-width: none;
+
+    &::-webkit-scrollbar {
+        display: none;
+    }
+}
+
+.Home-panel {
+    min-width: 0;
+    scroll-snap-align: start;
+    scroll-snap-stop: always;
+}
+
+/* Instagram uzun olsa da alan son mesajların boyunda kalır; profil telefondaki gibi kendi içinde kayar */
+.Home-panel--instagram {
+    height: 0;
+    min-height: 100%;
+    padding-top: 12px;
+}
+
+/* Instagram'ın kendi profil ekranı: renkler ve ölçüler forumdan değil Instagram'dan */
+.Insta {
+    --ig-bg: #fff;
+    --ig-text: #0c1014;
+    --ig-muted: #6a717a;
+    --ig-line: #dbdfe4;
+    --ig-button: #f0f2f5;
+    --ig-link: #3143e3;
+    --ig-blue: #4a5df9;
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    overflow: hidden;
+    font-family: ~"-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif";
+    font-size: 14px;
+    line-height: 18px;
+    color: var(--ig-text);
+    background: var(--ig-bg);
+    border: 1px solid var(--ig-line);
+    border-radius: 8px;
+
+    html[data-theme^=dark] & {
+        --ig-bg: #0c1014;
+        --ig-text: #f5f5f5;
+        --ig-muted: #a8a8a8;
+        --ig-line: #262b32;
+        --ig-button: #25292e;
+        --ig-link: #c3cbff;
+    }
+
+    &.is-loading {
+        min-height: 300px;
+        background: var(--ig-button);
+    }
+
+    a {
+        color: inherit;
+        text-decoration: none;
+    }
+
+    a:focus-visible,
+    button:focus-visible {
+        outline: 2px solid var(--ig-blue);
+        outline-offset: -2px;
+    }
+}
+
+.Insta-accounts {
+    display: flex;
+    flex-shrink: 0;
+    border-bottom: 1px solid var(--ig-line);
+
+    button {
+        flex: 1;
+        min-width: 0;
+        height: 40px;
+        padding: 0 8px;
+        overflow: hidden;
+        font: inherit;
+        font-weight: 600;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        color: var(--ig-muted);
+        background: none;
+        border: 0;
+        border-bottom: 1px solid transparent;
+
+        &:hover,
+        &.is-active {
+            color: var(--ig-text);
+        }
+
+        &.is-active {
+            border-bottom-color: var(--ig-text);
+        }
+    }
+}
+
+.Insta-stage {
+    display: grid;
+    flex: 1;
+    min-height: 0;
+}
+
+/* Hesaplar üst üste durur: gelen, gidenin üstünde belirir; giden o bitene dek yerinde kalır, arada zemin görünmez */
+.Insta-profile {
+    grid-area: ~"1 / 1";
+    min-height: 0;
+    overflow-y: auto;
+    scrollbar-width: none;
+    background: var(--ig-bg);
+    opacity: 0;
+    visibility: hidden;
+    transition: opacity 0s 0.5s, visibility 0s 0.5s;
+
+    &.is-active {
+        z-index: 1;
+        opacity: 1;
+        visibility: visible;
+        transition: opacity 0.5s ease;
+    }
+}
+
+.Insta-head {
+    display: flex;
+    align-items: center;
+    gap: 18px;
+    padding: 14px 14px 0;
+
+    > div {
+        flex: 1;
+        min-width: 0;
+    }
+}
+
+.Insta-avatar {
+    flex-shrink: 0;
+    width: 76px;
+    height: 76px;
+    padding: 2px;
+    background: linear-gradient(45deg, #ffd600, #ff7a00 25%, #ff0069 55%, #d300c5 80%, #7638fa);
+    border-radius: 50%;
+
+    img {
+        display: block;
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        border: 3px solid var(--ig-bg);
+        border-radius: 50%;
+    }
+}
+
+.Insta-name {
+    font-weight: 600;
+}
+
+.Insta-stats {
+    display: flex;
+    justify-content: space-between;
+    margin-top: 8px;
+
+    strong {
+        display: block;
+        font-size: 16px;
+        font-weight: 700;
+        line-height: 20px;
+    }
+}
+
+.Insta-bio {
+    margin: 10px 14px 0;
+    white-space: pre-line;
+
+    a {
+        color: var(--ig-link) !important;
+    }
+}
+
+.Insta-buttons {
+    display: flex;
+    gap: 6px;
+    padding: 12px 14px;
+
+    a {
+        flex: 1;
+        font-weight: 600;
+        line-height: 32px;
+        text-align: center;
+        background: var(--ig-button);
+        border-radius: 8px;
+
+        &:hover {
+            opacity: 0.85;
+        }
+
+        &.is-primary {
+            color: #fff;
+            background: var(--ig-blue);
+        }
+    }
+}
+
+.Insta-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 2px;
+
+    a {
+        position: relative;
+        aspect-ratio: ~"3 / 4";
+        overflow: hidden;
+        background: var(--ig-button);
+
+        &:hover img {
+            filter: brightness(0.75);
+        }
+    }
+
+    img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+    }
+
+    .icon {
+        position: absolute;
+        top: 8px;
+        right: 8px;
+        margin: 0;
+        font-size: 14px;
+        color: #fff;
+        filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.6));
+    }
+}
+
+.Insta-empty {
+    padding-top: 14px;
+    color: var(--st-text-muted);
+}
+
+.Home-panel--past {
+    > p {
+        margin: 2px 0 16px;
+        font-size: 15px;
+        color: var(--st-text-muted);
+    }
+}
+
+.Home-pastGrid {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 8px;
+
+    > * {
+        grid-column: span 2;
+    }
+
+    /* İlki büyük; o gün az fotoğraf varsa kalanlar satırı doldurur */
+    > :first-child,
+    > :nth-child(2):last-child {
+        grid-column: ~"1 / -1";
+    }
+
+    > :nth-child(2):nth-last-child(2),
+    > :nth-child(3):last-child {
+        grid-column: span 3;
+    }
+
+    /* Küçük karelerde yazı sığmaz; başlık bağlantının üzerinde ve büyük görünümde var */
+    > :not(:first-child) .Showcase-Caption {
+        display: none;
+    }
+}
+
+
+/* ── Son eklenenler ──────────────────────────────────────────────────────── */
+.Home-gallery {
+    padding-bottom: 56px;
+
+    .Home-head {
+        margin-bottom: 16px;
+    }
+}
+
+.Home-more {
+    display: block;
+    margin: 22px auto 0;
+    padding: 11px 26px;
+    font-family: inherit;
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--st-text-strong);
+    background: var(--st-surface-hover);
+    border: 0;
+    border-radius: 6px;
+
+    &:hover {
+        color: #fff;
+        background: var(--st-accent-fill);
+    }
+}
+
+/* ── Tablet: fotoğraf üstte, karşılama metni altında ─────────────────────── */
+@media (max-width: 1099px) {
+    .Welcome {
+        --band: ~"max(320px, 36vw)";
+        --photo-max: ~"calc(var(--band) * 1.5)";
+    }
+
+    /* Dar ekranda fotoğraf sağ kenara dayanır, yazıya yer kalır */
+    .Welcome-slide {
+        --photo-right: 0px;
+    }
+
+    .Welcome-blur {
+        --shift: 0px;
+    }
+
+    .Welcome-text {
+        width: ~"calc(100% + (100vw - var(--sc-width)) / 2 - var(--photo-max) - 8px)";
+    }
+
+    .Welcome-text h1 {
+        font-size: 26px;
+    }
+
+    .Welcome-message {
+        font-size: 15px;
+    }
+
+    .Home .Framio-Carousel-Wrapper {
+        --per-view: 3;
+
+        &.is-complete .Framio-Carousel-Btn {
+            display: flex;
+        }
+    }
+
+    .Home-forum {
+        grid-template-columns: ~"minmax(0, 1fr)";
+    }
+
+    .Home-panel--instagram {
+        height: auto;
+    }
+
+    .Insta-grid {
+        grid-template-columns: repeat(6, minmax(0, 1fr));
+    }
+
+    .Home-pastGrid {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+
+        > :nth-child(n):nth-child(n) {
+            grid-column: auto;
+        }
+    }
+
+    .Messages-row {
+        grid-template-columns: ~"96px minmax(0, 1fr) auto 60px";
+        gap: 14px;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .Welcome-slide,
+    .Welcome-slide.is-active {
+        transition: none;
+    }
+}
+
+/* ==========================================================================
+   AKIŞ, GALERİ VE KATEGORİLER (yeni tasarım, 768px ve üstü): ana sayfanın düzeni ve başlık dili
+   Bileşenler: HomeWelcome (attrs.page), GalleryHead, CategoryHead, PhotoWall, CategoryFeed
+   ========================================================================== */
+@media all {
+    .St-New.W-any.W-page .IndexPage {
+        font-family: var(--st-font);
+        background: var(--st-canvas);
+
+        .Page-container,
+        .FramioStoriesBar-container {
+            width: var(--sc-width);
+            max-width: none;
+        }
+
+        /* "Konu aç", arama, görünüm ve kategoriler sayfanın kendi alanlarında var */
+        .IndexPage-toolbar {
+            display: none !important;
+        }
+
+        &:not(:has(.Welcome.is-tag)) .Page-sidebar {
+            display: none !important;
+        }
+
+        /* Kenar bölümleri: gri kutu ve simge yerine ana sayfadaki bölüm başlığı, altında düz satırlar */
+        .FofWidgets-Widget {
+            margin: 0;
+        }
+
+        .FofWidgets-Widget-title {
+            margin: 0 0 12px;
+            padding: 0;
+        }
+
+        .FofWidgets-Widget-title-icon {
+            display: none;
+        }
+
+        .FofWidgets-Widget-title-label {
+            margin: 0;
+            font-family: var(--st-font);
+            font-size: 22px;
+            font-weight: 800;
+            line-height: 32px;
+            letter-spacing: -0.02em;
+            color: var(--st-text-strong);
+        }
+
+        .FofWidgets-Widget-content {
+            padding: 0;
+            background: none;
+        }
+
+        .FStats-numbers {
+            gap: 18px 12px;
+        }
+
+        .FStats-item,
+        .FStats-member,
+        .Framio-Online-item {
+            padding: 0;
+            background: none;
+        }
+
+        .FStats-icon {
+            background: var(--st-surface-hover);
+        }
+
+        .FStats-members-list,
+        .Framio-Online-list {
+            display: grid;
+            gap: 14px;
+        }
+
+        .FofWidgets-Widget-content .FStats-more,
+        .FofWidgets-Widget-content .Framio-Online-all {
+            justify-content: flex-start;
+            margin-top: 14px;
+            padding: 0;
+            font-size: 15px;
+            font-weight: 700;
+            color: var(--st-accent) !important;
+
+            &:hover {
+                background: none;
+                text-decoration: underline;
+            }
+
+            .icon,
+            > i {
+                display: none;
+            }
+        }
+    }
+
+    /* ── Kategori ── */
+    .St-New.W-any.W-tag .IndexPage.St-Wide {
+        .Page-container {
+            padding-top: 26px;
+        }
+
+        .FramioStoriesBar-container {
+            display: none;
+        }
+
+        /* Sağ üstte yalnız "Takip et" ve sesli oda; konu açma karşılama alanında */
+        .IndexPage-nav.sideNav > ul > .item-newDiscussion {
+            display: none;
+        }
+
+        .IndexPage-nav.sideNav .Button {
+            height: 34px;
+            font-weight: 600;
+            color: var(--st-text-strong);
+            background: var(--st-surface-hover);
+        }
+
+        /* Konu listesi: son mesajların satır dili, sayfanın hizasında */
+        .DiscussionList-discussions,
+        .DiscussionListItem {
+            margin: 0;
+        }
+
+        .DiscussionListItem {
+            padding: 6px 0;
+        }
+
+        .DiscussionListItem-title {
+            font-size: 18px;
+            letter-spacing: -0.01em;
+        }
+
+        /* Zaten bu kategorideyiz: her satırda tekrarı gereksiz */
+        .DiscussionListItem-info .item-tags {
+            display: none;
+        }
+    }
+
+    /* Akış'ta sütun dar: sekmelerin yanına yalnız "Takip et" sığar */
+    .St-New.W-any.W-tag .IndexPage.St-Wide.St-Feed .IndexPage-nav.sideNav > ul > .item-tag-voice-room {
+        display: none;
+    }
+
+    .CategoryHead {
+        flex-wrap: wrap;
+        margin-bottom: 14px;
+
+        a {
+            font-size: 22px;
+            font-weight: 800;
+            line-height: 32px;
+            letter-spacing: -0.02em;
+            color: var(--st-text-muted);
+            text-decoration: none;
+            border-bottom: 3px solid transparent;
+
+            &:hover {
+                color: var(--st-text-strong);
+            }
+
+            &.is-active {
+                color: var(--st-text-strong);
+                border-bottom-color: var(--st-accent-fill);
+            }
+        }
+    }
+
+    /* ── Galeri ── */
+    .St-New.W-any.W-page .IndexPage.Framio-Gallery-Active {
+        .Page-container {
+            padding-top: 26px;
+        }
+
+        /* Hikâyeler Akış'ta; burada fotoğrafları aşağı itiyordu */
+        .FramioStoriesBar-container {
+            display: none;
+        }
+    }
+
+    .GalleryHead {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: flex-end;
+        justify-content: space-between;
+        gap: 10px 32px;
+        margin-bottom: 18px;
+
+        nav {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 4px 22px;
+            font-size: 15px;
+            line-height: 32px;
+        }
+
+        a {
+            color: var(--st-text-muted);
+            text-decoration: none;
+
+            &:hover {
+                color: var(--st-accent);
+            }
+        }
+    }
+
+    .GalleryFilters {
+        display: flex;
+        flex: 1 0 100%;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 10px 24px;
+        margin-top: 4px;
+    }
+
+    .GalleryFilters-clear {
+        padding: 0;
+        font: inherit;
+        font-size: 15px;
+        font-weight: 700;
+        color: var(--st-accent);
+        background: none;
+        border: 0;
+
+        &:hover {
+            text-decoration: underline;
+        }
+    }
+
+    .GalleryFilters-total {
+        margin-left: auto;
+        font-size: 15px;
+        color: var(--st-text-muted);
+    }
+
+    /* Portfolyodaki menü: ad ve yanında yuvarlak ok, altında sade yuvarlak köşeli liste */
+    .FilterMenu {
+        position: relative;
+
+        ul {
+            position: absolute;
+            top: ~"calc(100% + 8px)";
+            left: -8px;
+            z-index: 20;
+            width: 250px;
+            max-height: 340px;
+            margin: 0;
+            padding: 6px;
+            overflow-y: auto;
+            list-style: none;
+            background: var(--st-canvas);
+            border: 1px solid var(--st-rule);
+            border-radius: 12px;
+            box-shadow: 0 16px 36px -12px rgba(0, 0, 0, 0.28);
+        }
+
+        li button {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            width: 100%;
+            padding: 8px 12px;
+            font: inherit;
+            font-size: 15px;
+            line-height: 20px;
+            text-align: left;
+            color: var(--st-text-strong);
+            background: none;
+            border: 0;
+            border-radius: 8px;
+
+            &:hover {
+                background: var(--st-surface-hover);
+            }
+
+            &.is-active {
+                font-weight: 700;
+                color: var(--st-accent);
+            }
+        }
+
+        small {
+            font-size: 13px;
+            font-weight: 400;
+            color: var(--st-text-muted);
+        }
+
+        button:focus-visible {
+            outline: 3px solid var(--st-accent-fill);
+            outline-offset: 1px;
+        }
+    }
+
+    .FilterMenu-toggle {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 0;
+        font: inherit;
+        font-size: 16px;
+        font-weight: 600;
+        color: var(--st-text-strong);
+        background: none;
+        border: 0;
+
+        .icon {
+            display: grid;
+            place-items: center;
+            width: 24px;
+            height: 24px;
+            margin: 0;
+            font-size: 10px;
+            color: var(--st-text-strong);
+            background: var(--st-surface-hover);
+            border-radius: 50%;
+            transition: transform 0.2s ease;
+        }
+
+        .is-open > & .icon {
+            transform: rotate(180deg);
+        }
+
+        .is-set > & {
+            font-weight: 700;
+            color: var(--st-accent);
+        }
+    }
+
+    /* ── Akış ── */
+    .St-New.W-any.W-page .IndexPage.St-Feed {
+        .Page-container {
+            display: grid;
+            grid-template-columns: ~"minmax(0, 9fr) minmax(0, 4fr)";
+            align-items: start;
+            gap: 56px;
+            padding-top: 26px;
+        }
+
+        .Page-content {
+            width: auto;
+            max-width: none;
+            margin: 0;
+            padding: 0;
+        }
+
+        .CategoryFeed-Container {
+            max-width: none;
+        }
+
+        /* Hikâyeler: kutusuz, tek satır */
+        .FramioStoriesBar {
+            margin: 0;
+            padding: 20px 0 0;
+            background: none;
+            border: 0;
+            border-radius: 0;
+            box-shadow: none;
+        }
+
+        .FramioStoriesBar-track {
+            padding: 0;
+        }
+
+        .FofWidgets-sideNavAlt {
+            position: sticky;
+            top: ~"calc(var(--header-height) + 20px)";
+            display: grid;
+            grid-template-columns: ~"minmax(0, 1fr)";
+            gap: 34px;
+            width: auto;
+            margin: 0;
+            padding: 0;
+            border: 0;
+        }
+    }
+
+    .Feed-head {
+        padding-bottom: 14px;
+        border-bottom: 1px solid var(--st-rule);
+
+        .Spotters-CatMenu-Trigger {
+            gap: 8px;
+            padding: 0;
+            font-size: 15px;
+            font-weight: 700;
+            letter-spacing: 0;
+        }
+
+        .Spotters-CatMenu-Chevron {
+            font-size: 11px;
+        }
+
+        /* Menü satırın sağında: sola doğru açılır */
+        .Spotters-CatPopover {
+            right: 0;
+            left: auto;
+        }
+    }
+
+    /* Paylaşımların arasında tek çizgi */
+    .CategoryFeed-Container .PostStream .PostStream-item::after {
+        display: none;
+    }
+
+    .CategoryFeed-Container .PostStream .PostStream-item:first-child {
+        padding-top: 22px;
+    }
+
+    .Feed-title {
+        margin-bottom: 16px;
+
+        h3 {
+            margin: 0;
+            font-size: 20px;
+            font-weight: 800;
+            line-height: 1.3;
+            letter-spacing: -0.015em;
+        }
+
+        h3 a {
+            font: inherit;
+            letter-spacing: inherit;
+            color: var(--st-text-strong);
+
+            &:hover {
+                color: var(--st-accent);
+                text-decoration: none;
+            }
+        }
+    }
+}
+
+@media (max-width: 1099px) {
+    .St-New.W-any.W-page .IndexPage.St-Feed {
+        .Page-container {
+            grid-template-columns: ~"minmax(0, 1fr)";
+        }
+
+        .FofWidgets-sideNavAlt {
+            position: static;
+            display: grid;
+            grid-template-columns: ~"repeat(auto-fit, minmax(220px, 1fr))";
+            gap: 24px;
+        }
+    }
+
+    .Welcome.is-page {
+        --band: ~"max(290px, 34vw)";
+    }
+
+    .Welcome.is-tag {
+        --band: ~"max(330px, 38vw)";
+
+        .Welcome-message {
+            -webkit-line-clamp: 2;
+        }
+    }
+
+    /* Sekmelerle aynı satıra sığmaz */
+    .St-New.W-any.W-tag .IndexPage.St-Wide .Page-sidebar {
+        grid-area: auto;
+        justify-self: start;
+        margin-bottom: 14px;
+    }
+
+    .St-New.W-any.W-tag .IndexPage.St-Wide .Page-content {
+        grid-area: auto;
+    }
+}
+
+/* ==========================================================================
+   KEŞFET: araç arşivi (yeni tasarım, 768px ve üstü). Bileşen: ExploreArchive
+   ========================================================================== */
+.Archive-body {
+    width: var(--sc-width);
+    margin: 0 auto;
+    padding: 30px 15px 56px;
+
+    > section {
+        margin: 0 0 52px;
+    }
+
+    .Home-head {
+        margin-bottom: 16px;
+    }
+
+    /* Köşe satır içi stilde yazılı */
+    .FramioPhotoMap {
+        border-radius: 0 !important;
+    }
+}
+
+.Archive-loading {
+    height: 520px;
+    background: var(--st-surface-hover);
+}
+
+/* Kategori kartlarının ölçüsü ve keskin köşesi */
+.Archive-grid {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 12px;
+
+    a {
+        position: relative;
+        display: flex;
+        align-items: flex-end;
+        aspect-ratio: ~"3 / 2";
+        overflow: hidden;
+        color: #fff;
+        background: #1d2128;
+    }
+
+    img {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        transition: transform 0.7s ease-out;
+    }
+
+    a:hover img {
+        transform: scale(1.035);
+    }
+
+    span {
+        position: relative;
+        width: 100%;
+        padding: 44px 14px 12px;
+        line-height: 1.3;
+        background: linear-gradient(transparent, rgba(8, 10, 13, 0.86));
+    }
+
+    strong {
+        display: block;
+        font-size: 16px;
+        font-weight: 700;
+        text-wrap: balance;
+    }
+
+    small {
+        font-size: 13px;
+    }
+}
+
+.Archive-people {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 32px 40px;
+
+    article > a {
+        display: grid;
+        grid-template-columns: ~"44px minmax(0, 1fr)";
+        align-items: center;
+        column-gap: 12px;
+        margin-bottom: 12px;
+
+        > img,
+        > span {
+            grid-row: span 2;
+            display: grid;
+            place-items: center;
+            width: 44px;
+            height: 44px;
+            font-weight: 700;
+            object-fit: cover;
+            background: var(--st-surface-hover);
+            border-radius: 50%;
+        }
+
+        strong {
+            overflow: hidden;
+            font-size: 17px;
+            line-height: 1.3;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        small {
+            font-size: 14px;
+            line-height: 1.3;
+            color: var(--st-text-muted);
+        }
+
+        &:hover strong {
+            color: var(--st-accent);
+        }
+    }
+
+    article > div {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 6px;
+    }
+
+    /* Küçük karede yazı ve sayaç sığmaz */
+    .Showcase-Caption {
+        display: none;
+    }
+}
+
+.Archive-gear {
+    display: grid;
+    grid-template-columns: ~"repeat(auto-fit, minmax(300px, 1fr))";
+    gap: 32px 56px;
+
+    h3 {
+        margin: 0 0 8px;
+        font-size: 17px;
+        font-weight: 700;
+        color: var(--st-text-strong);
+    }
+
+    ol {
+        margin: 0;
+        padding: 0;
+        list-style: none;
+    }
+
+    /* Satırın alt çizgisi aynı zamanda pay çubuğu */
+    li a {
+        display: flex;
+        justify-content: space-between;
+        gap: 16px;
+        padding: 9px 0;
+        font-size: 15px;
+
+        &:hover {
+            color: var(--st-accent);
+        }
+    }
+
+    li {
+        background:
+            linear-gradient(var(--st-accent-fill), var(--st-accent-fill)) ~"left bottom / calc(var(--share) * 100%) 2px" no-repeat,
+            linear-gradient(var(--st-rule), var(--st-rule)) ~"left bottom / 100% 1px" no-repeat;
+    }
+
+    small {
+        flex-shrink: 0;
+        font-size: 14px;
+        color: var(--st-text-muted);
+    }
+}
+
+@media (max-width: 1099px) {
+    .Archive-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+
+        /* Dört satırın sonunda tek kart kalmasın */
+        > :nth-child(10) {
+            display: none;
+        }
+    }
+
+    .Archive-people {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}

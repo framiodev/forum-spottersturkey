@@ -1,7 +1,7 @@
 ramon-backup:
   admin:
     errors:
-      generic: "Bir şeyler ters gitti. Lütfen tekrar deneyin."
+      generic: "Bir şeyler ters gitti. Tekrar deneyin."
       boundary_title: "Bu bölüm görüntülenemedi."
       boundary_body: "Beklenmeyen bir hata oluştu. Panelin geri kalanı çalışmaya devam ediyor — tekrar deneyebilir veya sorun devam ederse sayfayı yenileyebilirsiniz."
       boundary_retry: "Yeniden Dene"
@@ -13,7 +13,7 @@ ramon-backup:
 
     panel:
       actions_title: "Yedekleme & Taşıma"
-      actions_help: "Forumunuzun tek bir taşınabilir .flarum arşivini oluşturun, mevcut bir arşivden geri yükleyin veya başka bir Flarum kurulumuna aktarın."
+      actions_help: "Forumun tek bir taşınabilir .flarum arşivini oluşturun, mevcut bir arşivden geri yükleyin veya başka bir Flarum kurulumuna aktarın."
       create_button: "Yedek Oluştur"
       import_button: "Yedek İçe Aktar"
       list_title: "Kayıtlı Yedekler"
@@ -140,7 +140,7 @@ ramon-backup:
     import_modal:
       title: "Yedek İçe Aktar"
       warning_title: "Bu işlem verilerin üzerine yazacaktır"
-      warning_body: "Bir yedeği içe aktarmak veritabanının üzerine yazar ve dosyaları değiştirir. Devam etmeden önce BU kurulumun güncel bir yedeğini aldığınızdan emin olun."
+      warning_body: "Bir yedeği içe aktarmak veritabanınızın üzerine yazar ve dosyaları değiştirir. Devam etmeden önce BU kurulumun güncel bir yedeğini aldığınızdan emin olun."
       choose_file: "Bir .flarum dosyası seçmek için tıklayın"
       upload_button: "Yükle ve İncele"
       upload_failed: "Yükleme başarısız oldu."
@@ -170,7 +170,7 @@ ramon-backup:
       section_root_extend: "Kök extend.php dosyasını yedektekiyle değiştir"
       root_extend_warning: "Kök extend.php dosyası Flarum hata yöneticisinden önce yüklenir — burada kurulu olmayan bir sınıfa başvurursa forum HTTP 500 hatası verebilir."
       key_title: "Özel anahtar"
-      key_help: "Bu arşiv şifrelenmiştir. Eşleşen base64 özel anahtarını yapıştırın — bu oturumda kalır ve geri yükleme için sunucuya BİR KEZ gönderilir."
+      key_help: "Bu arşiv şifrelenmiştir. Eşleşen base64 özel anahtarınızı yapıştırın — bu oturumda kalır ve geri yükleme için sunucuya BİR KEZ gönderilir."
       key_hint_local: "Bu sunucunun config.php dosyasında yapılandırılan özel anahtarı kullanmak için boş bırakın."
       confirm_title: "Mevcut verilerin üzerine yaz"
       confirm_body: "Arşivdeki tablolar buradaki tabloların üzerine yazılacaktır. Dosyalar orijinal yollarına yazılır."

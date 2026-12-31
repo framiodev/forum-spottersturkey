@@ -19,7 +19,7 @@ export default class StoriesSettingsPage extends ExtensionPage {
 
   uploadStoryBanner(url = `${app.forum.attribute('apiUrl')}/banner/upload`) {
     if (!this.fileInput || !this.fileInput.files?.length) {
-      app.alerts.show({ type: 'error' }, 'Please select a file to upload.');
+      app.alerts.show({ type: 'error' }, 'Önce bir görsel seçin.');
       return;
     }
 
@@ -36,11 +36,11 @@ export default class StoriesSettingsPage extends ExtensionPage {
       .then((response) => {
         // @ts-ignore
         this.filepath = response.data.attributes.path;
-        app.alerts.show({ type: 'success' }, 'Banner uploaded successfully!');
+        app.alerts.show({ type: 'success' }, 'Afiş yüklendi.');
       })
       .catch((error) => {
         console.error('Upload failed:', error);
-        app.alerts.show({ type: 'error' }, 'Failed to upload the banner. Please try again.');
+        app.alerts.show({ type: 'error' }, 'Afiş yüklenemedi. Tekrar deneyin.');
       })
       .finally(() => {
         m.redraw();
@@ -50,14 +50,16 @@ export default class StoriesSettingsPage extends ExtensionPage {
 
   content(vnode: Mithril.VnodeDOM<ExtensionPageAttrs, this>): JSX.Element {
     const path = app.forum.attribute('baseUrl');
-    const image = app.forum.attribute('justoverclock-profile-stories.imagePreview') || 'https://placehold.co/1920x400';
+    const image = app.forum.attribute('justoverclock-profile-stories.imagePreview');
     const imagePreview = image ? `${path}/assets/${image}` : '';
 
     return (
       <div className="profileStoryContainer">
-        <div className="preview-storybanner">
-          <img src={imagePreview} alt="Preview" />
-        </div>
+        {imagePreview ? (
+          <div className="preview-storybanner">
+            <img src={imagePreview} alt="" />
+          </div>
+        ) : null}
         <label for="storyBanner">{app.translator.trans('justoverclock-profile-stories.admin.uploadLabel')}</label>
         <p className="helpText">{app.translator.trans('justoverclock-profile-stories.admin.uploadLabelHelp')}</p>
         <input
@@ -75,7 +77,7 @@ export default class StoriesSettingsPage extends ExtensionPage {
           }}
           className="Button"
         >
-          Save
+          Afişi yükle
         </button>
       </div>
     );

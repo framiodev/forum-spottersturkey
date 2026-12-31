@@ -1,6 +1,8 @@
 import Modal from 'flarum/common/components/Modal';
 import Button from 'flarum/common/components/Button';
 import app from 'flarum/forum/app';
+import { drawThumbFull } from '../utils/previewCache';
+import { isModernView } from '../utils/modernView';
 
 /**
  * Info (Meraklısına Info / Trivia) penceresi.
@@ -13,6 +15,20 @@ import app from 'flarum/forum/app';
  * "📷 Fotoğraf N, M · Meraklısına Info" başlığıyla eklenir; SEO eklentisi bu
  * başlıktan Info'yu ilgili görsellere bağlar.
  */
+/** Dolu Info'lar, yerleştirmeye hazır biçimde */
+export function infoResult(entries) {
+  return entries
+    .filter((e) => (e.text || '').trim() !== '' && (e.scope === 'all' || e.photos.length))
+    .map((e) => {
+      const quoted = e.text.split('\n').map((line) => '> ' + line).join('\n');
+      const formatted = e.scope === 'all'
+        // Eski biçim korunur (sosyal paylaşım ve lightbox bu başlığı tanır)
+        ? `> [b][i]T R I V I A[/i][/b]\n> \n${quoted}`
+        : `> **📷 Fotoğraf ${e.photos.map((p) => p + 1).join(', ')} · Meraklısına Info**\n>\n${quoted}`;
+      return { scope: e.scope, photos: [...e.photos], text: e.text, formatted };
+    });
+}
+
 export default class InfoModal extends Modal {
   oninit(vnode) {
     super.oninit(vnode);
@@ -44,11 +60,11 @@ export default class InfoModal extends Modal {
   }
 
   className() {
-    return 'InfoModal Modal--large';
+    return 'InfoModal Modal--large' + (isModernView() ? ' is-modern' : '');
   }
 
   title() {
-    return 'Info Ekle';
+    return isModernView() ? 'Info' : 'Info Ekle';
   }
 
   entry() {
@@ -60,7 +76,63 @@ export default class InfoModal extends Modal {
     return `Info ${i + 1} · ${e.photos.length ? 'Fotoğraf ' + e.photos.map((p) => p + 1).join(', ') : 'fotoğraf seçilmedi'}`;
   }
 
+  /** Yeni tasarım: kutusuz, tek satır seçim ve yazı alanı */
+  modernContent() {
+    const e = this.entry();
+    const n = this.files.length;
+    const name = (x) => (x.scope === 'all' ? 'Tüm gönderi' : x.photos.length ? x.photos.map((p) => p + 1).join(', ') + '. fotoğraf' : 'Fotoğraf seç');
+    const scope = (s, text) => <button type="button" role="radio" aria-checked={String(e.scope === s)} className={'InfoDesk-tab' + (e.scope === s ? ' is-on' : '')} onclick={() => { e.scope = s; }}>{text}</button>;
+    return (
+      <div className="Modal-body">
+        {this.entries.length > 1 ? (
+          <div className="InfoDesk-list">
+            {this.entries.map((x, i) => (
+              <span className={i === this.active ? 'is-on' : ''}>
+                <button type="button" onclick={() => { this.active = i; }}>{i + 1}. {name(x)}</button>
+                <button type="button" aria-label="Bu Info'yu kaldır" title="Kaldır" onclick={() => { this.entries.splice(i, 1); this.active = Math.max(0, Math.min(this.active, this.entries.length - 1)); }}><i className="fas fa-times"></i></button>
+              </span>
+            ))}
+          </div>
+        ) : null}
+        {n > 1 ? <div className="InfoDesk-scope" role="radiogroup" aria-label="Bu Info nereye ait">{scope('all', 'Tüm gönderi')}{scope('photos', 'Seçtiğim fotoğraflar')}</div> : null}
+        {n > 1 && e.scope === 'photos' ? (
+          <div className="InfoDesk-photos">
+            {this.files.map((f, i) => {
+              const on = e.photos.includes(i);
+              return (
+                <button type="button" aria-pressed={String(on)} aria-label={`${i + 1}. fotoğraf`} className={on ? 'is-on' : ''} onclick={() => {
+                  if (on) e.photos.splice(e.photos.indexOf(i), 1);
+                  else e.photos.push(i);
+                  e.photos.sort((a, b) => a - b);
+                }}>
+                  <canvas oncreate={(v) => drawThumbFull(v.dom, f)} onupdate={(v) => drawThumbFull(v.dom, f)}></canvas>
+                </button>
+              );
+            })}
+          </div>
+        ) : null}
+        <textarea id="infoTextArea" className="FormControl" rows="8" value={e.text} disabled={this.loading} aria-label="Info metni"
+          placeholder="Araç, hat ya da fotoğraf hakkında bilinmesi gerekenler" oninput={(ev) => { e.text = ev.target.value; }} />
+        <div className="InfoDesk-foot">
+          {this.renderButton('bold', 'fas fa-bold', 'Kalın')}
+          {this.renderButton('italic', 'fas fa-italic', 'İtalik')}
+          {this.renderButton('strikethrough', 'fas fa-strikethrough', 'Üstü çizili')}
+          {this.renderButton('url', 'fas fa-link', 'Bağlantı')}
+          {this.renderButton('quote', 'fas fa-quote-right', 'Alıntı')}
+          {this.renderButton('code', 'fas fa-code', 'Kod')}
+          {this.renderButton('list', 'fas fa-list-ul', 'Madde işaretli liste')}
+          {this.renderButton('numlist', 'fas fa-list-ol', 'Numaralı liste')}
+          <label className="Button Button--icon Button--link" title="Yazı rengi" aria-label="Yazı rengi"><i className="fas fa-palette"></i><input type="color" onchange={(ev) => this.insertColor(ev.target.value)} /></label>
+          <span></span>
+          <button type="button" className="InfoDesk-more" onclick={() => { this.entries.push(this.newEntry(n > 1 ? 'photos' : 'all')); this.active = this.entries.length - 1; }}>Bir Info daha</button>
+          <Button className="Button Button--primary" onclick={this.submit.bind(this)} loading={this.loading}>Tamam</Button>
+        </div>
+      </div>
+    );
+  }
+
   content() {
+    if (isModernView()) return this.modernContent();
     const e = this.entry();
     const multiPhoto = this.files.length > 1;
     const chip = (active) => ({
@@ -203,16 +275,7 @@ export default class InfoModal extends Modal {
 
   /** Dolu Info'lar, yerleştirmeye hazır biçimde */
   result() {
-    return this.entries
-      .filter((e) => e.text.trim() !== '' && (e.scope === 'all' || e.photos.length))
-      .map((e) => {
-        const quoted = e.text.split('\n').map((line) => '> ' + line).join('\n');
-        const formatted = e.scope === 'all'
-          // Eski biçim korunur (sosyal paylaşım ve lightbox bu başlığı tanır)
-          ? `> [b][i]T R I V I A[/i][/b]\n> \n${quoted}`
-          : `> **📷 Fotoğraf ${e.photos.map((p) => p + 1).join(', ')} · Meraklısına Info**\n>\n${quoted}`;
-        return { scope: e.scope, photos: [...e.photos], text: e.text, formatted };
-      });
+    return infoResult(this.entries);
   }
 
   finish(value) {
@@ -241,6 +304,7 @@ export default class InfoModal extends Modal {
       app.alerts.show({ type: 'error' }, 'Fotoğrafa özel Info için en az bir fotoğraf seçin.');
       return;
     }
+    if (this.attrs.stacked) return this.keep();
     this.finish(this.result());
   }
 
@@ -252,6 +316,13 @@ export default class InfoModal extends Modal {
   // Çarpı (X) ile kapatılırsa Info'suz tamamlanır
   hide() {
     if (this.loading) return;
+    if (this.attrs.stacked) return this.keep();
     this.finish([]);
+  }
+
+  /** Fotoğraf penceresinin üstünde açıldıysa: yazılanlar o pencerede durur, buradan yalnız çıkılır */
+  keep() {
+    this.onsubmitCallback(this.entries.filter((x) => x.text.trim() !== ''));
+    app.modal.close();
   }
 }

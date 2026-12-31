@@ -50,7 +50,7 @@ fof-links:
 
     links:
       links: => fof-links.ref.links
-      description: Bu bağlantılar forumunuzun üst gezinme çubuğunda burada listelendikleri sırada görünür.
+      description: Bu bağlantılar forumun üst gezinme çubuğunda burada listelendikleri sırada görünür.
       create_button: => fof-links.ref.create_link
       preconfigured: Bu forumdaki bağlantılar kod üzerinden önceden tanımlanmıştır ve buradan düzenlenemez.
       no_url: Bağlantı yok, başlık olarak gösterilir

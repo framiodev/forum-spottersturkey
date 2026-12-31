@@ -134,6 +134,10 @@ if ($isSpeedCache) {
     $extenders[] = (new Extend\Middleware('admin'))->add(PageSpeedMiddleware::class);
 }
 
+// Erişim anahtarları günlüğe hiç yazılmaz; php flarum framio:clean-secrets eskiden yazılmış olanları siler
+$extenders[] = (new Extend\ServiceProvider())->register(\Framio\General\Secrets\MaskLogs::class);
+$extenders[] = (new Extend\Console())->command(\Framio\General\Secrets\CleanCommand::class);
+
 // php flarum framio:migrate — birleşik paketlere geçişte eski adla uygulanmış göçleri kaydederek ilerler
 $extenders[] = (new Extend\Console())->command(\Framio\General\Database\SafeMigrateCommand::class);
 

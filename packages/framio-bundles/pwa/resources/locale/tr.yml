@@ -28,7 +28,7 @@ fof-pwa:
         reset_vapid_success: VAPID anahtarları başarıyla sıfırlandı. {count} adet eski abonelik temizlendi. Güncel durumu görmek için sayfayı yenileyin.
       firebase_config:
         heading: Firebase
-        help_text: Uygulamanızı Apple App Store'da yayımlarken anlık bildirim desteği sunmak için Firebase Cloud Messaging kullanmanız gerekir. Lütfen oluşturduğunuz Firebase Hizmet Hesabı Yapılandırma Dosyasını (JSON) buradan yükleyin. <a>Belgeleri inceleyin</a>.
+        help_text: Uygulamanızı Apple App Store'da yayımlarken anlık bildirim desteği sunmak için Firebase Cloud Messaging kullanmanız gerekir. oluşturduğunuz Firebase Hizmet Hesabı Yapılandırma Dosyasını (JSON) buradan yükleyin. <a>Belgeleri inceleyin</a>.
         upload_successful: Firebase yapılandırma dosyanız başarıyla yüklendi.
         upload_file: Dosya Yükle
       other:
@@ -38,7 +38,7 @@ fof-pwa:
         push_notif_preference_default_to_email_text: Etkinleştirilirse, varsayılan olarak e-posta bildirimi gönderilen tüm bildirim türleri için kullanıcılara anlık web push bildirimleri de otomatik olarak açık gelir.
         window_controls_overlay_label: Başlık Çubuğu Kontrollerini Entegre Et (Window Controls Overlay)
         window_controls_overlay_text: |
-          Etkinleştirildiğinde, masaüstü uygulamalarında yerel başlık çubuğu gizlenerek daha modern bir pencere deneyimi sunulur. Bu ayar kullanıcının tercihlerine ve tarayıcı desteğine bağlıdır. Bunu açtıktan sonra sitenizin üst gezinme çubuğunu özel CSS ile uyumlu hale getirmeniz önerilir.
+          Etkinleştirildiğinde, masaüstü uygulamalarında yerel başlık çubuğu gizlenerek daha modern bir pencere deneyimi sunulur. Bu ayar kullanıcının tercihlerine ve tarayıcı desteğine bağlıdır. Bunu açtıktan sonra sitenin üst gezinme çubuğunu özel CSS ile uyumlu hale getirmeniz önerilir.
         user_max_subscriptions_label: Kullanıcı Başına Azami Cihaz Aboneliği
         user_max_subscriptions_text: Bir kullanıcının aynı anda en fazla kaç farklı tarayıcı/cihaz için push bildirimi kaydedebileceğini belirler. (Her abonelik bildirim gönderiminde ayrı bir API isteği oluşturur).
         push_notification_ttl_label: Bildirim Yaşam Süresi (TTL - Saniye)

@@ -20,9 +20,13 @@ export const AI_PROVIDERS = {
       { id: 'gemini-4-neon', label: 'Gemini 4 Neon (Kasım 2026, hız + yüksek zekâ)' },
       { id: 'gemini-4-argon', label: 'Gemini 4 Argon (amiral gemisi, güçlü)' },
       { id: 'gemini-4-carbon', label: 'Gemini 4 Carbon (en üst düzey akıl yürütme)' },
+      { id: 'gemini-4-helium', label: 'Gemini 4 Helium' },
       { id: 'gemini-3.8-flash', label: 'Gemini 3.8 Flash (hızlı ve isabetli)' },
+      { id: 'gemini-3.7-flash', label: 'Gemini 3.7 Flash' },
       { id: 'gemini-3.6-flash', label: 'Gemini 3.6 Flash' },
       { id: 'gemini-3.5-flash-lite', label: 'Gemini 3.5 Flash-Lite (en ekonomik, ücretsiz katman)' },
+      { id: 'gemini-flash-latest', label: 'Gemini Flash Latest (otomatik en güncel Flash)' },
+      { id: 'gemma-4-31b-it', label: 'Gemma 4 31B IT (yüksek ücretsiz kota)' },
     ],
   },
   groq: {
@@ -697,7 +701,7 @@ export default class FramioMediaSettingsPage extends ExtensionPage {
   renderFirebaseTab() {
     return (
       <div className="Form-section" style={{ background: '#fff', padding: '25px', borderRadius: '10px', border: '1px solid #e5e5e5' }}>
-        <h3 style={{ borderBottom: '1px solid #eee', paddingBottom: '10px', marginTop: 0 }}>Firebase & Bulut Depolama Yapılandırması</h3>
+        <h3 style={{ borderBottom: '1px solid #eee', paddingBottom: '10px', marginTop: 0 }}>Depolama</h3>
         <p className="helpText" style={{ color: '#555' }}>
           Görseller doğrudan Google Cloud / Firebase Storage üzerine yüklenir. Sunucuda yer tutmaz. Kod içerisine hiçbir kimlik yazmanıza gerek yoktur; tüm ayarları bu ekrandan yönetebilirsiniz.
         </p>
@@ -710,7 +714,7 @@ export default class FramioMediaSettingsPage extends ExtensionPage {
             placeholder="ornek-proje.firebasestorage.app"
             bidi={this.setting('framio-upload-exif.firebase_bucket', '')}
           />
-          <div className="helpText">Firebase Console - Storage sekmesindeki gs:// ile başlayan bucket adresinizi girin.</div>
+          <div className="helpText">Firebase Console - Storage sekmesindeki gs:// ile başlayan bucket adresini girin.</div>
         </div>
 
         <div className="Form-group" style={{ marginTop: '15px' }}>
@@ -771,7 +775,7 @@ export default class FramioMediaSettingsPage extends ExtensionPage {
         </div>
 
         <div style={{ marginTop: '25px' }}>
-          <Button className="Button Button--primary" loading={this.isSaving} onclick={(e) => this.save(e)}>
+          <Button className="Button Button--primary Pn-own" loading={this.isSaving} onclick={(e) => this.save(e)}>
             Değişiklikleri Kaydet
           </Button>
         </div>
@@ -788,20 +792,20 @@ export default class FramioMediaSettingsPage extends ExtensionPage {
       <div className="Form-section" style={{ background: '#fff', padding: '25px', borderRadius: '10px', border: '1px solid #e5e5e5' }}>
         <h3 style={{ borderBottom: '1px solid #eee', paddingBottom: '10px', marginTop: 0, display: 'flex', alignItems: 'center', gap: '8px' }}>
           <i className="fas fa-stamp" style={{ color: '#1565c0' }}></i>
-          İmza & Filigran Çalışma Modu
+          İmza ve filigran
         </h3>
 
         <div className="Form-group" style={{ marginBottom: '25px' }}>
           <label style={{ fontWeight: 'bold', fontSize: '13px' }}>Filigran Dağıtım Modu</label>
           <select className="FormControl" bidi={this.setting('framio-upload-exif.watermark_mode', 'hybrid')} style={{ maxWidth: '500px' }}>
-            <option value="hybrid">🌟 Hibrit Mod (Hem site şablonları hem kişisel imzalar aktif - Önerilen)</option>
-            <option value="templates">🏛️ Şablon Modu (Yalnızca sitenin sunduğu sabit filigran seçenekleri)</option>
-            <option value="personal">👤 Kişisel İmza Modu (Yalnızca üyelerin profillerine yüklediği özel imzalar)</option>
+            <option value="hybrid">Karma: site ve üye imzaları (önerilen)</option>
+            <option value="templates">Yalnız sitenin filigranları</option>
+            <option value="personal">Yalnız üyelerin imzaları</option>
           </select>
           <div className="helpText" style={{ marginTop: '8px', lineHeight: '1.6', fontSize: '12px', color: '#666' }}>
-            <div><strong>🌟 Hibrit Mod:</strong> Forum yükleme penceresinde önce üyenin kendi kişisel imzası (varsa), ardından sitenin genel şablonları (Köşe/Orta vb.) görünür.</div>
-            <div><strong>🏛️ Şablon Modu:</strong> Yalnızca aşağıda tanımladığınız site şablonları listelenir. Üye kişisel imzaları gizlenir.</div>
-            <div><strong>👤 Kişisel İmza Modu:</strong> Yalnızca üyelerin kişisel imzaları listelenir. Site geneli şablonlar gizlenir.</div>
+            <div><strong>Karma:</strong> Forum yükleme penceresinde önce üyenin kendi kişisel imzası (varsa), ardından sitenin genel şablonları (Köşe/Orta vb.) görünür.</div>
+            <div><strong>Yalnız sitenin filigranları:</strong> Yalnızca aşağıda tanımladığınız site şablonları listelenir. Üye kişisel imzaları gizlenir.</div>
+            <div><strong>Yalnız üyelerin imzaları:</strong> Yalnızca üyelerin kişisel imzaları listelenir. Site geneli şablonlar gizlenir.</div>
           </div>
         </div>
 
@@ -822,7 +826,7 @@ export default class FramioMediaSettingsPage extends ExtensionPage {
         {/* ============================================================ */}
         <h3 style={{ borderBottom: '1px solid #eee', paddingBottom: '10px', marginTop: '35px', display: 'flex', alignItems: 'center', gap: '8px' }}>
           <i className="fas fa-layer-group" style={{ color: '#2e7d32' }}></i>
-          Site Geneli Filigran Şablonları
+          Sitenin filigranları
         </h3>
         <p className="helpText" style={{ color: '#555', marginBottom: '20px' }}>
           Buraya eklediğiniz tüm filigranlar kod değişikliği gerektirmeden forumdaki imza seçim penceresinde otomatik olarak listelenir. Başlık, yön (yatay/dikey), konum (köşe/orta) ve renk temasını buradan yönetebilirsiniz.
@@ -831,7 +835,7 @@ export default class FramioMediaSettingsPage extends ExtensionPage {
         {/* Yeni Şablon Yükleme Kartı */}
         <div style={{ background: '#f8fafc', padding: '20px', borderRadius: '10px', border: '1px dashed #cbd5e1', marginBottom: '25px' }}>
           <h4 style={{ margin: '0 0 15px 0', fontSize: '14px', color: '#1e293b', display: 'flex', alignItems: 'center', gap: '6px' }}>
-            <i className="fas fa-plus-circle" style={{ color: '#1565c0' }}></i> Yeni Filigran Şablonu Ekle
+            <i className="fas fa-plus-circle" style={{ color: '#1565c0' }}></i> Yeni filigran ekle
           </h4>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '15px', alignItems: 'flex-end' }}>
             <div>
@@ -861,10 +865,10 @@ export default class FramioMediaSettingsPage extends ExtensionPage {
                 value={this.newWmOrientation || 'landscape'}
                 onchange={(e) => this.newWmOrientation = e.target.value}
               >
-                <option value="landscape">Yatay Fotoğraflar (Landscape)</option>
-                <option value="portrait">Dikey Fotoğraflar (Portrait)</option>
-                <option value="square">Kare Fotoğraflar (Square - 1:1)</option>
-                <option value="all">Tüm Yönler / Genel (All)</option>
+                <option value="landscape">Yatay</option>
+                <option value="portrait">Dikey</option>
+                <option value="square">Kare</option>
+                <option value="all">Bütün yönler</option>
               </select>
             </div>
             <div>
@@ -874,8 +878,8 @@ export default class FramioMediaSettingsPage extends ExtensionPage {
                 value={this.newWmPosition || 'corner'}
                 onchange={(e) => this.newWmPosition = e.target.value}
               >
-                <option value="corner">Köşe İmzası (Corner)</option>
-                <option value="center">Orta İmzası (Center)</option>
+                <option value="corner">Köşe</option>
+                <option value="center">Orta</option>
               </select>
             </div>
             <div>
@@ -885,8 +889,8 @@ export default class FramioMediaSettingsPage extends ExtensionPage {
                 value={this.newWmStyle || 'white'}
                 onchange={(e) => this.newWmStyle = e.target.value}
               >
-                <option value="white">Beyaz (Koyu arka planlar için)</option>
-                <option value="black">Siyah (Açık arka planlar için)</option>
+                <option value="white">Beyaz</option>
+                <option value="black">Siyah</option>
                 <option value="color">Renkli / Özel</option>
               </select>
             </div>
@@ -1094,7 +1098,7 @@ export default class FramioMediaSettingsPage extends ExtensionPage {
         {/* ============================================================ */}
         <h3 style={{ borderBottom: '1px solid #eee', paddingBottom: '10px', marginTop: '40px', display: 'flex', alignItems: 'center', gap: '8px' }}>
           <i className="fas fa-signature" style={{ color: '#d97706' }}></i>
-          Kullanıcı Kişisel İmzaları
+          Üyelerin imzaları
         </h3>
         <p className="helpText" style={{ color: '#555', marginBottom: '15px' }}>
           Yönetici olarak herhangi bir üyenin hesabına özel imza yükleyebilir veya mevcut kişisel imzalarını silebilirsiniz.
@@ -1160,7 +1164,7 @@ export default class FramioMediaSettingsPage extends ExtensionPage {
         )}
 
         <div style={{ marginTop: '30px', paddingTop: '15px', borderTop: '1px solid #eee' }}>
-          <Button className="Button Button--primary" loading={this.isSaving} onclick={(e) => this.save(e)}>
+          <Button className="Button Button--primary Pn-own" loading={this.isSaving} onclick={(e) => this.save(e)}>
             Değişiklikleri Kaydet
           </Button>
         </div>
@@ -1330,7 +1334,7 @@ export default class FramioMediaSettingsPage extends ExtensionPage {
 
     return (
       <div className="Form-section FramioConvert">
-        <h3>Görsel Format Dönüştürücü (WebP & JPG)</h3>
+        <h3>Biçim dönüştürücü</h3>
         <p className="helpText">
           Bulut depodaki görselleri seçilen formata dönüştürür; görsel kayıtları ve bu görselleri içeren gönderilerdeki adresler otomatik güncellenir.
           "CDN dinamik boyutlandırma" açıkken eski görseller yeni yapıya geçirilir: yalnızca ana görsel WebP olarak yüklenir, mesaj içi ve liste
@@ -1429,7 +1433,7 @@ export default class FramioMediaSettingsPage extends ExtensionPage {
           </div>
         )}
 
-        <h3 style={{ borderBottom: '1px solid #eee', paddingBottom: '10px', marginTop: '35px' }}>Retroaktif SEO & Alt Tag Güncelleyici</h3>
+        <h3 style={{ borderBottom: '1px solid #eee', paddingBottom: '10px', marginTop: '35px' }}>Eski fotoğrafların açıklamaları</h3>
         <p className="helpText" style={{ color: '#555' }}>
           Geçmişte açılmış olan tüm konulardaki görsel BBCode'larını tarar. Gönderideki araç/künye bilgisi veya dosya adından otomatik olarak SEO dostu <code>alt=""</code> etiketlerini tek tıkla yeniler.
         </p>
@@ -1458,7 +1462,7 @@ export default class FramioMediaSettingsPage extends ExtensionPage {
           </Button>
         </div>
 
-        <h3 style={{ borderBottom: '1px solid #eee', paddingBottom: '10px', marginTop: '35px' }}>Harita &amp; Konum Tarama (cPanel'siz)</h3>
+        <h3 style={{ borderBottom: '1px solid #eee', paddingBottom: '10px', marginTop: '35px' }}>Harita ve konum taraması</h3>
         <p className="helpText" style={{ color: '#555' }}>
           Terminal açmadan geçmiş fotoğrafların tam-çerçeve sahne vektörlerini (<code>scene_vec</code>) ve nokta atışı harita konumlarını (EXIF oturumu + sahne benzerliği + Vision AI) 25'er parti halinde tarar. Kota sınırına takılırsa kaldığı yerden devam eder.
         </p>
@@ -1615,10 +1619,39 @@ export default class FramioMediaSettingsPage extends ExtensionPage {
 
     return (
       <div className="TaxonomyManager-section" style={{ background: '#fff', padding: '25px', borderRadius: '10px', border: '1px solid #e5e5e5' }}>
-        <h3 style={{ color: '#1e88e5', margin: '0 0 8px 0', display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <i className="fas fa-bus"></i>
-          Marka & Model Yönetimi
-        </h3>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '10px', marginBottom: '8px' }}>
+          <h3 style={{ color: '#1e88e5', margin: 0, display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <i className="fas fa-bus"></i>
+            Marka ve model
+          </h3>
+          <Button
+            className="Button Button--primary"
+            icon="fas fa-truck"
+            loading={this.importingTrucks}
+            onclick={() => {
+              if (!window.confirm('9 ana TIR/Kamyon markasının (Mercedes-Benz, Scania, MAN, Volvo, DAF, Iveco, Renault, Ford, BMC) güncel kataloğu mevcut otobüs listenize dokunulmadan eklensin mi?')) return;
+              this.importingTrucks = true;
+              m.redraw();
+              app.request({
+                method: 'POST',
+                url: app.forum.attribute('apiUrl') + '/framio-media/taxonomy',
+                body: { action: 'import_trucks' }
+              }).then(res => {
+                this.importingTrucks = false;
+                this.selectedTaxonomyType = 'truck';
+                this.loadTaxonomy();
+                app.alerts.show({ type: 'success' }, `${res.added || 0} adet yeni TIR/Kamyon modeli taksonomiye eklendi.`);
+                m.redraw();
+              }).catch(() => {
+                this.importingTrucks = false;
+                app.alerts.show({ type: 'error' }, 'TIR/Kamyon kataloğu içe aktarılırken hata oluştu.');
+                m.redraw();
+              });
+            }}
+          >
+            TIR / Kamyon Kataloğunu Tek Tıkla İçe Aktar
+          </Button>
+        </div>
         <p className="helpText" style={{ marginBottom: '20px', color: '#666', fontSize: '13px' }}>
           Buradan eklediğiniz marka ve modeller, kullanıcıların fotoğraf yükleme modalında ve Framio AI künye otomatik doldurucusunda listelenir. Konu URL tanımlayarak marka ve modelleri konuya özel filtreleyebilirsiniz.
         </p>
@@ -2093,14 +2126,14 @@ export default class FramioMediaSettingsPage extends ExtensionPage {
   }
 
   editTaxonomyItem(item) {
-    const newModel = prompt('Yeni model adını giriniz:', item.model);
+    const newModel = prompt('Yeni model adını girin:', item.model);
     if (newModel === null) return;
     const trimmed = newModel.trim();
     if (!trimmed) return;
 
     let newCity = item.city;
     if (item.type === 'citybus' || item.category === 'citybus') {
-      const cityPrompt = prompt('Şehir adını giriniz (İsteğe bağlı):', item.city || '');
+      const cityPrompt = prompt('Şehir adını gir (İsteğe bağlı):', item.city || '');
       if (cityPrompt !== null) newCity = cityPrompt.trim();
     }
 
@@ -2121,7 +2154,7 @@ export default class FramioMediaSettingsPage extends ExtensionPage {
 
   editDiscussionGroup(group) {
     const currentVal = (group.id && group.id !== '0') ? group.id : '';
-    const newDiscussion = prompt('Bu gruptaki tüm modeller için yeni Konu URL veya ID giriniz (Genel yapmak için boş bırakın):', currentVal);
+    const newDiscussion = prompt('Bu gruptaki tüm modeller için yeni Konu URL veya ID gir (Genel yapmak için boş bırak):', currentVal);
     if (newDiscussion === null) return;
 
     app.request({
@@ -2143,7 +2176,7 @@ export default class FramioMediaSettingsPage extends ExtensionPage {
 
   async cloneDiscussionGroup(group) {
     if (!group || !group.items || group.items.length === 0) return;
-    const newUrl = prompt('Bu gruptaki tüm modelleri kopyalamak için YENİ Konu URL\'sini veya ID\'sini giriniz:');
+    const newUrl = prompt('Bu gruptaki tüm modelleri kopyalamak için YENİ Konu URL\'sini veya ID\'sini girin:');
     if (!newUrl) return;
 
     this.isSavingTaxonomy = true;
@@ -2208,7 +2241,7 @@ export default class FramioMediaSettingsPage extends ExtensionPage {
       <div className="Form-section" style={{ background: '#fff', padding: '25px', borderRadius: '10px', border: '1px solid #e5e5e5' }}>
         <h3 style={{ borderBottom: '1px solid #eee', paddingBottom: '10px', marginTop: 0, color: '#1e88e5' }}>
           <i className="fas fa-file-download" style={{ marginRight: '8px' }}></i>
-          Fotoğraf İndirme & Meta Veri (EXIF / IPTC) Yapılandırması
+          İndirme bilgileri
         </h3>
         <p style={{ color: '#666', fontSize: '13px', marginBottom: '20px' }}>
           Kullanıcılar forumdaki fotoğrafları bilgisayarlarına veya cihazlarına indirdiklerinde dosyanın nasıl işleneceğini ve Windows dosya özelliklerindeki <b>Ayrıntılar (Başlık, Açıklamalar, Yazar, Telif Hakkı)</b> alanlarının nasıl doldurulacağını buradan yönetebilirsiniz.
@@ -2339,7 +2372,7 @@ export default class FramioMediaSettingsPage extends ExtensionPage {
         <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '20px' }}>
           <Button
             type="button"
-            className="Button Button--primary"
+            className="Button Button--primary Pn-own"
             loading={this.isSaving}
             onclick={this.save.bind(this)}
           >
@@ -2353,35 +2386,35 @@ export default class FramioMediaSettingsPage extends ExtensionPage {
   renderGeneralTab() {
     return (
       <div className="Form-section" style={{ background: '#fff', padding: '25px', borderRadius: '10px', border: '1px solid #e5e5e5' }}>
-        <h3 style={{ borderBottom: '1px solid #eee', paddingBottom: '10px', marginTop: 0 }}>Genel & Görsel Optimizasyon</h3>
+        <h3 style={{ borderBottom: '1px solid #eee', paddingBottom: '10px', marginTop: 0 }}>Boyut ve kalite</h3>
         
         <div className="Form-group">
-          <label>Varsayılan Görsel Formatı</label>
+          <label>Fotoğraf biçimi</label>
           <div className="helpText" style={{ marginBottom: '10px', color: '#666' }}>Yeni yüklenen görseller için hedeflenen dosya formatı.</div>
           <select className="FormControl" bidi={this.setting('framio-upload-exif.image_format', 'webp')}>
-            <option value="webp">WebP (Modern, Yüksek Sıkıştırma, Hızlı - Önerilen)</option>
-            <option value="jpg">JPEG / JPG (Standart Fotoğraf Formatı)</option>
+            <option value="webp">WebP (önerilen)</option>
+            <option value="jpg">JPG</option>
           </select>
         </div>
 
         <div style={{ display: 'flex', gap: '20px', marginTop: '20px' }}>
             <div className="Form-group" style={{ flex: 1 }}>
-                <label>Maksimum Fotoğraf Genişliği (px)</label>
+                <label>En büyük genişlik (piksel)</label>
                 <input className="FormControl" type="number" bidi={this.setting('framio-upload-exif.resize_width', 3840)} />
             </div>
             <div className="Form-group" style={{ flex: 1 }}>
-                <label>Sıkıştırma Kalitesi (0-100)</label>
+                <label>Sıkıştırma kalitesi (0-100)</label>
                 <input className="FormControl" type="number" bidi={this.setting('framio-upload-exif.compression_quality', 88)} />
             </div>
         </div>
 
         <div style={{ display: 'flex', gap: '20px', marginTop: '20px' }}>
             <div className="Form-group" style={{ flex: 1 }}>
-                <label>Thumbnail Genişliği (px)</label>
+                <label>Küçük kopya genişliği (piksel)</label>
                 <input className="FormControl" type="number" bidi={this.setting('framio-upload-exif.thumb_width', 1024)} />
             </div>
             <div className="Form-group" style={{ flex: 1 }}>
-                <label>Mini Genişliği (px)</label>
+                <label>Mini kopya genişliği (piksel)</label>
                 <input className="FormControl" type="number" bidi={this.setting('framio-upload-exif.mini_width', 250)} />
             </div>
         </div>
@@ -2389,13 +2422,6 @@ export default class FramioMediaSettingsPage extends ExtensionPage {
         <hr style={{ margin: '25px 0', border: '0', borderTop: '1px solid #eee' }} />
 
         <div style={{ display: 'flex', gap: '20px', flexDirection: 'column' }}>
-          <div className="Form-group">
-            <label>Orijinal Kopya Saklansın Mı?</label>
-            <Switch state={this.setting('framio-upload-exif.keep_original', true)()} onchange={this.setting('framio-upload-exif.keep_original', true)}>
-              Evet (Hem web için optimize edilmiş, hem de orijinal çözünürlüklü kopya Cloud'da saklanır)
-            </Switch>
-          </div>
-
           {/* Orijinal Butonu Erişim Yetkileri */}
           <div className="Form-group" style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '10px', padding: '16px' }}>
             <label style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '6px', color: '#0f172a', fontWeight: '700' }}>
@@ -2540,13 +2566,13 @@ export default class FramioMediaSettingsPage extends ExtensionPage {
           <div className="Form-group">
             <label>Carousel (Slayt) Modu</label>
             <Switch state={this.setting('framio-upload-exif.enable_carousel_mode', true)()} onchange={this.setting('framio-upload-exif.enable_carousel_mode', true)}>
-              Aktif (Kullanıcılar fotoğrafa tıkladığında tam ekran galeride gezinir)
+              Fotoğrafa tıklayınca tam ekran galeri açılsın
             </Switch>
           </div>
           <div className="Form-group">
             <label>Dinamik CDN Boyutlandırma</label>
             <Switch state={this.setting('framio-upload-exif.cdn_dynamic_resize', false)()} onchange={this.setting('framio-upload-exif.cdn_dynamic_resize', false)}>
-              Aktif (Görseller istek anında CDN üzerinden boyutlandırılır)
+              Görseller istek anında CDN üzerinden boyutlandırılsın
             </Switch>
           </div>
         </div>
@@ -2556,7 +2582,7 @@ export default class FramioMediaSettingsPage extends ExtensionPage {
         {/* ➔ BBCode & Medya Etiketi Yapılandırması (MediaTagParser) ➔ */}
         <h4 style={{ margin: '0 0 10px 0', color: '#1e88e5', display: 'flex', alignItems: 'center', gap: '8px' }}>
           <i className="fas fa-code"></i>
-          BBCode & Medya Etiketi Yönetimi (MediaTagParser)
+          Medya etiketi (BBCode)
         </h4>
         <p style={{ color: '#666', fontSize: '13px', marginBottom: '15px' }}>
           Forumda fotoğrafların mesaja hangi BBCode etiketi ile ekleneceğini ve sistemin hangi eski/farklı forum etiketlerini geriye dönük otomatik tanıyacağını buradan belirleyebilirsiniz.
@@ -2598,14 +2624,14 @@ export default class FramioMediaSettingsPage extends ExtensionPage {
               Toplu BBCode Etiket Dönüştürücü (Veritabanı Migration Aracı)
             </h5>
             <p style={{ fontSize: '12px', color: '#64748b', marginBottom: '10px' }}>
-              Eski forumdan kalan etiketleri (örn: <code>spotter-image</code> veya <code>ulasimarsiv-image</code>) tek tıkla yeni aktif etiketinize (<code>framio-image</code>) dönüştürebilirsiniz.
+              Eski forumdan kalan etiketleri (örn: <code>spotter-image</code> veya <code>ulasimarsiv-image</code>) tek tıkla yeni aktif etiketine (<code>framio-image</code>) dönüştürebilirsiniz.
             </p>
 
             <div style={{ display: 'flex', gap: '10px', alignItems: 'center', flexWrap: 'wrap' }}>
               <input
                 className="FormControl"
                 type="text"
-                placeholder="Kaynak Etiket (Örn: spotter-image)"
+                placeholder="Kaynak etiketi"
                 style={{ width: '220px', fontSize: '12px' }}
                 value={this.migrateFromTag || ''}
                 oninput={(e) => this.migrateFromTag = e.target.value}
@@ -2627,7 +2653,7 @@ export default class FramioMediaSettingsPage extends ExtensionPage {
                 onclick={() => {
                   const from = (this.migrateFromTag || '').trim();
                   const to = (this.migrateToTag || this.setting('framio-upload-exif.active_bbcode_tag')() || 'framio-image').trim();
-                  if (!from) return alert('Lütfen dönüştürülecek kaynak etiketi girin.');
+                  if (!from) return alert('Dönüştürülecek kaynak etiketi girin.');
                   this.isCountingMigration = true;
                   m.redraw();
 
@@ -2689,7 +2715,7 @@ export default class FramioMediaSettingsPage extends ExtensionPage {
         
         <div className="Form-group" style={{ marginTop: '30px', display: 'flex', justifyContent: 'flex-end', borderTop: '1px solid #eee', paddingTop: '20px' }}>
           <Button
-            className="Button Button--primary"
+            className="Button Button--primary Pn-own"
             icon="fas fa-save"
             loading={this.isSaving}
             onclick={this.save.bind(this)}
@@ -2705,18 +2731,18 @@ export default class FramioMediaSettingsPage extends ExtensionPage {
   renderKunyeExifTab() {
     return (
       <div className="Form-section" style={{ background: '#fff', padding: '25px', borderRadius: '10px', border: '1px solid #e5e5e5' }}>
-        <h3 style={{ borderBottom: '1px solid #eee', paddingBottom: '10px', marginTop: 0 }}>Künye & EXIF Tasarım Ayarları</h3>
+        <h3 style={{ borderBottom: '1px solid #eee', paddingBottom: '10px', marginTop: 0 }}>Künye ve EXIF</h3>
         
-        <h4>1. Künye Bilgileri Tasarımı (Araç, Plaka, Güzergah)</h4>
+        <h4>Künye tasarımı</h4>
         <div className="helpText" style={{ marginBottom: '15px', color: '#666' }}>
           Yüklenen fotoğraflara ait bilgilerin forumda nasıl sergileneceğini seçin.
         </div>
         
         <div className="Form-group">
           <select className="FormControl" bidi={this.setting('framio-upload-exif.kunye_theme', 'classic')}>
-            <option value="classic">Klasik Liste (Mevcut Yapı - Sade ve Şeffaf)</option>
-            <option value="modern-line">Modern Çizgi (Sol Kenarlı, Zarif ve Minimalist)</option>
-            <option value="inline">Inline Satır (Tek Satır, Kompakt ve Yer Kaplamayan)</option>
+            <option value="classic">Klasik liste</option>
+            <option value="modern-line">Sol çizgili</option>
+            <option value="inline">Tek satır</option>
           </select>
           
           <div style={{ marginTop: '15px', padding: '15px', background: '#f8f9fa', border: '1px dashed #ccc', borderRadius: '8px' }}>
@@ -2733,7 +2759,7 @@ export default class FramioMediaSettingsPage extends ExtensionPage {
 
         <hr style={{ margin: '25px 0', border: '0', borderTop: '1px solid #eee' }} />
 
-        <h4>2. EXIF Kartı Tasarımı (Kamera Bilgileri)</h4>
+        <h4>EXIF kartı tasarımı</h4>
         <div className="helpText" style={{ marginBottom: '15px', color: '#666' }}>
           Fotoğrafın çekildiği kamera, ISO, diyafram gibi EXIF bilgilerinin tasarımını seçin.
         </div>
@@ -2741,7 +2767,7 @@ export default class FramioMediaSettingsPage extends ExtensionPage {
         <div className="Form-group">
           <select className="FormControl" bidi={this.setting('framio-upload-exif.exif_theme', 'lightbox_modal')}>
             <option value="lightbox_modal">Lightbox</option>
-            <option value="classic">Klasik Açılır Kart</option>
+            <option value="classic">Açılır kart</option>
             <option value="hidden">Gizli</option>
           </select>
         </div>
@@ -2758,8 +2784,8 @@ export default class FramioMediaSettingsPage extends ExtensionPage {
             <i className="fas fa-magic" style={{ color: '#6366f1' }}></i> Fotoğraf Düzenleme Editörü (Framio Studio)
           </label>
           <select className="FormControl" bidi={this.setting('framio-upload-exif.photo_editor', 'studio')} style={{ maxWidth: '500px' }}>
-            <option value="studio">✨ Framio Studio (Tek Panel: Katman, Maske, Işık/Renk/HSL, Kırpma, AI & İyileştirme)</option>
-            <option value="disabled">⛔ Kapalı (Fotoğraf Düzenleyici Gizli)</option>
+            <option value="studio">Framio Studio</option>
+            <option value="disabled">Kapalı</option>
           </select>
           <div className="helpText" style={{ marginTop: '8px', lineHeight: '1.6', fontSize: '12px', color: '#666' }}>
             Tamamen reklamsız, tarayıcı içi çalışan ve EXIF verilerini koruyan yerleşik fotoğraf stüdyosu.
@@ -2784,9 +2810,9 @@ export default class FramioMediaSettingsPage extends ExtensionPage {
               <div>
                 <label style={{ fontSize: '12px', fontWeight: '600', display: 'block', marginBottom: '4px' }}>Üretken Dolgu / Kaldır Sağlayıcısı</label>
                 <select className="FormControl" bidi={this.setting('framio-upload-exif.ai_image_provider', 'gemini')}>
-                  <option value="gemini">Google Gemini (Mevcut Gemini API anahtarını kullanır)</option>
-                  <option value="fal">Fal.ai — FLUX Fill / Inpainting (En isabetli maskeli dolgu)</option>
-                  <option value="openai">OpenAI — gpt-image-1 (Maskeli düzenleme)</option>
+                  <option value="gemini">Google Gemini</option>
+                  <option value="fal">Fal.ai (FLUX)</option>
+                  <option value="openai">OpenAI</option>
                 </select>
               </div>
               <div>
@@ -2836,7 +2862,7 @@ export default class FramioMediaSettingsPage extends ExtensionPage {
         
         <div className="Form-group" style={{ marginTop: '30px', display: 'flex', justifyContent: 'flex-end', borderTop: '1px solid #eee', paddingTop: '20px' }}>
           <Button
-            className="Button Button--primary"
+            className="Button Button--primary Pn-own"
             icon="fas fa-save"
             loading={this.isSaving}
             onclick={this.save.bind(this)}
@@ -2873,7 +2899,7 @@ export default class FramioMediaSettingsPage extends ExtensionPage {
       <div className="Form-section" style={{ background: '#fff', padding: '25px', borderRadius: '10px', border: '1px solid #e5e5e5' }}>
         <h3 style={{ borderBottom: '1px solid #eee', paddingBottom: '10px', marginTop: 0, color: 'var(--primary-color)', display: 'flex', alignItems: 'center', gap: '8px' }}>
           <i className="fas fa-robot"></i>
-          Framio AI — Otomatik Künye Doldurma
+          Yapay zekâ
         </h3>
         <p style={{ color: '#64748b', fontSize: '13px', marginBottom: '20px' }}>
           Kullanıcılar fotoğraf yüklediklerinde, görsel yapay zeka tarafından taranır ve araç markası, modeli, plakası, firma/belediye adı, şehir ve yılı <b>anlık olarak otomatik doldurulur</b>.
@@ -2898,7 +2924,7 @@ export default class FramioMediaSettingsPage extends ExtensionPage {
         <div style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '8px', padding: '16px', marginBottom: '20px' }}>
           <h4 style={{ margin: '0 0 6px 0', fontSize: '14px', fontWeight: 'bold', color: '#334155' }}>
             <i className="fas fa-bolt" style={{ marginRight: '6px', color: 'var(--primary-color)' }}></i>
-            Yapay Zeka Sağlayıcıları
+            Yapay Zekâ Sağlayıcıları
           </h4>
           <p className="helpText" style={{ fontSize: '12px', color: '#64748b', margin: '0 0 12px' }}>
             Etkin sağlayıcıların hepsine <b>aynı anda</b> sorulur, ilk gelen geçerli yanıt kullanılır; biri yavaşlar ya da hata verirse diğeri devreye girer.
@@ -3027,7 +3053,7 @@ export default class FramioMediaSettingsPage extends ExtensionPage {
               Forum geçmişinden konum (görsel benzerlik)
             </Switch>
             <div className="helpText" style={{ fontSize: '11px', color: '#64748b', margin: '4px 0 10px' }}>
-              Listede etkin bir Google Gemini anahtarı gerekir. Dizin <code>php flarum media:vision-index</code> komutuyla dolar; yeni fotoğraflar için cron'a ekleyin.
+              Listede etkin bir Google Gemini anahtarı gerekir. Dizin <code>php flarum media:vision-index</code> komutuyla dolar; yeni fotoğraflar için cron'a ekle.
             </div>
             <label style={{ fontWeight: 'bold', fontSize: '13px' }}>Yer + il yazılan bölümler</label>
             <input className="FormControl" placeholder="ör. sehirici-ulasim-araclari-fotograflari (etiket kısa adları, virgülle)" bidi={this.setting('framio-upload-exif.ai_location_detail_tags', '')} />
@@ -3176,8 +3202,8 @@ export default class FramioMediaSettingsPage extends ExtensionPage {
               Drive bağlantı bilgileri yalnızca bu kullanıcılara gönderilir; diğer üyeler "Google ile oturum aç" seçeneğini görmez. Google tarafında da yalnızca Test users listesindeki hesaplar giriş yapabilir.
             </div>
             <div className="helpText" style={{ fontSize: '11px', color: '#888' }}>
-              Google Cloud Console'da Drive API ve Google Picker API'yi açın; "Web uygulaması" OAuth istemcisine sitenin adresini yetkili kaynak olarak ekleyin ve API anahtarını
-              bu alan adıyla kısıtlayın. Asistan yalnızca <code>drive.readonly</code> izni ister: dosyaları görür ve indirir, silemez ya da değiştiremez.
+              Google Cloud Console'da Drive API ve Google Picker API'yi aç; "Web uygulaması" OAuth istemcisine sitenin adresini yetkili kaynak olarak ekle ve API anahtarını
+              bu alan adıyla kısıtla. Asistan yalnızca <code>drive.readonly</code> izni ister: dosyaları görür ve indirir, silemez ya da değiştiremez.
             </div>
           </div>
         </div>
@@ -3213,7 +3239,7 @@ export default class FramioMediaSettingsPage extends ExtensionPage {
             <textarea
               className="FormControl"
               rows="6"
-              placeholder="Varsayılan ulaşım uzmanı promptunu kullanmak için boş bırakınız."
+              placeholder="Varsayılan ulaşım uzmanı promptunu kullanmak için boş bırakın."
               bidi={this.setting('framio-upload-exif.ai_custom_prompt', '')}
               style={{ fontFamily: 'monospace', fontSize: '12px' }}
             ></textarea>
@@ -3238,7 +3264,7 @@ export default class FramioMediaSettingsPage extends ExtensionPage {
               style={{ fontFamily: 'monospace', fontSize: '12px' }}
             ></textarea>
             <div className="helpText" style={{ fontSize: '11px', color: '#888' }}>
-              Framio AI'nın sık karıştırdığı modelleri nasıl ayırt edeceğini yazın. [etiket-adresi] satırıyla bölüm açılır (virgülle birden çok etiket; alt etiketler üst etiketin bölümünü kullanır), [*] diğer tüm kategoriler içindir. Boş bırakılırsa yerleşik otobüs ipuçları kullanılır.
+              Framio AI'nın sık karıştırdığı modelleri nasıl ayırt edeceğini yaz. [etiket-adresi] satırıyla bölüm açılır (virgülle birden çok etiket; alt etiketler üst etiketin bölümünü kullanır), [*] diğer tüm kategoriler içindir. Boş bırakılırsa yerleşik otobüs ipuçları kullanılır.
             </div>
           </div>
         </div>
@@ -3316,7 +3342,7 @@ export default class FramioMediaSettingsPage extends ExtensionPage {
             Model Referans Görselleri
           </h4>
           <div className="helpText" style={{ fontSize: '11px', color: '#888', marginBottom: '10px' }}>
-            Sık karıştırılan her model için 1–2 net fotoğraf ekleyin (önden/yandan, rozet görünür). Model doğrulamasında yapay zekâya örnek olarak gider; kategoriye göre en fazla 10 örnek kullanılır.
+            Sık karıştırılan her model için 1–2 net fotoğraf ekle (önden/yandan, rozet görünür). Model doğrulamasında yapay zekâya örnek olarak gider; kategoriye göre en fazla 10 örnek kullanılır.
           </div>
           <ModelRefsManager />
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px', marginTop: '12px' }}>
@@ -3334,7 +3360,7 @@ export default class FramioMediaSettingsPage extends ExtensionPage {
         <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '20px' }}>
           <Button
             type="button"
-            className="Button Button--primary"
+            className="Button Button--primary Pn-own"
             loading={this.isSaving}
             onclick={this.save.bind(this)}
           >
@@ -3354,10 +3380,10 @@ export default class FramioMediaSettingsPage extends ExtensionPage {
       <div className="CategoryManager-section" style={{ background: '#fff', padding: '25px', borderRadius: '10px', border: '1px solid #e5e5e5' }}>
         <h3 style={{ color: '#1e88e5', margin: '0 0 8px 0', display: 'flex', alignItems: 'center', gap: '8px' }}>
           <i className="fas fa-sitemap"></i>
-          Kategori Yapısı & Künye Ayarları
+          Kategori yapısı
         </h3>
         <p className="helpText" style={{ marginBottom: '20px', color: '#666', fontSize: '13px' }}>
-          Forum etiketlerinize bağlı kategori ağacı oluşturun. Her alt kategoriye özel künye alanları tanımlayarak, kullanıcıların fotoğraf yükleme modalında hangi bilgileri gireceğini belirleyin.
+          Forum etiketlerine bağlı kategori ağacı oluşturun. Her alt kategoriye özel künye alanları tanımlayarak, kullanıcıların fotoğraf yükleme modalında hangi bilgileri gireceğini belirleyin.
         </p>
 
         {/* EKLEME FORMU */}
@@ -3568,7 +3594,7 @@ export default class FramioMediaSettingsPage extends ExtensionPage {
             Hızlı Şablon Yükle
           </div>
           <p style={{ margin: '0 0 10px 0', fontSize: '12px', color: '#0c4a6e' }}>
-            Aşağıdaki butonlara tıklayarak standart yapılandırmaları tek tıkla yükleyebilirsiniz. <strong>Dikkat:</strong> Tıkladığınızda alttaki mevcut "Alanlar" ve "Çıktı Şablonu" sıfırlanıp üzerine yazılır.
+            Aşağıdaki butonlara tıklayarak standart yapılandırmaları tek tıkla yükleyebilirsiniz. <strong>Dikkat:</strong> Tıkladığında alttaki mevcut "Alanlar" ve "Çıktı Şablonu" sıfırlanıp üzerine yazılır.
           </p>
           <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
             <Button className="Button" onclick={() => this.applyPreset('bus')} style={{ background: '#fff', border: '1px solid #bae6fd', color: '#0284c7' }}>
@@ -3710,7 +3736,7 @@ export default class FramioMediaSettingsPage extends ExtensionPage {
           <div style={{ borderRadius: '8px', overflow: 'hidden', marginTop: '10px' }}>
             {fieldsConfig.length === 0 ? (
               <div style={{ padding: '20px', textAlign: 'center', color: '#94a3b8', fontSize: '13px', border: '1px dashed #cbd5e1', borderRadius: '8px' }}>
-                Henüz alan eklenmemiş. "Alan Ekle" butonuna tıklayın.
+                Henüz alan eklenmemiş. "Alan Ekle" butonuna tıkla.
               </div>
             ) : fieldsConfig.map((field, idx) => (
               <div
@@ -3801,7 +3827,7 @@ export default class FramioMediaSettingsPage extends ExtensionPage {
             style={{ fontFamily: 'monospace', fontSize: '13px', resize: 'vertical' }}
           />
           <p style={{ fontSize: '11px', color: '#94a3b8', margin: '5px 0 0 0' }}>
-            Alan anahtarlarını süslü parantez içinde kullanın: {'{company}'}, {'{brand}'}, {'{model}'}, {'{location}'}, {'{year}'}... Boş alanlar çıktıda gizlenir.
+            Alan anahtarlarını süslü parantez içinde kullan: {'{company}'}, {'{brand}'}, {'{model}'}, {'{location}'}, {'{year}'}... Boş alanlar çıktıda gizlenir.
           </p>
         </div>
 
@@ -4108,7 +4134,7 @@ export default class FramioMediaSettingsPage extends ExtensionPage {
       <div className="CityRoutes-section" style={{ background: '#fff', padding: '25px', borderRadius: '10px', border: '1px solid #e5e5e5' }}>
         <h3 style={{ color: '#1e88e5', margin: '0 0 8px 0', display: 'flex', alignItems: 'center', gap: '8px' }}>
           <i className="fas fa-city"></i>
-          Şehiriçi Ulaşım ve Hat Yönetimi
+          Şehir içi hatlar
         </h3>
         <p className="helpText" style={{ marginBottom: '20px', color: '#666', fontSize: '13px' }}>
           Şehiriçi araç fotoğrafları için şehirlerin hat ve güzergah bilgilerini buradan yönetebilirsiniz. JSON dosyası yükleyebilir, kaynak kodundan hat ayrıştırabilir ya da tekil hat tanımlayabilirsiniz.
@@ -4372,7 +4398,7 @@ export default class FramioMediaSettingsPage extends ExtensionPage {
 
   // --- Şehiriçi Hat İşlemleri ---
   addCity() {
-    const cityName = prompt('Eklemek istediğiniz şehir adını yazınız (Örn: Muğla):');
+    const cityName = prompt('Eklemek istediğiniz şehir adını yaz (Örn: Muğla):');
     if (!cityName) return;
     const clean = cityName.trim();
     if (!clean) return;
@@ -4737,7 +4763,7 @@ export default class FramioMediaSettingsPage extends ExtensionPage {
           <div>
             <h3 style={{ color: '#1e88e5', margin: '0 0 5px 0', display: 'flex', alignItems: 'center', gap: '8px' }}>
               <i className="fas fa-images"></i>
-              Tüm Medya Yönetimi
+              Medya yönetimi
             </h3>
             <p className="helpText" style={{ margin: 0, color: '#666' }}>
               Forum genelinde yüklenmiş tüm fotoğrafları inceleyebilir, arama yapabilir ve silebilirsiniz.
@@ -4771,7 +4797,7 @@ export default class FramioMediaSettingsPage extends ExtensionPage {
         <div>
           <h3 style={{ color: '#e67e22', margin: '0 0 8px 0', display: 'flex', alignItems: 'center', gap: '8px' }}>
             <i className="fas fa-archive"></i>
-            Orijinal (İmzasız) Medya Yedek Deposu
+            İmzasız orijinaller
           </h3>
           <p className="helpText" style={{ marginBottom: '20px', color: '#666' }}>
             Burada yalnızca orijinal (imzasız) ham kopyası bulunan fotoğraflar listelenir. "Yedeği Sil" derseniz, forumdaki vitrin fotoğrafı bozulmadan yerinde kalır, sadece buluttaki ham yedek silinerek depolama alanı açılır.

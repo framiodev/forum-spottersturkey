@@ -7,7 +7,7 @@ use Flarum\Settings\SettingsRepositoryInterface;
 use Framio\SocialShare\Services\Planner\DuplicateGuard;
 use Framio\SocialShare\Services\Planner\ImageFingerprint;
 use Framio\SocialShare\Services\Planner\PlateExtractor;
-use GuzzleHttp\Client;
+use Framio\SocialShare\Services\SafeClient as Client;
 use Illuminate\Console\Command;
 use Illuminate\Database\ConnectionInterface;
 

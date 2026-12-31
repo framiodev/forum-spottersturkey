@@ -34,7 +34,7 @@ export class PostCommentedNotification extends CommentNotification {
   }
 
   content() {
-    return `${this.who()} mesajınıza yorum yaptı`;
+    return [<span className="username">{this.who()}</span>, ' mesajınıza yorum yaptı'];
   }
 }
 
@@ -44,6 +44,6 @@ export class CommentRepliedNotification extends CommentNotification {
   }
 
   content() {
-    return `${this.who()} yorumunuza yanıt verdi`;
+    return [<span className="username">{this.who()}</span>, ' yorumunuza yanıt verdi'];
   }
 }

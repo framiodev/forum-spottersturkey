@@ -56,7 +56,8 @@ export default class MobileDrawerExtras extends Component {
         const nav = [
             link('Ana sayfa', fa('fas fa-home'), () => m.route.set('/'), path === '/' || path === ''),
             link('Galeri', fa('fas fa-camera'), () => m.route.set(app.route('index', { sort: 'gallery' })), path.indexOf('sort=gallery') !== -1 || path.indexOf('/gallery') === 0),
-            link('Keşfet · Araç arama', fa('fas fa-compass'), () => m.route.set('/kesfet'), path.indexOf('/kesfet') === 0),
+            link('Keşfet', fa('fas fa-compass'), () => m.route.set('/kesfet'), path.indexOf('/kesfet') === 0),
+            ...(document.querySelector('.FramioAssistant-fab') ? [link('Asistan', fa('fas fa-magic'), () => document.querySelector('.FramioAssistant-fab').click(), false)] : []),
             // Giriş yapmış kullanıcıda Mesajlar, Bildirimler, Taslaklar vb. çekirdeğin kendi öğeleridir ve aşağıda aynı listede görünür
             ...(user
                 ? []
@@ -85,7 +86,7 @@ export default class MobileDrawerExtras extends Component {
 
         return m('div.UA-DrawerExtras', [
             m('ul.UA-DrawerNav', nav),
-            cats.length ? m('div.UA-DrawerLabel', 'KATEGORİLER') : null,
+            cats.length ? m('div.UA-DrawerLabel', 'Kategoriler') : null,
             cats.length ? m('ul.UA-DrawerCats', cats) : null,
             m('div.UA-DrawerTheme', [
                 m('span.UA-DrawerIcon', fa('fas fa-moon')),

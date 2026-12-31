@@ -18,9 +18,12 @@ app.initializers.add('ramon/point-system', () => {
   app.store.models['point-system-post-highlight-decorations'] = PostHighlightDecoration;
   app.store.models['point-system-group-offers'] = GroupOffer;
 
-  app.registry
-    .for('ramon-point-system')
-    .registerPage(PointSystemSettingsPage)
+  const registry = app.registry.for('ramon-point-system').registerPage(PointSystemSettingsPage);
+
+  // Modül kapalıyken çevirileri de yüklenmez; izinleri listeye ham kodla düşmesin
+  if (app.data.settings['framio.module.point-system.enabled'] === '0') return;
+
+  registry
     .registerPermission(
       {
         icon: 'fas fa-coins',

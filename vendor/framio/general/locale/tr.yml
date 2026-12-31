@@ -7,7 +7,7 @@ framio-general:
       logo_manager: "Logo Yöneticisi"
     speed:
       title: "Framio General — Performans & Hız Paneli"
-      subtitle: "Forumunuzun anlık hız metriklerini, görsel performansını ve sunucu durumunu buradan takip edebilirsiniz."
+      subtitle: "Forumun anlık hız metriklerini, görsel performansını ve sunucu durumunu buradan takip edebilirsiniz."
       backend_avg: "Ort. Sunucu Yanıt Süresi (Backend)"
       frontend_avg: "Ort. Sayfa Yüklenme Süresi (Frontend)"
       images_avg: "Ort. Görsel Yüklenme Süresi"
@@ -18,14 +18,14 @@ framio-general:
       reset_metrics: "Ölçüm Geçmişini Sıfırla (Reset Metrics)"
     seamless:
       title: "Kesintisiz Varlık Yenileme (Seamless Refresh)"
-      description: "Flarum 2.0 çekirdeğinde varlıklar (JS/CSS) veya önbellek güncellendiğinde çıkan rahatsız edici 'Sayfayı yenileyin' bildirimlerini ortadan kaldırır. Kullanıcılar yazı yazarken veya okurken bölünmez; ilk sayfa geçişinde yeni varlıklar arka planda sessizce yüklenir."
+      description: "Flarum 2.0 çekirdeğinde varlıklar (JS/CSS) veya önbellek güncellendiğinde çıkan rahatsız edici 'Sayfayı yenile' bildirimlerini ortadan kaldırır. Kullanıcılar yazı yazarken veya okurken bölünmez; ilk sayfa geçişinde yeni varlıklar arka planda sessizce yüklenir."
       enable_label: "Kesintisiz Yenilemeyi Etkinleştir"
       enable_help: "Varlık değişikliklerinde kullanıcıya pop-up göstermek yerine, bir sonraki rota/sayfa geçişinde sessizce yeniler."
       mute_label: "Varlık Değişim Uyarılarını Sessize Al"
       mute_help: "Flarum 2.0 çekirdeğinin ekrana çıkardığı 'Sayfa içeriği/varlıkları güncellendi' toast uyarılarını gizler."
     fonts:
       title: "Google Fonts — Yazı Tipi Ayarları"
-      description: "Forumunuzun ana gövde metinleri ve başlıkları için Google Fonts kütüphanesinden dilediğiniz yazı tipini belirleyebilirsiniz. Boş bırakırsanız temanın varsayılan yazı tipi kullanılır."
+      description: "Forumun ana gövde metinleri ve başlıkları için Google Fonts kütüphanesinden dilediğiniz yazı tipini belirleyebilirsiniz. Boş bırakırsanız temanın varsayılan yazı tipi kullanılır."
       body_label: "Gövde Yazı Tipi (Body Font)"
       body_placeholder: "Örn: Inter, Roboto, Open Sans, Poppins..."
       body_help: "Forumun genel metinleri, gönderiler, butonlar ve form elemanları için geçerlidir."
@@ -39,7 +39,7 @@ framio-general:
       saved: "Yazı tipleri başarıyla kaydedildi!"
     logo:
       title: "Logo Yöneticisi — Boyut, Konum & Görsel Efektler"
-      description: "Forum logonuzun masaüstü ve mobil ekranlardaki yüksekliğini, üst çubuk (header) ile uyumunu, hizalamasını, karanlık mod alternatif logosunu ve özel süslemelerini buradan yönetebilirsiniz."
+      description: "Forum logosunun masaüstü ve mobil ekranlardaki yüksekliğini, üst çubuk (header) ile uyumunu, hizalamasını, karanlık mod alternatif logosunu ve özel süslemelerini buradan yönetebilirsiniz."
       desktop_height_label: "Masaüstü Logo Yüksekliği (px)"
       desktop_height_help: "Örn: 40. Boş bırakılırsa Flarum'un varsayılan yüksekliği kullanılır. Üst çubuk (header) yüksekliği logoya göre otomatik genişletilir."
       mobile_height_label: "Mobil Logo Yüksekliği (px)"

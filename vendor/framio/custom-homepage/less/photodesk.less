@@ -1,0 +1,2232 @@
+/* ==========================================================================
+   FOTOĞRAF EKLEME PENCERESİ (yeni tasarım): upload-exif PhotoDeskModal.js
+   İki görünüm: .is-panel (tam ekran, künye sağda) ve .is-card (ortada, künye altta).
+   Fotoğraf hiçbir yerde kesilmez: çerçeve fotoğrafın oranına (--r) göre küçülür.
+   ========================================================================== */
+@media all {
+    .St-New.St-New {
+        .Modal.PhotoDesk {
+            --pd-dark: #14171c;
+            --pd-quiet: #aab1bd;
+            width: 100%;
+            max-width: none;
+            min-height: 100vh;
+            margin: 0;
+            padding: 0;
+            font-size: 15px;
+            line-height: 1.4;
+            background: none;
+            box-shadow: none;
+
+            :where(button) {
+                font: inherit;
+                color: inherit;
+                padding: 0;
+                background: none;
+                border: 0;
+                border-radius: 0;
+                cursor: pointer;
+            }
+
+            :where(button):focus-visible,
+            :where(label):focus-within {
+                outline: 2px solid var(--st-accent);
+                outline-offset: 2px;
+            }
+
+            input[type='file'] {
+                position: absolute;
+                width: 1px;
+                height: 1px;
+                opacity: 0;
+                pointer-events: none;
+            }
+
+            :where(h3) {
+                margin: 0;
+                font-size: 21px;
+                font-weight: 800;
+                letter-spacing: -0.01em;
+                color: var(--st-text-strong);
+            }
+
+            :where(hr) {
+                height: 1px;
+                margin: 7px 0;
+                border: 0;
+                background: var(--st-rule);
+            }
+        }
+
+        .PhotoDesk.is-panel {
+            background: #0b0c0f;
+            box-shadow: 0 0 0 40px #0b0c0f;
+        }
+
+        /* ── Fotoğraf ── */
+        .PhotoDesk-stage {
+            position: relative;
+            display: grid;
+            place-items: center;
+            container-type: size;
+            background: var(--pd-dark);
+        }
+
+        .PhotoDesk-photo {
+            --r: 1.5;
+            position: relative;
+            width: ~"min(100cqw, calc(100cqh * var(--r)))";
+            aspect-ratio: ~"var(--r)";
+            overflow: hidden;
+            cursor: zoom-in;
+
+            > canvas,
+            > img:not(.PhotoDesk-mark) {
+                display: block;
+                width: 100%;
+                height: 100%;
+                object-fit: contain;
+            }
+        }
+
+        .PhotoDesk-mark {
+            position: absolute;
+            left: 0;
+            bottom: 0;
+            width: 100%;
+            height: auto;
+            max-width: none;
+            pointer-events: none;
+        }
+
+        .PhotoDesk-zoom {
+            position: fixed;
+            inset: 0;
+            z-index: 30;
+            display: grid;
+            place-items: center;
+            container-type: size;
+            background: rgba(6, 7, 9, 0.96);
+            cursor: zoom-out;
+
+            .PhotoDesk-photo {
+                cursor: zoom-out;
+            }
+        }
+
+        /* ── Küçük fotoğraflar ── */
+        .PhotoDesk-strip {
+            display: flex;
+            gap: 10px;
+            overflow: auto;
+            scrollbar-width: thin;
+        }
+
+        .PhotoDesk .PhotoDesk-thumb {
+            position: relative;
+            flex: none;
+            width: 108px;
+            height: 72px;
+            opacity: 0.5;
+            touch-action: none;
+            transition: opacity 0.15s;
+
+            canvas,
+            img {
+                display: block;
+                width: 100%;
+                height: 100%;
+                object-fit: contain;
+                pointer-events: none;
+            }
+
+            &:hover,
+            &.is-active {
+                opacity: 1;
+            }
+
+            &.is-dragging {
+                opacity: 0.25;
+                cursor: grabbing;
+            }
+
+            &.is-target {
+                opacity: 1;
+                box-shadow: -4px 0 0 var(--st-accent);
+            }
+
+            &:focus-visible {
+                outline-offset: -2px;
+            }
+        }
+
+        .PhotoDesk-add {
+            position: relative;
+            flex: none;
+            display: grid;
+            place-items: center;
+            width: 72px;
+            height: 72px;
+            margin: 0;
+            font-size: 19px;
+            color: #fff;
+            border: 1px dashed rgba(255, 255, 255, 0.35);
+            cursor: pointer;
+
+            &:hover {
+                border-color: #fff;
+            }
+        }
+
+        /* ── İmza satırı ── */
+        .PhotoDesk-bar {
+            position: relative;
+            z-index: 5;
+            display: flex;
+            align-items: center;
+            gap: 28px;
+            height: 62px;
+            font-size: 16px;
+            font-weight: 600;
+            color: #fff;
+        }
+
+        .PhotoDesk-gap {
+            flex: 1;
+        }
+
+        .PhotoDesk-sign {
+            position: relative;
+            display: flex;
+            align-items: center;
+            white-space: nowrap;
+
+            &.is-note {
+                gap: 14px;
+                font-weight: 400;
+                color: var(--pd-quiet);
+
+                button {
+                    font-weight: 600;
+                    color: #fff;
+                    text-decoration: underline;
+                }
+            }
+        }
+
+        .PhotoDesk .PhotoDesk-arrow {
+            width: 36px;
+            height: 40px;
+            font-size: 14px;
+            color: var(--pd-quiet);
+
+            &:hover {
+                color: #fff;
+            }
+        }
+
+        .PhotoDesk .PhotoDesk-signName {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 9px;
+            min-width: 196px;
+            height: 40px;
+
+            i {
+                font-size: 14px;
+                color: #ee4b4b;
+            }
+        }
+
+        .PhotoDesk .PhotoDesk-check {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            height: 40px;
+            white-space: nowrap;
+
+            &::before {
+                content: '';
+                flex: none;
+                display: grid;
+                place-items: center;
+                width: 19px;
+                height: 19px;
+                font-size: 12px;
+                font-weight: 800;
+                line-height: 1;
+                color: #fff;
+                box-shadow: inset 0 0 0 1.5px var(--pd-quiet);
+            }
+
+            &.is-on::before {
+                content: '\2713';
+                background: var(--st-accent-fill);
+                box-shadow: none;
+            }
+
+            &.is-small {
+                flex-basis: 100%;
+                height: 24px;
+                font-size: 14px;
+                font-weight: 400;
+            }
+        }
+
+        .PhotoDesk .PhotoDesk-tool {
+            display: flex;
+            align-items: center;
+            gap: 9px;
+            height: 40px;
+            white-space: nowrap;
+
+            i {
+                color: var(--pd-quiet);
+            }
+
+            &:hover i {
+                color: #fff;
+            }
+        }
+
+        /* ── Açılır listeler ── */
+        .PhotoDesk .PhotoDesk-pop {
+            position: absolute;
+            z-index: 12;
+            min-width: 236px;
+            padding: 7px 0;
+            font-size: 15px;
+            color: var(--st-text-strong);
+            background: var(--st-canvas);
+            border: 1px solid var(--st-rule);
+            box-shadow: var(--st-float);
+
+            > button,
+            > label {
+                position: relative;
+                display: flex;
+                align-items: center;
+                gap: 10px;
+                width: 100%;
+                min-height: 38px;
+                margin: 0;
+                padding: 0 18px;
+                font-weight: 600;
+                text-align: left;
+                cursor: pointer;
+
+                &:hover,
+                &.is-on {
+                    background: var(--st-surface-hover);
+                }
+
+                > small,
+                > i {
+                    margin-left: auto;
+                    font-size: 14px;
+                    font-weight: 400;
+                    color: var(--st-text-muted);
+                }
+            }
+
+            &.is-cap {
+                top: ~"calc(100% + 8px)";
+                right: 0;
+            }
+
+            &.is-sign {
+                left: 0;
+                bottom: ~"calc(100% + 11px)";
+                width: 262px;
+                color: #e9ebef;
+                background: #1a1e25;
+                border: 0;
+
+                > button:hover,
+                > button.is-on,
+                > label:hover {
+                    background: #262c36;
+                }
+
+                > button small,
+                > button i {
+                    color: #969eab;
+                }
+
+                hr {
+                    background: #2b313b;
+                }
+            }
+
+            &.is-members {
+                right: 0;
+                bottom: ~"calc(100% + 10px)";
+                width: 280px;
+                padding: 12px 0 8px;
+
+                .FormControl {
+                    width: ~"calc(100% - 24px)";
+                    margin: 0 12px 6px;
+                }
+
+                .Avatar {
+                    --size: 28px;
+                    border-radius: 50%;
+                }
+
+                > button {
+                    min-height: 44px;
+                }
+
+                p {
+                    margin: 6px 18px;
+                    color: var(--st-text-muted);
+                }
+            }
+        }
+
+        /* ── Künye ── */
+        .PhotoDesk .PhotoDesk-close {
+            width: 40px;
+            height: 40px;
+            font-size: 20px;
+            color: var(--st-text-muted);
+
+            &:hover {
+                color: var(--st-accent);
+            }
+        }
+
+        .PhotoDesk-capWrap {
+            position: relative;
+            flex: none;
+        }
+
+        .PhotoDesk .PhotoDesk-cap {
+            height: 34px;
+            font-size: 14px;
+            font-weight: 600;
+            white-space: nowrap;
+
+            i {
+                margin-left: 7px;
+                font-size: 11px;
+                color: var(--st-text-muted);
+            }
+
+            &:hover {
+                color: var(--st-accent);
+            }
+        }
+
+        .PhotoDesk-ai {
+            display: flex;
+            align-items: baseline;
+            gap: 8px;
+            min-width: 0;
+            font-size: 14px;
+            color: var(--st-text-muted);
+
+            i {
+                flex: none;
+                color: var(--st-accent);
+            }
+        }
+
+        .PhotoDesk .PhotoDesk-field {
+            position: relative;
+            cursor: text;
+
+            .FormControl {
+                width: 100% !important;
+                height: 100%;
+                min-height: 0;
+                padding: 0 !important;
+                font-size: 17px;
+                font-weight: 600;
+                text-overflow: ellipsis;
+                color: var(--st-text-strong);
+                background: none;
+                border: 0;
+                box-shadow: none;
+                appearance: none;
+
+                &::placeholder {
+                    font-weight: 400;
+                }
+            }
+
+            select.FormControl {
+                padding-right: 22px !important;
+                background: ~"linear-gradient(45deg, transparent 50%, var(--st-text-muted) 50%) right 6px center / 5px 5px no-repeat, linear-gradient(-45deg, transparent 50%, var(--st-text-muted) 50%) right 1px center / 5px 5px no-repeat";
+                cursor: pointer;
+
+                option {
+                    color: var(--st-text-strong);
+                    background: var(--st-canvas);
+                }
+            }
+
+            .FramioModelCombobox {
+                height: 100%;
+
+                > div:first-child {
+                    height: 100%;
+                }
+
+                input {
+                    padding-right: 46px !important;
+                }
+
+                button {
+                    color: var(--st-text-muted) !important;
+                }
+
+                button[title='Temizle'] {
+                    display: none !important;
+                }
+
+                &:focus-within button[title='Temizle'] {
+                    display: flex !important;
+                    right: 24px !important;
+                }
+
+                button:last-child {
+                    right: -6px !important;
+                }
+            }
+
+            .FramioModelCombobox-menu {
+                left: -14px !important;
+                right: -14px !important;
+                padding: 6px 0 !important;
+                color: var(--st-text-strong) !important;
+                background: var(--st-canvas) !important;
+                border: 1px solid var(--st-rule) !important;
+                border-radius: 0 !important;
+                box-shadow: var(--st-float) !important;
+
+                > div {
+                    min-height: 36px;
+                    padding: 7px 14px !important;
+                    font-size: 15px !important;
+                    border-radius: 0 !important;
+                }
+            }
+        }
+
+        .PhotoDesk .PhotoDesk-pin {
+            flex: none;
+            width: 30px;
+            height: 34px;
+            font-size: 15px;
+            color: var(--st-text-muted);
+
+            &.is-on,
+            &:hover {
+                color: var(--st-accent);
+            }
+        }
+
+        .PhotoDesk .PhotoDesk-hint {
+            overflow: hidden;
+            font-size: 13px;
+            font-weight: 400;
+            text-align: left;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+            color: var(--st-text-muted);
+
+            &:hover {
+                color: var(--st-accent);
+            }
+        }
+
+        .PhotoDesk-field.is-waiting:not(:focus-within)::after {
+            content: '';
+            position: absolute;
+            height: 11px;
+            background: var(--st-surface-hover);
+            animation: PhotoDesk-wait 1.3s ease-in-out infinite alternate;
+            pointer-events: none;
+        }
+
+        .PhotoDesk-field.is-waiting:not(:focus-within) select {
+            opacity: 0;
+        }
+
+        /* ── Müzik, Info, ortak paylaşım ── */
+        .PhotoDesk-extras {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 6px 24px;
+            font-weight: 600;
+        }
+
+        .PhotoDesk-extraWrap {
+            position: relative;
+        }
+
+        .PhotoDesk-extra {
+            display: inline-flex;
+            align-items: center;
+            max-width: 210px;
+            height: 32px;
+
+            > button:first-child {
+                display: flex;
+                align-items: center;
+                gap: 8px;
+                min-width: 0;
+
+                span {
+                    overflow: hidden;
+                    text-overflow: ellipsis;
+                    white-space: nowrap;
+                }
+            }
+
+            i {
+                color: var(--st-text-muted);
+            }
+
+            &.is-on,
+            &.is-on > button:first-child i,
+            > button:first-child:hover i {
+                color: var(--st-accent);
+            }
+        }
+
+        .PhotoDesk .PhotoDesk-clear {
+            flex: none;
+            width: 26px;
+            height: 32px;
+            font-size: 12px;
+        }
+
+        .PhotoDesk .PhotoDesk-go {
+            flex: none;
+            height: 52px;
+            padding: 0 34px;
+            font-size: 16px;
+            font-weight: 700;
+            color: #fff;
+            background: var(--st-accent-fill);
+
+            &:hover {
+                background: ~"color-mix(in srgb, var(--st-accent-fill) 84%, #000)";
+            }
+
+            &:focus-visible {
+                outline-color: var(--st-text-strong);
+            }
+
+            &[disabled] {
+                color: var(--st-text-muted);
+                background: var(--st-surface-hover);
+            }
+        }
+
+        /* ==================== Panelli ==================== */
+        .PhotoDesk.is-panel {
+            .PhotoDesk-window {
+                --pd-h: ~"min(600px, max(400px, calc(100vh - 196px)))";
+                display: grid;
+                grid-template-columns: ~"minmax(0, 1fr) clamp(340px, 31.4%, 412px)";
+                align-items: start;
+                width: ~"min(1312px, calc(100% - 64px))";
+                margin: 0 auto;
+                padding: 30px 0;
+            }
+
+            .PhotoDesk-stage {
+                height: var(--pd-h);
+            }
+
+            &.is-edit .PhotoDesk-strip {
+                margin-top: 16px;
+            }
+
+            /* Alan çoğalırsa (şehir içi, yönetici) uzar, içeriği taşmaz */
+            .PhotoDesk-pane {
+                min-height: var(--pd-h);
+                display: flex;
+                flex-direction: column;
+                padding: 0 24px 22px;
+                background: var(--st-canvas);
+            }
+
+            .PhotoDesk-head {
+                flex: none;
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                height: 70px;
+
+                .PhotoDesk-close {
+                    margin-right: -12px;
+                }
+            }
+
+            .PhotoDesk-sub {
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                gap: 14px;
+                min-height: 34px;
+                margin: -8px 0 8px;
+            }
+
+            .PhotoDesk-field {
+                display: flex;
+                flex-wrap: wrap;
+                align-items: center;
+                min-height: 52px;
+                margin: 0 -24px;
+                padding: 0 24px;
+
+                &::before {
+                    content: '';
+                    position: absolute;
+                    left: 24px;
+                    right: 24px;
+                    top: 0;
+                    height: 1px;
+                    background: var(--st-rule);
+                }
+
+                &:last-child {
+                    box-shadow: ~"inset 24px 0 0 var(--st-canvas), inset -24px 0 0 var(--st-canvas), inset 0 -1px 0 var(--st-rule)";
+                }
+
+                &:focus-within {
+                    background: var(--st-surface-hover);
+                    box-shadow: none;
+                }
+
+                > .PhotoDesk-label {
+                    flex: none;
+                    width: 104px;
+                    color: var(--st-text-muted);
+                }
+
+                > .FormControl,
+                > .FramioModelCombobox {
+                    flex: 1 1 0;
+                    width: 0 !important;
+                    min-width: 0;
+                    height: 50px;
+                }
+
+                > .PhotoDesk-pin {
+                    margin-right: -8px;
+                }
+
+                > .PhotoDesk-hint {
+                    flex: 0 1 ~"calc(100% - 104px)";
+                    height: 22px;
+                    margin: -8px 0 8px 104px;
+                }
+            }
+
+            .is-waiting:not(:focus-within)::after {
+                left: 128px;
+                top: 21px;
+                width: 150px;
+            }
+
+            .is-many .PhotoDesk-field {
+                min-height: 43px;
+
+                > .FormControl,
+                > .FramioModelCombobox {
+                    height: 41px;
+                }
+
+                &.is-waiting::after {
+                    top: 16px;
+                }
+            }
+
+            .PhotoDesk-extras {
+                margin: 18px 0 16px;
+            }
+
+            .PhotoDesk-go {
+                width: 100%;
+                margin-top: auto;
+            }
+
+            .PhotoDesk-note {
+                margin: 0;
+                color: var(--st-text-muted);
+            }
+        }
+
+        /* ==================== Kart ==================== */
+        .PhotoDesk.is-card {
+            .PhotoDesk-window {
+                position: relative;
+                width: ~"min(1080px, calc(100% - 48px))";
+                margin: 26px auto;
+                background: var(--st-canvas);
+                box-shadow: 0 0 0 1px ~"color-mix(in srgb, var(--st-rule) 60%, transparent)", 0 30px 90px rgba(0, 0, 0, 0.5);
+            }
+
+            .PhotoDesk-top {
+                position: relative;
+                display: grid;
+                grid-template-columns: 162px minmax(0, 1fr) 162px;
+                height: ~"min(476px, max(300px, calc(100vh - 330px)))";
+                background: var(--pd-dark);
+
+                .PhotoDesk-stage {
+                    grid-column: 2;
+                    grid-row: 1;
+                }
+
+                .PhotoDesk-close {
+                    position: absolute;
+                    right: 18px;
+                    top: 16px;
+                    color: #fff;
+                }
+            }
+
+            .PhotoDesk-strip {
+                grid-column: 1;
+                grid-row: 1;
+                flex-direction: column;
+                gap: 12px;
+                padding: 26px 0 26px 28px;
+            }
+
+            .PhotoDesk-add {
+                width: 108px;
+                height: 52px;
+            }
+
+            .PhotoDesk-bar {
+                height: 60px;
+                padding: 0 28px 0 18px;
+                background: var(--pd-dark);
+                border-top: 1px solid #262b33;
+            }
+
+            .PhotoDesk-head {
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                padding: 16px 28px 0;
+            }
+
+            .PhotoDesk-fields {
+                display: grid;
+                grid-template-columns: 1.55fr 1.05fr 1.3fr 1.05fr 1.2fr 0.5fr;
+                gap: 8px 26px;
+                padding: 10px 28px 0;
+
+                &.is-many {
+                    grid-template-columns: repeat(4, 1fr);
+
+                    .PhotoDesk-field {
+                        margin-bottom: 6px;
+                    }
+                }
+            }
+
+            .PhotoDesk-field {
+                display: grid;
+                grid-template-columns: minmax(0, 1fr) auto;
+                grid-template-rows: 20px 38px;
+                align-items: center;
+                border-bottom: 1px solid var(--st-field);
+
+                > .PhotoDesk-label {
+                    grid-column: ~"1 / -1";
+                    font-size: 14px;
+                    color: var(--st-text-muted);
+                }
+
+                &:focus-within {
+                    border-color: var(--st-accent);
+                    box-shadow: 0 1px 0 var(--st-accent);
+
+                    > .PhotoDesk-label {
+                        color: var(--st-accent);
+                    }
+                }
+
+                > .PhotoDesk-pin {
+                    margin-right: -8px;
+                }
+
+                > .PhotoDesk-hint {
+                    position: absolute;
+                    left: 0;
+                    right: 0;
+                    top: ~"calc(100% + 5px)";
+                }
+
+                /* Pencerenin altına taşmasın: liste yukarı açılır */
+                .FramioModelCombobox-menu {
+                    top: auto !important;
+                    bottom: ~"calc(100% + 24px)";
+                }
+            }
+
+            .is-waiting:not(:focus-within)::after {
+                left: 0;
+                bottom: 13px;
+                width: 72%;
+            }
+
+            .PhotoDesk-foot {
+                display: flex;
+                align-items: center;
+                gap: 24px;
+                min-height: 96px;
+                padding: 16px 28px 14px;
+
+                h3 {
+                    flex: 1;
+                }
+            }
+
+            .PhotoDesk-extras {
+                flex: 1 1 auto;
+            }
+
+            .PhotoDesk-ai {
+                flex: 0 1 auto;
+                text-align: right;
+            }
+
+            .is-members {
+                right: auto;
+                left: 0;
+            }
+        }
+
+        /* ==================== Info ==================== */
+        .InfoModal.is-modern {
+            max-width: 720px;
+
+            :where(button:not(.Button)) {
+                font: inherit;
+                color: inherit;
+                padding: 0;
+                background: none;
+                border: 0;
+                cursor: pointer;
+            }
+
+            textarea.FormControl {
+                font-size: 16px;
+                line-height: 1.55;
+            }
+        }
+
+        .InfoDesk-list {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px 22px;
+            margin-bottom: 16px;
+            font-weight: 600;
+            color: var(--st-text-muted);
+
+            .is-on {
+                color: var(--st-text-strong);
+            }
+
+            button + button {
+                width: 26px;
+                font-size: 12px;
+            }
+        }
+
+        .InfoDesk-scope {
+            display: flex;
+            gap: 26px;
+            margin-bottom: 18px;
+        }
+
+        .InfoModal.is-modern .InfoDesk-tab {
+            padding: 4px 0 7px;
+            font-size: 16px;
+            font-weight: 600;
+            color: var(--st-text-muted);
+            box-shadow: none;
+
+            &.is-on {
+                color: var(--st-text-strong);
+                box-shadow: inset 0 -2px 0 var(--st-accent);
+            }
+        }
+
+        .InfoDesk-photos {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 18px;
+            padding: 3px;
+            overflow-x: auto;
+
+            button {
+                flex: none;
+                width: 120px;
+                height: 80px;
+                opacity: 0.45;
+            }
+
+            button.is-on {
+                opacity: 1;
+                outline: 3px solid var(--st-accent);
+            }
+
+            canvas {
+                display: block;
+                width: 100%;
+                height: 100%;
+                object-fit: contain;
+            }
+        }
+
+        .InfoDesk-foot {
+            display: flex;
+            align-items: center;
+            gap: 4px;
+            margin-top: 14px;
+
+            > span {
+                flex: 1;
+            }
+
+            .Button--icon {
+                position: relative;
+                width: 36px;
+                height: 36px;
+                margin: 0;
+                padding: 0;
+                display: grid;
+                place-items: center;
+                color: var(--st-text-muted);
+
+                &:hover {
+                    color: var(--st-accent);
+                }
+            }
+
+            input[type='color'] {
+                position: absolute;
+                inset: 0;
+                opacity: 0;
+                cursor: pointer;
+            }
+
+            .InfoDesk-more {
+                margin-right: 20px;
+                font-weight: 600;
+
+                &:hover {
+                    color: var(--st-accent);
+                }
+            }
+        }
+
+        /* ==================== Müzik ve konum ==================== */
+        .CustomizePostModal.is-modern {
+            max-width: 720px;
+
+            .CustomizePostModal-tabs {
+                gap: 26px;
+                padding: 14px 24px 0;
+                background: none;
+                border: 0;
+
+                .CustomizeTab-btn {
+                    padding: 4px 0 7px;
+                    font-size: 16px;
+                    color: var(--st-text-muted);
+                    border-color: transparent;
+
+                    i,
+                    .tab-badge {
+                        display: none;
+                    }
+
+                    &.active {
+                        color: var(--st-text-strong);
+                        border-color: var(--st-accent);
+                    }
+                }
+            }
+
+            .CustomizeTab-content {
+                min-height: 400px;
+                padding: 18px 24px;
+            }
+
+            .Customize-input {
+                height: 44px !important;
+                font-size: 15px;
+                border-color: var(--st-field);
+                border-radius: 0 !important;
+            }
+
+            .Customize-search-box .search-icon,
+            .Customize-search-box .search-spinner {
+                color: var(--st-text-muted);
+            }
+
+            .Customize-music-list {
+                gap: 0;
+                max-height: none;
+
+                .Customize-music-item {
+                    padding: 9px 0;
+                    background: none;
+                    border: 0;
+                    border-bottom: 1px solid var(--st-rule);
+                    border-radius: 0;
+
+                    &:hover,
+                    &.selected {
+                        background: var(--st-surface-hover);
+                        box-shadow: 0 0 0 8px var(--st-surface-hover);
+                        clip-path: inset(0 -8px);
+                    }
+                }
+
+                .c-track-cover-wrap {
+                    width: 48px;
+                    height: 48px;
+                    border-radius: 0;
+                }
+
+                .c-track-details .c-track-title {
+                    font-size: 16px;
+                    color: var(--st-text-strong);
+                }
+
+                .c-track-details .c-track-artist {
+                    font-size: 14px;
+                    color: var(--st-text-muted);
+                }
+
+                .c-track-right .c-track-select-btn {
+                    font-size: 14px;
+                    font-weight: 600;
+                    color: var(--st-text-strong);
+                }
+
+                .c-track-right .c-track-selected-tag {
+                    font-size: 14px;
+                    color: var(--st-accent);
+                }
+            }
+
+            .Customize-selected-music {
+                padding: 0;
+                background: none;
+                border: 0;
+
+                .c-music-cover {
+                    width: 56px;
+                    height: 56px;
+                    border-radius: 0;
+                }
+
+                .c-music-info .c-music-title {
+                    font-size: 17px;
+                    color: var(--st-text-strong);
+                }
+
+                .c-music-info .c-music-artist {
+                    font-size: 14px;
+                    color: var(--st-text-muted);
+                }
+
+                .c-music-actions .c-music-playbtn {
+                    width: 40px;
+                    height: 40px;
+                    background: var(--st-accent-fill);
+                }
+
+                .c-music-actions .c-music-removebtn {
+                    font-size: 14px;
+                    color: var(--st-text-muted);
+                    background: none;
+                    border: 0;
+                }
+            }
+
+            .Customize-audio-trimmer {
+                margin-bottom: 20px;
+                padding: 0;
+                background: none;
+                border: 0;
+
+                .trimmer-title,
+                .trimmer-values,
+                .trimmer-duration-label {
+                    font-size: 14px;
+                    color: var(--st-text-strong);
+                    background: none;
+                }
+
+                .trimmer-title i,
+                .trimmer-hint {
+                    display: none;
+                }
+
+                .trimmer-header,
+                .trimmer-options,
+                .trimmer-duration-label {
+                    display: flex;
+                    align-items: center;
+                    justify-content: space-between;
+                    gap: 12px;
+                    margin: 0;
+                }
+
+                .trimmer-title {
+                    font-weight: 600;
+                }
+
+                .trimmer-values {
+                    color: var(--st-text-muted);
+                }
+
+                .trimmer-visual-track {
+                    position: relative;
+                    height: 52px;
+                    margin: 8px 0 12px;
+                    padding: 0;
+                    background: none;
+                    border: 0;
+                    border-radius: 0;
+                }
+
+                .trimmer-wave-bars {
+                    position: absolute;
+                    inset: 0;
+                    display: flex;
+                    align-items: center;
+                    gap: 4px;
+                    height: auto;
+                    padding: 0;
+                }
+
+                .trim-bar {
+                    flex: 1;
+                    width: auto;
+                    background: var(--st-accent);
+                    border-radius: 0;
+                }
+
+                .trimmer-range {
+                    position: absolute;
+                    inset: 0;
+                    width: 100%;
+                    height: 100%;
+                    margin: 0;
+                    opacity: 0;
+                    cursor: ew-resize;
+
+                    &:focus-visible {
+                        opacity: 0.35;
+                    }
+                }
+
+                .trimmer-select {
+                    color: var(--st-text-strong);
+                    background: var(--st-canvas);
+                    border: 1px solid var(--st-field);
+                    border-radius: 0;
+                }
+            }
+
+            .Customize-map-instructions {
+                padding: 0;
+                font-size: 14px;
+                color: var(--st-text-muted);
+                background: none;
+                border: 0;
+
+                > i {
+                    display: none;
+                }
+
+                strong {
+                    display: none;
+                }
+
+                .Button {
+                    flex: none;
+                    font-size: 14px;
+                    color: var(--st-accent) !important;
+                }
+            }
+
+            .Customize-map-search {
+                input,
+                button {
+                    height: 44px !important;
+                    border-radius: 0 !important;
+                }
+            }
+
+            /* Son konumlar ve arama önerileri satır içi renkle geliyor */
+            .CustomizeTab-content button[style*='999px'] {
+                padding: 0 10px 0 0 !important;
+                font-size: 14px !important;
+                color: var(--st-text-strong) !important;
+                background: none !important;
+                border: 0 !important;
+            }
+
+            .CustomizeTab-content button[style*='999px'] i,
+            .Customize-map-search ~ div button i {
+                color: var(--st-accent) !important;
+            }
+
+            .Customize-map-search ~ div,
+            .Customize-map-search ~ div button {
+                color: var(--st-text-strong) !important;
+                background: var(--st-canvas) !important;
+                border-color: var(--st-rule) !important;
+                border-radius: 0 !important;
+            }
+
+            .Customize-map-container {
+                height: 320px;
+                border: 0;
+                border-radius: 0;
+            }
+
+            div:has(> .Customize-map-container) > div:first-child button {
+                min-width: 40px;
+                height: 36px;
+                color: #14171c !important;
+                background: #fff !important;
+                border: 0 !important;
+                border-radius: 0 !important;
+            }
+
+            .CustomizePostModal-footer {
+                padding: 14px 24px 20px;
+                background: none;
+                border: 0;
+
+                .summary-tag {
+                    padding: 0;
+                    font-size: 14px;
+                    color: var(--st-text-muted);
+                    background: none;
+                }
+
+                .footer-buttons {
+                    gap: 24px;
+
+                    .Button:not(.Button--primary) {
+                        height: 44px;
+                        padding: 0;
+                        color: var(--st-text-strong);
+                        background: none;
+                    }
+
+                    .Button--primary i {
+                        display: none;
+                    }
+                }
+            }
+        }
+
+        /* ==================== Arşiv fotoğrafı ==================== */
+        .FramioEraModal {
+            max-width: 660px;
+
+            .FramioEraModal-notice {
+                margin-bottom: 18px;
+                padding: 0;
+                background: none;
+                border: 0;
+            }
+
+            .FramioEraModal-noticeIcon,
+            .FramioEraModal-radio {
+                display: none;
+            }
+
+            .FramioEraModal-noticeText,
+            .FramioEraModal-noticeText p,
+            .FramioEraModal-subtext {
+                font-size: 15px;
+                line-height: 1.55;
+                color: var(--st-text-strong);
+            }
+
+            .FramioEraModal-list {
+                max-height: 300px;
+                background: none;
+                border: 0;
+                border-radius: 0;
+            }
+
+            .FramioEraModal-item {
+                padding: 13px 16px;
+                background: none;
+                border: 0;
+                border-bottom: 1px solid var(--st-rule);
+                border-radius: 0;
+                box-shadow: none;
+
+                &:hover {
+                    background: var(--st-surface-hover);
+                }
+
+                &.is-selected {
+                    background: var(--st-surface-hover);
+                    box-shadow: inset 3px 0 0 var(--st-accent);
+                }
+            }
+
+            .FramioEraModal-search {
+                padding-left: 40px !important;
+            }
+
+            .FramioEraModal-itemTitle {
+                font-size: 16px;
+                color: var(--st-text-strong);
+            }
+
+            .FramioEraModal-itemTags,
+            .FramioEraModal-badge {
+                font-size: 14px;
+                font-weight: 400;
+                text-transform: none;
+                color: var(--st-text-muted);
+                background: none;
+                border: 0;
+            }
+
+            .FramioEraModal-actions {
+                display: flex;
+                flex-direction: row;
+                align-items: center;
+                gap: 24px;
+                margin-top: 20px;
+
+                .Button:not(.Button--primary) {
+                    padding: 0;
+                    color: var(--st-text-strong);
+                    background: none;
+                    border: 0;
+                }
+            }
+        }
+
+        /* ==================== Fotoğraflarım ==================== */
+        .Modal.PhotoPick {
+            width: 100%;
+            max-width: none;
+            height: 100vh;
+            margin: 0;
+            box-shadow: 0 0 0 40px var(--st-canvas);
+
+            .Modal-content {
+                display: flex;
+                flex-direction: column;
+                height: 100%;
+                border: 0;
+            }
+
+            .Modal-header {
+                flex: none;
+                height: 84px;
+                padding: 0 48px;
+                display: flex;
+                align-items: center;
+                border: 0;
+
+                h3 {
+                    font-size: 26px;
+                }
+            }
+
+            .Modal-close {
+                top: 22px;
+                right: 40px;
+                z-index: 4;
+            }
+
+            .Modal-body {
+                flex: 1;
+                min-height: 0;
+                padding: 0 48px 130px;
+                overflow-y: auto;
+            }
+
+            :where(button:not(.Button)) {
+                padding: 0;
+                font: inherit;
+                color: inherit;
+                background: none;
+                border: 0;
+                cursor: pointer;
+            }
+        }
+
+        .PhotoPick-search {
+            position: absolute;
+            left: 274px;
+            top: 0;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            width: ~"min(520px, calc(100% - 400px))";
+            height: 84px;
+            margin: 0;
+
+            i {
+                color: var(--st-accent);
+            }
+
+            input {
+                flex: 1;
+                height: 44px;
+                font: inherit;
+                font-size: 17px;
+                color: var(--st-text-strong);
+                background: none;
+                border: 0;
+                outline: 0;
+
+                &::placeholder {
+                    color: var(--st-text-muted);
+                }
+            }
+        }
+
+        .PhotoPick-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+            gap: 8px;
+        }
+
+        .PhotoPick-item {
+            position: relative;
+
+            &:hover .PhotoPick-tools,
+            &:focus-within .PhotoPick-tools {
+                opacity: 1;
+            }
+        }
+
+        .PhotoPick .PhotoPick-photo {
+            position: relative;
+            display: block;
+            width: 100%;
+            aspect-ratio: ~"3 / 2";
+            background: var(--st-surface-hover);
+
+            img {
+                display: block;
+                width: 100%;
+                height: 100%;
+                object-fit: contain;
+            }
+
+            b {
+                position: absolute;
+                left: 12px;
+                top: 12px;
+                display: grid;
+                place-items: center;
+                width: 32px;
+                height: 32px;
+                font-weight: 800;
+                color: #fff;
+                background: rgba(8, 10, 14, 0.35);
+                border: 2px solid #fff;
+                border-radius: 50%;
+                opacity: 0;
+            }
+
+            &:hover b,
+            &:focus-visible b {
+                opacity: 1;
+            }
+
+            &:focus-visible {
+                outline: 3px solid var(--st-accent);
+            }
+        }
+
+        .PhotoPick-item.is-on .PhotoPick-photo {
+            img {
+                opacity: 0.45;
+            }
+
+            b {
+                background: var(--st-accent-fill);
+                border-color: transparent;
+                opacity: 1;
+            }
+        }
+
+        .PhotoPick-tools {
+            position: absolute;
+            right: 8px;
+            top: 8px;
+            display: flex;
+            opacity: 0;
+
+            button {
+                width: 36px;
+                height: 36px;
+                color: #fff;
+                background: rgba(8, 10, 14, 0.72);
+
+                &:hover {
+                    background: var(--st-accent-fill);
+                }
+            }
+        }
+
+        .PhotoPick-empty {
+            margin: 40px 0;
+            font-size: 17px;
+            color: var(--st-text-muted);
+        }
+
+        .PhotoPick-bar {
+            position: absolute;
+            left: 50%;
+            bottom: 28px;
+            z-index: 3;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            height: 84px;
+            padding: 0 14px;
+            font-size: 15px;
+            font-weight: 600;
+            white-space: nowrap;
+            color: #fff;
+            background: #14171c;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.45);
+            transform: translateX(-50%);
+
+            img {
+                width: 84px;
+                height: 56px;
+                object-fit: contain;
+            }
+
+            span {
+                margin: 0 14px 0 12px;
+            }
+
+            > button:not(.Button) {
+                margin-right: 22px;
+                color: #aab1bd;
+
+                &:hover {
+                    color: #fff;
+                }
+            }
+
+            .Button--primary {
+                height: 56px;
+                padding: 0 34px;
+            }
+        }
+
+        /* ==================== Drive ve klasör seçici ==================== */
+        .ArchivePick {
+            .PhotoPick-search {
+                left: 350px;
+                width: ~"min(520px, calc(100% - 480px))";
+            }
+
+            .PhotoPick-grid {
+                row-gap: 16px;
+            }
+
+            .PhotoPick-photo > i {
+                position: absolute;
+                inset: 0;
+                display: grid;
+                place-items: center;
+                font-size: 30px;
+                color: var(--st-text-muted);
+            }
+
+            .PhotoPick-bar small {
+                display: block;
+                font-size: 13px;
+                font-weight: 400;
+                color: #f3c26b;
+            }
+        }
+
+        .ArchivePick-browser.is-busy {
+            .PhotoPick-grid,
+            .ArchivePick-folders,
+            .ArchivePick-path,
+            .ArchivePick-count,
+            .PhotoPick-search {
+                opacity: 0.4;
+                pointer-events: none;
+            }
+        }
+
+        .ArchivePick.ArchivePick .ArchivePick-path {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 4px 10px;
+            margin-bottom: 18px;
+            font-size: 16px;
+            color: var(--st-text-muted);
+
+            i {
+                font-size: 10px;
+            }
+
+            b {
+                font-weight: 700;
+                color: var(--st-text-strong);
+            }
+
+            button:hover {
+                color: var(--st-accent);
+            }
+        }
+
+        .ArchivePick.ArchivePick .ArchivePick-folders {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+            gap: 0 24px;
+            margin-bottom: 26px;
+
+            button {
+                display: flex;
+                align-items: center;
+                gap: 12px;
+                min-width: 0;
+                height: 48px;
+                font-size: 16px;
+                font-weight: 600;
+                text-align: left;
+                color: var(--st-text-strong);
+                border-bottom: 1px solid var(--st-rule);
+
+                i {
+                    width: 20px;
+                    color: var(--st-text-muted);
+                }
+
+                span {
+                    overflow: hidden;
+                    text-overflow: ellipsis;
+                    white-space: nowrap;
+                }
+
+                &:hover,
+                &:hover i {
+                    color: var(--st-accent);
+                }
+            }
+        }
+
+        .ArchivePick.ArchivePick .ArchivePick-count {
+            display: flex;
+            gap: 18px;
+            margin-bottom: 10px;
+            font-size: 15px;
+            color: var(--st-text-muted);
+
+            button {
+                font-weight: 600;
+                color: var(--st-accent);
+            }
+        }
+
+        .ArchivePick.ArchivePick .ArchivePick-name {
+            display: flex;
+            gap: 12px;
+            margin-top: 6px;
+            font-size: 14px;
+            color: var(--st-text-muted);
+
+            span {
+                flex: 1;
+                min-width: 0;
+                overflow: hidden;
+                text-overflow: ellipsis;
+                white-space: nowrap;
+            }
+
+            em {
+                flex: none;
+                font-style: normal;
+                font-weight: 600;
+                color: var(--st-accent);
+            }
+        }
+
+        .ArchivePick-progress {
+            position: absolute;
+            left: 0;
+            bottom: 0;
+            height: 3px;
+            background: var(--st-accent-fill);
+            transition: width 0.25s ease;
+        }
+
+        /* ==================== Gönderi istatistikleri ==================== */
+        .Modal.Insights {
+            width: ~"min(920px, calc(100vw - 64px))";
+            max-width: none;
+
+            .Modal-body {
+                padding: 26px 32px 30px;
+            }
+
+            .Modal-header {
+                padding-left: 32px;
+            }
+
+            section {
+                margin-top: 34px;
+            }
+
+            h4 {
+                margin: 0 0 14px;
+                font-size: 17px;
+                font-weight: 800;
+                letter-spacing: -0.01em;
+                color: var(--st-text-strong);
+            }
+
+            .PI-bar {
+                grid-template-columns: minmax(0, 38%) 1fr auto;
+                gap: 14px;
+                margin: 9px 0;
+                font-size: 15px;
+            }
+
+            .PI-barTrack {
+                height: 8px;
+                background: none;
+                border-radius: 0;
+            }
+
+            .PI-barFill {
+                background: var(--st-accent-fill);
+                border-radius: 0;
+            }
+
+            .PI-barVal {
+                font-size: 14px;
+                color: var(--st-text-muted);
+            }
+        }
+
+        .Insights-sum {
+            display: grid;
+            grid-template-columns: repeat(4, auto);
+            justify-content: space-between;
+            margin: 0;
+
+            dd {
+                margin: 0;
+                font-size: 34px;
+                font-weight: 800;
+                line-height: 1.15;
+                letter-spacing: -0.02em;
+                color: var(--st-text-strong);
+            }
+
+            dt {
+                font-size: 15px;
+                font-weight: 400;
+                color: var(--st-text-muted);
+            }
+        }
+
+        .Insights-note {
+            max-width: 70ch;
+            margin: 16px 0 0;
+            font-size: 15px;
+            line-height: 1.5;
+            color: var(--st-text-muted);
+
+            h4 + & {
+                margin-top: 0;
+            }
+        }
+
+        .Insights-days {
+            display: flex;
+            height: 120px;
+            border-bottom: 1px solid var(--st-field);
+
+            span {
+                position: relative;
+                flex: 1;
+                display: flex;
+                align-items: flex-end;
+                justify-content: center;
+                outline: 0;
+
+                &:hover,
+                &:focus-visible {
+                    background: var(--st-surface-hover);
+
+                    &::after {
+                        content: attr(data-tip);
+                        position: absolute;
+                        left: 50%;
+                        bottom: ~"calc(100% + 6px)";
+                        z-index: 2;
+                        padding: 6px 10px;
+                        font-size: 14px;
+                        white-space: nowrap;
+                        color: #fff;
+                        background: #14171c;
+                        transform: translateX(-50%);
+                    }
+                }
+            }
+
+            i {
+                width: 24px;
+                min-height: 3px;
+                background: var(--st-accent-fill);
+
+                &.is-zero {
+                    min-height: 0;
+                }
+            }
+        }
+
+        .Insights-axis {
+            display: flex;
+            justify-content: space-between;
+            margin-top: 8px;
+            font-size: 14px;
+            color: var(--st-text-muted);
+        }
+
+        .Insights-photos {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+            gap: 18px 12px;
+
+            figure {
+                margin: 0;
+            }
+
+            img,
+            span {
+                display: grid;
+                place-items: center;
+                width: 100%;
+                aspect-ratio: ~"3 / 2";
+                object-fit: contain;
+                object-position: left bottom;
+                color: var(--st-text-muted);
+            }
+
+            figcaption {
+                margin-top: 8px;
+                font-size: 14px;
+                color: var(--st-text-muted);
+            }
+
+            b {
+                display: block;
+                font-size: 17px;
+                color: var(--st-text-strong);
+            }
+        }
+
+        .Insights-cols {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            column-gap: 48px;
+        }
+
+        /* ==================== İndirme menüsü ==================== */
+        .FramioDownload-menu {
+            min-width: 300px;
+            padding: 6px 0;
+            font-family: var(--st-font);
+            color: var(--st-text-strong);
+            background: var(--st-canvas);
+            border: 1px solid var(--st-rule);
+            border-radius: 0;
+            box-shadow: var(--st-float);
+        }
+
+        .FramioDownload-option {
+            gap: 1px;
+            padding: 11px 18px;
+            font-size: 16px;
+            text-align: left;
+            border-radius: 0;
+
+            strong {
+                font-weight: 700;
+            }
+
+            span {
+                font-size: 14px;
+                color: var(--st-text-muted);
+            }
+
+            &:hover,
+            &:focus-visible {
+                background: var(--st-surface-hover);
+                outline: 0;
+            }
+        }
+
+        /* ==================== Üyenin fotoğrafları (/u/…/uploads) ==================== */
+        .UploadsWall {
+            section + section {
+                margin-top: 34px;
+            }
+
+            h3 {
+                margin: 0 0 12px;
+                font-size: 20px;
+                font-weight: 800;
+                letter-spacing: -0.01em;
+                color: var(--st-text-strong);
+            }
+        }
+
+        .UploadsWall-rows {
+            --h: 190px;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+
+            /* Son satır uzayıp büyümesin */
+            &::after {
+                content: '';
+                flex: 1000 0 0;
+            }
+        }
+
+        .UploadsWall-item {
+            position: relative;
+            flex: ~"var(--r) 1 calc(var(--r) * var(--h))";
+            max-width: ~"calc(var(--r) * var(--h) * 1.45)";
+
+            &:hover .UploadsWall-tools,
+            &:focus-within .UploadsWall-tools {
+                opacity: 1;
+            }
+        }
+
+        .UploadsWall-photo {
+            display: block;
+            width: 100%;
+            aspect-ratio: ~"var(--r)";
+            padding: 0;
+            background: var(--st-surface-hover);
+            border: 0;
+            cursor: zoom-in;
+
+            img {
+                display: block;
+                width: 100%;
+                height: 100%;
+                object-fit: contain;
+            }
+
+            &:focus-visible {
+                outline: 3px solid var(--st-accent);
+            }
+        }
+
+        .UploadsWall-tools {
+            position: absolute;
+            right: 8px;
+            top: 8px;
+            display: flex;
+            opacity: 0;
+
+            button {
+                width: 36px;
+                height: 36px;
+                padding: 0;
+                color: #fff;
+                background: rgba(8, 10, 14, 0.72);
+                border: 0;
+
+                &:hover {
+                    background: var(--st-accent-fill);
+                }
+            }
+        }
+
+        .UploadsWall-empty {
+            font-size: 17px;
+            color: var(--st-text-muted);
+        }
+
+        /* ── Ayarlardaki seçim ── */
+        .PhotoDeskChoice {
+            margin: 6px 0 22px;
+
+            h3 {
+                margin: 0 0 12px;
+                font-size: 16px;
+                font-weight: 700;
+                color: var(--st-text-strong);
+            }
+        }
+
+        .PhotoDeskChoice-options {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 260px));
+            gap: 18px;
+        }
+
+        .PhotoDeskChoice-option {
+            padding: 0;
+            font: inherit;
+            text-align: left;
+            color: var(--st-text-strong);
+            background: none;
+            border: 0;
+            cursor: pointer;
+
+            strong,
+            small {
+                display: block;
+            }
+
+            strong {
+                margin-top: 10px;
+                font-size: 15px;
+                font-weight: 700;
+            }
+
+            small {
+                margin-top: 2px;
+                font-size: 14px;
+                line-height: 1.45;
+                color: var(--st-text-muted);
+            }
+
+            &:focus-visible {
+                outline: 2px solid var(--st-accent);
+                outline-offset: 4px;
+            }
+
+            &.is-on .PhotoDeskChoice-sketch {
+                box-shadow: 0 0 0 2px var(--st-accent);
+            }
+
+            &.is-on strong {
+                color: var(--st-accent);
+            }
+        }
+
+        .PhotoDeskChoice-sketch {
+            position: relative;
+            display: block;
+            aspect-ratio: ~"16 / 9";
+            background: #14171c;
+            box-shadow: 0 0 0 1px var(--st-field);
+
+            i,
+            b {
+                position: absolute;
+            }
+
+            i {
+                background: linear-gradient(#8fb7dc 55%, #59616d 55%);
+            }
+
+            b {
+                background: ~"linear-gradient(#a30000, #a30000) center bottom 9% / 78% 12% no-repeat, repeating-linear-gradient(transparent 0 9px, #c9cdd4 9px 10px) center 12% / 78% 62% no-repeat, #fff";
+            }
+        }
+
+        .is-panel .PhotoDeskChoice-sketch {
+            i {
+                inset: 9% 38% 20% 7%;
+            }
+
+            b {
+                inset: 9% 7% 20% 62%;
+            }
+        }
+
+        .is-card .PhotoDeskChoice-sketch {
+            background: #59616d;
+
+            i {
+                inset: 8% 30% 36% 30%;
+                box-shadow: -30px 0 0 #14171c, 30px 0 0 #14171c;
+            }
+
+            b {
+                inset: 64% 18% 8% 18%;
+                background: ~"linear-gradient(#a30000, #a30000) right 6% bottom 18% / 24% 26% no-repeat, linear-gradient(#c9cdd4, #c9cdd4) center 34% / 88% 1px no-repeat, #fff";
+            }
+        }
+    }
+
+    @media (max-width: 1080px) {
+        .St-New.St-New {
+            .PhotoDesk.is-panel .PhotoDesk-window {
+                width: 100%;
+                padding: 0;
+            }
+
+            .PhotoDesk.is-panel .PhotoDesk-bar,
+            .PhotoDesk.is-panel .PhotoDesk-strip {
+                margin: 0 16px;
+            }
+
+            .PhotoDesk-bar {
+                gap: 14px;
+            }
+
+            .PhotoDesk .PhotoDesk-signName {
+                min-width: 0;
+            }
+
+            .PhotoDesk.is-card .PhotoDesk-fields {
+                grid-template-columns: repeat(3, 1fr);
+                row-gap: 18px;
+            }
+        }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        .PhotoDesk-field.is-waiting::after {
+            animation: none !important;
+        }
+    }
+}
+
+@keyframes PhotoDesk-wait {
+    from {
+        opacity: 0.5;
+    }
+    to {
+        opacity: 1;
+    }
+}

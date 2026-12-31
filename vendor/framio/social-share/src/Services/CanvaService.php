@@ -3,7 +3,7 @@
 namespace Framio\SocialShare\Services;
 
 use Flarum\Settings\SettingsRepositoryInterface;
-use GuzzleHttp\Client;
+use Framio\SocialShare\Services\SafeClient as Client;
 use Throwable;
 
 class CanvaService

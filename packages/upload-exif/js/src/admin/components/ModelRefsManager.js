@@ -87,7 +87,7 @@ export default class ModelRefsManager extends Component {
           </label>
           <Button className="Button" icon="fas fa-comments" loading={this.busy} onclick={() => this.find('forum')}>Forumdan bul</Button>
           <Button className="Button" icon="fab fa-google" loading={this.busy} onclick={() => this.find('web')}>Web'de ara</Button>
-          <input className="FormControl" style={{ flex: 1, minWidth: '180px' }} placeholder="ya da görsel adresi yapıştırın" value={this.url} oninput={(e) => (this.url = e.target.value)} />
+          <input className="FormControl" style={{ flex: 1, minWidth: '180px' }} placeholder="ya da görsel adresi yapıştır" value={this.url} oninput={(e) => (this.url = e.target.value)} />
           <Button className="Button" icon="fas fa-link" onclick={() => this.add({ url: this.url, source: 'url' }).then(() => { this.url = ''; })}>Ekle</Button>
         </div>
         {this.error ? <div className="Alert Alert--error" style={{ margin: '8px 0' }}>{this.error}</div> : null}

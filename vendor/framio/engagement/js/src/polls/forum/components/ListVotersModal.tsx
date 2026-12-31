@@ -9,6 +9,7 @@ import PollModel from '../models/Poll';
 import PollVote from '../models/PollVote';
 import User from 'flarum/common/models/User';
 import PollOption from '../models/PollOption';
+import { Face, isModern } from '../../../modern/util';
 
 interface ListVotersModalAttrs extends IInternalModalAttrs {
   poll: PollModel;
@@ -44,6 +45,26 @@ export default class ListVotersModal extends Modal<ListVotersModalAttrs> {
 
   optionContent(opt: PollOption): Mithril.Children {
     const votes = (this.attrs.poll.votes() || []).filter((v) => opt.id() === v!.option()!.id()) as PollVote[];
+
+    if (isModern()) {
+      return (
+        <section className="Ek-voters">
+          <h4>
+            {opt.answer()} <small>{votes.length}</small>
+          </h4>
+          {votes.map((vote) => {
+            const user = vote.user() as User;
+            return user ? (
+              <Link href={app.route.user(user)} onclick={() => app.modal.close()}>
+                <Face name={user.displayName()} avatar={user.avatarUrl()} />
+                <b>{user.displayName()}</b>
+              </Link>
+            ) : null;
+          })}
+          {votes.length ? null : <p>Bu seçeneğe oy veren yok.</p>}
+        </section>
+      );
+    }
 
     return (
       <div className="VotesModal-option">

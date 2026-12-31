@@ -16,6 +16,9 @@ export default class NewsletterPopup extends Component {
         this.title = app.forum.attribute('framio-social-newsletter.popup_title') || 'Bizimle İletişime Geçin';
         this.desc = app.forum.attribute('framio-social-newsletter.popup_desc') || 'Size ulaşabilmemiz için bilgilerinizi bırakın.';
 
+        // Sayfalardaki "Bize yaz" düğmesi (herkese); kendiliğinden açılma yalnız misafire
+        window.addEventListener('framio:contact', () => { this.submitted = false; this.show(); });
+
         // Sadece misafirlere göster
         if (!app.session.user) {
             this.setupTriggers();
@@ -56,6 +59,12 @@ export default class NewsletterPopup extends Component {
     }
 
     show() {
+        // Ziyaretçi giriş yaparken ya da kayıt olurken üstüne açılmaz; pencere kapanınca yeniden denenir
+        if (app.modal.modal || app.modal.loadingModal) {
+            clearTimeout(this.timer);
+            this.timer = setTimeout(() => !this.visible && !this.submitted && this.show(), 15000);
+            return;
+        }
         this.visible = true;
         m.redraw();
     }
@@ -67,6 +76,7 @@ export default class NewsletterPopup extends Component {
 
     view() {
         if (!this.visible) return null;
+        const newDesign = document.documentElement.classList.contains('St-New');
 
         return (
             <div className="SocialNewsletterModal-overlay" onclick={this.hide.bind(this)}>
@@ -99,11 +109,21 @@ export default class NewsletterPopup extends Component {
                             </div>
 
                             <div className="Form-group">
-                                <label>İletişim Tercihi</label>
+                                <label>{newDesign ? 'Size nereden ulaşalım?' : 'İletişim Tercihi'}</label>
+                                {newDesign ? (
+                                    <div className="SocialNewsletterModal-choice" role="group">
+                                        {['whatsapp', 'instagram'].map(type => (
+                                            <button type="button" aria-pressed={String(this.contactType === type)} onclick={() => { this.contactType = type; }}>
+                                                {type === 'whatsapp' ? 'WhatsApp' : 'Instagram'}
+                                            </button>
+                                        ))}
+                                    </div>
+                                ) : (
                                 <select className="FormControl" value={this.contactType} onchange={e => this.contactType = e.target.value}>
                                     <option value="whatsapp">WhatsApp</option>
                                     <option value="instagram">Instagram</option>
                                 </select>
+                                )}
                             </div>
 
                             <div className="Form-group">

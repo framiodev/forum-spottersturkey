@@ -9,9 +9,11 @@ import '../frontpage/admin/index';
 import e2 from '../frontpage/admin/extend';
 import '../socialcards/admin/index';
 import e3 from '../socialcards/admin/extend';
+import '../online-users-widget/admin/index';
 import e4 from '../online-users-widget/admin/extend';
 import '../top-posters-widget/admin/index';
 import e5 from '../top-posters-widget/admin/extend';
+import '../news-widget/admin/index';
 import e6 from '../news-widget/admin/extend';
 
 // Her modül kendi registry bağlamına kaydeder; sekmeler bu bağlamları okur.

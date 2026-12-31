@@ -28,6 +28,9 @@ export default class PollGroupListPage extends Page<IPageAttrs, PollGroupListSta
   }
 
   view(): Mithril.Children {
+    // Özellik kapalıysa oninit ana sayfaya yönlendirdi; bu arada boş çiz
+    if (!this.state) return null;
+
     return (
       <PageStructure className="PollGroupListPage" hero={this.hero.bind(this)} sidebar={this.sidebar.bind(this)} loading={!this.state}>
         {this.contentItems().toArray()}

@@ -7,26 +7,26 @@ import Button from 'flarum/common/components/Button';
 import CrosspostBadge from './components/CrosspostBadge';
 import CrosspostModal from './components/CrosspostModal';
 import CrosspostSettingsSection from './components/CrosspostSettingsSection';
+import { isModern } from './modern/util';
 
 app.initializers.add('framio-network-crosspost', () => {
-  // Gönderi altına intisap / kaynak rozeti ekleme
+  // Başka siteden gelen gönderide kaynağı: yalnız ilk mesajda ya da tek başına aktarılan mesajda
+  const isCrossposted = (post: any) => {
+    if (!post || post.isHidden()) return false;
+    if (post.attribute('crosspostSourcePlatform')) return true;
+    const discussion = post.discussion && post.discussion();
+    return post.number() === 1 && !!(discussion && discussion.attribute('crosspostSourcePlatform'));
+  };
+
+  // Yeni tasarımda künyenin hemen altında tek satır
+  extend(CommentPost.prototype, 'content', function (content: any) {
+    const post = this.attrs.post;
+    if (isModern() && Array.isArray(content) && isCrossposted(post)) content.push(<CrosspostBadge post={post} />);
+  });
+
   extend(CommentPost.prototype, 'footerItems', function (items) {
     const post = this.attrs.post;
-    if (!post) return;
-
-    const discussion = post.discussion && typeof post.discussion === 'function' ? post.discussion() : null;
-    const hasPlatform = post.attribute('crosspostSourcePlatform') || (discussion && discussion.attribute('crosspostSourcePlatform'));
-
-    if (hasPlatform) {
-      // Yalnızca tartışmanın ilk mesajında veya bağımsız aktarılan mesajlarda göster
-      if (post.number() === 1 || post.attribute('crosspostSourcePlatform')) {
-        items.add(
-          'crosspost-attribution',
-          <CrosspostBadge post={post} />,
-          -50
-        );
-      }
-    }
+    if (!isModern() && isCrossposted(post)) items.add('crosspost-attribution', <CrosspostBadge post={post} />, -50);
   });
 
   // 1. Tartışma menüsüne (3 nokta) "Konuyu Ağa Aktar" butonunu ekleme
@@ -98,7 +98,7 @@ app.initializers.add('framio-network-crosspost', () => {
     if (canCrosspost) {
       items.add(
         'framio-crosspost-auto',
-        <div className="Form-group Settings-crosspost" style={{ marginTop: '16px', paddingTop: '16px', borderTop: '1px solid var(--control-bg)' }}>
+        isModern() ? <CrosspostSettingsSection /> : <div className="Form-group Settings-crosspost" style={{ marginTop: '16px', paddingTop: '16px', borderTop: '1px solid var(--control-bg)' }}>
           <h4 style={{ marginBottom: '10px', display: 'flex', alignItems: 'center', gap: '8px' }}>
             <i className="fas fa-network-wired"></i> Ortak Paylaşım (Otonom Planlama)
           </h4>

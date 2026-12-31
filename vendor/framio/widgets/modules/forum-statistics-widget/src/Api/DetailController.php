@@ -41,6 +41,9 @@ class DetailController implements RequestHandlerInterface
 
         $visibleDiscussions = Discussion::whereVisibleTo($actor)->select('id');
 
+        $posters = $this->topPosters($actor, $since);
+        $mainTags = $this->topTags($actor, $since, true);
+
         return new JsonResponse([
             'days' => $days,
             'summary' => $this->summary->visibleStats($actor),
@@ -49,8 +52,12 @@ class DetailController implements RequestHandlerInterface
             'topViewed' => $this->topViewed($actor, $since),
             'topViewedAllTime' => $this->topViewedAllTime($actor),
             'topPosts' => $this->topPosts($actor, $since),
-            'topPosters' => $this->topPosters($actor, $since),
+            'topPosters' => $posters,
             'topTags' => $this->topTags($actor, $since),
+            // Yeni tasarım: yalnız ana kategoriler; dönem boşsa bütün zamanlar
+            'topMainTags' => $mainTags ?: $this->topTags($actor, null, true),
+            'postersAllTime' => $posters ? null : $this->topPosters($actor, null),
+            'mainTagsAllTime' => !$mainTags,
         ]);
     }
 
@@ -148,16 +155,17 @@ class DetailController implements RequestHandlerInterface
                 'title' => $p->discussion->title,
                 'number' => (int) $p->number,
                 'author' => $p->user ? $p->user->display_name : null,
+                'authorAvatar' => $p->user ? $p->user->avatar_url : null,
                 'url' => $this->url->to('forum')->route('discussion', ['id' => $p->discussion->id . ($p->discussion->slug ? '-' . $p->discussion->slug : ''), 'near' => $p->number]),
                 'count' => (int) $r->c,
             ];
         })->values()->all();
     }
 
-    protected function topPosters(User $actor, Carbon $since): array
+    protected function topPosters(User $actor, ?Carbon $since): array
     {
         $rows = Post::whereVisibleTo($actor)->where('type', 'comment')->whereNull('hidden_at')->whereNotNull('user_id')
-            ->where('created_at', '>=', $since)->groupBy('user_id')->selectRaw('user_id, COUNT(*) as c')->orderByDesc('c')->limit(10)->get();
+            ->when($since, fn ($q) => $q->where('created_at', '>=', $since))->groupBy('user_id')->selectRaw('user_id, COUNT(*) as c')->orderByDesc('c')->limit(10)->get();
         $users = User::whereIn('id', $rows->pluck('user_id'))->get()->keyBy('id');
 
         return $rows->filter(fn ($r) => isset($users[$r->user_id]))->map(fn ($r) => [
@@ -169,7 +177,7 @@ class DetailController implements RequestHandlerInterface
         ])->values()->all();
     }
 
-    protected function topTags(User $actor, Carbon $since): array
+    protected function topTags(User $actor, ?Carbon $since, bool $mainOnly = false): array
     {
         if (!class_exists(\Flarum\Tags\Tag::class) || !$this->db->getSchemaBuilder()->hasTable('discussion_tag')) {
             return [];
@@ -177,7 +185,9 @@ class DetailController implements RequestHandlerInterface
         $visible = Discussion::whereVisibleTo($actor)->select('id');
         $rows = $this->db->table('posts')
             ->join('discussion_tag', 'discussion_tag.discussion_id', '=', 'posts.discussion_id')
-            ->where('posts.type', 'comment')->whereNull('posts.hidden_at')->where('posts.created_at', '>=', $since)
+            ->where('posts.type', 'comment')->whereNull('posts.hidden_at')
+            ->when($since, fn ($q) => $q->where('posts.created_at', '>=', $since))
+            ->when($mainOnly, fn ($q) => $q->whereIn('discussion_tag.tag_id', \Flarum\Tags\Tag::whereNull('parent_id')->whereNotNull('position')->select('id')))
             ->whereIn('posts.discussion_id', $visible)
             ->groupBy('discussion_tag.tag_id')->selectRaw($this->db->getTablePrefix() . 'discussion_tag.tag_id as tag_id, COUNT(*) as c')->orderByDesc('c')->limit(20)->get();
         $tags = \Flarum\Tags\Tag::whereVisibleTo($actor)->whereIn('id', $rows->pluck('tag_id'))->get()->keyBy('id');

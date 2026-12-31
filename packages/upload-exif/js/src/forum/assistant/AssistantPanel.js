@@ -20,9 +20,13 @@ import { getMeta, putMeta } from './catalog';
 import { indexFiles } from './findex';
 import ArchiveBrowser from './ArchiveBrowser';
 import AttributeModal from '../components/AttributeModal';
+import PhotoDeskModal from '../components/PhotoDeskModal';
+import modernPanel from './modernPanel';
+import { isModernView } from '../utils/modernView';
+import { extractKunyeBlocks, parseKunyeBlock } from '../utils/kunyeEdit';
 
 /** Asistanda seçilen yapay zeka modeli ("" = otomatik) */
-const aiPick = () => {
+export const aiPick = () => {
   try {
     return localStorage.getItem('framio-ai-pick') || '';
   } catch (e) {
@@ -31,7 +35,7 @@ const aiPick = () => {
 };
 
 /** 21:18:05 */
-const clock = (t) => new Date(t).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+export const clock = (t) => new Date(t).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
 /** 850 ms · 12,4 sn · 2 dk 05 sn */
 const dur = (ms) => (ms < 1000 ? ms + ' ms' : ms < 60000 ? (ms / 1000).toFixed(1).replace('.', ',') + ' sn' : Math.floor(ms / 60000) + ' dk ' + String(Math.round((ms % 60000) / 1000)).padStart(2, '0') + ' sn');
 
@@ -49,7 +53,7 @@ const plateText = (name) => {
  * kendisi seçer ve kısa bir geri sayımla (iptal edilebilir) paylaşır.
  */
 const api = (path) => app.forum.attribute('apiUrl') + path;
-const pref = (key, def) => {
+export const pref = (key, def) => {
   const u = app.session.user;
   const v = u && u.preferences() ? u.preferences()[key] : undefined;
   return v === undefined || v === null || v === '' ? def : v;
@@ -117,7 +121,7 @@ function uploadOnce(file, watermark) {
   });
 }
 
-async function upload(file, watermark, retries = 3) {
+export async function upload(file, watermark, retries = 3) {
   let lastErr;
   for (let attempt = 0; attempt < retries; attempt++) {
     try {
@@ -223,6 +227,21 @@ class Panel extends Component {
     }
     this.savingKey = false;
     m.redraw();
+  }
+
+  /** Yazılan anahtarın çalışıp çalışmadığına bakar (kaydetmez) */
+  testPersonalKey() {
+    this.keyMsg = 'Deneniyor';
+    app
+      .request({ method: 'POST', url: api('/framio-assistant/models'), body: { key: String(this.personalKey || '').trim() }, errorHandler: () => {} })
+      .then((res) => {
+        this.keyMsg = res && res.has_key && (res.chat || []).length ? `Anahtar çalışıyor: ${res.chat.length} sohbet, ${(res.live || []).length} canlı ses modeli.` : 'Anahtar çalışmadı. Doğru yapıştırdığınızdan emin olun.';
+        m.redraw();
+      })
+      .catch(() => {
+        this.keyMsg = 'Şu an denenemedi. Biraz sonra tekrar deneyin.';
+        m.redraw();
+      });
   }
 
   async toggleLiveVoice() {
@@ -645,8 +664,10 @@ class Panel extends Component {
         return this.say('Paylaşım iptal edildi.');
       }
 
-      const cf = this.confirming;
-      const toUpload = cf && cf.items && cf.items.length ? cf.items.map((x) => x.file || x.blob) : prepared.map((x) => x.file);
+      // Onayda sıralanan, çıkarılan ya da eklenen fotoğraflar ve sohbetle düzeltilen konu geçerlidir
+      const chosen = (this.confirmed || []).map((x) => x.file || (x.src && x.src.file)).filter(Boolean);
+      const toUpload = chosen.length ? chosen : prepared.map((x) => x.file);
+      const target = this.confirmedTopic || topic;
       const wm = pref('framio_assistant_watermark', 'none');
       this.step(`${toUpload.length} fotoğraf yükleniyor…`);
       const bbcodes = [];
@@ -658,11 +679,11 @@ class Panel extends Component {
       await app.request({
         method: 'POST',
         url: api('/posts'),
-        body: { data: { type: 'posts', attributes: { content }, relationships: { discussion: { data: { type: 'discussions', id: String(topic.discussion_id) } } } } },
+        body: { data: { type: 'posts', attributes: { content }, relationships: { discussion: { data: { type: 'discussions', id: String(target.discussion_id) } } } } },
       });
-      app.request({ method: 'POST', url: api('/framio-assistant/learn'), body: { brand: f.brand, model: f.model, company: f.company, discussion_id: topic.discussion_id } }).catch(() => {});
+      app.request({ method: 'POST', url: api('/framio-assistant/learn'), body: { brand: f.brand, model: f.model, company: f.company, discussion_id: target.discussion_id } }).catch(() => {});
       this.step(null);
-      return this.say(`Paylaştım: ${summary} → ${topic.title}`);
+      return this.say(`Paylaştım: ${[[f.company, f.plate].filter(Boolean).join(' | '), [f.brand, f.model].filter(Boolean).join(' '), f.location].filter(Boolean).join(' · ') || summary} → ${target.title}`);
     } catch (e) {
       this.step(null);
       return this.say((e && e.message) || 'Seçilen fotoğraf paylaşılamadı.');
@@ -942,6 +963,7 @@ class Panel extends Component {
   }
 
   view() {
+    if (isModernView()) return modernPanel(this);
     return (
       <div className={'FramioAssistant' + (this.sideOpen ? ' has-side' : '')} role="dialog" aria-label={assistantName()}>
         {this.sideOpen ? this.sidebarView() : null}
@@ -1286,9 +1308,29 @@ class Panel extends Component {
     const done = (text) => {
       if (this.confirming !== cf) return;
       cf.kunye = Array.isArray(text) ? text.filter(Boolean).join('\n') : text || null;
+      if (isModernView()) {
+        // Pencere yeniden açılınca ve paylaşım öğrenilirken düzeltilen bilgiler kullanılır
+        const block = extractKunyeBlocks(cf.kunye || '')[0];
+        const edited = block ? parseKunyeBlock(block.inner) : null;
+        if (edited && cf.fields) ['company', 'plate', 'brand', 'model', 'location', 'year'].forEach((k) => { cf.fields[k] = edited[k] || ''; });
+      }
       cf.summary = (cf.summary || '') + ' · künye düzenlendi';
       resume();
     };
+    if (isModernView()) {
+      app.modal.show(PhotoDeskModal, {
+        editMode: true,
+        fieldsOnly: true,
+        globalContext: true,
+        editImages: cf.items.map((x) => x.url),
+        editBlockCount: 1,
+        initialValues: { company: f.company || '', plate: f.plate || '', brand: f.brand || '', model: f.model || '', location: f.location || '', year: f.year || '' },
+        onsubmit: (text) => done(text),
+        onskip: () => resume(),
+        oncancel: () => resume(),
+      });
+      return;
+    }
     app.modal.show(AttributeModal, {
       globalContext: true,
       initialValues: { company: f.company || '', plate: f.plate || '', brand: f.brand || '', model: f.model || '', location: f.location || '', year: f.year || '' },
@@ -1816,6 +1858,15 @@ class Panel extends Component {
     return !!(this.task && !this.task.waiting && !this.awaiting && !this.confirming);
   }
 
+  /** Süren işi bırakır; sıradaki parçalar da düşer. Paylaşılmış olanlar kalır. */
+  cancelTask() {
+    if (!this.task) return;
+    this.task = null;
+    this.pendingItems = [];
+    this.step(null);
+    this.say('Görevi durdurdum.');
+  }
+
   async command(text, opts = {}) {
     text = String(text || '').trim();
     if (!text) return;
@@ -1999,7 +2050,7 @@ class Panel extends Component {
     card.state = 'ready';
     m.redraw.sync();
     for (const [key, value] of Object.entries(card.aiFields || {})) {
-      const input = this.$(`.FramioAssistant-card[data-id="${card.id}"] input[data-key="${key}"]`);
+      const input = this.$(`[data-id="${card.id}"] input[data-key="${key}"]`);
       await ghost.type(input, value, (v) => (card.fields[key] = v));
       card.fields[key] = value;
     }
@@ -2688,6 +2739,8 @@ class Panel extends Component {
       return this.say('Kaynakları okuyamadım' + (e && e.message ? ': ' + e.message : '.'));
     }
 
+    if (this.task !== t) return; // "Durdur" denildi
+
     // 2) Daha önce yüklenmiş olanlar çıkarılır ("yeni" fotoğraflar)
     t.running = true;
     t.phase = 'seen';
@@ -2723,6 +2776,7 @@ class Panel extends Component {
       this.task = null;
       return this.say('Koşullara uyan yeni bir fotoğraf bulamadım.');
     }
+    if (this.task !== t) return;
     await this.say(`${picked.length} aday fotoğraf seçtim; Framio AI ile inceleyip ${t.plan ? 'planı hazırlıyorum' : 'paylaşıyorum'}. Bu biraz sürebilir, sekmeyi açık bırakın.`);
     // Adayların küçük önizlemeleri: hangi fotoğrafların tarandığı görünür, incelenen/atlanan işaretlenir
     const thumbs = { who: 'thumbs', items: picked.map((c) => ({ c, name: c.name, url: null, state: '' })) };
@@ -2917,6 +2971,7 @@ class Panel extends Component {
         // Paylaşmadan önce onay
         const summary = [[f.company, f.plate].filter(Boolean).join(' | '), [f.brand, f.model].filter(Boolean).join(' '), f.location].filter(Boolean).join(' · ');
         const extras = await this.posesFor(c, t.pool || [], intent.per_post || 3);
+        if (this.task !== t) return; // "Durdur" denildi: onay açılmaz (süresi dolunca paylaşılırdı)
         this.confirmedKunye = null;
         const decision = await this.confirmItem(c, f, topic, summary, extras);
         if (decision === 'stop' || this.task !== t) {
@@ -2975,6 +3030,8 @@ class Panel extends Component {
         }
       }
     }
+
+    if (this.task !== t) return; // "Durdur" denildi: plan kaydedilmez
 
     if (!items.length) {
       this.task = null;
@@ -3038,7 +3095,7 @@ class Panel extends Component {
     if (card.state !== 'ready' || !card.topic) return;
     if (card.timer) clearInterval(card.timer);
     card.countdown = 0;
-    await ghost.click(`.FramioAssistant-card[data-id="${card.id}"] .Button--primary`, 'Paylaş');
+    await ghost.click(`.FramioAssistant-host [data-id="${card.id}"] .Button--primary`, 'Paylaş');
     card.state = 'sharing';
     m.redraw();
 

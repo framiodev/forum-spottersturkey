@@ -25,11 +25,11 @@ app.initializers.add('framio-general', () => {
     { key: 'seamless_refresh', title: 'Kesintisiz Yenileme' },
     { key: 'google_fonts', title: 'Yazı Tipleri (Google Fonts)' },
     { key: 'logo_manager', title: 'Logo Yöneticisi' },
-    { key: 'dark_mode', title: 'Karanlık Mod 🌙' },
+    { key: 'dark_mode', title: 'Karanlık Mod' },
     { key: 'modularis', title: 'Modüler CSS' },
-    { key: 'backup', title: 'Yedekleme & Taşıma 📦' },
-    { key: 'debug_log', title: 'Hata Günlüğü & Debug 🐞' },
-    { key: 'web_cron', title: 'Zamanlanmış Görevler ⏱' },
+    { key: 'backup', title: 'Yedekleme & Taşıma' },
+    { key: 'debug_log', title: 'Hata Günlüğü & Debug' },
+    { key: 'web_cron', title: 'Zamanlanmış Görevler' },
   ];
 
   const renderTab = (key) => {

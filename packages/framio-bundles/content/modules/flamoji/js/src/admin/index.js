@@ -5,10 +5,9 @@
  * LICENSE file that was distributed with this source code.
  */
 
-import { extend, override } from 'flarum/common/extend';
+import { extend } from 'flarum/common/extend';
 
 import app from 'flarum/common/app';
-import AdminPage from 'flarum/admin/components/AdminPage';
 import CustomEmojiListState from './states/CustomEmojiListState';
 import CustomEmojiSection from './components/CustomEmojiSection';
 import Emoji from '../common/models/Emoji';
@@ -24,12 +23,6 @@ app.initializers.add('pianotell-flamoji', (app) => {
   app.store.models['flamojis'] = Emoji;
   app.customEmojiListState = new CustomEmojiListState();
 
-  extend(ExtensionPage.prototype, 'oninit', function () {
-    if (this.extension.id != 'pianotell-flamoji') return;
-
-    this.specifiedCategories = JSON.parse(app.data.settings['pianotell-flamoji.specify_categories'] || '[]');
-  });
-
   extend(ExtensionPage.prototype, 'sections', function (items) {
     if (this.extension.id != 'pianotell-flamoji') return;
 
@@ -38,29 +31,11 @@ app.initializers.add('pianotell-flamoji', (app) => {
     items.add('customFlamoji', <CustomEmojiSection />);
   });
 
-  override(AdminPage.prototype, 'dirty', function (original) {
-    if (!this.extension || this.extension.id != 'pianotell-flamoji') return original();
-
-    const dirty = {};
-
-    const specifiedCategories = JSON.stringify(this.specifiedCategories);
-
-    if (specifiedCategories !== app.data.settings['pianotell-flamoji.specify_categories']) {
-      dirty['pianotell-flamoji.specify_categories'] = specifiedCategories;
-    }
-
-    Object.keys(this.settings).forEach((key) => {
-      const value = this.settings[key]();
-
-      if (value !== app.data.settings[key]) {
-        dirty[key] = value;
-      }
-    });
-
-    return dirty;
-  });
-
   app.registry.for('pianotell-flamoji').registerSetting(function () {
+    // Seçili kategoriler de öbür ayarlar gibi sayfanın kendi kaydında durur (paket içinde de çalışsın)
+    const categories = this.setting('pianotell-flamoji.specify_categories', '[]');
+    const chosen = JSON.parse(categories() || '[]');
+
     return (
       <div className="Flamoji--settingsContainer">
         <div className="Flamoji--generalUISettingsContainer">
@@ -223,18 +198,8 @@ app.initializers.add('pianotell-flamoji', (app) => {
                       <input
                         type="checkbox"
                         name="specifyCats[]"
-                        checked={this.specifiedCategories.indexOf(category) > -1}
-                        onchange={(change) => {
-                          if (change.target.checked) {
-                            this.specifiedCategories.push(category);
-                          } else {
-                            const index = this.specifiedCategories.indexOf(category);
-
-                            if (index > -1) {
-                              this.specifiedCategories.splice(index, 1);
-                            }
-                          }
-                        }}
+                        checked={chosen.includes(category)}
+                        onchange={(change) => categories(JSON.stringify(getEmojiCategories().filter((c) => (c === category ? change.target.checked : chosen.includes(c)))))}
                       />
                       <label for={category}>{app.translator.trans('pianotell-flamoji.admin.settings.emoji_categories.' + category)}</label>
                     </div>
@@ -244,6 +209,8 @@ app.initializers.add('pianotell-flamoji', (app) => {
             </div>
           </div>
         </div>
+        {/* Paket sayfası bölümlerini kendisi çizer: özel emojiler oraya buradan eklenir */}
+        {this.extension.id !== 'pianotell-flamoji' ? <CustomEmojiSection /> : null}
       </div>
     );
   });

@@ -11,6 +11,8 @@ import InboxTab from './InboxTab';
 import ReferencesTab from './ReferencesTab';
 import ReportsTab from './ReportsTab';
 import SettingsTab from './SettingsTab';
+import { isModern } from '../../modern/util';
+import DeskView from '../../modern/desk/DeskView';
 
 const TABS = [
   ['recommendations', 'fas fa-lightbulb', 'Öneriler', RecommendationsTab],
@@ -30,7 +32,8 @@ export default class AgencyDeskPage extends Page {
     app.setTitle('Sosyal Yönetim');
     this.tab = m.route.param('tab') || 'recommendations';
     this.syncing = false;
-    if (isPlannerUser()) {
+    this.modern = isModern();
+    if (isPlannerUser() && !this.modern) {
       this.loadSummary();
     }
   }
@@ -62,6 +65,7 @@ export default class AgencyDeskPage extends Page {
     if (!isPlannerUser()) {
       return <div className="container"><p className="AgencyEmpty">Bu sayfaya erişim yetkiniz yok.</p></div>;
     }
+    if (this.modern) return <DeskView />;
     const routeTab = m.route.param('tab');
     if (routeTab && routeTab !== this.tab) {
       this.tab = routeTab;

@@ -20,8 +20,8 @@ fof-drafts:
       start: 'Taslak oluştur'
     settings:
       enable_scheduled_drafts: 'Zamanlanmış taslakları aç'
-      schedule_log_output: 'Depolamayı günlüğe kaydetmek için zamanlayıcı çıktısını ekleyin'
-      schedule_on_one_server: 'Görev zamanlayıcı için ''onOneServer()'' direktifini kullanın (Redis/Memcache gerektirir)'
+      schedule_log_output: 'Depolamayı günlüğe kaydetmek için zamanlayıcı çıktısını ekle'
+      schedule_on_one_server: 'Görev zamanlayıcı için ''onOneServer()'' direktifini kullan (Redis/Memcache gerektirir)'
       title: 'Taslak Ayarları'
   console:
     no_title_error: 'Taslak atlandı: Tartışma başlığı eksik.'

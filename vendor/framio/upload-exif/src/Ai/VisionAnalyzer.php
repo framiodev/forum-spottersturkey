@@ -45,7 +45,7 @@ class VisionAnalyzer
     // bunlar kayıtlıysa sağlayıcının güncel varsayılanı kullanılır
     protected const INVALID_MODELS = ['default', 'custom',
         'google/gemma-4-31b-it',
-        'gemini-3.7-flash', 'gemini-2.0-flash', 'gemini-2.0-flash-lite', 'gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-2.5-pro',
+        'gemini-3.1-pro', 'gemini-3.1-flash', 'gemini-3.0-pro', 'gemini-3.0-flash', 'gemini-2.0-flash', 'gemini-2.0-flash-lite', 'gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-2.5-pro', 'gemini-1.5-pro', 'gemini-1.5-flash',
         'claude-sonnet-4.6', 'claude-opus-4.6', 'claude-3-7-sonnet-20250219', 'claude-3-5-sonnet-20241022', 'claude-3-5-haiku-20241022',
         'gpt-oss-120b', 'gpt-4.5-preview', 'gpt-4-turbo',
         'grok-2-vision-1212', 'grok-2-vision', 'grok-vision-beta', 'grok-beta',
@@ -187,11 +187,11 @@ class VisionAnalyzer
         }
 
         $list = array_values(array_filter($list));
-        // Aynı sağlayıcı + anahtar iki kez denenmesin
+        // Aynı sağlayıcı + anahtar + model üçlüsü iki kez denenmesin (aynı anahtarla farklı modeller denenebilir)
         $seen = [];
 
         return array_values(array_filter($list, function ($c) use (&$seen) {
-            $k = $c['provider'] . '|' . $c['key'];
+            $k = $c['provider'] . '|' . $c['key'] . '|' . $c['model'];
             if (isset($seen[$k])) return false;
 
             return $seen[$k] = true;
@@ -199,7 +199,7 @@ class VisionAnalyzer
     }
 
     /** Görseli en fazla $max px'e küçültüp JPEG yapar (GD yoksa olduğu gibi döner) */
-    public function shrink(string $bytes, string $mime, int $max = 768, bool $forceJpeg = false): array
+    public function shrink(string $bytes, string $mime, int $max = 1024, bool $forceJpeg = false): array
     {
         if (!function_exists('imagecreatefromstring') || (!$forceJpeg && strlen($bytes) < 150 * 1024)) {
             return [$bytes, $mime];
@@ -274,9 +274,8 @@ class VisionAnalyzer
         }
 
         $errors = [];
-        $promises = [];
-        foreach ($candidates as $i => $c) {
-            $promises[$i] = $this->request($client, $c, $b64, $mime, $prompt)->then(
+        $makePromise = function (array $c) use ($client, $b64, $mime, $prompt, &$errors) {
+            return $this->request($client, $c, $b64, $mime, $prompt)->then(
                 function ($response) use ($c) {
                     $data = $this->parse($c['provider'], (string) $response->getBody());
                     if (!$data) {
@@ -290,11 +289,12 @@ class VisionAnalyzer
                     throw $e instanceof \Throwable ? $e : new \RuntimeException((string) $e);
                 }
             );
-        }
+        };
 
         try {
             if ($accurate) {
                 // Doğruluk: tüm yanıtlar beklenir, alanlar oylanır (güçlü modelin oyu ağır basar)
+                $promises = array_map($makePromise, $candidates);
                 $ok = [];
                 foreach (Utils::settle($promises)->wait() as $s) {
                     if (($s['state'] ?? '') === 'fulfilled') $ok[] = $s['value'];
@@ -305,13 +305,41 @@ class VisionAnalyzer
                 $result['data'] = count($ok) > 1 ? $this->vote($ok) : $ok[0]['data'];
                 $result['votes'] = count($ok);
             } else {
-                // İlk başarılı yanıt kazanır; diğerleri beklenmez
-                $result = Utils::any($promises)->wait();
+                // Hızlı kip: öncelik sırasıyla (Gemini anahtarları önce ve rotasyonla);
+                // yalnızca birincil sağlayıcı başarısız olursa yedek sağlayıcılar çağrılır (kota tasarrufu + tutarlı doğruluk).
+                $primary = array_values(array_filter($candidates, fn ($c) => $c['provider'] === 'gemini'));
+                $fallback = array_values(array_filter($candidates, fn ($c) => $c['provider'] !== 'gemini'));
+                if (!$primary) {
+                    $primary = [$candidates[0]];
+                    $fallback = array_slice($candidates, 1);
+                } elseif (count($primary) > 1) {
+                    // Birden fazla Gemini anahtarı varsa yükü eşit dağıt
+                    shuffle($primary);
+                }
+
+                $result = null;
+                // Birden fazla Gemini anahtarı varsa sırayla dene (biri 429/503 verirse diğer anahtara geç)
+                foreach ($primary as $pc) {
+                    try {
+                        $result = $makePromise($pc)->wait();
+                        break;
+                    } catch (\Throwable $e) {
+                        // Sonraki birincil anahtara geç
+                    }
+                }
+                if (!$result && $fallback) {
+                    $result = Utils::any(array_map($makePromise, $fallback))->wait();
+                }
+                if (!$result) {
+                    throw new \RuntimeException('yanıt yok');
+                }
             }
         } catch (\Throwable $e) {
             $message = $errors ? implode(' · ', $errors) : $this->errorMessage($e);
-            // Yapay zeka yanıt veremese de benzer fotoğraf bulunduysa o kullanılır
-            if (($sv = $sideValue()) !== null) {
+            // Yapay zeka yanıt veremese de benzer fotoğraf veya yan veri bulunduysa o kullanılır
+            $sv = $sideValue();
+            $hasSide = is_array($sv) ? (bool) array_filter($sv, fn ($v) => !empty($v)) : ($sv !== null);
+            if ($hasSide) {
                 return ['data' => [], 'provider' => '', 'model' => '', 'source' => '', 'cached' => false, 'side' => $sv, 'error' => $message, 'ms' => (int) ((microtime(true) - $start) * 1000)];
             }
             throw new \RuntimeException($message);
@@ -349,18 +377,6 @@ class VisionAnalyzer
                     'temperature' => 0,
                     'maxOutputTokens' => empty($c['deep']) ? 500 : 6000,
                     'responseMimeType' => 'application/json',
-                    'responseSchema' => [
-                        'type' => 'OBJECT',
-                        'properties' => [
-                            'company' => ['type' => 'STRING'],
-                            'plate' => ['type' => 'STRING'],
-                            'brand' => ['type' => 'STRING'],
-                            'model' => ['type' => 'STRING'],
-                            'location' => ['type' => 'STRING'],
-                            'year' => ['type' => 'STRING'],
-                            'subject' => ['type' => 'STRING'],
-                        ],
-                    ],
                 ];
                 // Hızlı kipte düşünme en aza indirilir; güçlü (deep) çağrıda model düşünerek yanıtlar
                 $config['thinkingConfig'] = str_starts_with($c['model'], 'gemini-2.5') ? ['thinkingBudget' => empty($c['deep']) ? 0 : 2048] : ['thinkingLevel' => empty($c['deep']) ? 'minimal' : 'high'];
@@ -378,6 +394,13 @@ class VisionAnalyzer
 
             default:
                 $p = $c['provider'];
+                if ($p === 'groq') {
+                    [$gBytes, $gMime] = $this->shrink(base64_decode($b64) ?: '', $mime, 768, true);
+                    if ($gBytes !== '') {
+                        $b64 = base64_encode($gBytes);
+                        $mime = $gMime;
+                    }
+                }
                 $body = [
                     'model' => $c['model'],
                     'messages' => [['role' => 'user', 'content' => array_merge(

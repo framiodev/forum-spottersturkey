@@ -62,7 +62,7 @@ export default class MobileBottomNav extends Component {
     view() {
         const path = (m.route.get && m.route.get()) || '/';
         const user = app.session && app.session.user;
-        const isHome = mobileSection(path) !== null;
+        const isHome = ['feed', 'gallery'].includes(mobileSection(path));
         const isNotif = path.indexOf('/notifications') === 0;
         const isProfile = !!user && path.indexOf('/u/' + user.slug()) === 0;
         const unread = user && typeof user.unreadNotificationCount === 'function' ? user.unreadNotificationCount() : 0;

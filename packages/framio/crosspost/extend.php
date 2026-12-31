@@ -13,6 +13,7 @@ use Flarum\Post\Event\Posted;
 use Flarum\Post\Post;
 use Framio\NetworkCrosspost\Access\DiscussionPolicy;
 use Framio\NetworkCrosspost\Api\Controller\BulkSyncController;
+use Framio\NetworkCrosspost\Api\Controller\ComposeController;
 use Framio\NetworkCrosspost\Api\Controller\InboundCrosspostController;
 use Framio\NetworkCrosspost\Api\Controller\ListNodesController;
 use Framio\NetworkCrosspost\Api\Controller\ListWatermarksController;
@@ -37,6 +38,7 @@ return [
         ->post('/framio/crosspost/inbound', 'framio.crosspost.inbound', InboundCrosspostController::class)
         ->post('/framio/crosspost/outbound', 'framio.crosspost.outbound', OutboundCrosspostController::class)
         ->get('/framio/crosspost/nodes', 'framio.crosspost.nodes', ListNodesController::class)
+        ->get('/framio/crosspost/compose', 'framio.crosspost.compose', ComposeController::class)
         ->get('/framio/crosspost/watermarks', 'framio.crosspost.watermarks', ListWatermarksController::class)
         ->get('/framio/crosspost/target-data', 'framio.crosspost.target-data', TargetDataController::class)
         ->post('/framio/crosspost/test-node', 'framio.crosspost.test-node', TestConnectionController::class)

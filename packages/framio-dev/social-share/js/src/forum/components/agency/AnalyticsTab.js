@@ -95,7 +95,7 @@ export default class AnalyticsTab extends Component {
             ))}
           </div>
         </div>
-        {media.length === 0 ? <p className="AgencyEmpty">Seçili tarih aralığında gönderi bulunamadı. "Tüm zamanlar" seçebilirsin.</p> : (
+        {media.length === 0 ? <p className="AgencyEmpty">Seçili tarih aralığında gönderi bulunamadı. "Tüm zamanlar" seçebilirsiniz.</p> : (
           <div className="AgencyPostGrid">
             {media.map((m2) => (
               <div className="AgencyPostTile" onclick={() => this.togglePost(m2)}>

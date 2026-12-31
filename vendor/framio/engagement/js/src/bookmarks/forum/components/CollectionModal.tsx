@@ -3,9 +3,13 @@ import Modal, { type IInternalModalAttrs } from 'flarum/common/components/Modal'
 import Button from 'flarum/common/components/Button';
 import LoadingIndicator from 'flarum/common/components/LoadingIndicator';
 import type Mithril from 'mithril';
+import { isModern } from '../../../modern/util';
+import { saveBody } from '../../../modern/Saved';
 import collections from '../collections';
 
 interface CollectionModalAttrs extends IInternalModalAttrs {
+  /** Kayıt değişince (Kaydettiklerin sayfası listeyi tazeler) */
+  onchanged?: () => void;
   post: any;
 }
 
@@ -24,14 +28,16 @@ export default class CollectionModal extends Modal<CollectionModalAttrs> {
   }
 
   className() {
-    return 'BookmarkCollectionModal Modal--small';
+    return isModern() ? 'Ek-saveModal Modal--small' : 'BookmarkCollectionModal Modal--small';
   }
 
   title() {
-    return 'Kitaplığa kaydet';
+    return isModern() ? 'Kaydet' : 'Kitaplığa kaydet';
   }
 
   content() {
+    if (isModern()) return saveBody(this);
+
     const post = this.attrs.post;
     const current = post.attribute('bookmarkCollectionId') ?? null;
     const list = collections.list;
@@ -91,13 +97,25 @@ export default class CollectionModal extends Modal<CollectionModalAttrs> {
       .assign(this.attrs.post, id)
       .then(() => {
         const name = id === null ? 'Tüm kaydedilenler' : (collections.list || []).find((c) => c.id === id)?.name;
-        app.alerts.show({ type: 'success' }, `"${name}" kitaplığına kaydedildi.`);
+        app.alerts.show({ type: 'success' }, isModern() ? (id === null ? 'Mesaj kaydedildi.' : `Mesaj “${name}” kitaplığına kaydedildi.`) : `"${name}" kitaplığına kaydedildi.`);
         this.hide();
+        this.attrs.onchanged?.();
       })
       .finally(() => {
         this.busyId = undefined;
         m.redraw();
       });
+  }
+
+  /** Yer iminden çıkarır (kitaplık kaydı da gider) */
+  unsave() {
+    this.attrs.post.save({ bookmarked: false }).then(() => {
+      this.attrs.post.pushAttributes({ bookmarkCollectionId: null });
+      collections.load(true);
+      this.hide();
+      this.attrs.onchanged?.();
+      m.redraw();
+    });
   }
 
   create() {

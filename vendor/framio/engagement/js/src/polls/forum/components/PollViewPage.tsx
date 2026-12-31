@@ -37,6 +37,9 @@ export default class PollViewPage extends Page<IPageAttrs> {
   }
 
   view(): Mithril.Children {
+    // Özellik kapalıysa oninit ana sayfaya yönlendirdi; bu arada boş çiz
+    if (!app.forum.attribute<boolean>('globalPollsEnabled')) return null;
+
     return (
       <PageStructure className="PollViewPage" hero={this.hero.bind(this)} sidebar={this.sidebar.bind(this)} loading={this.loading}>
         {this.contentItems().toArray()}

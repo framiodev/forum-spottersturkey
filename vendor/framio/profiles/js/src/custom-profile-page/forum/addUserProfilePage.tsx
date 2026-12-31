@@ -1,5 +1,7 @@
 import { extend } from 'flarum/common/extend';
 import app from 'flarum/forum/app';
+import DefaultResolver from 'flarum/common/resolvers/DefaultResolver';
+import { isModern } from '../../modern/util';
 import UserPage from 'flarum/forum/components/UserPage';
 import LinkButton from 'flarum/common/components/LinkButton';
 import CustomProfilePageComponent from './pages/CustomProfilePage';
@@ -9,7 +11,8 @@ export default function addUserProfilePage() {
   app.routes['user.customPage'] = {
     path: '/u/:username/:slug',
     component: CustomProfilePageComponent,
-    resolverClass: class {
+    // DefaultResolver: adres başka üyeye geçince sayfa yeniden kurulur
+    resolverClass: class extends DefaultResolver<any, any> {
       onmatch(args: any) {
         // URL'den slug parametresini al veya varsayılanı kullan
         const urlSlug = app.forum?.attribute('huseyinfiliz-custom-profile-page.url_slug') || 'customPage';
@@ -35,7 +38,8 @@ export default function addUserProfilePage() {
                    app.forum?.attribute('canEditOwnCustomPage');
 
     // Eğer görüntüleme izni yoksa ve kendi sayfası da değilse tab'ı gösterme
-    if (!canView && !canEdit) {
+    // Yeni tasarımda sekme herkese açık: ekipman, bağlantılar ve rozetler burada; yazının izni ayrıca denetlenir
+    if (!isModern() && !canView && !canEdit) {
       return;
     }
 

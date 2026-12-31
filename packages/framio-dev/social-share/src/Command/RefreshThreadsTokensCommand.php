@@ -4,7 +4,7 @@ namespace Framio\SocialShare\Command;
 
 use Carbon\Carbon;
 use Framio\SocialShare\Services\UserSocialAccountRepository;
-use GuzzleHttp\Client;
+use Framio\SocialShare\Services\SafeClient as Client;
 use Illuminate\Console\Command;
 use Psr\Log\LoggerInterface;
 

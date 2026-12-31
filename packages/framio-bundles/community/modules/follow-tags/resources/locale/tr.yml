@@ -94,7 +94,7 @@ fof-follow-tags:
       continue_button: 'Foruma devam et'
     user:
       settings:
-        filter_label: 'Varsayılan olarak Takip Ettiklerin sayfasında gösterilecekler'
+        filter_label: 'Varsayılan olarak Takip Ettikleriniz sayfasında gösterilecekler'
         heading: 'Etiketleri Takip Et'
   ref:
     filtering_options:

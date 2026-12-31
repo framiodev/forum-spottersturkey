@@ -3,6 +3,7 @@ import type Mithril from 'mithril';
 import Widget, { WidgetAttrs } from '../../../forum-widgets-core/common/components/Widget';
 import StatsView from './StatsView';
 import { readConfig } from '../metrics';
+import { isModern, statsSide } from '../../../modern/Side';
 
 let liveStats: any = null;
 let liveStatsAt = 0;
@@ -69,6 +70,10 @@ export default class ForumStatisticsWidget extends Widget<WidgetAttrs> {
 
   config() {
     return readConfig(app.forum.attribute('framioStatsConfig'));
+  }
+
+  view(): Mithril.Children {
+    return isModern() ? statsSide(liveStats || app.forum.attribute('framioStats'), this.config(), this.moreHref()) : super.view();
   }
 
   className(): string {

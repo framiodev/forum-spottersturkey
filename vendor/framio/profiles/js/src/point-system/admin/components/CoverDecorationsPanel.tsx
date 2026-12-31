@@ -123,7 +123,7 @@ export default class CoverDecorationsPanel extends Component {
       await deco.save({ [attr]: value });
       m.redraw();
     } catch {
-      app.alerts.show({ type: 'error' }, 'Failed to update');
+      app.alerts.show({ type: 'error' }, 'Güncellenemedi.');
     }
   }
 
@@ -134,7 +134,7 @@ export default class CoverDecorationsPanel extends Component {
       await app.request({ method: 'DELETE', url: `${apiUrl}/point-system/cover-decoration/${id}` });
       await this.load();
     } catch {
-      app.alerts.show({ type: 'error' }, 'Failed to delete');
+      app.alerts.show({ type: 'error' }, 'Silinemedi.');
     }
   }
 

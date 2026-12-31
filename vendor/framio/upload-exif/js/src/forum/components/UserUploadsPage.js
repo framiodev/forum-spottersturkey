@@ -3,6 +3,8 @@ import LoadingIndicator from 'flarum/common/components/LoadingIndicator';
 const icon = (iconName, attrs = {}) => { attrs.className = (attrs.className || "") + " icon " + iconName; return m("i", attrs); };
 import app from 'flarum/forum/app';
 import Button from 'flarum/common/components/Button';
+import UploadsWall from './UploadsWall';
+import { isModernView } from '../utils/modernView';
 
 // --- GÖMÜLÜ STİLLER ---
 const GALLERY_STYLES = `
@@ -235,7 +237,7 @@ export default class UserUploadsPage extends UserPage {
     this.gridColumns = 4;
     this.descExpanded = false;
     this.hasMore = false;
-    this.limit = 20;
+    this.limit = isModernView() ? 60 : 20;
 
     if (typeof document !== 'undefined' && !document.getElementById('framio-gallery-css')) {
         const style = document.createElement('style');
@@ -575,6 +577,7 @@ export default class UserUploadsPage extends UserPage {
   }
 
   content() {
+    if (isModernView()) return <UploadsWall page={this} />;
     const currentItem = this.images[this.currentIndex];
     const currentAttr = currentItem ? (currentItem.attributes || currentItem) : {};
     

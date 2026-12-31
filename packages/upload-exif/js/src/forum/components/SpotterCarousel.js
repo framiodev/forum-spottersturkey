@@ -48,6 +48,11 @@ export default class SpotterCarousel extends Component {
     
     this.resizeHandler = () => this.updateContainerHeight();
     window.addEventListener('resize', this.resizeHandler);
+    // Görsel sonradan inince ya da sütun daralınca yükseklik eski ölçüde kalmasın (altta boşluk)
+    if (window.ResizeObserver && this.containerEl) {
+      this.sizeObserver = new ResizeObserver(() => this.updateContainerHeight());
+      this.containerEl.querySelectorAll('.SpotterCarousel-Slide').forEach((slide) => this.sizeObserver.observe(slide));
+    }
 
     // Dokunmatik kaydırma: kaydırıcının kendi elemanına, kaydırıcı oluşurken bağlanır
     // (bileşen oluşurken eleman henüz yoksa dinleyiciler hiç bağlanmıyordu).
@@ -163,8 +168,9 @@ export default class SpotterCarousel extends Component {
   syncKunye() {
     const kunyes = this.attrs.kunyes;
     if (!kunyes) return;
-    kunyes.forEach((node, idx) => {
-      if (node) node.style.display = idx === this.currentIndex ? '' : 'none';
+    const current = kunyes[this.currentIndex];
+    kunyes.forEach((node) => {
+      if (node) node.style.display = node === current ? '' : 'none';
     });
   }
 
@@ -172,6 +178,7 @@ export default class SpotterCarousel extends Component {
     if (this.resizeHandler) {
       window.removeEventListener('resize', this.resizeHandler);
     }
+    if (this.sizeObserver) this.sizeObserver.disconnect();
     this.unbindTouch(this.containerEl);
   }
 
@@ -305,6 +312,7 @@ export default class SpotterCarousel extends Component {
           <div key={`exif-${currentItem.id}`} className="SpotterCarousel-ExifCard" style={{ margin: 0, padding: 0, display: 'flex', flexDirection: 'column' }}>
             {m(this.SpotterImageCard, {
               photoId: currentItem.id,
+              post: this.attrs.post,
               disableImage: true,
               // Lightbox EXIF temasında (i) düğmesi carousel alanına yerleşir (görsel kartın içinde değil)
               imageWrapper: this.containerEl,

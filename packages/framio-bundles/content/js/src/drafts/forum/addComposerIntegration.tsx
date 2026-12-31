@@ -9,6 +9,7 @@ import { adjustDraftCount } from './utils/draftCount';
 import fillRelationship from './utils/fillRelationship';
 import { saveLocalDraft, removeLocalDraft, getDraftKeyForComposer } from './utils/draftStorage';
 import ScheduleDraftModal from './components/ScheduleDraftModal';
+import { isNewDesign } from './utils/newDesign';
 
 export default function () {
   // Add changed() method to ComposerState
@@ -253,11 +254,16 @@ export default function () {
       statusLabel = `Buluta kaydedildi (${this.state.lastSaveTime})`;
     }
 
+    // Yeni tasarım: son kayıt zamanı pencere açık kaldıkça görünür
+    if (isNewDesign() && !this.state.saving) {
+      statusLabel = this.state.lastSaveTime ? 'Taslak kaydedildi, ' + this.state.lastSaveTime.replace(':', '.') : '';
+    }
+
     if (statusLabel) {
       items.add(
         'draft-status',
         <span className="Composer-draftStatus">
-          <i className={this.state.saving ? 'fas fa-spinner fa-spin' : 'fas fa-cloud-check'} style={{ marginRight: '5px' }}></i>
+          {!isNewDesign() && <i className={this.state.saving ? 'fas fa-spinner fa-spin' : 'fas fa-cloud-check'} style={{ marginRight: '5px' }}></i>}
           {statusLabel}
         </span>,
         25

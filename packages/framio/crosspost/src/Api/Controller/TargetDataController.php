@@ -6,6 +6,8 @@ use Flarum\Http\RequestUtil;
 use Flarum\Settings\SettingsRepositoryInterface;
 use GuzzleHttp\Client;
 use GuzzleHttp\Exception\GuzzleException;
+use GuzzleHttp\Promise\Utils;
+use Illuminate\Contracts\Cache\Repository as Cache;
 use Illuminate\Support\Arr;
 use Laminas\Diactoros\Response\JsonResponse;
 use Psr\Http\Message\ResponseInterface;
@@ -15,7 +17,8 @@ use Psr\Http\Server\RequestHandlerInterface;
 class TargetDataController implements RequestHandlerInterface
 {
     public function __construct(
-        protected SettingsRepositoryInterface $settings
+        protected SettingsRepositoryInterface $settings,
+        protected Cache $cache
     ) {
     }
 
@@ -37,11 +40,87 @@ class TargetDataController implements RequestHandlerInterface
             return $this->users($request);
         }
 
+        if ($action === 'site') {
+            if (!$actor->isAdmin() && !$actor->hasPermission('discussion.crosspost')) {
+                return new JsonResponse(['error' => 'Bu işlem için yetkiniz yok.'], 403);
+            }
+
+            return $this->site($request);
+        }
+
         if ($action === 'categories') {
             return $this->categories($request);
         }
 
         return $this->discussions($request);
+    }
+
+    /** Sitenin görünümü (ad, logo, renk) ve yükleme ekranındaki listeleri: etiketler, marka ve modeller */
+    public function site(ServerRequestInterface $request): ResponseInterface
+    {
+        $node = $this->findNode($request->getQueryParams()['node_id'] ?? '');
+        if (!$node) {
+            return new JsonResponse(['error' => 'Hedef platform bulunamadı.'], 404);
+        }
+
+        $nodeUrl = rtrim($node['url'], '/');
+        $cacheKey = 'framio-crosspost.site.' . md5($nodeUrl);
+        if ($cached = $this->cache->get($cacheKey)) {
+            return new JsonResponse($cached);
+        }
+
+        $client = new Client(['timeout' => 10.0, 'connect_timeout' => 5.0, 'http_errors' => false, 'verify' => false]);
+        $headers = ['headers' => ['Accept' => 'application/vnd.api+json, application/json', 'User-Agent' => 'FramioCrosspost/1.0']];
+        $answers = Utils::settle([
+            'forum' => $client->getAsync($nodeUrl . '/api', $headers),
+            'tags' => $client->getAsync($nodeUrl . '/api/tags', $headers),
+            'taxonomy' => $client->getAsync($nodeUrl . '/api/framio-media/taxonomy', $headers),
+        ])->wait();
+        $read = function (string $key) use ($answers): array {
+            $a = $answers[$key];
+            if ($a['state'] !== 'fulfilled' || $a['value']->getStatusCode() !== 200) return [];
+            $json = json_decode((string) $a['value']->getBody(), true);
+
+            return is_array($json['data'] ?? null) ? $json['data'] : [];
+        };
+
+        $attrs = $read('forum')['attributes'] ?? [];
+        $logo = (string) ($attrs['logoUrl'] ?? '');
+        $color = (string) ($attrs['themePrimaryColor'] ?? '');
+
+        $tags = [];
+        foreach ($read('tags') as $tag) {
+            $a = $tag['attributes'] ?? [];
+            if (!empty($a['slug'])) {
+                $tags[] = [
+                    'id' => (string) ($tag['id'] ?? ''),
+                    'name' => trim((string) ($a['name'] ?? $a['slug'])),
+                    'slug' => $a['slug'],
+                    'parent' => (string) ($tag['relationships']['parent']['data']['id'] ?? ''),
+                ];
+            }
+        }
+
+        $brands = [];
+        foreach ($read('taxonomy') as $row) {
+            if (!empty($row['brand'])) {
+                $brands[$row['brand']][] = (string) ($row['model'] ?? '');
+            }
+        }
+
+        $site = [
+            'title' => (string) ($attrs['title'] ?? $node['name'] ?? ''),
+            'logo' => preg_match('~^https?://~i', $logo) ? $logo : '',
+            'color' => preg_match('/^#[0-9a-f]{3,8}$/i', $color) ? $color : '',
+            'tags' => $tags,
+            'brands' => (object) array_map(fn ($m) => array_values(array_unique(array_filter($m))), $brands),
+        ];
+        // Site yanıt vermediyse saklama, bir sonraki açılışta yeniden denensin
+        if ($attrs) {
+            $this->cache->put($cacheKey, $site, 3600);
+        }
+
+        return new JsonResponse($site);
     }
 
     public function categories(ServerRequestInterface $request): ResponseInterface

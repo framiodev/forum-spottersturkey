@@ -1,5 +1,7 @@
 import Modal from 'flarum/common/components/Modal';
 import app from 'flarum/forum/app';
+import { isModern } from '../../../modern/util';
+import { storyViewer } from '../../../modern/StoryViews';
 
 const STORY_DURATION_MS = 6000;
 const REACTIONS = ['🔥', '👏', '❤️', '😍', '🚌', '✈️'];
@@ -7,6 +9,7 @@ const REACTIONS = ['🔥', '👏', '❤️', '😍', '🚌', '✈️'];
 export default class StoryViewerModal extends Modal {
   oninit(vnode) {
     super.oninit(vnode);
+    this.modern = isModern();
     this.groups = this.attrs.groups || [];
     this.groupIndex = this.attrs.startGroupIndex || 0;
     this.storyIndex = 0;
@@ -19,7 +22,11 @@ export default class StoryViewerModal extends Modal {
   }
 
   className() {
-    return 'FramioStoryViewerModal';
+    return this.modern ? 'ShareDesk is-story' : 'FramioStoryViewerModal';
+  }
+
+  view() {
+    return this.modern ? storyViewer(this, REACTIONS) : super.view();
   }
 
   title() {
@@ -58,6 +65,7 @@ export default class StoryViewerModal extends Modal {
 
   togglePause() {
     this.paused = !this.paused;
+    this.stopped = this.paused; // düğme ve boşluk tuşuyla durdurulan, basılı tutmayı bırakınca sürmez
     this.lastTick = Date.now();
     m.redraw();
   }
@@ -131,6 +139,8 @@ export default class StoryViewerModal extends Modal {
   }
 
   switchTo(newGroupIdx, newStoryIdx = 0) {
+    this.stopped = false;
+    this.paused = false;
     this.groupIndex = newGroupIdx;
     this.storyIndex = newStoryIdx;
     this.progress = 0;

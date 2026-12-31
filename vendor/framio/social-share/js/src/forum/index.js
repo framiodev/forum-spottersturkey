@@ -11,6 +11,7 @@ import UserSocialAccountsSection from './components/UserSocialAccountsSection';
 import LinkButton from 'flarum/common/components/LinkButton';
 import AgencyDeskPage from './components/agency/AgencyDeskPage';
 import { api as agencyApi, isPlannerUser } from './components/agency/api';
+import { isModern } from './modern/util';
 
 app.initializers.add('framio-social-share', () => {
   window.FramioSocialStoryModal = StoryModal;
@@ -130,7 +131,10 @@ app.initializers.add('framio-social-share', () => {
       items.add('framio-social-hub', Button.component({
         icon: 'fas fa-share-alt',
         onclick: () => {
-          if (canShare && canStory) {
+          // Yeni tasarımda ara seçim yok: gönderi ve hikâye aynı pencerenin iki sekmesi
+          if (isModern() && (canShare || allowMemberOAuth)) {
+            app.modal.show(ShareModal, { post, images, canGoBack: false, canBrandShare: canShare, canStory });
+          } else if (canShare && canStory) {
             app.modal.show(SocialActionChooserModal, {
               post: post,
               images: images,

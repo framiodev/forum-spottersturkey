@@ -23,7 +23,7 @@ export default class MenuSettingsPage extends ExtensionPage {
             <div className="MenuSettingsPage">
                 <div className="container">
                     <h3>Özel Header Menü Ayarları</h3>
-                    <p className="helpText">Forumunuzun üst menüsüne (arama kutusu ile logo arasına) bağlantılar ekleyin.</p>
+                    <p className="helpText">Forumun üst menüsüne (arama kutusu ile logo arasına) bağlantılar ekleyin.</p>
 
                     <div className="MenuItems">
                         {this.links.map((link, index) => (
@@ -39,7 +39,7 @@ export default class MenuSettingsPage extends ExtensionPage {
                                         />
                                     </div>
                                     <div className="Form-group">
-                                        <label>URL (Açılır menü başlığı ise boş bırakın)</label>
+                                        <label>URL (Açılır menü başlığı ise boş bırak)</label>
                                         <input 
                                             className="FormControl" 
                                             value={link.url} 

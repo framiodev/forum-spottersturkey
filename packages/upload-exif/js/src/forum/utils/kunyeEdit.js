@@ -1,5 +1,7 @@
 import app from 'flarum/forum/app';
 import AttributeModal from '../components/AttributeModal';
+import PhotoDeskModal from '../components/PhotoDeskModal';
+import { isModernView } from './modernView';
 import InfoModal from '../components/InfoModal';
 
 const KUNYE_BLOCK_RE = /(\[framio-kunye[^\]]*\])([\s\S]*?)(\[\/framio-kunye\])/gi;
@@ -298,6 +300,15 @@ function saveCustomDataForPost(post, customData) {
   }).catch(() => {});
 }
 
+/** Info penceresinin sonucu (dizi) → gönderi metni; UploadButton.finishProcess ile aynı biçim */
+function infoText(infos) {
+  if (!Array.isArray(infos)) return infos || '';
+  const own = infos.filter((x) => x.scope === 'photos').map((x) => x.formatted);
+  const all = infos.filter((x) => x.scope !== 'photos').map((x) => x.formatted).join('\n>\n');
+  if (all) own.push('> **Meraklısına Info**\n>\n' + all.split('\n').map((line) => '> ' + line).join('\n'));
+  return own.join('\n\n');
+}
+
 /**
  * Herhangi bir gönderiyi düzenlemek için AttributeModal'ı açar.
  */
@@ -330,8 +341,9 @@ export function openKunyeEditModal(post, openTextEditor) {
 
     const saveEdit = (resultText, customData, extraInfoText) => {
       let updatedContent = replaceKunyeBlocks(rawContent, resultText);
-      if (extraInfoText) {
-        updatedContent = updatedContent.trimEnd() + '\n\n' + extraInfoText;
+      const info = infoText(extraInfoText);
+      if (info) {
+        updatedContent = updatedContent.trimEnd() + '\n\n' + info;
       }
       return Promise.all([
         resolvedPost.save({ content: updatedContent }),
@@ -342,15 +354,15 @@ export function openKunyeEditModal(post, openTextEditor) {
     };
 
     const showModal = (values) => {
-      app.modal.show(AttributeModal, {
+      app.modal.show(isModernView() ? PhotoDeskModal : AttributeModal, {
         editMode: true,
         post: resolvedPost,
         editImages,
         editBlockCount: Math.max(blocks.length, 1),
         initialValues: values,
         onOpenTextEditor: openTextEditor,
-        onsubmit: (resultText, customData) => saveEdit(resultText, customData, null),
-        onskip: (customData) => saveEdit('', customData, null),
+        onsubmit: (resultText, customData, infos) => saveEdit(resultText, customData, infos),
+        onskip: (customData, infos) => saveEdit('', customData, infos),
         onInfo: (attributeText, rawData) => {
           app.modal.show(InfoModal, {
             files: [],

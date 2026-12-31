@@ -131,3 +131,83 @@
   border: 0 !important;
   cursor: pointer;
 }
+
+// /arac sayfaları, yeni tasarım (Framio Custom Homepage). Karşılama alanı, başlık ve fotoğraf duvarı o eklentinin stilleri.
+.FramioHub-body {
+  width: var(--sc-width);
+  margin: 0 auto;
+  padding: 28px 15px 56px;
+
+  .Home-head {
+    margin-bottom: 16px;
+  }
+
+  section {
+    margin-top: 48px;
+  }
+}
+
+.FramioHub-head {
+  flex-wrap: wrap;
+
+  .Home-asideHead {
+    flex-wrap: wrap;
+  }
+
+  input {
+    width: 240px;
+    height: 40px;
+    padding: 0 14px;
+    font: inherit;
+    font-size: 15px;
+    color: var(--st-text-strong);
+    background: var(--st-surface-hover);
+    border: 0;
+    border-radius: 6px;
+
+    &::placeholder {
+      color: var(--st-text-muted);
+      opacity: 1;
+    }
+
+    &:focus {
+      outline: 2px solid var(--st-accent-fill);
+    }
+  }
+}
+
+.FramioHub-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  columns: 4;
+  column-gap: 40px;
+
+  li {
+    break-inside: avoid;
+  }
+
+  a {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 9px 0;
+    font-size: 15px;
+    line-height: 1.35;
+    border-bottom: 1px solid var(--st-rule);
+
+    &:hover {
+      color: var(--st-accent);
+    }
+  }
+
+  small {
+    flex-shrink: 0;
+    font-size: 14px;
+    color: var(--st-text-muted);
+  }
+
+  @media (max-width: 1099px) {
+    columns: 2;
+  }
+}

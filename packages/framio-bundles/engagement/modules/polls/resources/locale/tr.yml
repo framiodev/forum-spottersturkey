@@ -8,11 +8,11 @@ fof-polls:
       change_vote: 'Oyu değiştir'
       moderate: 'Anketi düzenle veya sil'
       moderate_group: 'Anket gruplarını düzenle veya kaldır'
-      self_edit: 'Oluşturulan anketleri düzenleyin (düzenleme sonrası izin gerektirir)'
-      self_post_edit: 'Kendi gönderilerindeki *tüm* anketleri düzenleyin (düzenleme sonrası izin gerektirir)'
+      self_edit: 'Oluşturulan anketleri düzenle (düzenleme sonrası izin gerektirir)'
+      self_post_edit: 'Kendi gönderilerindeki *tüm* anketleri düzenle (düzenleme sonrası izin gerektirir)'
       start: 'Anket oluştur'
       start_global: 'Genel bir anket başlat'
-      start_group: 'Anket grupları oluşturun'
+      start_group: 'Anket grupları oluştur'
       upload_images: 'Kullanıcıların anketler için resim yüklemesine izin ver'
       view_group: 'Anket gruplarını görüntüle'
       view_results_without_voting: 'Sonuçları oy vermeden göster'
@@ -43,7 +43,7 @@ fof-polls:
       image_dimensions_help: 'Depolanan görseller için temel boyutlar. Yüksek çözünürlüklü ekranlar için @2x ve @3x varyantları otomatik üretilir.'
       max_options: 'Anket başına maksimum seçenek sayısı'
       options_color_blend: 'Anket seçeneklerinde renk karışımı metni'
-      options_color_blend_help: 'Anket seçeneklerini daha okunabilir hale getirmek için renk karıştırmayı kullanmak için bunu kullanın. Bu özellik, forumunuzun görünümüyle ilgili sorunlara neden olarak okunabilirliği azaltıyorsa devre dışı bırakın.'
+      options_color_blend_help: 'Anket seçeneklerini daha okunabilir hale getirmek için renk karıştırmayı kullanmak için bunu kullanın. Bu özellik, forumun görünümüyle ilgili sorunlara neden olarak okunabilirliği azaltıyorsa devre dışı bırakın.'
   forum:
     answers: Yanıtlar
     compose:

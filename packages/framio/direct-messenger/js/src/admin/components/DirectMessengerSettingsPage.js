@@ -2,6 +2,7 @@ import app from 'flarum/admin/app';
 import ExtensionPage from 'flarum/admin/components/ExtensionPage';
 import Button from 'flarum/common/components/Button';
 import Switch from 'flarum/common/components/Switch';
+import Form from 'flarum/common/components/Form';
 import LoadingIndicator from 'flarum/common/components/LoadingIndicator';
 import Stream from 'flarum/common/utils/Stream';
 
@@ -9,7 +10,7 @@ export default class DirectMessengerSettingsPage extends ExtensionPage {
   oninit(vnode) {
     super.oninit(vnode);
 
-    this.activeTab = 'text_channels'; // 'text_channels' | 'voice_rooms' | 'direct_messaging' | 'general'
+    this.activeTab = 'text_channels'; // 'text_channels' | 'voice_rooms' | 'direct_messaging'
 
     // Text Channels State
     this.textChannels = [];
@@ -74,7 +75,7 @@ export default class DirectMessengerSettingsPage extends ExtensionPage {
   saveChannel(e) {
     e.preventDefault();
     if (!this.channelName() || !this.channelName().trim()) {
-      alert('Lütfen bir kanal adı girin.');
+      alert('Bir kanal adı girin.');
       return;
     }
 
@@ -129,7 +130,6 @@ export default class DirectMessengerSettingsPage extends ExtensionPage {
       { id: 'text_channels', label: 'Metin Kanalları', icon: 'fas fa-hashtag' },
       { id: 'voice_rooms', label: 'Sesli Odalar', icon: 'fas fa-headset' },
       { id: 'direct_messaging', label: 'Özel Mesajlaşma', icon: 'fas fa-paper-plane' },
-      { id: 'general', label: 'Genel Ayarlar', icon: 'fas fa-sliders-h' },
     ];
 
     return (
@@ -162,7 +162,6 @@ export default class DirectMessengerSettingsPage extends ExtensionPage {
           {this.activeTab === 'text_channels' && this.renderTextChannelsTab()}
           {this.activeTab === 'voice_rooms' && this.renderVoiceRoomsTab()}
           {this.activeTab === 'direct_messaging' && this.renderDirectMessagingTab()}
-          {this.activeTab === 'general' && this.renderGeneralTab()}
         </div>
       </div>
     );
@@ -185,7 +184,7 @@ export default class DirectMessengerSettingsPage extends ExtensionPage {
             <div>
               <h3 style={{ margin: 0, fontWeight: 700, fontSize: '17px' }}>
                 <i className="fas fa-comments" style={{ marginRight: '8px', color: '#5865F2' }} />
-                Topluluk Metin Kanalları ({channelCount}/10)
+                Metin kanalları ({channelCount}/10)
               </h3>
               <p style={{ margin: '4px 0 0 0', color: '#888', fontSize: '13px' }}>
                 Discord benzeri genel metin kanalları. Forum üyeleri bu odalarda anlık yazılı sohbet gerçekleştirebilir.
@@ -357,71 +356,25 @@ export default class DirectMessengerSettingsPage extends ExtensionPage {
     );
   }
 
+  /** Tek satır aç/kapa ayarı; değer '1' / '0' olarak saklanır */
+  toggle(key, label, help) {
+    const s = this.setting('framio-direct-messenger.' + key, '1');
+    return (
+      <div className="Form-group">
+        <Switch state={s() !== '0'} onchange={(v) => s(v ? '1' : '0')}>{label}</Switch>
+        <div className="helpText">{help}</div>
+      </div>
+    );
+  }
+
   renderVoiceRoomsTab() {
     return (
       <div className="DM-tab-content">
-        <form onsubmit={this.saveSettings.bind(this)}>
-          <div style={{
-            background: 'rgba(255, 255, 255, 0.03)',
-            border: '1px solid rgba(255, 255, 255, 0.08)',
-            borderRadius: '10px',
-            padding: '20px',
-            marginBottom: '24px'
-          }}>
-            <h3 style={{ margin: '0 0 16px 0', fontWeight: 700, fontSize: '17px' }}>
-              <i className="fas fa-headset" style={{ marginRight: '8px', color: '#23a55a' }} />
-              Sesli Odalar & WebRTC Ayarları
-            </h3>
-            <p style={{ color: '#888', fontSize: '13px', marginBottom: '20px' }}>
-              Doğrudan eşler arası (Peer-to-Peer) sesli iletişim, tartışma bazlı özel ses odaları ve STUN sunucu yapılandırması.
-            </p>
-
-            <div className="Form-group" style={{ marginBottom: '16px' }}>
-              <label className="checkbox" style={{ fontWeight: 600 }}>
-                <input
-                  type="checkbox"
-                  checked={this.setting('framio-direct-messenger.enable_voice_rooms', '1')() === '1'}
-                  onchange={(e) => this.setting('framio-direct-messenger.enable_voice_rooms')(e.target.checked ? '1' : '0')}
-                />{' '}
-                Topluluk Sesli Odalarını Etkinleştir
-              </label>
-              <div className="helpText" style={{ color: '#777', fontSize: '12px', marginTop: '4px' }}>
-                Kullanıcıların genel sesli odalara girip canlı mikrofon ile sohbet etmesine izin verir.
-              </div>
-            </div>
-
-            <div className="Form-group" style={{ marginBottom: '16px' }}>
-              <label className="checkbox" style={{ fontWeight: 600 }}>
-                <input
-                  type="checkbox"
-                  checked={this.setting('framio-direct-messenger.enable_discussion_voice_rooms', '1')() === '1'}
-                  onchange={(e) => this.setting('framio-direct-messenger.enable_discussion_voice_rooms')(e.target.checked ? '1' : '0')}
-                />{' '}
-                Tartışma / Konu İçi Sesli Odayı Etkinleştir
-              </label>
-              <div className="helpText" style={{ color: '#777', fontSize: '12px', marginTop: '4px' }}>
-                Bir tartışma konusuna girildiğinde konunun başlığına özel ses odası oluşturulur ve sadece o konudakiler birbirini duyar.
-              </div>
-            </div>
-
-            <div className="Form-group" style={{ marginBottom: '16px' }}>
-              <label style={{ display: 'block', marginBottom: '6px', fontWeight: 600 }}>STUN Sunucuları (Satır başına bir adet)</label>
-              <textarea
-                className="FormControl"
-                rows="3"
-                placeholder="stun:stun.l.google.com:19302&#10;stun:stun1.l.google.com:19302"
-                bidi={this.setting('framio-direct-messenger.stun_servers', 'stun:stun.l.google.com:19302\nstun:stun1.l.google.com:19302')}
-              />
-              <div className="helpText" style={{ color: '#777', fontSize: '12px', marginTop: '4px' }}>
-                Kullanıcılar arasında NAT arkasından doğrudan ses bağlantısı kurulması için kullanılan ücretsiz STUN sunucuları.
-              </div>
-            </div>
-
-            <div style={{ marginTop: '20px' }}>
-              {this.submitButton()}
-            </div>
-          </div>
-        </form>
+        <h3>Sesli odalar</h3>
+        <Form>
+          {this.toggle('enable_discussion_voice_rooms', 'Konu ve kategorilerde sesli oda düğmesi', 'Konu sayfasında ve kategorilerde o kategorinin sesli odasına giriş düğmesi görünür.')}
+          <div className="Form-group Form-controls">{this.submitButton()}</div>
+        </Form>
       </div>
     );
   }
@@ -429,119 +382,12 @@ export default class DirectMessengerSettingsPage extends ExtensionPage {
   renderDirectMessagingTab() {
     return (
       <div className="DM-tab-content">
-        <form onsubmit={this.saveSettings.bind(this)}>
-          <div style={{
-            background: 'rgba(255, 255, 255, 0.03)',
-            border: '1px solid rgba(255, 255, 255, 0.08)',
-            borderRadius: '10px',
-            padding: '20px',
-            marginBottom: '24px'
-          }}>
-            <h3 style={{ margin: '0 0 16px 0', fontWeight: 700, fontSize: '17px' }}>
-              <i className="fas fa-paper-plane" style={{ marginRight: '8px', color: '#0284c7' }} />
-              Birebir Özel Mesajlaşma (Direct Messages) Ayarları
-            </h3>
-            <p style={{ color: '#888', fontSize: '13px', marginBottom: '20px' }}>
-              Kullanıcılar arası özel mesajlaşma, sağ alt yüzen Messenger kutusu (Dock), okundu bilgileri ve sesli/görsel bildirimler.
-            </p>
-
-            <div className="Form-group" style={{ marginBottom: '16px' }}>
-              <label className="checkbox" style={{ fontWeight: 600 }}>
-                <input
-                  type="checkbox"
-                  checked={this.setting('framio-direct-messenger.enable_floating_dock', '1')() === '1'}
-                  onchange={(e) => this.setting('framio-direct-messenger.enable_floating_dock')(e.target.checked ? '1' : '0')}
-                />{' '}
-                Sağ Altta Yüzen Messenger Dock (Facebook Tarzı Mini Sohbet) Aktif
-              </label>
-              <div className="helpText" style={{ color: '#777', fontSize: '12px', marginTop: '4px' }}>
-                Kullanıcıların forumun herhangi bir sayfasındayken sayfadan ayrılmadan mini pencerede yazışmasını sağlar.
-              </div>
-            </div>
-
-            <div className="Form-group" style={{ marginBottom: '16px' }}>
-              <label className="checkbox" style={{ fontWeight: 600 }}>
-                <input
-                  type="checkbox"
-                  checked={this.setting('framio-direct-messenger.enable_sound_notifications', '1')() === '1'}
-                  onchange={(e) => this.setting('framio-direct-messenger.enable_sound_notifications')(e.target.checked ? '1' : '0')}
-                />{' '}
-                Yeni Mesaj Geldiğinde Sesli Bildirim Çal
-              </label>
-            </div>
-
-            <div className="Form-group" style={{ marginBottom: '16px' }}>
-              <label style={{ display: 'block', marginBottom: '6px', fontWeight: 600 }}>Maksimum Mesaj Karakter Sayısı</label>
-              <input
-                type="number"
-                className="FormControl"
-                style={{ maxWidth: '200px' }}
-                placeholder="2000"
-                bidi={this.setting('framio-direct-messenger.max_message_chars', '2000')}
-              />
-              <div className="helpText" style={{ color: '#777', fontSize: '12px', marginTop: '4px' }}>
-                Tek bir mesajda gönderilebilecek azami karakter adedi (Varsayılan: 2000).
-              </div>
-            </div>
-
-            <div style={{ marginTop: '20px' }}>
-              {this.submitButton()}
-            </div>
-          </div>
-        </form>
-      </div>
-    );
-  }
-
-  renderGeneralTab() {
-    return (
-      <div className="DM-tab-content">
-        <form onsubmit={this.saveSettings.bind(this)}>
-          <div style={{
-            background: 'rgba(255, 255, 255, 0.03)',
-            border: '1px solid rgba(255, 255, 255, 0.08)',
-            borderRadius: '10px',
-            padding: '20px',
-            marginBottom: '24px'
-          }}>
-            <h3 style={{ margin: '0 0 16px 0', fontWeight: 700, fontSize: '17px' }}>
-              <i className="fas fa-sliders-h" style={{ marginRight: '8px', color: '#fab005' }} />
-              Genel ve Arayüz Yapılandırması
-            </h3>
-            <p style={{ color: '#888', fontSize: '13px', marginBottom: '20px' }}>
-              Header menü butonları, anlık yenileme (polling) sıklığı ve genel forum entegrasyonu.
-            </p>
-
-            <div className="Form-group" style={{ marginBottom: '16px' }}>
-              <label style={{ display: 'block', marginBottom: '6px', fontWeight: 600 }}>Mesaj Yenileme Sıklığı (Milisaniye)</label>
-              <input
-                type="number"
-                className="FormControl"
-                style={{ maxWidth: '200px' }}
-                placeholder="2500"
-                bidi={this.setting('framio-direct-messenger.polling_interval', '2500')}
-              />
-              <div className="helpText" style={{ color: '#777', fontSize: '12px', marginTop: '4px' }}>
-                Yeni mesajları kontrol etme aralığı (Önerilen: 2500 ms - 2.5 saniye).
-              </div>
-            </div>
-
-            <div className="Form-group" style={{ marginBottom: '16px' }}>
-              <label className="checkbox" style={{ fontWeight: 600 }}>
-                <input
-                  type="checkbox"
-                  checked={this.setting('framio-direct-messenger.show_profile_msg_btn', '1')() === '1'}
-                  onchange={(e) => this.setting('framio-direct-messenger.show_profile_msg_btn')(e.target.checked ? '1' : '0')}
-                />{' '}
-                Kullanıcı Profil Kartlarında "Mesaj Gönder" Butonunu Göster
-              </label>
-            </div>
-
-            <div style={{ marginTop: '20px' }}>
-              {this.submitButton()}
-            </div>
-          </div>
-        </form>
+        <h3>Özel mesajlar</h3>
+        <Form>
+          {this.toggle('enable_sound_notifications', 'Yeni mesajda ses çal', 'Açık sohbet penceresine yeni mesaj gelince kısa bir ses çalar.')}
+          {this.toggle('show_profile_msg_btn', 'Üye kartında "Mesaj Gönder" düğmesi', 'Üye kartlarının üstünde mesaj düğmesi görünür. Üç nokta menüsündeki seçenek her zaman kalır.')}
+          <div className="Form-group Form-controls">{this.submitButton()}</div>
+        </Form>
       </div>
     );
   }

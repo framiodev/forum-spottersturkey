@@ -53,6 +53,9 @@ export default class ComposePollGroupPage extends Page {
   }
 
   view(): Mithril.Children {
+    // Özellik kapalıysa oninit ana sayfaya yönlendirdi; bu arada boş çiz
+    if (!app.forum.attribute<boolean>('pollGroupsEnabled')) return null;
+
     return (
       <PageStructure
         className="ComposePollGroupPage"

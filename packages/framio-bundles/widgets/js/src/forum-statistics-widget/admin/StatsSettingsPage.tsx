@@ -138,7 +138,8 @@ export default class StatsSettingsPage extends ExtensionPage {
               <i className="fas fa-chart-bar"></i> {this.cfg.title || 'Forum İstatistikleri'}
             </div>
           ) : null}
-          {this.stats ? <StatsView stats={this.stats} config={this.cfg} preview={true} key={JSON.stringify(this.cfg)} /> : <LoadingIndicator />}
+          {/* Anahtarlı öğe kendi dizisinde: anahtarsız kardeşlerle karışınca sayfa hata veriyordu */}
+          {this.stats ? [<StatsView stats={this.stats} config={this.cfg} preview={true} key={JSON.stringify(this.cfg)} />] : <LoadingIndicator />}
         </div>
         <small className="FSA-Note">Önizleme gerçek verilerle çizilir; ziyaretçinin izni olmayan istatistikler forumda gösterilmez.</small>
       </div>

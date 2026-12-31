@@ -1,6 +1,7 @@
 import app from 'flarum/forum/app';
 import Component from 'flarum/common/Component';
 import { loadMapLibre, OPENFREEMAP_STYLE, setMapPitchMode, setSatelliteLayer } from '../utils/loadMapLibre';
+import { CLUSTER, PIN, collapseAttribution, isModernMap, modernMapOptions, modernMapView, modernPopupHtml, turkishLabels } from '../utils/modernMap';
 
 function esc(s) {
   return String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({
@@ -61,13 +62,34 @@ export default class PhotoMapView extends Component {
     this.verifiedOnly = false;
     this.movingPin = null;
     this.moveMarker = null;
+    this.moveQuery = '';
+    this.searchingMove = false;
     this.savingMove = false;
     this.fetchTimer = null;
     this.stripTimer = null;
     this.hasFittedInitial = false;
+    this.modern = isModernMap();
+    this.menu = null; // yeni tasarım: açık menü ('filter' | 'layer')
+  }
+
+  oncreate(vnode) {
+    super.oncreate(vnode);
+    if (!this.modern) return;
+    // Menü dışarı tıklayınca ya da Esc ile kapanır; Esc tam ekrandan da çıkarır
+    this.onOutside = (e) => {
+      const esc = e.type === 'keydown' && e.key === 'Escape';
+      if (this.menu && (esc || (e.type === 'click' && !e.target.closest('.PhotoMap-menu')))) this.menu = null;
+      else if (esc && this.isFullscreen) return this.toggleFullscreen();
+      else return;
+      m.redraw();
+    };
+    document.addEventListener('click', this.onOutside);
+    document.addEventListener('keydown', this.onOutside);
   }
 
   view() {
+    if (this.modern) return modernMapView.call(this, VEHICLE_CHIPS);
+
     const height = this.isFullscreen ? '100vh' : (this.attrs.height || '540px');
     const placeholder = this.attrs.username
       ? 'Konum veya başlık ara…'
@@ -286,31 +308,8 @@ export default class PhotoMapView extends Component {
                 Doğrulanmış
               </button>
             </div>
-            {/* Admin Sürükle-Bırak Pin Taşıma Çubuğu */}
-            {this.movingPin && (
-              <div style={{ pointerEvents: 'auto', display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap', background: '#111827', color: '#fff', borderRadius: '10px', padding: '7px 12px', fontSize: '12px', boxShadow: '0 6px 20px rgba(0,0,0,0.28)' }}>
-                <span>
-                  <i className="fas fa-arrows-alt" style={{ color: '#F43F5E', marginRight: '6px' }} />
-                  <strong>#{this.movingPin.id}</strong> pini taşınıyor — kırmızı pini sürükleyip bırakın
-                </span>
-                <button
-                  type="button"
-                  disabled={this.savingMove}
-                  onclick={() => this.saveMovePin()}
-                  style={{ marginLeft: 'auto', background: '#10B981', color: '#fff', border: 'none', borderRadius: '7px', padding: '4px 10px', fontWeight: 700, cursor: 'pointer', fontSize: '12px' }}
-                >
-                  {this.savingMove ? 'Kaydediliyor…' : 'Kaydet'}
-                </button>
-                <button
-                  type="button"
-                  disabled={this.savingMove}
-                  onclick={() => this.cancelMovePin()}
-                  style={{ background: 'rgba(255,255,255,0.16)', color: '#fff', border: 'none', borderRadius: '7px', padding: '4px 9px', fontWeight: 600, cursor: 'pointer', fontSize: '12px' }}
-                >
-                  İptal
-                </button>
-              </div>
-            )}
+            {/* Admin Konum Değiştir Çubuğu (Elle konum ara + haritada sürükle-bırak) */}
+            {this.movingPin && this.movePinBar()}
           </div>
 
           {/* Alt Kaydırılabilir Fotoğraf Şeridi (Varsayılan kapalı, tek tıkla açılan şık cam şerit) */}
@@ -404,9 +403,66 @@ export default class PhotoMapView extends Component {
 
           {this.error && (
             <div style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'rgba(15,22,35,0.7)', color: '#fff', padding: '20px', textAlign: 'center', zIndex: 10 }}>
-              {this.error}
+              <div>
+                <p style={{ margin: '0 0 12px' }}>{this.error}</p>
+                {this.retry ? <button type="button" className="Button Button--primary" onclick={this.retry}>Yeniden dene</button> : null}
+              </div>
             </div>
           )}
+        </div>
+      </div>
+    );
+  }
+
+  movePinBar() {
+    return (
+      <div style={{ pointerEvents: 'auto', display: 'flex', alignItems: 'center', gap: '7px', flexWrap: 'wrap', background: 'rgba(15,22,35,0.94)', backdropFilter: 'blur(12px)', color: '#fff', borderRadius: '12px', padding: '8px 12px', fontSize: '12px', boxShadow: '0 8px 24px rgba(0,0,0,0.32)', border: '1px solid rgba(255,255,255,0.12)' }}>
+        <span style={{ whiteSpace: 'nowrap' }}>
+          <i className="fas fa-map-pin" style={{ color: '#F43F5E', marginRight: '6px' }} />
+          <strong>#{this.movingPin.id}</strong>
+        </span>
+        <form
+          onsubmit={(e) => {
+            e.preventDefault();
+            this.searchMoveLocation();
+          }}
+          style={{ display: 'flex', alignItems: 'center', gap: '4px', flex: '1 1 210px', maxWidth: '300px' }}
+        >
+          <input
+            type="text"
+            value={this.moveQuery}
+            placeholder="Konum yaz (örn: AŞTİ, Bursa Otogar…)"
+            oninput={(e) => { this.moveQuery = e.target.value; }}
+            style={{ flex: 1, minWidth: 0, background: 'rgba(255,255,255,0.12)', color: '#fff', border: '1px solid rgba(255,255,255,0.22)', borderRadius: '7px', padding: '4px 8px', fontSize: '12px', outline: 'none' }}
+          />
+          <button
+            type="submit"
+            disabled={this.searchingMove}
+            style={{ background: '#2563EB', color: '#fff', border: 'none', borderRadius: '7px', padding: '4px 9px', fontWeight: 700, cursor: 'pointer', fontSize: '11.5px', whiteSpace: 'nowrap' }}
+          >
+            {this.searchingMove ? '…' : 'Bul'}
+          </button>
+        </form>
+        <span style={{ fontSize: '11px', color: 'rgba(255,255,255,0.72)' }}>
+          veya kırmızı pini sürükleyin
+        </span>
+        <div style={{ marginLeft: 'auto', display: 'flex', gap: '5px' }}>
+          <button
+            type="button"
+            disabled={this.savingMove}
+            onclick={() => this.saveMovePin()}
+            style={{ background: '#10B981', color: '#fff', border: 'none', borderRadius: '7px', padding: '4px 11px', fontWeight: 700, cursor: 'pointer', fontSize: '12px' }}
+          >
+            {this.savingMove ? 'Kaydediliyor…' : 'Kaydet'}
+          </button>
+          <button
+            type="button"
+            disabled={this.savingMove}
+            onclick={() => this.cancelMovePin()}
+            style={{ background: 'rgba(255,255,255,0.16)', color: '#fff', border: 'none', borderRadius: '7px', padding: '4px 9px', fontWeight: 600, cursor: 'pointer', fontSize: '12px' }}
+          >
+            İptal
+          </button>
         </div>
       </div>
     );
@@ -443,6 +499,7 @@ export default class PhotoMapView extends Component {
 
   toggleFullscreen() {
     this.isFullscreen = !this.isFullscreen;
+    if (this.modern && this.map && this.map.cooperativeGestures) this.map.cooperativeGestures[this.isFullscreen ? 'disable' : 'enable']();
     m.redraw();
     setTimeout(() => {
       if (this.map) this.map.resize();
@@ -480,6 +537,13 @@ export default class PhotoMapView extends Component {
   focusFeature(feature) {
     if (!this.map || !feature || !feature.geometry) return;
     const coords = feature.geometry.coordinates;
+    if (this.modern) {
+      // Kart noktanın üstünde açılır: şerit kapanır, nokta alta yakın durur
+      this.showStrip = false;
+      this.map.flyTo({ center: coords, zoom: Math.max(this.map.getZoom(), 14), offset: [0, 140], duration: 600 });
+      this.openFeaturePopup(feature);
+      return;
+    }
     this.map.flyTo({ center: coords, zoom: Math.max(this.map.getZoom(), 14), duration: 600 });
     this.openFeaturePopup(feature);
   }
@@ -502,8 +566,8 @@ export default class PhotoMapView extends Component {
     const countBadge = Number(p.photo_count) > 1
       ? `<span style="position:absolute;top:6px;right:6px;background:rgba(15,22,35,0.82);color:#fff;font-size:11px;font-weight:700;padding:2px 7px;border-radius:6px;"><i class="fas fa-images"></i> ${Number(p.photo_count)}</span>`
       : '';
-    const html = `
-      <div style="width:230px;font-family:inherit;color:#0F1623;">
+    const html = this.modern ? modernPopupHtml(p, esc) : `
+      <div style="width:248px;font-family:inherit;color:#0F1623;">
         <a href="${esc(targetUrl)}" style="position:relative;display:block;border-radius:8px;overflow:hidden;margin-bottom:8px;background:#111;">
           <img src="${esc(p.thumb || p.url)}" style="width:100%;height:135px;object-fit:cover;display:block;" loading="lazy" />
           ${countBadge}
@@ -514,20 +578,20 @@ export default class PhotoMapView extends Component {
           <a href="${profileUrl}" style="display:flex;align-items:center;text-decoration:none;color:#0F1623;font-weight:600;">
             ${avatarHtml}<span>${esc(p.display_name || p.username || 'Üye')}</span>
           </a>
-          <a href="${esc(targetUrl)}" style="color:#1456D6;font-weight:600;text-decoration:none;">Gönderiye Git &rarr;</a>
+          <a href="${esc(targetUrl)}" style="color:#1456D6;font-weight:600;text-decoration:none;white-space:nowrap;">Gönderiye Git &rarr;</a>
         </div>
-        <div style="margin-top:6px;padding-top:5px;border-top:1px dashed #eef1f6;display:flex;justify-content:space-between;align-items:center;gap:6px;">
+        <div style="margin-top:7px;padding-top:6px;border-top:1px dashed #eef1f6;display:flex;justify-content:space-between;align-items:center;gap:6px;">
           ${(app.session && app.session.user && app.session.user.isAdmin && app.session.user.isAdmin())
-            ? `<button type="button" class="framio-move-pin-btn" style="background:#FFF1F2;color:#E11D48;border:1px solid #FECDD3;border-radius:6px;padding:2px 7px;font-size:11px;font-weight:700;cursor:pointer;"><i class="fas fa-arrows-alt"></i> Pini Taşı</button>`
+            ? `<button type="button" class="framio-move-pin-btn" style="display:inline-flex;align-items:center;gap:4px;white-space:nowrap;background:#FFF1F2;color:#E11D48;border:1px solid #FECDD3;border-radius:7px;padding:4px 8px;font-size:11px;font-weight:700;cursor:pointer;"><i class="fas fa-map-pin"></i> Konumu Değiştir</button>`
             : '<span></span>'}
-          <a href="https://www.mapillary.com/app/?lat=${encodeURIComponent(p.lat)}&lng=${encodeURIComponent(p.lon)}&z=17" target="_blank" rel="noopener" style="font-size:11.5px;color:#059669;font-weight:600;text-decoration:none;">
+          <a href="https://www.mapillary.com/app/?lat=${encodeURIComponent(p.lat)}&lng=${encodeURIComponent(p.lon)}&z=17" target="_blank" rel="noopener" style="display:inline-flex;align-items:center;gap:4px;white-space:nowrap;background:#ECFDF5;color:#059669;border:1px solid #A7F3D0;border-radius:7px;padding:4px 8px;font-size:11px;font-weight:700;text-decoration:none;">
             <i class="fas fa-street-view"></i> Sokak Görünümü
           </a>
         </div>
       </div>
     `;
 
-    this.popup = new window.maplibregl.Popup({ offset: 14, maxWidth: '260px' })
+    this.popup = new window.maplibregl.Popup({ offset: 14, maxWidth: '300px', ...(this.modern ? { anchor: 'bottom', className: 'PhotoMapCard', focusAfterOpen: false } : {}) })
       .setLngLat(coords)
       .setHTML(html)
       .addTo(this.map);
@@ -549,7 +613,9 @@ export default class PhotoMapView extends Component {
 
     const startLon = Number(p.raw_lon || coords[0]);
     const startLat = Number(p.raw_lat || coords[1]);
-    this.movingPin = { id: Number(p.id), lat: startLat, lon: startLon };
+    this.movingPin = { id: Number(p.id), lat: startLat, lon: startLon, location_name: p.location_name || '' };
+    this.moveQuery = p.location_name || '';
+    this.searchingMove = false;
     this.moveMarker = new window.maplibregl.Marker({ draggable: true, color: '#E11D48' })
       .setLngLat([startLon, startLat])
       .addTo(this.map);
@@ -565,12 +631,46 @@ export default class PhotoMapView extends Component {
     m.redraw();
   }
 
+  searchMoveLocation() {
+    const q = (this.moveQuery || '').trim();
+    if (!q || !this.movingPin || !this.map) return;
+    this.searchingMove = true;
+    m.redraw();
+
+    app.request({
+      method: 'GET',
+      url: app.forum.attribute('apiUrl') + '/framio-media/map',
+      params: { geocode: 1, q },
+    }).then((res) => {
+      if (res && res.found && res.lat && res.lon) {
+        const lat = Number(res.lat);
+        const lon = Number(res.lon);
+        this.movingPin.lat = lat;
+        this.movingPin.lon = lon;
+        this.movingPin.location_name = q;
+        if (this.moveMarker) {
+          this.moveMarker.setLngLat([lon, lat]);
+        }
+        this.map.flyTo({ center: [lon, lat], zoom: 15, duration: 700 });
+      } else {
+        app.alerts.show({ type: 'error' }, `"${q}" için konum bulunamadı.`);
+      }
+    }).catch(() => {
+      app.alerts.show({ type: 'error' }, 'Konum araması sırasında hata oluştu.');
+    }).finally(() => {
+      this.searchingMove = false;
+      m.redraw();
+    });
+  }
+
   cancelMovePin() {
     if (this.moveMarker) {
       this.moveMarker.remove();
       this.moveMarker = null;
     }
     this.movingPin = null;
+    this.moveQuery = '';
+    this.searchingMove = false;
     this.savingMove = false;
     m.redraw();
   }
@@ -580,6 +680,7 @@ export default class PhotoMapView extends Component {
     this.savingMove = true;
     m.redraw();
 
+    const typedName = (this.moveQuery || '').trim();
     app.request({
       method: 'POST',
       url: app.forum.attribute('apiUrl') + '/framio-media/admin-map-backfill',
@@ -588,6 +689,7 @@ export default class PhotoMapView extends Component {
         id: this.movingPin.id,
         lat: this.movingPin.lat,
         lon: this.movingPin.lon,
+        location_name: typedName || this.movingPin.location_name || '',
       },
     }).then((res) => {
       app.alerts.show({ type: 'success' }, (res && res.message) || 'Pin konumu güncellendi.');
@@ -615,6 +717,7 @@ export default class PhotoMapView extends Component {
             bearing: this.is3D ? -17 : 0,
             maxPitch: 80,
             attributionControl: false,
+            ...(this.modern ? modernMapOptions() : {}),
           });
         } catch (e) {
           this.error = 'Harita için tarayıcıda WebGL desteği gerekli.';
@@ -633,6 +736,10 @@ export default class PhotoMapView extends Component {
         );
 
         this.map.on('load', () => {
+          if (this.modern) {
+            turkishLabels(this.map);
+            collapseAttribution(this.map);
+          }
           this.setupLayers();
           this.fetchPoints(true);
         });
@@ -643,15 +750,23 @@ export default class PhotoMapView extends Component {
         });
       })
       .catch(() => {
-        this.error = 'Harita kütüphanesi yüklenemedi.';
+        this.error = 'Harita yüklenemedi. İnternet bağlantınızı kontrol edin.';
         this.loading = false;
+        this.isFullscreen = false;
+        this.retry = () => {
+          this.error = null;
+          this.retry = null;
+          this.loading = true;
+          this.initMap(container);
+        };
         m.redraw();
       });
   }
 
   registerVehicleIcons() {
     if (!this.map) return;
-    const makeIcon = (bg, drawGlyph) => {
+    const makeIcon = (color, drawGlyph) => {
+      const bg = this.modern ? PIN : color;
       const s = 64;
       const c = document.createElement('canvas');
       c.width = c.height = s;
@@ -696,7 +811,7 @@ export default class PhotoMapView extends Component {
         g.lineTo(35, 37);
         g.closePath();
         g.fill();
-        g.fillStyle = '#D97706';
+        g.fillStyle = this.modern ? PIN : '#D97706';
         g.fillRect(38, 28, 6, 4);
         g.fillStyle = '#ffffff';
         g.beginPath();
@@ -752,7 +867,7 @@ export default class PhotoMapView extends Component {
         g.roundRect(17, 23, 30, 20, 4);
         g.fill();
         g.fillRect(25, 19, 14, 5);
-        g.fillStyle = '#E11D48';
+        g.fillStyle = this.modern ? PIN : '#E11D48';
         g.beginPath();
         g.arc(32, 33, 6, 0, Math.PI * 2);
         g.fill();
@@ -815,9 +930,9 @@ export default class PhotoMapView extends Component {
       source: 'framio-photos',
       filter: ['has', 'point_count'],
       paint: {
-        'circle-color': ['step', ['get', 'point_count'], '#2563EB', 15, '#1D4ED8', 50, '#0F3BA8'],
+        'circle-color': this.modern ? CLUSTER : ['step', ['get', 'point_count'], '#2563EB', 15, '#1D4ED8', 50, '#0F3BA8'],
         'circle-radius': ['step', ['get', 'point_count'], 18, 15, 23, 50, 29],
-        'circle-stroke-width': 2.5,
+        'circle-stroke-width': this.modern ? 2 : 2.5,
         'circle-stroke-color': '#ffffff',
       },
     });
@@ -879,6 +994,7 @@ export default class PhotoMapView extends Component {
       const feature = e.features && e.features[0];
       if (!feature) return;
       this.openFeaturePopup(feature);
+      if (this.modern) this.map.easeTo({ center: feature.geometry.coordinates, offset: [0, 140], duration: 400 });
     });
 
     ['framio-clusters', 'framio-cluster-count', 'framio-unclustered-point'].forEach((layer) => {
@@ -992,6 +1108,10 @@ export default class PhotoMapView extends Component {
   onremove(vnode) {
     clearTimeout(this.fetchTimer);
     clearTimeout(this.stripTimer);
+    if (this.onOutside) {
+      document.removeEventListener('click', this.onOutside);
+      document.removeEventListener('keydown', this.onOutside);
+    }
     if (this.popup) {
       try {
         this.popup.remove();

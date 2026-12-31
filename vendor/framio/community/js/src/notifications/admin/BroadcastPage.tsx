@@ -69,7 +69,7 @@ export default class BroadcastPage extends ExtensionPage {
       <div className="FramioBroadcastPage">
         <div className="container">
           <p className="helpText">
-            Forumda yeni bir konu ya da mesaj paylaşıldığında grubunuza duyuru gider. Yalnızca herkese açık içerik gönderilir; gizli ve
+            Forumda yeni bir konu ya da mesaj paylaşıldığında grubuna duyuru gider. Yalnızca herkese açık içerik gönderilir; gizli ve
             kısıtlı etiketlerdeki mesajlar gruba gitmez. Gönderim mesaj yazmayı yavaşlatmaz.
           </p>
 
@@ -96,7 +96,7 @@ export default class BroadcastPage extends ExtensionPage {
           <details className="FramioBroadcast-guide">
             <summary>Telegram kurulumu nasıl yapılır?</summary>
             <ol>
-              <li>Telegram'da <b>@BotFather</b> ile konuşun, <code>/newbot</code> yazın, bota bir ad ve kullanıcı adı verin. Size bir <b>Bot Token</b> verir; yukarıya yapıştırın.</li>
+              <li>Telegram'da <b>@BotFather</b> ile konuş, <code>/newbot</code> yazın, bota bir ad ve kullanıcı adı verin. Size bir <b>Bot Token</b> verir; yukarıya yapıştırın.</li>
               <li>Botu duyuru yapılacak <b>gruba üye olarak ekleyin</b> (kanal kullanıyorsanız kanala <b>yönetici</b> olarak ekleyin, "Mesaj gönderme" izni açık olsun).</li>
               <li>Grupta herhangi bir mesaj yazın. Ardından tarayıcıda <code>https://api.telegram.org/bot&lt;TOKEN&gt;/getUpdates</code> adresini açın; <code>"chat":{'{'}"id":-100…</code> değeri grup kimliğidir.</li>
               <li>Kanal herkese açıksa kimlik yerine <code>@kanal_adi</code> da yazabilirsiniz.</li>
@@ -120,7 +120,7 @@ export default class BroadcastPage extends ExtensionPage {
           })}
           <p className="helpText">
             WhatsApp'ın resmî API'si gruplara mesaj göndermeyi desteklemez. Ek sunucu olmadan <b>Elle</b> modu kullanılır: biriken mesajlar aşağıda hazır
-            metin olarak bekler, <b>WhatsApp'ta Aç</b> ile grubu seçip gönderirsiniz. Otomatik gönderim için Whapi.Cloud, Green-API gibi grup destekli
+            metin olarak bekler, <b>WhatsApp'ta Aç</b> ile grubu seçip gönderirsin. Otomatik gönderim için Whapi.Cloud, Green-API gibi grup destekli
             barındırılan bir servise üye olmanız gerekir.
           </p>
           {waMode === 'manual' &&

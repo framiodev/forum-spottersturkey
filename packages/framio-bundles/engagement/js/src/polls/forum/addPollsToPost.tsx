@@ -35,6 +35,8 @@ export default () => {
         (poll) =>
           poll && [
             poll.data?.attributes,
+            // Henüz gönderilmemiş seçim ve açık sonuç görünümü (PollState.touch)
+            (poll as any).uiRev,
             poll.options().map?.((option) => option?.data?.attributes),
             poll.myVotes().map?.((vote) => vote.option()?.id()),
           ]

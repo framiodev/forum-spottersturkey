@@ -11,6 +11,8 @@ import BadgeCard from './BadgeCard';
 import BadgeModal from './BadgeModal';
 import AssignBadgeModal from './AssignBadgeModal';
 import UserRecalculateModal from './UserRecalculateModal';
+import { userBadges } from '../../../modern/Badges';
+import { isModern } from '../../../modern/util';
 
 export default class UserBadgesPage extends UserPage {
   loading: boolean = true;
@@ -95,6 +97,8 @@ export default class UserBadgesPage extends UserPage {
   }
 
   content(): Mithril.Children {
+    if (isModern()) return userBadges(this);
+
     if (this.loading) {
       return (
         <div className="UserBadgesPage UserBadgesPage--loading">

@@ -54,6 +54,9 @@ export default class ComposePollPage extends Page {
   }
 
   view(): Mithril.Children {
+    // Özellik kapalıysa oninit ana sayfaya yönlendirdi; bu arada boş çiz
+    if (!app.forum.attribute<boolean>('globalPollsEnabled')) return null;
+
     return (
       <PageStructure className="ComposePollPage" hero={this.hero.bind(this)} sidebar={this.sidebar.bind(this)} loading={this.loading || !this.poll}>
         {this.contentItems().toArray()}

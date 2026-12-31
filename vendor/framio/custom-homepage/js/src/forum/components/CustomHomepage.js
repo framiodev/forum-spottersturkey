@@ -1,9 +1,12 @@
 import { siteLabel, loadingText, emptyText, shareText, photoFallbackTitle } from '../texts';
 import app from 'flarum/forum/app';
+import rememberShownUrl from '../utils/shownUrl';
 import Component from 'flarum/common/Component';
 import Button from 'flarum/common/components/Button';
 import LoadingIndicator from 'flarum/common/components/LoadingIndicator';
 import renderMobileHome from './MobileHomeFeed';
+import PhotoViewer from './PhotoViewer';
+import { isShowcase } from '../utils/newDesign';
 
 const icon = (iconName, attrs = {}) => {
   attrs.className = (attrs.className || '') + ' icon ' + iconName;
@@ -66,6 +69,7 @@ export default class CustomHomepage extends Component {
     handleKeydown(e) {
         if (!this.lightboxOpen) return;
         if (e.key === 'Escape') this.closeLightbox();
+        if (isShowcase() && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) return this.step(e.key === 'ArrowLeft' ? -1 : 1);
         if (e.key === 'ArrowLeft') this.prevPost(e);
         if (e.key === 'ArrowRight') this.nextPost(e);
         if (e.key === 'i' || e.key === 'I') this.toggleInfoPanel(e);
@@ -318,6 +322,7 @@ export default class CustomHomepage extends Component {
                         discussionTitle: (discAttr && discAttr.title) || '',
                         username: (userAttr && (userAttr.displayName || userAttr.username)) || '',
                         avatarUrl: (userAttr && userAttr.avatarUrl) || '',
+                        userSlug: (userAttr && (userAttr.slug || userAttr.username)) || '',
                         post_number: postNumber,
                         images: postImages,
                         createdAt: post.attributes?.createdAt || null,
@@ -514,6 +519,7 @@ export default class CustomHomepage extends Component {
                 discussionUrl += '/' + postNumber;
             }
             window.history.replaceState(null, '', discussionUrl);
+            rememberShownUrl(discussionUrl);
         }
     }
 
@@ -596,6 +602,15 @@ export default class CustomHomepage extends Component {
         if(e) e.stopPropagation();
         this.activeImageIndex = idx;
         m.redraw();
+    }
+
+    /** Yeni görünüm: oklar önce paylaşımın kendi fotoğraflarını, sonra sıradaki paylaşımı gezer */
+    step(dir) {
+        const next = this.activeImageIndex + dir;
+        if (next >= 0 && next < this.galleryPosts[this.activePostIndex].images.length) return this.setImageIndex(next);
+        if (dir > 0) return this.nextPost();
+        this.prevPost();
+        this.activeImageIndex = this.galleryPosts[this.activePostIndex].images.length - 1;
     }
 
     toggleInfoPanel(e) {
@@ -810,6 +825,26 @@ export default class CustomHomepage extends Component {
                     </div>
                 `;
             }
+        }
+
+        if (isShowcase()) {
+            return (
+                <PhotoViewer
+                    title={displayTitle}
+                    author={{ name: currentPost.username, avatar: currentPost.avatarUrl, href: app.route('user', { username: currentPost.userSlug || currentPost.username }) }}
+                    topic={discussionId ? { title: currentPost.discussionTitle, href: discussionUrl } : null}
+                    topics={(currentPost.autoCollections || []).map((c) => ({ title: c.title, href: c.url }))}
+                    html={currentPost.postContentHtml}
+                    postId={currentPost.real_post_id}
+                    exif={exif}
+                    photos={currentPost.images.map((img) => ({ id: img.id, src: this.getSizedUrl(img, 2048), thumb: this.getSizedUrl(img, 480), original: this.getOriginalUrl(img) }))}
+                    index={this.activeImageIndex}
+                    onphoto={(i) => this.setImageIndex(i)}
+                    onstep={this.galleryPosts.length > 1 || currentPost.images.length > 1 ? (dir) => this.step(dir) : null}
+                    onclose={() => this.closeLightbox()}
+                    shareUrl={window.location.origin + discussionUrl}
+                />
+            );
         }
 
         const panelOpenClass = this.infoPanelOpen ? 'PanelOpen' : '';

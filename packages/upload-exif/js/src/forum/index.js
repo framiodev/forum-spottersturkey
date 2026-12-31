@@ -12,8 +12,11 @@ import UserUploadsPage from './components/UserUploadsPage';
 import UserPhotoMapPage from './components/UserPhotoMapPage';
 import PhotoMapView from './components/PhotoMapView';
 import SpotterImageManager from './components/SpotterImageManager';
+import DownloadChoice from './components/DownloadChoice';
 import CustomizePostModal from './components/CustomizePostModal';
 import WatermarkModal from './components/WatermarkModal';
+import PhotoDeskModal from './components/PhotoDeskModal';
+import { isModernView } from './utils/modernView';
 import { getQuickShareComposerClass } from './components/QuickShareComposer';
 import Switch from 'flarum/common/components/Switch';
 import SettingsPage from 'flarum/forum/components/SettingsPage';
@@ -168,6 +171,8 @@ app.initializers.add('framio/upload-exif', () => {
   app.routes['user.uploads'] = { path: '/u/:username/uploads', component: UserUploadsPage };
   app.routes['user.photoMap'] = { path: '/u/:username/harita', component: UserPhotoMapPage };
   window.FramioPhotoMapView = PhotoMapView;
+  // Yazma penceresindeki fotoğraf sırası künyeyi bu pencereyle düzenler (custom-homepage composerShowcase)
+  window.FramioKunyeEdit = openKunyeEditModal;
 
   // 2. EDİTÖR BUTONLARI
   setTimeout(() => { if (app.session && app.session.user) drive.folders(); }, 1500);
@@ -300,6 +305,30 @@ app.initializers.add('framio/upload-exif', () => {
           Gönderilerde birden fazla fotoğrafı kaydırmalı (carousel) olarak göster
         </Switch>,
         10
+      );
+    }
+
+    // Fotoğraf ekleme penceresinin görünümü (yeni tasarım)
+    if (isModernView()) {
+      const current = this.user.preferences().framio_photo_desk === 'card' ? 'card' : 'panel';
+      const option = (value, name, help) => (
+        <button type="button" role="radio" aria-checked={String(current === value)} className={'PhotoDeskChoice-option is-' + value + (current === value ? ' is-on' : '')}
+          onclick={() => { if (current !== value) this.user.savePreferences({ framio_photo_desk: value }); }}>
+          <span className="PhotoDeskChoice-sketch" aria-hidden="true"><i></i><b></b></span>
+          <strong>{name}</strong>
+          <small>{help}</small>
+        </button>
+      );
+      items.add(
+        'framio-photo-desk',
+        <div className="PhotoDeskChoice">
+          <h3 id="photo-desk-choice">Fotoğraf ekleme penceresi</h3>
+          <div role="radiogroup" aria-labelledby="photo-desk-choice" className="PhotoDeskChoice-options">
+            {option('panel', 'Panelli', 'Tam ekran, büyük fotoğraf; künye sağda.')}
+            {option('card', 'Kart', 'Ortada pencere; künye fotoğrafın altında.')}
+          </div>
+        </div>,
+        11
       );
     }
 
@@ -592,18 +621,7 @@ app.initializers.add('framio/upload-exif', () => {
                     custom_gps: customData.gps
                   }
                 }).then(res => {
-                  if (cardRegistry) {
-                    imageIds.forEach(id => {
-                      const card = cardRegistry.get(String(id));
-                      if (card) {
-                        card.data = {
-                          ...card.data,
-                          music_data: res.music_data,
-                          exif_data: typeof res.exif_data === 'string' ? res.exif_data : JSON.stringify(res.exif_data)
-                        };
-                      }
-                    });
-                  }
+                  imageIds.forEach((id) => SpotterImageManager.applyCustomData(post, id, res));
                   app.alerts.show({ type: 'success' }, 'Gönderi özelleştirmeleri güncellendi.');
                   m.redraw();
                 }).catch(err => {
@@ -650,7 +668,7 @@ app.initializers.add('framio/upload-exif', () => {
           if (imageIds.length === 0) return;
 
           const apiUrl = app.forum.attribute('apiUrl');
-          const loadingAlert = app.alerts.show({ type: 'info' }, 'Orijinal görseller imza düzenleyici için hazırlanıyor...');
+          const loadingAlert = app.alerts.show({ type: 'info' }, isModernView() ? 'Fotoğraflar hazırlanıyor' : 'Orijinal görseller imza düzenleyici için hazırlanıyor...');
 
           Promise.all(
             imageIds.map(async (id) => {
@@ -674,12 +692,13 @@ app.initializers.add('framio/upload-exif', () => {
               return;
             }
 
-            app.modal.show(WatermarkModal, {
+            app.modal.show(isModernView() ? PhotoDeskModal : WatermarkModal, {
+              only: 'signature',
               files,
               onconfirm: (result) => {
                 const selections = (result && result.selections) || [];
                 const outFiles = (result && result.files) || files;
-                const savingAlert = app.alerts.show({ type: 'info' }, 'Yeni imzalar uygulanıyor ve eski kopyalar temizleniyor...');
+                const savingAlert = app.alerts.show({ type: 'info' }, isModernView() ? 'İmza uygulanıyor' : 'Yeni imzalar uygulanıyor ve eski kopyalar temizleniyor...');
 
                 Promise.all(
                   outFiles.map((f, idx) => {
@@ -704,13 +723,15 @@ app.initializers.add('framio/upload-exif', () => {
                         }
                       }
                       return res;
-                    });
+                    }).catch(() => null);
                   })
                 ).then((results) => {
                   app.alerts.dismiss(savingAlert);
                   const okCount = results.filter((r) => r && r.success).length;
-                  if (okCount > 0) {
-                    app.alerts.show({ type: 'success' }, `${okCount} görselin imzası güncellendi ve eski imzalı kopyalar silindi.`);
+                  if (okCount > 0 && okCount < outFiles.length) {
+                    app.alerts.show({ type: 'error' }, `${okCount} fotoğrafın imzası değişti, ${outFiles.length - okCount} fotoğrafınki değişmedi. Onları yeniden deneyin.`);
+                  } else if (okCount > 0) {
+                    app.alerts.show({ type: 'success' }, isModernView() ? (okCount > 1 ? `${okCount} fotoğrafın imzası değişti.` : 'Fotoğrafın imzası değişti.') : `${okCount} görselin imzası güncellendi ve eski imzalı kopyalar silindi.`);
                   } else {
                     app.alerts.show({ type: 'error' }, 'İmza güncellenemedi.');
                   }
@@ -732,6 +753,7 @@ app.initializers.add('framio/upload-exif', () => {
 
   SpotterImageManager.init();
   window.FramioImageManager = SpotterImageManager;
+  window.FramioDownloadChoice = DownloadChoice;
 
   window.framioOpenQuickShare = async () => {
     if (!app.session.user) {

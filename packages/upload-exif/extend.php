@@ -195,6 +195,8 @@ return [
 
     (new Extend\User())
         ->registerPreference('framio_carousel_enabled', 'boolval', true)
+        // Fotoğraf ekleme penceresinin görünümü: 'panel' veya 'card'
+        ->registerPreference('framio_photo_desk', fn ($v) => $v === 'card' ? 'card' : 'panel', 'panel')
         ->registerPreference('framio_personal_ai_provider', 'strval', 'default')
         ->registerPreference('framio_personal_ai_key', 'strval', '')
         ->registerPreference('framio_personal_ai_model', 'strval', '')
@@ -299,6 +301,11 @@ return [
         ]),
     (new Extend\ApiResource(PostResource::class))
         ->fields(fn () => [
+            // Fotoğrafların çekim bilgileri mesajla birlikte gider: kart ayrıca istek yapmadan dolu açılır
+            Schema\Arr::make('photoData')
+                ->visible(fn ($post) => $post->type === 'comment' && !$post->hidden_at)
+                ->get(fn ($post, Context $context) => \Framio\UploadExif\Helpers\ImageData::forPosts([$post], $context->getActor())[$post->id] ?? null)
+                ->nullable(),
             Schema\Integer::make('framioPostAs')
                 ->writable(fn ($model, Context $context) => $context->creating() && $context->getActor()->isAdmin())
                 ->visible(false)
@@ -342,11 +349,11 @@ return [
         // Yeni görsellerin küçültülmüş boyutları ziyaretçiden önce üretilir
         ->command(\Framio\UploadExif\Console\WarmSizesCommand::class)
         ->command(\Framio\UploadExif\Console\EmbedXmpCommand::class)
-        ->schedule(\Framio\UploadExif\Console\WarmSizesCommand::class, fn ($e) => $e->everyTenMinutes()->withoutOverlapping())
+        ->schedule(\Framio\UploadExif\Console\WarmSizesCommand::class, fn ($e) => $e->everyTenMinutes()->withoutOverlapping(60))
         // Otomatik koleksiyon başlıkları: yeni fotoğraflı gönderiler
         ->command(\Framio\UploadExif\Console\SyncAltCommand::class)
         ->command(\Framio\UploadExif\Console\AutoCollectCommand::class)
-        ->schedule(\Framio\UploadExif\Console\AutoCollectCommand::class, fn ($e) => $e->everyTenMinutes()->withoutOverlapping())
+        ->schedule(\Framio\UploadExif\Console\AutoCollectCommand::class, fn ($e) => $e->everyTenMinutes()->withoutOverlapping(60))
         ->command(\Framio\UploadExif\Console\FillDimensionsCommand::class)
         ->command(\Framio\UploadExif\Console\BackfillPhotoLocationsCommand::class)
         ->schedule(\Framio\UploadExif\Console\BackfillPhotoLocationsCommand::class, fn ($e) => $e->dailyAt('04:45')->withoutOverlapping(), ['--sync-from=https://forum.ulasimarsiv.com', '--ai', '--ai-limit=25'])
@@ -354,5 +361,5 @@ return [
         ->command(\Framio\UploadExif\Console\LearnModelCuesCommand::class)
         ->command(\Framio\UploadExif\Console\AssistantRunCommand::class)
         // Planlı paylaşımlar dakikada bir (Flarum zamanlayıcısı: cron'da "php flarum schedule:run")
-        ->schedule(\Framio\UploadExif\Console\AssistantRunCommand::class, fn ($event) => $event->everyMinute()->withoutOverlapping()),
+        ->schedule(\Framio\UploadExif\Console\AssistantRunCommand::class, fn ($event) => $event->everyMinute()->withoutOverlapping(15)),
 ];

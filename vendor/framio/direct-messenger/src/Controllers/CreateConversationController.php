@@ -46,6 +46,10 @@ class CreateConversationController implements RequestHandlerInterface
             })->withCount('users')->having('users_count', 2)->first();
 
             if ($existing) {
+                // Silinmiş sohbet yeniden açılınca listeye geri gelir
+                $existing->users()->updateExistingPivot($actor->id, ['deleted_at' => null]);
+                $existing->unsetRelation('users');
+
                 return new JsonResponse([
                     'data' => ResponseFormatter::formatConversation($existing, $actor)
                 ]);

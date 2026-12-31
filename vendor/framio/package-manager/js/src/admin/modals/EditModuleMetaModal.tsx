@@ -1,9 +1,9 @@
-import Modal, { IInternalModalAttrs } from 'flarum/common/components/Modal';
+import FormModal, { IFormModalAttrs } from 'flarum/common/components/FormModal';
 import Button from 'flarum/common/components/Button';
 import app from 'flarum/admin/app';
 import type Mithril from 'mithril';
 
-export interface EditModuleMetaModalAttrs extends IInternalModalAttrs {
+export interface EditModuleMetaModalAttrs extends IFormModalAttrs {
   bundleId: string;
   moduleKey: string;
   moduleTitle: string;
@@ -12,7 +12,7 @@ export interface EditModuleMetaModalAttrs extends IInternalModalAttrs {
   onsaved: () => void;
 }
 
-export default class EditModuleMetaModal extends Modal<EditModuleMetaModalAttrs> {
+export default class EditModuleMetaModal extends FormModal<EditModuleMetaModalAttrs> {
   originalPackage: string = '';
   version: string = '1.0.0';
   loading: boolean = false;

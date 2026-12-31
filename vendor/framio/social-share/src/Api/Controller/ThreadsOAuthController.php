@@ -8,7 +8,7 @@ use Flarum\Http\RequestUtil;
 use Flarum\Settings\SettingsRepositoryInterface;
 use Framio\SocialShare\Services\OAuthStateService;
 use Framio\SocialShare\Services\UserSocialAccountRepository;
-use GuzzleHttp\Client;
+use Framio\SocialShare\Services\SafeClient as Client;
 use Laminas\Diactoros\Response\HtmlResponse;
 use Laminas\Diactoros\Response\JsonResponse;
 use Psr\Http\Message\ResponseInterface;

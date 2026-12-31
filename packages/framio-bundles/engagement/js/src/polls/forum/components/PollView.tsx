@@ -15,6 +15,8 @@ import classList from 'flarum/common/utils/classList';
 import PollTitle from './Poll/PollTitle';
 import PollSubtitle from './Poll/PollSubtitle';
 import PollDraftBadges from './Poll/PollDraftBadges';
+import PollBlock from '../../../modern/PollBlock';
+import { isModern } from '../../../modern/util';
 
 interface PollAttrs extends ComponentAttrs {
   poll: PollModel;
@@ -54,6 +56,10 @@ export default class PollView extends Component<PollAttrs, PollState> {
           {app.translator.trans('fof-polls.forum.public_poll')}
         </Button>
       );
+
+    if (isModern()) {
+      return <PollBlock poll={poll} state={state} tools={this.controlsView(controls.toArray())} badges={poll.isDraft() ? <PollDraftBadges poll={poll} /> : null} />;
+    }
 
     return (
       <div className={classList('Poll', poll.imageUrl() && 'Poll--image')} data-id={poll.id()}>

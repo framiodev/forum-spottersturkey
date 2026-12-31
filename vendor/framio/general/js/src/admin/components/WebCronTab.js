@@ -72,7 +72,7 @@ export default class WebCronTab extends Component {
   view() {
     return (
       <div className="container FramioWebCron">
-        <h3>Zamanlanmış Görevler (Web Cron)</h3>
+        <h3 className="Pn-dup">Zamanlanmış Görevler (Web Cron)</h3>
         <p className="helpText">
           Paylaşımlı hostingte sunucu cron'u en az 15 dakikada bir çalışabilir. Zamanlanmış taslak, anket ve sosyal medya paylaşımlarının
           zamanında yayımlanması için bu komutlar, aşağıdaki adres dış bir servis (ör. cron-job.org) tarafından düzenli çağrılarak çalıştırılır.
@@ -88,7 +88,7 @@ export default class WebCronTab extends Component {
         <div className="Form-group">
           <label>Tetikleme adresi</label>
           <div className="FramioWebCron-url">
-            <input className="FormControl" readonly value={this.url() || 'Önce anahtar üretin'} onclick={(e) => e.target.select()} />
+            <input className="FormControl" readonly value={this.url() || 'Önce anahtar üret'} onclick={(e) => e.target.select()} />
             <Button className="Button" onclick={() => this.generate()}>
               {this.token ? 'Yeni anahtar üret' : 'Anahtar üret'}
             </Button>
@@ -106,7 +106,7 @@ export default class WebCronTab extends Component {
             ))}
           </select>
           <p className="helpText">
-            Dış serviste (cron-job.org) aynı sıklığı seçin. Forum bu sıklıktan daha sık gelen çağrıları atlar; sunucu yükü seçilen sıklıkla sınırlı kalır.
+            Dış serviste (cron-job.org) aynı sıklığı seç. Forum bu sıklıktan daha sık gelen çağrıları atlar; sunucu yükü seçilen sıklıkla sınırlı kalır.
           </p>
         </div>
 

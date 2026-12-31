@@ -4,6 +4,8 @@ import LoadingIndicator from 'flarum/common/components/LoadingIndicator';
 import Icon from 'flarum/common/components/Icon';
 import app from 'flarum/forum/app';
 import PortfolioEmbedModal from './PortfolioEmbedModal';
+import Desk from '../modern/Desk';
+import { isModern } from '../modern/util';
 import type Discussion from 'flarum/common/models/Discussion';
 import type Post from 'flarum/common/models/Post';
 import type Mithril from 'mithril';
@@ -20,6 +22,8 @@ export interface CrosspostModalAttrs extends IInternalModalAttrs {
   isReply?: boolean;
   /** Ertelenmiş modda önizlenecek görseller */
   previewImages?: string[];
+  /** Ertelenmiş modda her görselin künyesi (yeni tasarım) */
+  previewKunye?: string[];
   /** Daha önce kaydedilmiş seçim (ertelenmiş mod) */
   initialPayload?: Record<string, any> | null;
   onconfirm?: (payload: Record<string, any> | null) => void;
@@ -79,6 +83,11 @@ export interface TargetCategoryItem {
 }
 
 export default class CrosspostModal extends Modal<CrosspostModalAttrs> {
+  /** Yeni tasarımdaki aktarma ekranı; kapalıyken ve telefonda aşağıdaki özgün pencere çalışır */
+  desk: any = null;
+  static get isDismissibleViaEscKey() { return !isModern(); }
+  static get isDismissibleViaBackdropClick() { return !isModern(); }
+
   currentStep: 1 | 2 | 3 = 1;
   /** Eşleşen tartışma varsa sade onay ekranı */
   quickConfirm: boolean = false;
@@ -319,6 +328,10 @@ export default class CrosspostModal extends Modal<CrosspostModalAttrs> {
 
   oninit(vnode: Mithril.Vnode<CrosspostModalAttrs, this>) {
     super.oninit(vnode);
+    if (isModern()) {
+      this.desk = new Desk(this);
+      return;
+    }
 
     const discussion = this.attrs.discussion || (this.attrs.post ? (this.attrs.post.discussion() as Discussion) : null);
     if (discussion) {
@@ -498,7 +511,16 @@ export default class CrosspostModal extends Modal<CrosspostModalAttrs> {
   }
 
   className() {
-    return 'CrosspostModal Modal--medium';
+    return this.desk ? 'ShareDesk is-crosspost' : 'CrosspostModal Modal--medium';
+  }
+
+  view() {
+    return this.desk ? this.desk.render() : super.view();
+  }
+
+  onremove(vnode: Mithril.VnodeDOM<CrosspostModalAttrs, this>) {
+    if (this.desk) this.desk.dispose();
+    super.onremove(vnode);
   }
 
   title() {
@@ -2193,7 +2215,9 @@ export default class CrosspostModal extends Modal<CrosspostModalAttrs> {
     }).then((resp) => {
       this.submitting = false;
       this.results = resp.results || [];
-      app.alerts.show({ type: 'success' }, app.translator.trans('framio-network-crosspost.forum.success_msg'));
+      const failed = this.results.filter((r) => !r.success);
+      if (failed.length) app.alerts.show({ type: 'error' }, 'Aktarılamayan site: ' + failed.map((r) => r.node).join(', '));
+      else app.alerts.show({ type: 'success' }, app.translator.trans('framio-network-crosspost.forum.success_msg'));
       m.redraw();
     }).catch((err) => {
       this.submitting = false;

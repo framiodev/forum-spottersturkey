@@ -150,6 +150,16 @@ class AnalyzeMediaAiController implements RequestHandlerInterface
 
                 $schemaFieldsPrompt[] = "  \"{$key}\": \"{$aiInstruction}\"";
             }
+            $existingKeys = array_column($fieldsConfig, 'key');
+            if (!in_array('city', $existingKeys, true)) {
+                $schemaFieldsPrompt[] = '  "city": "Çekim yapılan il (ör. İstanbul, Ankara; emin değilsen boş)"';
+            }
+            if (!in_array('place', $existingKeys, true)) {
+                $schemaFieldsPrompt[] = '  "place": "Çekim yapılan spesifik yer/otogar/semt (ör. Esenler Otogarı, AŞTİ; emin değilsen boş)"';
+            }
+            if (!in_array('location_confidence', $existingKeys, true)) {
+                $schemaFieldsPrompt[] = '  "location_confidence": "high|medium|low"';
+            }
 
             $fieldsJsonExample = "{\n" . implode(",\n", $schemaFieldsPrompt) . "\n}";
             $categoryName = $schema->name ?? 'Ulaşım Aracı';
@@ -166,7 +176,10 @@ class AnalyzeMediaAiController implements RequestHandlerInterface
                 . "  \"company\": \"Araç gövdesinde yazan firma / kurum adının TAMAMI\",\n"
                 . "  \"plate\": \"Plaka, ör. 34 ABC 123\",\n"
                 . "  \"brand\": \"Marka\",\n"
-                . "  \"model\": \"Model (marka adı olmadan)\"\n"
+                . "  \"model\": \"Model (marka adı olmadan)\",\n"
+                . "  \"city\": \"Çekim yapılan il (ör. İstanbul, Ankara; emin değilsen boş)\",\n"
+                . "  \"place\": \"Çekim yapılan spesifik yer/otogar/semt (ör. Esenler Otogarı, AŞTİ; emin değilsen boş)\",\n"
+                . "  \"location_confidence\": \"high|medium|low\"\n"
                 . "}\n"
             );
         }
@@ -218,8 +231,9 @@ class AnalyzeMediaAiController implements RequestHandlerInterface
         $geoCandidate = $this->geoCandidate($candidates);
         // Kullanıcının son 2 saatteki künyeli fotoğrafları: dizine girmemiş olsalar da aynı yerde art arda çekimler yakalanır
         $recent = $similarityOn ? $this->location->recentUserImages((int) $actor->id) : [];
-        // Model referans görselleri (admin) + forum gönderilerinden öğrenilen marka/model ayrımları
-        $refs = $this->refs->forCategory($slugs);
+        // Model referans görselleri (varsa tespit edilen markaya hedefli) + forum gönderilerinden öğrenilen marka/model ayrımları
+        $hintBrand = trim((string) Arr::get($body, 'hint_brand', ''));
+        $refs = $this->refs->forCategory($slugs, 10, $hintBrand !== '' ? $hintBrand : null);
         $learnedCuesService = resolve(\Framio\UploadExif\Ai\LearnedVehicleCues::class);
         $learnedCuesText = $learnedCuesService->promptText();
         $modelList = !empty($lines) ? "Forumda kullanılan model adları (uygunsa birebir bu yazımı kullan):\n" . mb_substr(implode("\n", $lines), 0, 2500) . "\n" : '';
@@ -246,26 +260,29 @@ class AnalyzeMediaAiController implements RequestHandlerInterface
                     . "SADECE JSON.");
             }
 
-            // Çoklu AI marka/model konsensüsü: bağlı TÜM yapay zeka sağlayıcılarına eşzamanlı sorulur
-            $vehiclePrompt = "Bu fotoğraftaki ana aracın markasını ve TAM modelini belirle.\n"
-                . "Kurallar:\n"
-                . "1. Önce MARKAYI kesinleştir: ön/arka amblem/logo, far geometrisi, ızgara, ön cam/A sütunu eğimi, tavan çizgisi ve yan pencere dizilimine dikkatle bak (ör. Neoplan'ın keskin açılı farları ve eğimli ön camı, Temsa Safir/Maraton ön maske ve far yapısı, Mercedes-Benz yıldızı ve Tourismo/Travego maskesi, Setra şerit/logo yapısı, MAN aslan/ızgara tasarımı birbirine karıştırılmamalı).\n"
-                . "2. Örnek fotoğraflar ve forum listesi YALNIZCA aynı marka içindeki alt kasa/varyantı (ör. Tourismo 15 vs 16, Travego 15 vs 16) ayırt etmek içindir; aracın markası veya kasası örneklerle uyuşmuyorsa ASLA örnekteki modele zorlama, araç gerçekten neyse onu yaz.\n"
-                . "3. Yalnızca marka ve modelden kesin eminsen confidence='high' ver; en ufak şüphede 'medium' veya 'low' ver.\n"
-                . $cues . $learnedCuesText . ($isTruck ? self::TRUCK_RULE : '') . $modelList
-                . "Yalnızca şu JSON'u döndür: {\"brand\": \"\", \"model\": \"marka adı olmadan\", \"confidence\": \"high|medium|low\", \"cues\": \"bu aracı diğerlerinden ayıran en belirgin 1 kısa görsel detay\"}. SADECE JSON.";
+            // Çoklu AI marka/model konsensüsü: yalnızca doğrulama (deep) kipinde çalışır;
+            // hızlı ilk okumada sağlayıcı kotalarını (özellikle Groq ITPM) boğmaz.
+            if (!$this->vision->fast) {
+                $vehiclePrompt = "Bu fotoğraftaki ana aracın markasını ve TAM modelini belirle.\n"
+                    . "Kurallar:\n"
+                    . "1. Önce MARKAYI kesinleştir: ön/arka amblem/logo, far geometrisi, ızgara, ön cam/A sütunu eğimi, tavan çizgisi ve yan pencere dizilimine dikkatle bak (ör. Neoplan'ın keskin açılı farları ve eğimli ön camı, Temsa Safir/Maraton ön maske ve far yapısı, Mercedes-Benz yıldızı ve Tourismo/Travego maskesi, Setra şerit/logo yapısı, MAN aslan/ızgara tasarımı birbirine karıştırılmamalı).\n"
+                    . "2. Örnek fotoğraflar ve forum listesi YALNIZCA aynı marka içindeki alt kasa/varyantı (ör. Tourismo 15 vs 16, Travego 15 vs 16) ayırt etmek içindir; aracın markası veya kasası örneklerle uyuşmuyorsa ASLA örnekteki modele zorlama, araç gerçekten neyse onu yaz.\n"
+                    . "3. Yalnızca marka ve modelden kesin eminsen confidence='high' ver; en ufak şüphede 'medium' veya 'low' ver.\n"
+                    . $cues . $learnedCuesText . ($isTruck ? self::TRUCK_RULE : '') . $modelList
+                    . "Yalnızca şu JSON'u döndür: {\"brand\": \"\", \"model\": \"marka adı olmadan\", \"confidence\": \"high|medium|low\", \"cues\": \"bu aracı diğerlerinden ayıran en belirgin 1 kısa görsel detay\"}. SADECE JSON.";
 
-            $vehicleTimeout = ($this->vision->accurate() || !$this->vision->fast) ? 30.0 : 5.5;
-            foreach ($candidates as $idx => $cand) {
-                $jobs['vehicle_' . $idx] = $this->vision->askAsync(
-                    $client,
-                    ['deep' => $this->vision->accurate()] + $cand,
-                    $b64,
-                    $mime,
-                    $vehiclePrompt,
-                    $vehicleTimeout,
-                    $refs
-                );
+                $vehicleTimeout = 30.0;
+                foreach ($candidates as $idx => $cand) {
+                    $jobs['vehicle_' . $idx] = $this->vision->askAsync(
+                        $client,
+                        ['deep' => $this->vision->accurate()] + $cand,
+                        $b64,
+                        $mime,
+                        $vehiclePrompt,
+                        $vehicleTimeout,
+                        $refs
+                    );
+                }
             }
 
             return $jobs;
@@ -379,33 +396,57 @@ class AnalyzeMediaAiController implements RequestHandlerInterface
             ['data' => $data, 'notes' => $notes] = $this->history->enrich($data);
         }
 
-        // ── Çekim yeri: 1) fotoğrafın GPS bilgisi  2) yapay zekanın kendi tespiti (yüksek/orta güven)
-        //               3) bulunamazsa forumda %95+ benzeyen fotoğrafın çekim yeri
+        // ── Çekim yeri: 1) fotoğrafın GPS bilgisi  2) arka plan benzerliği (%95+ pin, %90-94 çoğunlukla şehir)
+        //               3) benzer arka plan yoksa AI'nın yüksek güvenli (%90-95+) kendi tespiti
         $loc = null;
         $locSource = null;
         if (!empty($side['gps'])) {
             $loc = $side['gps'];
             $locSource = 'gps';
         }
-        if (!$loc) {
-            foreach ([$side['geo'] ?? [], $data] as $guess) {
-                $conf = strtolower((string) ($guess['location_confidence'] ?? ''));
-                if (!empty($guess['city']) && in_array($conf, ['high', 'medium'], true)) {
-                    $loc = ['city' => $guess['city'], 'place' => (string) ($guess['place'] ?? '')];
-                    $locSource = $conf === 'high' ? 'ai' : 'ai_guess';
-                    break;
+        if (!$loc && $nearest) {
+            // %95+ benzerlik: tam yer + harita pini.
+            // %90-%94 benzerlik: yalnızca en az 2 fotoğraf aynı şehirde eşleşirse (veya %93+ tek eşleşme) pin eklemeden şehir adı.
+            $placeThreshold = max(0.95, (float) ($this->settings->get('framio-upload-exif.ai_location_threshold') ?: 0.95));
+            $cityVotes = [];
+            foreach ($nearest as $n) {
+                $sc = (float) ($n['score'] ?? 0);
+                if ($sc < 0.90) break;
+                if ($s = $this->location->entitiesLocation([$n['post_id']], $n['image_url'])) {
+                    if ($sc >= $placeThreshold) {
+                        $loc = $s;
+                        $locSource = 'similar';
+                        $similar = $this->history->describe($n);
+                        break;
+                    }
+                    $ck = mb_strtolower(trim((string) ($s['city'] ?? '')), 'UTF-8');
+                    if ($ck !== '') {
+                        $cityVotes[$ck] ??= ['city' => $s['city'], 'n' => 0, 'best' => 0.0];
+                        $cityVotes[$ck]['n']++;
+                        $cityVotes[$ck]['best'] = max($cityVotes[$ck]['best'], $sc);
+                    }
+                }
+            }
+            if (!$loc && $cityVotes) {
+                usort($cityVotes, fn ($a, $b) => [$b['n'], $b['best']] <=> [$a['n'], $a['best']]);
+                $top = $cityVotes[0];
+                if ($top['n'] >= 2 || $top['best'] >= 0.93) {
+                    $loc = ['city' => $top['city'], 'place' => ''];
+                    $locSource = 'similar_city';
                 }
             }
         }
-        if (!$loc && $nearest) {
-            // En az %95: daha düşük bir eşik kaydedilmiş olsa bile uygulanmaz
-            $placeThreshold = max(0.95, (float) ($this->settings->get('framio-upload-exif.ai_location_threshold') ?: 0.95));
-            foreach ($nearest as $n) {
-                if ($n['score'] < $placeThreshold) break;
-                if ($s = $this->location->entitiesLocation([$n['post_id']], $n['image_url'])) {
-                    $loc = $s;
-                    $locSource = 'similar';
-                    $similar = $this->history->describe($n);
+        if (!$loc) {
+            foreach ([$side['geo'] ?? [], $data] as $guess) {
+                $conf = strtolower((string) ($guess['location_confidence'] ?? ''));
+                $cityVal = trim((string) ($guess['city'] ?? ''));
+                $placeVal = trim((string) ($guess['place'] ?? ''));
+                if ($cityVal === '' && $conf === 'high') {
+                    $cityVal = trim((string) ($guess['location'] ?? ($guess['location_guess'] ?? '')));
+                }
+                if ($cityVal !== '' && $conf === 'high') {
+                    $loc = ['city' => $cityVal, 'place' => $placeVal];
+                    $locSource = 'ai';
                     break;
                 }
             }
@@ -428,11 +469,19 @@ class AnalyzeMediaAiController implements RequestHandlerInterface
             $data['plate_source'] = 'filename';
         }
         if ($loc) {
-            $data['location'] = $this->location->format($loc['city'], $loc['place'] ?? '', $detailed);
+            // Sadece kesin konumda (EXIF GPS, %95+ arka plan eşleşmesi veya yüksek güvenli AI tespiti) spesifik yer yazılır;
+            // aksi halde yalnızca şehir adı yazılır ve harita pini eklenmez.
+            $isConfidentLoc = in_array($locSource, ['gps', 'similar', 'ai'], true);
+            $data['location'] = $isConfidentLoc
+                ? $this->location->format($loc['city'], $loc['place'] ?? '', $detailed)
+                : $loc['city'];
             $data['city'] = $loc['city'];
         }
 
-        // Harita koordinatı (GPS): EXIF GPS -> benzer fotoğrafın kesin pini -> AI spesifik yer adı
+        // Harita koordinatı (GPS pini):
+        // 1) EXIF GPS  2) %95+ benzer geçmiş forum fotoğrafının doğrulanmış pini
+        // 3) Görsel detaylardan yüksek güvenle (location_confidence=high) tespit edilen spesifik yer
+        // Bu eşiklerin altındaysa pin eklenmez, sadece şehir adı yazılır.
         $resolvedGps = null;
         if (!empty($exif['lat']) && !empty($exif['lon'])) {
             $resolvedGps = [
@@ -441,23 +490,27 @@ class AnalyzeMediaAiController implements RequestHandlerInterface
                 'source' => 'exif',
             ];
         } elseif (!empty($similar['image_url'])) {
-            $simImg = resolve(\Illuminate\Database\ConnectionInterface::class)->table('framio_media_images')
-                ->where(function ($q) use ($similar) {
-                    $q->where('path', $similar['image_url'])->orWhere('thumb_path', $similar['image_url']);
-                })
-                ->whereNotNull('latitude')
-                ->whereNotNull('longitude')
-                ->whereIn('location_source', ['manual', 'exif', 'ai'])
-                ->first(['latitude', 'longitude']);
-            if ($simImg && !\Framio\UploadExif\Helpers\LocationGeocoder::isGenericCityCenter((float) $simImg->latitude, (float) $simImg->longitude)) {
-                $resolvedGps = [
-                    'lat' => round((float) $simImg->latitude, 6),
-                    'lon' => round((float) $simImg->longitude, 6),
-                    'source' => 'scene',
-                ];
+            try {
+                $simImg = resolve(\Illuminate\Database\ConnectionInterface::class)->table('framio_media_images')
+                    ->where(function ($q) use ($similar) {
+                        $q->where('path', $similar['image_url'])->orWhere('thumb_path', $similar['image_url']);
+                    })
+                    ->whereNotNull('latitude')
+                    ->whereNotNull('longitude')
+                    ->whereIn('location_source', ['manual', 'exif', 'ai'])
+                    ->first(['latitude', 'longitude']);
+                if ($simImg && !\Framio\UploadExif\Helpers\LocationGeocoder::isGenericCityCenter((float) $simImg->latitude, (float) $simImg->longitude)) {
+                    $resolvedGps = [
+                        'lat' => round((float) $simImg->latitude, 6),
+                        'lon' => round((float) $simImg->longitude, 6),
+                        'source' => 'scene',
+                    ];
+                }
+            } catch (\Throwable $e) {
+                // Harita tablosu sorgusu künye akışını kesmesin
             }
         }
-        if (!$resolvedGps && $loc && !empty($loc['place'])) {
+        if (!$resolvedGps && $locSource === 'ai' && $loc && !empty($loc['place'])) {
             $geo = \Framio\UploadExif\Helpers\LocationGeocoder::geocode($loc['place'] . ' - ' . ($loc['city'] ?? ''), true);
             if ($geo && !\Framio\UploadExif\Helpers\LocationGeocoder::isGenericCityCenter((float) $geo['lat'], (float) $geo['lon'])) {
                 $resolvedGps = [
@@ -471,7 +524,8 @@ class AnalyzeMediaAiController implements RequestHandlerInterface
             $data['gps'] = $resolvedGps;
         }
 
-        if (!$data && !empty($result['error'])) {
+        $meaningful = array_diff_key($data, array_flip(['year', 'year_source', 'gps']));
+        if (!$meaningful && !empty($result['error'])) {
             return new JsonResponse(['success' => false, 'error' => 'Yapay zeka yanıt veremedi: ' . $result['error']]);
         }
 
@@ -488,6 +542,7 @@ class AnalyzeMediaAiController implements RequestHandlerInterface
             'source' => $result['source'],
             'cached' => $result['cached'],
             'ms' => $result['ms'],
+            'ai_error' => $result['error'] ?? null,
             'data' => $data,
         ]);
     }
@@ -543,9 +598,8 @@ class AnalyzeMediaAiController implements RequestHandlerInterface
 
     /** Konum sorusu için yer tanımada güçlü bir Gemini sağlayıcısı (varsa) */
     /** Sık karıştırılan modelleri ayırt etme ipuçları (ana istem ve model doğrulama sorusunda) */
-    public const MODEL_CUES = "- Sık karıştırılanlar: Mercedes-Benz Tourismo (2017 sonrası, ör. Tourismo 16 RHD): köşeli, ince uzun farlar; siyah, geniş ön panelde büyük yıldız; düz tavan çizgisi; ön camın üstü düz. "
-        . "Mercedes-Benz Travego (ör. Travego 15 SHD): yuvarlak hatlı, oval/damla farlar; krom çerçeveli ızgara; SHD'de arka bölüm belirgin yüksek (yükseltilmiş tavan); yan camların alt çizgisi arkaya doğru yükselir. "
-        . "Emin değilsen modeli boş bırak.\n";
+    /** Varsayılan ek model ipucu yok: yapay zeka fotoğrafı doğrudan kendi görsel bilgisiyle analiz eder */
+    public const MODEL_CUES = "- Emin değilsen modeli boş bırak.\n";
 
     /**
      * Admin ayarı "framio-upload-exif.ai_model_cues": bölümler halinde ipuçları.
@@ -611,11 +665,11 @@ class AnalyzeMediaAiController implements RequestHandlerInterface
 
     protected const PLATE_CITIES = [1 => 'Adana', 'Adıyaman', 'Afyonkarahisar', 'Ağrı', 'Amasya', 'Ankara', 'Antalya', 'Artvin', 'Aydın', 'Balıkesir', 'Bilecik', 'Bingöl', 'Bitlis', 'Bolu', 'Burdur', 'Bursa', 'Çanakkale', 'Çankırı', 'Çorum', 'Denizli', 'Diyarbakır', 'Edirne', 'Elazığ', 'Erzincan', 'Erzurum', 'Eskişehir', 'Gaziantep', 'Giresun', 'Gümüşhane', 'Hakkari', 'Hatay', 'Isparta', 'Mersin', 'İstanbul', 'İzmir', 'Kars', 'Kastamonu', 'Kayseri', 'Kırklareli', 'Kırşehir', 'Kocaeli', 'Konya', 'Kütahya', 'Malatya', 'Manisa', 'Kahramanmaraş', 'Mardin', 'Muğla', 'Muş', 'Nevşehir', 'Niğde', 'Ordu', 'Rize', 'Sakarya', 'Samsun', 'Siirt', 'Sinop', 'Sivas', 'Tekirdağ', 'Tokat', 'Trabzon', 'Tunceli', 'Şanlıurfa', 'Uşak', 'Van', 'Yozgat', 'Zonguldak', 'Aksaray', 'Bayburt', 'Karaman', 'Kırıkkale', 'Batman', 'Şırnak', 'Bartın', 'Ardahan', 'Iğdır', 'Yalova', 'Karabük', 'Kilis', 'Osmaniye', 'Düzce'];
 
-    /** Çekim yeri yalnızca plakanın ili ya da firma adındaki şehirse tahmindir: at */
+    /** Çekim yeri yalnızca düşük güvenle plakanın ili ya da firma adındaki şehirse tahmindir: at */
     protected function dropGuessedLocation(array $data): array
     {
         $low = fn ($s) => mb_strtolower(str_replace(['I', 'İ'], ['ı', 'i'], trim((string) $s)), 'UTF-8');
-        if (strtolower((string) ($data['location_confidence'] ?? '')) === 'high') return $data;
+        if (in_array(strtolower((string) ($data['location_confidence'] ?? '')), ['high', 'medium'], true)) return $data;
         foreach (['location', 'location_guess', 'city'] as $k) {
             if (empty($data[$k])) continue;
             $loc = $low($data[$k]);

@@ -5,6 +5,7 @@ namespace Framio\DirectMessenger\Controllers;
 use Flarum\Http\RequestUtil;
 use Framio\DirectMessenger\Message;
 use Framio\DirectMessenger\Conversation;
+use Framio\DirectMessenger\MediaStore;
 use Framio\DirectMessenger\ResponseFormatter;
 use Laminas\Diactoros\Response\JsonResponse;
 use Psr\Http\Message\ResponseInterface;
@@ -47,23 +48,10 @@ class CreateMessageController implements RequestHandlerInterface
         // Handle file uploads (image/audio)
         $uploadedFiles = $request->getUploadedFiles();
         if (isset($uploadedFiles['media'])) {
-            $file = $uploadedFiles['media'];
-            $extension = pathinfo($file->getClientFilename(), PATHINFO_EXTENSION);
-            if (!$extension && $type === 'audio') {
-                $extension = 'webm';
+            $content = MediaStore::put($uploadedFiles['media'], (string) $type);
+            if ($content === null) {
+                return new JsonResponse(['error' => 'Bu dosya türü gönderilemiyor.'], 422);
             }
-            if (!$extension && $type === 'image') {
-                $extension = 'jpg';
-            }
-
-            $filename = Str::random(20) . '.' . $extension;
-            $uploadDir = public_path('assets/messenger');
-            if (!is_dir($uploadDir)) {
-                mkdir($uploadDir, 0755, true);
-            }
-
-            $file->moveTo($uploadDir . '/' . $filename);
-            $content = '/assets/messenger/' . $filename;
         }
 
         $message = Message::build($conversation->id, $actor->id, $content, $type);
@@ -75,6 +63,12 @@ class CreateMessageController implements RequestHandlerInterface
         $conversation->last_message_id = $message->id;
         $conversation->updated_at = Carbon::now();
         $conversation->save();
+
+        // Sohbeti silmiş olanlarda yeni mesajla yeniden görünür
+        $conversation->users()->newPivotStatement()
+            ->where('conversation_id', $conversation->id)
+            ->whereNotNull('deleted_at')
+            ->update(['deleted_at' => null]);
 
         // Update pivot table read_at for the sender
         $conversation->users()->updateExistingPivot($actor->id, ['read_at' => Carbon::now()]);

@@ -1,0 +1,359 @@
+/* ==========================================================================
+   MESAJ BAŞLIĞI VE PROFİL KARTI (yeni tasarım, 768px ve üstü)
+   Başlık: solda yuvarlak profil fotoğrafı; ad, altında simgeli unvanlar; sağda tarih, altında "Düzenlendi".
+   Kart: js/src/forum/memberCard.js
+   ========================================================================== */
+@media all {
+    .St-New {
+        /* Rozetler profilde ve Rozetler sayfasında; onaylı mesaj başlığı ve altlığı sade kalır */
+        .CommentPost .PrimaryBadge,
+        .CommentPost .item-badges:has(> .PostBadges) {
+            display: none;
+        }
+
+        /* Unvan: simge kendi renginde, yazı sade */
+        .CommentPost .PostUser-badges,
+        .MemberCard-roles {
+            display: flex;
+            flex-wrap: wrap;
+            float: none;
+            gap: 0 18px;
+            width: auto;
+            margin: 0;
+            padding: 0;
+            list-style: none;
+
+            &:empty {
+                display: none;
+            }
+
+            > li {
+                margin: 0;
+            }
+
+            .RankBadge {
+                display: block !important;
+                padding: 0 !important;
+                font-size: 14px !important;
+                font-weight: 500;
+                line-height: 1.45;
+                color: var(--st-text-strong);
+                background: none;
+                border: 0;
+                border-radius: 0;
+
+                i {
+                    margin-right: 7px;
+                    font-size: 13px;
+                    color: var(--badge-bg);
+                }
+            }
+        }
+
+        .CommentPost {
+            .Post-side .Post-avatar {
+                width: 60px;
+                height: 60px;
+                font-size: 28px;
+                line-height: 60px;
+                border-radius: 50%;
+            }
+
+            .Post-side a {
+                position: relative;
+                display: block;
+                width: 60px;
+                height: 60px;
+            }
+
+            .Post-header {
+                min-height: 60px;
+                margin: 0 0 14px;
+                padding: 0;
+
+                > ul {
+                    display: grid;
+                    grid-template-columns: ~"minmax(0, 1fr) auto auto";
+                    align-content: center;
+                    gap: 0 14px;
+                    min-height: 60px;
+                    margin: 0;
+                    padding: 0;
+
+                    > li {
+                        grid-column: 2;
+                        margin: 0;
+                    }
+
+                    > .item-user {
+                        grid-row: ~"1 / 3";
+                        grid-column: 1;
+                        align-self: center;
+                    }
+
+                    > .item-meta,
+                    > .item-edited {
+                        grid-column: 3;
+                        align-self: center;
+                        font-size: 14px;
+                        line-height: 1.45;
+                        text-align: right;
+                        color: var(--st-text-muted);
+                    }
+
+                    > .item-meta {
+                        grid-row: 1;
+                    }
+
+                    > .item-edited {
+                        grid-row: 2;
+                    }
+
+                    &:not(:has(> .item-edited)) > .item-meta {
+                        grid-row: ~"1 / 3";
+                    }
+                }
+            }
+
+            .PostUser,
+            .PostUser-name {
+                display: block;
+                margin: 0;
+            }
+
+            .PostUser-name {
+                line-height: 1.3;
+
+                .username {
+                    font-size: 18px;
+                    font-weight: 800;
+                    letter-spacing: -0.01em;
+                    color: var(--st-text-strong);
+                }
+
+                a:hover .username {
+                    color: var(--st-accent);
+                }
+
+                /* Çevrimiçi noktası profil fotoğrafının köşesine taşındı */
+                .UserOnline {
+                    position: absolute;
+                    width: 1px;
+                    height: 1px;
+                    overflow: hidden;
+                    clip: rect(0, 0, 0, 0);
+                }
+            }
+
+            .PostMeta {
+                .Dropdown-toggle {
+                    padding: 0;
+                    font-size: 14px;
+                    line-height: 1.45;
+                    color: var(--st-text-muted);
+                }
+
+                .Dropdown-menu {
+                    right: 0;
+                    left: auto;
+                }
+            }
+        }
+
+        .CommentPost:has(.PostUser-name .UserOnline) .Post-side a::after,
+        .MemberCard-avatar.is-online::after {
+            content: '';
+            position: absolute;
+            right: 0;
+            bottom: 0;
+            width: 15px;
+            height: 15px;
+            background: #4caf1f;
+            border: 3px solid var(--st-canvas);
+            border-radius: 50%;
+        }
+
+        .MemberCard-root {
+            position: absolute;
+            z-index: ~"calc(var(--zindex-header) - 1)";
+        }
+
+        .MemberCard {
+            position: static;
+            opacity: 0;
+            width: 380px;
+            font-family: var(--st-font);
+            color: var(--st-text-strong);
+            background: var(--st-canvas);
+            border: 1px solid var(--st-rule);
+            border-radius: 0;
+            box-shadow: 0 14px 40px rgba(0, 0, 0, 0.28);
+            transform: none;
+            transition: opacity 0.12s ease;
+
+            &.in {
+                opacity: 1;
+            }
+
+            a {
+                color: inherit;
+                text-decoration: none;
+            }
+        }
+
+        .MemberCard-head {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            padding: 16px 16px 14px;
+        }
+
+        .MemberCard-avatar {
+            position: relative;
+            flex: none;
+            width: 68px;
+            height: 68px;
+
+            .Avatar {
+                display: block;
+                width: 68px;
+                height: 68px;
+                font-size: 32px;
+                line-height: 68px;
+                border-radius: 50%;
+            }
+        }
+
+        .MemberCard-name .username {
+            font-size: 20px;
+            font-weight: 800;
+            letter-spacing: -0.01em;
+            line-height: 1.3;
+        }
+
+        .MemberCard-name:hover {
+            color: var(--st-accent);
+        }
+
+        .MemberCard-about {
+            padding: 0 16px 15px;
+            font-size: 14px;
+            line-height: 1.45;
+            color: var(--st-text-muted);
+
+            p {
+                margin: 0;
+            }
+
+            strong {
+                font-weight: 600;
+                color: var(--st-text-strong);
+            }
+
+            a {
+                color: var(--st-text-strong);
+
+                &:hover {
+                    color: var(--st-accent);
+                }
+            }
+
+            .MemberCard-bio {
+                display: -webkit-box;
+                margin-top: 6px;
+                overflow: hidden;
+                -webkit-box-orient: vertical;
+                -webkit-line-clamp: 2;
+            }
+        }
+
+        .MemberCard dl {
+            display: grid;
+            grid-auto-columns: 1fr;
+            grid-auto-flow: column;
+            margin: 0;
+            border-top: 1px solid var(--st-rule);
+
+            > div {
+                padding: 11px 6px 10px 16px;
+            }
+
+            > div + div {
+                border-left: 1px solid var(--st-rule);
+            }
+
+            dd {
+                margin: 0;
+                font-size: 17px;
+                font-weight: 800;
+                line-height: 1.35;
+            }
+
+            dt {
+                font-size: 13px;
+                font-weight: 400;
+                color: var(--st-text-muted);
+            }
+        }
+
+        .MemberCard footer {
+            display: flex;
+            border-top: 1px solid var(--st-rule);
+
+            > a,
+            > button {
+                display: flex;
+                flex: 1;
+                align-items: center;
+                justify-content: center;
+                gap: 8px;
+                height: 44px;
+                padding: 0;
+                font-family: inherit;
+                font-size: 14px;
+                font-weight: 600;
+                color: inherit;
+                background: none;
+                border: 0;
+            }
+
+            > * + * {
+                border-left: 1px solid var(--st-rule) !important;
+            }
+
+            > a .icon,
+            > button .icon,
+            .MemberCard-more .Dropdown-toggle .icon {
+                margin: 0;
+                color: var(--st-accent);
+            }
+
+            > a:hover,
+            > button:hover,
+            .MemberCard-more .Dropdown-toggle:hover {
+                background: var(--st-surface-hover);
+            }
+
+            .MemberCard-more .Dropdown-toggle {
+                width: 46px;
+                height: 44px;
+                padding: 0;
+                background: none;
+                border-radius: 0;
+
+                .Button-label,
+                .Button-caret {
+                    display: none;
+                }
+            }
+        }
+    }
+
+    /* Koyu zeminde unvanın rengi aynı tonda açılır */
+    [data-theme^='dark'].St-New {
+        .CommentPost .PostUser-badges .RankBadge i,
+        .MemberCard-roles .RankBadge i {
+            color: ~"oklch(from var(--badge-bg) 0.68 c h)";
+        }
+    }
+}

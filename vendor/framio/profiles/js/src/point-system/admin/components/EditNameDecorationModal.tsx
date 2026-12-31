@@ -181,7 +181,7 @@ export default class EditNameDecorationModal extends Modal {
       if (this.attrs.onSaved) this.attrs.onSaved();
       this.hide();
     } catch (e: any) {
-      app.alerts.show({ type: 'error' }, e?.response?.errors?.[0]?.detail || 'Failed');
+      app.alerts.show({ type: 'error' }, e?.response?.errors?.[0]?.detail || 'İşlem tamamlanamadı.');
     } finally {
       this.saving = false;
       m.redraw();

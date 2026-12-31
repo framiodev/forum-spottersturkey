@@ -147,7 +147,7 @@ class SharePostController implements RequestHandlerInterface
                 $threadsToken,
                 $igOptions
             );
-            return new JsonResponse(['success' => true, 'data' => $results]);
+            return new JsonResponse(['success' => true, 'data' => $results, 'errors' => $this->metaService->lastErrors]);
         } catch (\Exception $e) {
             $this->logger->error('[Framio Social Share Error] ' . $e->getMessage());
             

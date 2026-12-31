@@ -99,6 +99,22 @@ class Explore
             });
     }
 
+    /**
+     * Bütün forumdan seçilen vitrin fotoğrafları. "Kategori İçi Galeri" istisnalarında konu listesiyle açılan ve
+     * galerisi diğer sekmelerde kapalı olan kategorilerde (Genel, Forum Hakkında) konuların açılış mesajı girmez: logo ve
+     * örnek görseller orada. Aynı yerdeki fuar konusunun fotoğraflı cevapları girer.
+     */
+    protected function vehiclePosts()
+    {
+        $rules = json_decode((string) $this->settings->get('framio-custom-homepage.tag_gallery_overrides'), true) ?: [];
+        $skip = array_keys(array_filter($rules, fn ($r) => ($r['override_active'] ?? '') === '1'
+            && ($r['default_sort'] ?? '') === 'default' && ($r['other_tabs_active'] ?? '') === '0'));
+
+        return $this->imagePosts()->when($skip, fn ($q) => $q->where(fn ($w) => $w
+            ->where('posts.number', '>', 1)
+            ->orWhereDoesntHave('discussion.tags', fn ($t) => $t->whereIn('slug', $skip))));
+    }
+
     /** Dönem başlangıcı: day/week/month/year/all */
     public function since(string $period): ?Carbon
     {
@@ -221,7 +237,7 @@ class Explore
         [$postId, $score] = $this->pickAuto();
         $this->settings->set(self::P . 'potd_auto', json_encode(['date' => $today, 'post_id' => $postId, 'score' => $score]));
         if ($postId) {
-            $history = array_slice(array_values(array_filter((array) json_decode((string) $this->setting('potd_history', '[]'), true))), -60);
+            $history = array_slice(array_values(array_filter((array) json_decode((string) $this->setting('potd_history', '[]'), true))), -1500); // "Günün fotoğrafı" rozeti bu geçmişten sayar
             $history[] = ['date' => $today, 'post_id' => $postId];
             $this->settings->set(self::P . 'potd_history', json_encode($history));
         }
@@ -248,6 +264,146 @@ class Explore
         $id = $this->imagePosts()->whereNotIn('posts.id', $recent ?: [0])->orderByDesc('posts.created_at')->value('posts.id');
 
         return [$id ? (int) $id : null, 0.0];
+    }
+
+    /**
+     * Geçmiş yıllarda tam bugün paylaşılan fotoğraflar. O gün paylaşım yoksa boş döner ve bölüm hiç çıkmaz.
+     *
+     * @return array{ids:int[]}
+     */
+    public function onThisDay(int $limit = 4): array
+    {
+        $today = $this->now();
+
+        return $this->remember("past_{$today->toDateString()}_{$limit}", fn () => [
+            'ids' => $this->imagePosts()
+                ->whereNotIn('posts.id', $this->gallery->autoCollectTargetIds() ?: [0])
+                ->where(function ($w) use ($today) {
+                    for ($y = 1; $y <= 10; $y++) {
+                        $d = $today->copy()->subYearsNoOverflow($y);
+                        $w->orWhereBetween('posts.created_at', [$d->copy()->startOfDay()->utc(), $d->copy()->endOfDay()->utc()]);
+                    }
+                })
+                ->orderByDesc('posts.created_at')
+                ->limit($limit)
+                ->pluck('posts.id')
+                ->all(),
+        ]);
+    }
+
+    // ── KAPAK ŞERİDİ ─────────────────────────────────────────────────────────
+
+    /**
+     * Ana sayfa, kategori ve Galeri'nin üstündeki şerit: dünün en çok görüntülenen fotoğrafları.
+     * Her gece 00.00'da (yerel saat) kendiliğinden değişir, gün boyu sabit kalır; zamanlanmış görev gerekmez.
+     * Ana sayfada admin'in o güne elle seçtiği Günün Fotoğrafı ilk sıraya sabitlenir.
+     *
+     * @return int[]
+     */
+    public function covers(string $tag = '', int $limit = 12): array
+    {
+        $now = $this->now();
+        $day = $now->toDateString();
+        $key = 'framio_covers_' . $day . '_' . md5($tag . '|' . $limit);
+
+        $ids = $this->cache->get($key);
+        if (!is_array($ids)) {
+            $ids = $this->pickCovers($tag, $limit);
+            // Yeni açılan kategoride liste gün içinde dolabilsin
+            if (count($ids) === $limit) {
+                $this->cache->put($key, $ids, max(60, (int) abs($now->diffInSeconds($now->copy()->endOfDay()))));
+            }
+        }
+
+        if ($tag === '') {
+            $manual = json_decode((string) $this->setting('potd_manual', '{}'), true) ?: [];
+            if (($manual['date'] ?? '') === $day && !empty($manual['post_id'])) {
+                $ids = array_slice(array_values(array_unique(array_merge([(int) $manual['post_id']], $ids))), 0, $limit);
+            }
+        }
+
+        // Gün içinde silinen ya da gizlenen mesaj şeritten düşer
+        $visible = $ids ? array_flip($this->imagePosts()->whereIn('posts.id', $ids)->pluck('posts.id')->all()) : [];
+
+        return array_values(array_filter($ids, fn ($id) => isset($visible[$id])));
+    }
+
+    /** @return int[] */
+    protected function pickCovers(string $tag, int $limit): array
+    {
+        $end = $this->now()->startOfDay();
+        $pool = $tag === '' ? $this->vehiclePosts() : $this->whereScope($this->imagePosts(), $tag);
+        // Otomatik toplama konularındaki kopyalar aynı fotoğrafı iki kez göstermesin
+        $pool = array_diff_key(array_flip($pool->pluck('posts.id')->all()), array_flip($this->gallery->autoCollectTargetIds()));
+        if (!$pool) return [];
+
+        $picked = [];
+        $add = function (array $ids) use (&$picked, $limit) {
+            foreach ($ids as $id) {
+                if (count($picked) >= $limit) return;
+                $picked[$id] = (int) $id;
+            }
+        };
+        // Geniş dönemlerin sıralaması günden güne değişmez: öndekiler içinden her gün başka bir karışım
+        $daily = function (array $ids) use ($end, $tag) {
+            $ids = array_slice($ids, 0, 40);
+            usort($ids, fn ($a, $b) => crc32($end->toDateString() . $tag . $a) <=> crc32($end->toDateString() . $tag . $b));
+
+            return $ids;
+        };
+
+        if ($this->hasTable('framio_view_log')) {
+            foreach (['subDay', 'subWeek', 'subMonth'] as $i => $back) {
+                if (count($picked) >= $limit) break;
+                $ids = $this->db->table('framio_view_log')->where('post_id', '>', 0)
+                    ->where('viewed_on', '>=', $end->copy()->$back()->toDateString())
+                    ->where('viewed_on', '<', $end->toDateString())
+                    ->groupBy('post_id')->orderByRaw('COUNT(*) DESC')->orderByDesc('post_id')->pluck('post_id')->all();
+                $ids = array_values(array_filter($ids, fn ($id) => isset($pool[$id])));
+                $add($i === 0 ? $ids : $daily($ids));
+            }
+        }
+
+        if (count($picked) < $limit) {
+            $add($daily($this->byTotalViews($pool)));
+        }
+
+        if (count($picked) < $limit) {
+            $newest = array_keys($pool);
+            rsort($newest);
+            $add($daily($newest));
+        }
+
+        return array_values($picked);
+    }
+
+    /**
+     * Mesajları tüm zamanların görüntülenmesine göre sıralar: mesaj sayacı + konu görüntülenmesinin fotoğraf başına payı.
+     *
+     * @param array<int, mixed> $pool anahtarları mesaj kimliği
+     * @return int[] hiç görüntülenmeyen mesajlar yer almaz
+     */
+    protected function byTotalViews(array $pool): array
+    {
+        $total = [];
+        $rows = $this->hasTable('framio_post_views') ? $this->db->table('framio_post_views')->selectRaw('post_id, views as n')->get()->all() : [];
+        foreach (array_merge($rows, $this->discussionViewShares()) as $r) {
+            if (isset($pool[$r->post_id]) && $r->n > 0) $total[(int) $r->post_id] = ($total[(int) $r->post_id] ?? 0) + (int) $r->n;
+        }
+        arsort($total);
+
+        return array_keys($total);
+    }
+
+    /** "En çok görüntülenenler": Galeri'de bütün forum, kategoride o kategori @return int[] */
+    public function mostViewed(string $tag = '', int $limit = 45): array
+    {
+        return $this->remember('most_viewed_' . md5($tag) . '_' . $limit, function () use ($tag, $limit) {
+            $posts = $tag === '' ? $this->vehiclePosts() : $this->whereTag($this->imagePosts(), $tag);
+            $pool = array_diff_key(array_flip($posts->pluck('posts.id')->all()), array_flip($this->gallery->autoCollectTargetIds()));
+
+            return array_slice($this->byTotalViews($pool), 0, $limit);
+        });
     }
 
     /** Admin paneli: bugünün seçimi + dünün aday listesi */
@@ -300,12 +456,26 @@ class Explore
         });
     }
 
+    /**
+     * Sağ sütun: son 30 günün en çok paylaşan üç üyesi; o dönemde paylaşım yoksa bütün zamanlar.
+     *
+     * @return array{month:bool, list:array<int, array{id:int, username:string, displayName:string, avatarUrl:?string, photos:int}>}
+     */
+    public function topPhotographers(): array
+    {
+        $month = $this->remember('photographers_has_month', fn () => (int) $this->vehiclePosts()->where('posts.created_at', '>=', Carbon::now()->subDays(30))->whereNotNull('posts.user_id')->exists()) === 1;
+        $list = array_map(fn ($p) => array_intersect_key($p, array_flip(['id', 'username', 'displayName', 'avatarUrl', 'photos'])), $this->photographers($month ? 30 : 0, 6));
+        usort($list, fn ($a, $b) => $b['photos'] <=> $a['photos']);
+
+        return ['month' => $month, 'list' => array_slice($list, 0, 3)];
+    }
+
     /** Ayın en aktif fotoğrafçıları (fotoğraflı mesaj sayısı + aldığı beğeniler) */
     public function photographers(int $days = 30, int $limit = 8): array
     {
         return $this->remember("photographers_{$days}_{$limit}", function () use ($days, $limit) {
             $since = $days > 0 ? Carbon::now()->subDays($days) : Carbon::create(2000);
-            $rows = $this->imagePosts()->where('posts.created_at', '>=', $since)->whereNotNull('posts.user_id')
+            $rows = $this->vehiclePosts()->where('posts.created_at', '>=', $since)->whereNotNull('posts.user_id')
                 ->groupBy('posts.user_id')->select('posts.user_id')->selectRaw('COUNT(*) as n')
                 ->orderByDesc('n')->limit($limit * 2)->get();
             if ($rows->isEmpty()) {
@@ -331,12 +501,65 @@ class Explore
                     'avatarUrl' => $u->avatar_url,
                     'photos' => (int) $r->n,
                     'likes' => (int) ($likes[$u->id] ?? 0),
-                    'postIds' => $this->imagePosts()->where('posts.user_id', $u->id)->orderByDesc('posts.created_at')->limit(3)->pluck('posts.id')->all(),
+                    'postIds' => $this->vehiclePosts()->where('posts.user_id', $u->id)->orderByDesc('posts.created_at')->limit(3)->pluck('posts.id')->all(),
                 ];
             }
             usort($list, fn ($a, $b) => ($b['photos'] + $b['likes'] / 5) <=> ($a['photos'] + $a['likes'] / 5));
 
             return array_slice($list, 0, $limit);
+        });
+    }
+
+    /** EXIF'ten görünen kamera ve lens adı; bilinmiyorsa boş @return array{0:string, 1:string} */
+    protected function gearNames(array $exif): array
+    {
+        $make = trim((string) ($exif['make'] ?? ''));
+        $model = trim((string) ($exif['model'] ?? ''));
+        $lens = trim((string) ($exif['lens'] ?? ''));
+
+        // "Canon Canon EOS R6" gibi tekrarları sadeleştir
+        return [$make !== '' && stripos($model, $make) === 0 ? $model : trim($make . ' ' . $model), $lens === '-' ? '' : $lens];
+    }
+
+    /**
+     * Hangi mesajda hangi kamera ve lensle çekilmiş fotoğraf var. Görsel, mesajdaki kimliğinden; kimliksiz eski
+     * mesajlarda dosya adından bulunur.
+     *
+     * @return array{camera: array<string, int[]>, lens: array<string, int[]>}
+     */
+    protected function gearPosts(): array
+    {
+        $out = ['camera' => [], 'lens' => []];
+        if (!$this->hasTable('framio_media_images')) return $out;
+
+        return $this->remember('gear_posts', function () use ($out) {
+            $file = fn (string $url) => preg_replace('/^thumb_/', '', rawurldecode(basename(strtok($url, '?'))));
+            $gear = [];
+            $byFile = [];
+            foreach ($this->db->table('framio_media_images')->whereNotNull('exif_data')->get(['id', 'path', 'exif_data']) as $r) {
+                $exif = json_decode((string) $r->exif_data, true);
+                if (!is_array($exif)) continue;
+                $names = $this->gearNames($exif);
+                if ($names === ['', '']) continue;
+                $gear[(int) $r->id] = $names;
+                $byFile[$file((string) $r->path)] = (int) $r->id;
+            }
+
+            foreach ($this->imagePosts()->select(['posts.id', 'posts.content'])->toBase()->cursor() as $post) {
+                preg_match_all('/<SPOTTER-IMAGE\b[^>]*>/i', (string) $post->content, $tags);
+                foreach ($tags[0] as $tag) {
+                    $id = preg_match('/\bid="(\d+)"/', $tag, $m) ? (int) $m[1] : 0;
+                    if (!isset($gear[$id]) && preg_match('/\burl="([^"]+)"/', $tag, $m)) {
+                        $id = $byFile[$file(html_entity_decode($m[1]))] ?? 0;
+                    }
+                    if (!isset($gear[$id])) continue;
+                    foreach (['camera', 'lens'] as $i => $kind) {
+                        if ($gear[$id][$i] !== '') $out[$kind][$gear[$id][$i]][(int) $post->id] = (int) $post->id;
+                    }
+                }
+            }
+
+            return array_map(fn ($names) => array_map('array_values', $names), $out);
         });
     }
 
@@ -352,13 +575,9 @@ class Explore
                     foreach ($rows as $r) {
                         $e = json_decode((string) $r->exif_data, true);
                         if (!is_array($e)) continue;
-                        $cam = trim(trim((string) ($e['make'] ?? '')) . ' ' . trim((string) ($e['model'] ?? '')));
-                        // "Canon Canon EOS R6" gibi tekrarları sadeleştir
-                        $make = trim((string) ($e['make'] ?? ''));
-                        if ($make !== '' && stripos((string) ($e['model'] ?? ''), $make) === 0) $cam = trim((string) $e['model']);
+                        [$cam, $lens] = $this->gearNames($e);
                         if ($cam !== '') $cameras[$cam] = ($cameras[$cam] ?? 0) + 1;
-                        $lens = trim((string) ($e['lens'] ?? ''));
-                        if ($lens !== '' && $lens !== '-') $lenses[$lens] = ($lenses[$lens] ?? 0) + 1;
+                        if ($lens !== '') $lenses[$lens] = ($lenses[$lens] ?? 0) + 1;
                     }
                 });
             arsort($cameras);
@@ -390,6 +609,17 @@ class Explore
         return $q->orderByDesc('posts.created_at')->offset($offset)->limit($limit)->pluck('posts.id')->all();
     }
 
+    /** Karşılama alanının kapsamı: kategori kısa adı, araç sayfası ('@brand/man'), konu ('@topic/132') ya da üye ('@user/1') */
+    protected function whereScope($q, string $scope)
+    {
+        if (!preg_match('~^@([a-z]+)/(.+)$~', $scope, $m)) return $this->whereTag($q, $scope);
+        if ($m[1] === 'topic') return $q->where('posts.discussion_id', (int) $m[2]);
+        if ($m[1] === 'user') return $q->where('posts.user_id', (int) $m[2]);
+        if (!$this->hasTable('framio_seo_entities')) return $q->whereRaw('1 = 0');
+
+        return $q->whereIn('posts.id', fn ($s) => $s->select('post_id')->from('framio_seo_entities')->where('type', $m[1])->where('slug', $m[2]));
+    }
+
     protected function whereTag($q, string $tag)
     {
         return $q->whereHas('discussion.tags', fn ($t) => $t->where('slug', $tag)->orWhereIn('parent_id', fn ($s) => $s->select('id')->from('tags')->where('slug', $tag)));
@@ -418,6 +648,170 @@ class Explore
             'city' => $this->collections('city', 0, 30),
             'year' => $this->collections('year', 0, 15, 'new'),
         ];
+    }
+
+    /**
+     * Mesajın künyesindeki adların araç sayfaları ve kaç paylaşımda geçtikleri (büyük fotoğraf görünümü).
+     *
+     * @return array<int, array{type:string, name:string, path:string, count:int}>
+     */
+    public function kunye(int $postId): array
+    {
+        $index = '\\Framio\\SeoPack\\Support\\EntityIndex';
+        if (!$postId || !class_exists($index) || !$this->hasTable('framio_seo_entities')) return [];
+        if (!$this->imagePosts()->where('posts.id', $postId)->exists()) return [];
+
+        return $this->remember('kunye_' . $postId, function () use ($postId, $index) {
+            return array_map(function ($e) {
+                $slug = basename($e['path']);
+
+                return [
+                    'type' => $e['type'],
+                    'name' => $e['name'],
+                    'path' => $e['path'],
+                    'count' => (int) $this->db->table('framio_seo_entities')->where('type', $e['type'])->where('slug', $slug)->distinct()->count('post_id'),
+                ];
+            }, resolve($index)->forPost($postId));
+        });
+    }
+
+    /**
+     * Büyük görünümün "Benzer fotoğraflar"ı: önce aynı araç, sonra aynı firma ve model, biri uyanlar, en son aynı konu.
+     *
+     * @return array<int, array{title:string, image:string, discussion:int, number:int}>
+     */
+    public function similar(int $postId, int $limit = 9): array
+    {
+        if (!$postId || !$this->hasTable('framio_seo_entities')) return [];
+
+        return $this->remember('similar_' . $postId . '_' . $limit, function () use ($postId, $limit) {
+            $weights = ['plate' => 8, 'company' => 3, 'model' => 2];
+            $own = $this->db->table('framio_seo_entities')->where('post_id', $postId)->whereIn('type', array_keys($weights))
+                ->distinct()->get(['type', 'slug']);
+            $score = [];
+            foreach ($own as $e) {
+                $ids = $this->db->table('framio_seo_entities')->where('type', $e->type)->where('slug', $e->slug)
+                    ->where('post_id', '!=', $postId)->distinct()->pluck('post_id');
+                foreach ($ids as $id) $score[$id] = ($score[$id] ?? 0) + $weights[$e->type];
+            }
+            if (!$own->count()) return [];
+            // Az bulunan araçta yer boş kalmasın: aynı konunun fotoğrafları en sonda gelir
+            $topic = $this->db->table('posts')->where('id', $postId)->value('discussion_id');
+            foreach ($this->db->table('posts')->where('discussion_id', $topic)->where('id', '!=', $postId)->pluck('id') as $id) {
+                $score[$id] = ($score[$id] ?? 0) + 1;
+            }
+            if (!$score) return [];
+
+            $posts = $this->imagePosts()->whereIn('posts.id', array_keys($score))
+                ->whereNotIn('posts.id', $this->gallery->autoCollectTargetIds() ?: [0])
+                ->get(['posts.id', 'posts.number', 'posts.discussion_id', 'posts.created_at'])
+                ->sortBy([fn ($a, $b) => $score[$b->id] <=> $score[$a->id], fn ($a, $b) => $b->created_at <=> $a->created_at])
+                ->take($limit)->values();
+            $images = $this->db->table('framio_seo_entities')->whereIn('post_id', $posts->pluck('id')->all())
+                ->where('image_url', '!=', '')->orderBy('id')->get(['post_id', 'image_url', 'caption'])->unique('post_id')->keyBy('post_id');
+
+            return $posts->filter(fn ($p) => isset($images[$p->id]))->map(fn ($p) => [
+                'title' => (string) $images[$p->id]->caption,
+                'image' => (string) $images[$p->id]->image_url,
+                'discussion' => (int) $p->discussion_id,
+                'number' => (int) $p->number,
+            ])->values()->all();
+        });
+    }
+
+    /** Mesajın konusu çekici, TIR ve kamyon kategorisinde mi (künyenin simgesi) */
+    public function isTruck(int $postId): bool
+    {
+        $discussion = (int) $this->db->table('posts')->where('id', $postId)->value('discussion_id');
+
+        return isset($this->gallery->truckDiscussions([$discussion])[$discussion]);
+    }
+
+    /** Galeri'nin künyeden gelen filtreleri */
+    public const GALLERY_FILTERS = ['brand', 'city', 'year'];
+
+    /** Keşfet'teki ekipman listesinden gelen filtreler (EXIF); menüleri yalnız seçiliyken görünür */
+    public const GEAR_FILTERS = ['camera', 'lens'];
+
+    /** Kendi sayfası olan listeler: üyenin (profil) ve konunun (tartışma) fotoğrafları */
+    public const OWNER_FILTERS = ['user' => 'posts.user_id', 'topic' => 'posts.discussion_id'];
+
+    /** Filtreye uyan fotoğraflı mesajlar; otomatik toplama konularındaki kopyalar girmez */
+    protected function filteredPosts(array $filter)
+    {
+        $owned = array_intersect_key(self::OWNER_FILTERS, array_filter($filter));
+        $q = $owned ? $this->imagePosts() : $this->vehiclePosts();
+        // Konunun kendi sayfasında otomatik toplanan fotoğraflar da görünür
+        if (empty($filter['topic'])) $q->whereNotIn('posts.id', $this->gallery->autoCollectTargetIds() ?: [0]);
+        foreach ($owned as $key => $column) {
+            $q->where($column, (int) $filter[$key]);
+        }
+        foreach (self::GALLERY_FILTERS as $type) {
+            if (!empty($filter[$type])) {
+                $q->whereIn('posts.id', fn ($s) => $s->select('post_id')->from('framio_seo_entities')->where('type', $type)->where('slug', (string) $filter[$type]));
+            }
+        }
+        foreach (self::GEAR_FILTERS as $kind) {
+            if (!empty($filter[$kind])) {
+                $q->whereIn('posts.id', $this->gearPosts()[$kind][$filter[$kind]] ?? [0]);
+            }
+        }
+
+        return $q;
+    }
+
+    /**
+     * Filtreli Galeri sayfası.
+     *
+     * @return array{ids:int[], total:int, hasMore:bool}
+     */
+    public function filteredGallery(array $filter, bool $viewed, int $offset = 0, int $limit = 36): array
+    {
+        $ids = $this->hasTable('framio_seo_entities')
+            ? $this->remember('gallery_' . md5(json_encode([$filter, $viewed])), function () use ($filter, $viewed) {
+                $ids = $this->filteredPosts($filter)->orderByDesc('posts.created_at')->pluck('posts.id')->all();
+
+                // Hiç görüntülenmeyenler sona kalır, düşmez: menüdeki sayılar iki görünümde de tutsun
+                return $viewed ? array_values(array_unique(array_merge($this->byTotalViews(array_flip($ids)), $ids))) : $ids;
+            })
+            : [];
+
+        return ['ids' => array_slice($ids, $offset, $limit), 'total' => count($ids), 'hasMore' => count($ids) > $offset + $limit];
+    }
+
+    /**
+     * Galeri filtrelerinin seçenekleri. Her menü diğer iki seçime göre daralır: boş sonuç veren seçenek çıkmaz.
+     *
+     * @return array<string, array<int, array{slug:string, name:string, count:int}>>
+     */
+    public function galleryFacets(array $filter): array
+    {
+        if (!$this->hasTable('framio_seo_entities')) {
+            return array_fill_keys(array_merge(self::GALLERY_FILTERS, self::GEAR_FILTERS), []);
+        }
+
+        return $this->remember('gallery_facets_' . md5(json_encode($filter)), function () use ($filter) {
+            $out = [];
+            foreach (self::GALLERY_FILTERS as $type) {
+                $ids = $this->filteredPosts(array_diff_key($filter, [$type => 1]))->pluck('posts.id')->all();
+                $rows = $this->db->table('framio_seo_entities')->where('type', $type)->where('slug', '!=', '')->whereIn('post_id', $ids ?: [0])
+                    ->groupBy('slug')->selectRaw('slug, MAX(name) as name, COUNT(DISTINCT post_id) as n');
+                $type === 'year' ? $rows->orderByDesc('slug') : $rows->orderByDesc('n')->orderBy('slug');
+                $out[$type] = $rows->get()->map(fn ($r) => ['slug' => (string) $r->slug, 'name' => (string) $r->name, 'count' => (int) $r->n])->all();
+            }
+            foreach (self::GEAR_FILTERS as $kind) {
+                $out[$kind] = [];
+                if (empty($filter[$kind])) continue;
+                $allowed = array_flip($this->filteredPosts(array_diff_key($filter, [$kind => 1]))->pluck('posts.id')->all());
+                foreach ($this->gearPosts()[$kind] as $name => $ids) {
+                    $n = count(array_intersect_key(array_flip($ids), $allowed));
+                    if ($n) $out[$kind][] = ['slug' => (string) $name, 'name' => (string) $name, 'count' => $n];
+                }
+                usort($out[$kind], fn ($a, $b) => $b['count'] <=> $a['count']);
+            }
+
+            return $out;
+        });
     }
 
     /** @param int[] $ids Sırayı koruyarak mesajları getir */

@@ -268,7 +268,7 @@ export default class DebugLogTab extends Component {
       <div className="FDebugLog container">
         <div className="FDebug-Intro">
           <div>
-            <h3><i className="fas fa-bug"></i> Hata Günlüğü & Debug</h3>
+            <h3 className="Pn-dup"><i className="fas fa-bug"></i> Hata Günlüğü & Debug</h3>
             <p>Debug modu kapalıyken de forumdaki hatalar burada toplanır: sunucu (PHP) istisnaları, ziyaretçilerin tarayıcısındaki JS hataları ve Flarum log dosyaları. Her hata önem derecesi, sorumlu eklenti ve forumun hangi bölümünde çıktığıyla gruplanır.</p>
           </div>
           <div className="FDebug-Toolbar">

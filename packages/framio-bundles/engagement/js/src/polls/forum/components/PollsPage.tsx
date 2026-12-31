@@ -76,6 +76,9 @@ export default class PollsPage extends Page<IPageAttrs, PollListState> {
   }
 
   view(): Mithril.Children {
+    // Özellik kapalıysa oninit ana sayfaya yönlendirdi; bu arada boş çiz
+    if (!this.state) return null;
+
     return (
       <PageStructure className="PollsPage" hero={this.hero.bind(this)} sidebar={this.sidebar.bind(this)} loading={!this.state}>
         {this.contentItems().toArray()}

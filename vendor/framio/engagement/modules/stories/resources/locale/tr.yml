@@ -19,5 +19,5 @@ framio-stories:
     publish_button: Hikayeyi Paylaş (24 Saat)
     publishing: Paylaşılıyor...
     go_to_discussion: Konuya Git
-    delete_confirm: Bu hikayeyi silmek istediğine emin misin?
+    delete_confirm: Bu hikayeyi silmek istediğinize emin misiniz?
     no_posts_found: Görsel içeren geçmiş gönderin bulunamadı.

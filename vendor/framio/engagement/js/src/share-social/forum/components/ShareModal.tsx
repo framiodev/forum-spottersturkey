@@ -9,6 +9,8 @@ import Mithril from 'mithril';
 
 import { getNetworkButtons } from '../util/networks';
 import { ShareableDiscussion } from '../util/share';
+import shareTopic from '../../../modern/ShareTopic';
+import { isModern } from '../../../modern/util';
 
 export interface IShareModalAttrs extends IFormModalAttrs {
   networks: string[];
@@ -25,14 +27,16 @@ export default class ShareModal extends FormModal<IShareModalAttrs> {
   }
 
   className(): string {
-    return 'FramioShareSocialModal FofShareSocialModal Modal--small';
+    return isModern() ? 'Ek-shareModal Modal--small' : 'FramioShareSocialModal FofShareSocialModal Modal--small';
   }
 
   title(): Mithril.Children {
-    return app.translator.trans('fof-share-social.forum.modal.title');
+    return isModern() ? 'Konuyu paylaş' : app.translator.trans('fof-share-social.forum.modal.title');
   }
 
   content(): Mithril.Children {
+    if (isModern()) return shareTopic(this);
+
     return (
       <div className="Modal-body">
         <Form className="Form--centered">

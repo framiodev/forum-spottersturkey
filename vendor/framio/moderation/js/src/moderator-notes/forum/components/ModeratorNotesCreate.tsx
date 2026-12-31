@@ -3,11 +3,14 @@ import app from 'flarum/forum/app';
 import { IFormModalAttrs } from 'flarum/common/components/FormModal';
 import FormModal from 'flarum/common/components/FormModal';
 import Button from 'flarum/common/components/Button';
+import Avatar from 'flarum/common/components/Avatar';
 import username from 'flarum/common/helpers/username';
 import Stream from 'flarum/common/utils/Stream';
 import withAttr from 'flarum/common/utils/withAttr';
 import type Mithril from 'mithril';
 import User from 'flarum/common/models/User';
+
+import { isModern } from '../../../modern/util';
 
 export interface ModeratorNotesCreateAttrs extends IFormModalAttrs {
   user?: User;
@@ -26,14 +29,43 @@ export default class ModeratorNotesCreate extends FormModal<ModeratorNotesCreate
   }
 
   className() {
-    return 'ModeratorNotesCreateModal Modal--large';
+    return isModern() ? 'ModeratorNotesCreateModal Md-act' : 'ModeratorNotesCreateModal Modal--large';
   }
 
   title() {
+    if (isModern()) return '';
+
     return app.translator.trans('fof-moderator-notes.forum.moderatorNotes.create-heading');
   }
 
   content() {
+    // Yeni tasarım: uyarı penceresiyle aynı düzen (less/moderation.less)
+    if (isModern()) {
+      return (
+        <div className="Md-actBody">
+          <header>
+            <nav>
+              <span className="is-on">Not ekle</span>
+            </nav>
+          </header>
+          <div className="Md-who">
+            <Avatar user={this.user || null} />
+            <div>
+              <b>{this.user?.displayName()}</b>
+              <small>Notu yalnız yetkililer görür</small>
+            </div>
+          </div>
+          <label className="Md-field">
+            <span>Not</span>
+            <textarea rows="4" placeholder="Bu üye hakkında bilinmesi gerekenler" value={this.noteContent()} oninput={withAttr('value', this.noteContent)} />
+          </label>
+          <button type="submit" className="Md-go" disabled={this.loading || !this.noteContent().trim()}>
+            {this.loading ? 'Kaydediliyor' : 'Notu kaydet'}
+          </button>
+        </div>
+      );
+    }
+
     return (
       <div className="Modal-body">
         <Form className="Form--centered">

@@ -3,7 +3,7 @@
 namespace Framio\SocialShare\Services\Planner;
 
 use Flarum\Settings\SettingsRepositoryInterface;
-use GuzzleHttp\Client;
+use Framio\SocialShare\Services\SafeClient as Client;
 use Psr\Log\LoggerInterface;
 
 /**
@@ -15,6 +15,12 @@ class GraphClient
     const BASE = 'https://graph.facebook.com/v21.0/';
 
     protected Client $http;
+
+    /** Son isteğin Graph hata kodu (10/200: izin yok, 100: desteklenmeyen alan); hata yoksa null */
+    public ?int $lastError = null;
+
+    /** @var array<string, true> bu çalışmada günlüğe bir kez yazılmış hatalar */
+    protected array $told = [];
 
     public function __construct(protected SettingsRepositoryInterface $settings, protected LoggerInterface $logger)
     {
@@ -62,6 +68,7 @@ class GraphClient
 
     public function get(string $path, array $query, string $token): ?array
     {
+        $this->lastError = null;
         try {
             $res = $this->http->get(self::BASE . ltrim($path, '/'), [
                 'query' => $query + ['access_token' => $token],
@@ -69,11 +76,18 @@ class GraphClient
             ]);
             $data = json_decode((string) $res->getBody(), true);
             if (isset($data['error'])) {
-                $this->logger->info('[Framio Planner] Graph: ' . ($data['error']['message'] ?? 'hata') . " ({$path})");
+                $this->lastError = (int) ($data['error']['code'] ?? 0);
+                // Aynı hata her gönderi için yinelenir; çalışma başına bir satır yeter
+                $message = (string) ($data['error']['message'] ?? 'hata');
+                if (!isset($this->told[$message])) {
+                    $this->told[$message] = true;
+                    $this->logger->info('[Framio Planner] Graph: ' . $message . " ({$path})");
+                }
                 return null;
             }
             return $data;
         } catch (\Throwable $e) {
+            $this->lastError = -1;
             $this->logger->warning('[Framio Planner] Graph istisna: ' . $e->getMessage());
             return null;
         }

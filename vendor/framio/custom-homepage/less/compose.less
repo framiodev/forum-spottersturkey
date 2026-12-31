@@ -1,0 +1,1254 @@
+/* ==========================================================================
+   YAZMA PENCERESİ (yeni tasarım, 768px ve üstü): js/src/forum/composerShowcase.js
+   Konu ortada, yanıt ve düzenleme altta gönderilerle aynı hizada. Emoji ve üye önerileri, taslaklar, zamanlama.
+   Üst menüdeki İçerik Paylaş (Compose--quick) yeni konuyla aynı düzende. Blog gibi öbür ekranlar composer.less'te.
+   ========================================================================== */
+@media all {
+    .St-New {
+        .Compose {
+            position: fixed;
+            margin: 0 !important;
+            overflow: visible;
+            font-family: var(--st-font);
+            color: var(--st-text-strong);
+            background: var(--st-canvas) !important;
+            border: 1px solid var(--st-rule);
+            border-radius: 0;
+            box-shadow: 0 -10px 50px rgba(0, 0, 0, 0.26) !important;
+            transition: none;
+        }
+
+        .Compose.is-closed {
+            display: none !important;
+        }
+
+        .Compose--topic:not(.minimized):not(.fullScreen) {
+            top: 64px !important; // küçültme satır içi top: auto bırakıyor
+            bottom: auto !important;
+            left: 50%;
+            width: ~"min(900px, 94vw)";
+            transform: translateX(-50%);
+            /* İkinci gölge sayfayı karartır, tıklamayı engellemez */
+            box-shadow: 0 0 0 100vmax rgba(8, 10, 14, 0.6), 0 20px 60px rgba(0, 0, 0, 0.36) !important;
+
+            .Composer-handle {
+                display: none;
+            }
+        }
+
+        .Compose--reply:not(.fullScreen),
+        .Compose.minimized {
+            left: var(--compose-left, 16px);
+            width: var(--compose-width, 760px);
+            border-top: 3px solid var(--st-accent);
+            border-bottom: 0;
+        }
+
+        .Compose.fullScreen {
+            z-index: 1;
+            border: 0;
+        }
+
+        /* ── Başlık çubuğu ── */
+        .Compose > .UA-ComposerTitle {
+            position: absolute;
+            top: 0;
+            right: 0;
+            left: 0;
+            display: flex;
+            align-items: center;
+            height: 58px;
+            padding: 0 260px 0 24px;
+            overflow: hidden;
+            font-size: 20px;
+            font-weight: 800;
+            letter-spacing: -0.01em;
+            white-space: nowrap;
+            color: var(--st-text-strong);
+            border-bottom: 1px solid var(--st-rule);
+            pointer-events: none;
+
+            &::after {
+                content: attr(data-about);
+                margin-left: 20px;
+                overflow: hidden;
+                font-size: 15px;
+                font-weight: 400;
+                letter-spacing: 0;
+                text-overflow: ellipsis;
+                color: var(--st-text-muted);
+            }
+        }
+
+        .Compose .Composer-controls {
+            top: 0;
+            right: 14px;
+            z-index: 3;
+            display: flex;
+            align-items: center;
+            height: 58px;
+
+            .Button {
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                width: 38px;
+                height: 38px;
+                padding: 0;
+                color: var(--st-text-muted);
+                background: none;
+                border-radius: 0;
+
+                .Button-icon {
+                    margin: 0;
+                    font-size: 16px;
+                }
+
+                &:hover,
+                &.is-scheduled {
+                    color: var(--st-accent);
+                }
+            }
+
+            .fa-minus.minimize {
+                vertical-align: 0;
+            }
+        }
+
+        .Composer-draftStatus {
+            margin-right: 10px;
+            font-size: 14px;
+            color: var(--st-text-muted);
+        }
+
+        .Compose .Composer-handle {
+            position: absolute;
+            top: -6px;
+            right: 0;
+            left: 0;
+            z-index: 4;
+            height: 10px;
+            margin: 0;
+        }
+
+        /* ── Küçültülmüş: yalnız başlık çubuğu ── */
+        .Compose.minimized {
+            height: 50px;
+
+            > .UA-ComposerTitle,
+            .Composer-controls {
+                height: 46px;
+                font-size: 16px;
+                border: 0;
+            }
+
+            .Composer-content {
+                height: 46px;
+                padding: 0;
+                overflow: hidden;
+                opacity: 0;
+            }
+        }
+
+        /* ── İçerik ── */
+        .Compose:not(.minimized) .Composer-content {
+            max-width: none;
+            margin: 0;
+            padding: 74px 24px 0;
+        }
+
+        .Compose.fullScreen .Composer-content {
+            max-width: 900px;
+            margin: 0 auto;
+        }
+
+        .Compose {
+            .ComposerBody-avatar {
+                display: none;
+            }
+
+            .ComposerBody-content {
+                margin: 0;
+            }
+
+            .ComposerBody-header {
+                display: flex;
+                flex-wrap: wrap;
+                align-items: center;
+                gap: 0 10px;
+                margin: 0;
+                padding: 0;
+
+                > li {
+                    flex: 0 0 100%;
+                    min-width: 0;
+                    margin: 0;
+                }
+
+                > .item-title,
+                > .item-framio-who,
+                > .item-polls:has(.PollLabel.none) {
+                    display: none;
+                }
+
+                > .item-polls {
+                    order: 6;
+                    margin-bottom: 10px;
+                }
+
+                > .item-tags {
+                    flex: 0 1 auto;
+                    order: 1;
+                }
+
+                > .item-framio-existing {
+                    flex: none;
+                    order: 2;
+                    margin-left: auto;
+                }
+
+                > .item-discussionTitle {
+                    order: 3;
+                }
+
+                > .item-framio-target {
+                    order: 4;
+                }
+
+                > .item-framio-photos {
+                    order: 5;
+                }
+            }
+
+            .item-framio-existing .Button {
+                padding: 0;
+                font-size: 14px;
+                font-weight: 600;
+                color: var(--st-text-muted);
+
+                &:hover {
+                    color: var(--st-accent);
+                    text-decoration: none;
+                }
+            }
+
+            /* Kategori: çerçevesiz, simgesi renkli */
+            .DiscussionComposer-changeTags {
+                display: flex;
+                align-items: center;
+                max-width: 100%;
+                height: 28px;
+                padding: 0;
+                overflow: hidden;
+                font-size: 15px;
+                font-weight: 600;
+                color: var(--st-text-strong);
+                background: none;
+                border: 0;
+
+                &::after {
+                    content: '';
+                    flex: none;
+                    width: 7px;
+                    height: 7px;
+                    margin: -4px 3px 0 11px;
+                    border: solid var(--st-text-muted);
+                    border-width: 0 2px 2px 0;
+                    transform: rotate(45deg);
+                }
+
+                &:hover {
+                    color: var(--st-accent);
+                }
+
+                .TagsLabel {
+                    display: flex;
+                    min-width: 0;
+                }
+
+                .TagLabel {
+                    display: inline-flex;
+                    align-items: center;
+                    min-width: 0;
+                    margin: 0;
+                    padding: 0;
+                    font-size: 15px;
+                    font-weight: 600;
+                    text-transform: none;
+                    color: inherit !important;
+                    background: none !important;
+                    border: 0;
+                    border-radius: 0;
+
+                    * {
+                        color: inherit !important;
+                    }
+
+                    .icon,
+                    .TagLabel-icon {
+                        margin-right: 9px;
+                        color: var(--st-accent) !important;
+                    }
+
+                    + .TagLabel {
+                        .icon,
+                        .TagLabel-icon {
+                            display: none;
+                        }
+
+                        &::before {
+                            content: '›';
+                            margin: 0 9px;
+                            font-weight: 400;
+                            color: var(--st-text-muted);
+                        }
+                    }
+                }
+            }
+
+            .item-discussionTitle {
+                margin: 8px 0 14px !important;
+                border-bottom: 1px solid var(--st-rule);
+
+                .DiscussionComposer-title {
+                    width: 100%;
+                    height: 50px;
+                    padding: 0 0 8px;
+                    font-family: inherit;
+                    font-size: 26px;
+                    font-weight: 800;
+                    letter-spacing: -0.015em;
+                    color: var(--st-text-strong);
+
+                    &::placeholder {
+                        color: var(--st-text-muted);
+                    }
+                }
+            }
+
+            .TextEditor-editor {
+                padding: 0 0 12px;
+                font-family: inherit;
+                font-size: 16px;
+                line-height: 1.65;
+                color: var(--st-text-strong);
+                background: none;
+                border: 0;
+                border-radius: 0;
+                resize: none;
+
+                &::placeholder {
+                    color: var(--st-text-muted);
+                }
+            }
+
+            .ComposerBody-loading {
+                background: ~"color-mix(in srgb, var(--st-canvas) 82%, transparent)";
+                border-radius: 0;
+            }
+        }
+
+        /* ── İçerik Paylaş: konunun kategorisi, adı ve seçimi ── */
+        .Compose-quick {
+            position: relative;
+
+            button {
+                padding: 0;
+                font-family: inherit;
+                color: inherit;
+                text-align: left;
+                background: none;
+                border: 0;
+            }
+        }
+
+        .Compose-quickPath {
+            display: flex;
+            align-items: center;
+            height: 28px;
+            font-size: 15px;
+            font-weight: 600;
+
+            i {
+                flex: none;
+                width: 18px;
+                margin-right: 9px;
+                text-align: center;
+                color: var(--st-accent);
+            }
+
+            span {
+                overflow: hidden;
+                text-overflow: ellipsis;
+                white-space: nowrap;
+            }
+
+            small {
+                flex: none;
+                margin-left: auto;
+                padding-left: 16px;
+                font-size: 14px;
+                font-weight: 400;
+                color: var(--st-text-muted);
+            }
+        }
+
+        .Compose-quick .Compose-quickTitle {
+            display: flex;
+            align-items: center;
+            width: 100%;
+            height: 58px;
+            margin: 0 0 14px;
+            font-size: 26px;
+            font-weight: 800;
+            letter-spacing: -0.015em;
+            border-bottom: 1px solid var(--st-rule);
+
+            span {
+                overflow: hidden;
+                text-overflow: ellipsis;
+                white-space: nowrap;
+            }
+
+            &.is-empty {
+                color: var(--st-text-muted);
+            }
+
+            &::after {
+                content: '';
+                flex: none;
+                width: 9px;
+                height: 9px;
+                margin: -5px 6px 0 auto;
+                border: solid var(--st-text-muted);
+                border-width: 0 2px 2px 0;
+                transform: rotate(45deg);
+            }
+
+            &:hover,
+            &:focus-visible {
+                color: var(--st-accent);
+                outline: none;
+            }
+        }
+
+        .Compose-quickOthers {
+            display: flex;
+            gap: 18px;
+            margin: -4px 0 14px;
+            overflow: hidden;
+            font-size: 14px;
+            white-space: nowrap;
+
+            span {
+                color: var(--st-text-muted);
+            }
+
+            button {
+                overflow: hidden;
+                font-weight: 600;
+                text-overflow: ellipsis;
+
+                &:hover {
+                    color: var(--st-accent);
+                }
+            }
+        }
+
+        .Compose-quickPicker {
+            position: absolute;
+            top: 86px;
+            right: 0;
+            left: 0;
+            z-index: 6;
+            background: var(--st-canvas);
+            border: 1px solid var(--st-rule);
+            box-shadow: var(--st-float);
+
+            label {
+                display: flex;
+                align-items: center;
+                gap: 12px;
+                height: 52px;
+                margin: 0;
+                padding: 0 18px;
+                border-bottom: 1px solid var(--st-rule);
+
+                i {
+                    color: var(--st-accent);
+                }
+            }
+
+            input {
+                flex: 1;
+                font: inherit;
+                font-size: 16px;
+                color: var(--st-text-strong);
+                background: none;
+                border: 0;
+                outline: none;
+            }
+
+            p {
+                margin: 0;
+                padding: 14px 18px;
+                font-size: 15px;
+                color: var(--st-text-muted);
+            }
+        }
+
+        .Compose-quickRows {
+            max-height: 300px;
+            overflow-y: auto;
+
+            > button {
+                display: flex;
+                align-items: center;
+                width: 100%;
+                padding: 10px 18px;
+
+                + button {
+                    border-top: 1px solid var(--st-rule);
+                }
+
+                &:hover,
+                &:focus-visible {
+                    background: var(--st-surface-hover);
+                    outline: none;
+                }
+
+                > span {
+                    min-width: 0;
+                }
+
+                > small {
+                    flex: none;
+                    margin-left: auto;
+                    padding-left: 16px;
+                }
+            }
+
+            strong,
+            span small {
+                display: block;
+                overflow: hidden;
+                line-height: 1.45;
+                text-overflow: ellipsis;
+                white-space: nowrap;
+            }
+
+            strong {
+                font-size: 16px;
+                font-weight: 700;
+            }
+
+            small {
+                font-size: 14px;
+                color: var(--st-text-muted);
+            }
+        }
+
+        /* ── Fotoğraf sırası ── */
+        .Compose-photos {
+            display: flex;
+            gap: 12px;
+            margin-bottom: 16px;
+            overflow-x: auto;
+            scrollbar-width: thin;
+
+            figure {
+                position: relative;
+                flex: none;
+                width: 162px;
+                margin: 0;
+            }
+
+            img {
+                display: block;
+                width: 162px;
+                height: 108px;
+                object-fit: contain;
+                background: var(--st-surface-hover);
+            }
+        }
+
+        .Compose-remove,
+        .Compose-kunye,
+        .Compose-add,
+        .Compose-target button {
+            padding: 0;
+            font-family: inherit;
+            color: inherit;
+            background: none;
+            border: 0;
+        }
+
+        .Compose .Compose-remove {
+            position: absolute;
+            top: 6px;
+            right: 6px;
+            display: grid;
+            place-items: center;
+            width: 24px;
+            height: 24px;
+            font-size: 12px;
+            color: #fff;
+            background: rgba(8, 10, 14, 0.72);
+
+            &:hover {
+                background: var(--st-accent-fill);
+            }
+        }
+
+        .Compose .Compose-kunye {
+            display: block;
+            width: 100%;
+            padding-top: 6px;
+            text-align: left;
+
+            strong,
+            small {
+                display: block;
+                overflow: hidden;
+                line-height: 1.45;
+                text-overflow: ellipsis;
+                white-space: nowrap;
+            }
+
+            strong {
+                font-size: 14px;
+                font-weight: 600;
+            }
+
+            small {
+                min-height: 19px;
+                font-size: 13px;
+                color: var(--st-text-muted);
+            }
+
+            &:hover strong,
+            &.is-missing strong {
+                color: var(--st-accent);
+            }
+        }
+
+        .Compose .Compose-add {
+            display: flex;
+            flex: none;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            width: 162px;
+            height: 108px;
+            font-size: 14px;
+            font-weight: 600;
+            border: 1px dashed ~"color-mix(in srgb, var(--st-text-muted) 60%, transparent)";
+
+            i {
+                font-size: 20px;
+                color: var(--st-accent);
+            }
+
+            &:hover:not(:disabled) {
+                background: var(--st-surface-hover);
+            }
+        }
+
+        .Compose-photos.is-empty .Compose-add {
+            width: 100%;
+            height: 132px;
+        }
+
+        .Compose-photos.is-over .Compose-add {
+            background: var(--st-surface-hover);
+            border-color: var(--st-accent);
+        }
+
+        /* ── Yanıtlanan gönderi ── */
+        .Compose-target {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 12px;
+            padding: 8px 12px;
+            font-size: 14px;
+            background: var(--st-surface-hover);
+
+            .Avatar {
+                flex: none;
+                width: 24px;
+                height: 24px;
+                font-size: 13px;
+                line-height: 24px;
+            }
+
+            strong {
+                flex: none;
+                font-weight: 700;
+            }
+
+            span:not(.Avatar) {
+                overflow: hidden;
+                text-overflow: ellipsis;
+                white-space: nowrap;
+                color: var(--st-text-muted);
+            }
+
+            button {
+                margin-left: auto;
+                padding: 0 4px;
+                color: var(--st-text-muted);
+
+                &:hover {
+                    color: var(--st-accent);
+                }
+            }
+        }
+
+        /* ── Alt çubuk: araç grubu açılır (contents), biçim araçları üstte ayrı satır olur ── */
+        .Compose .TextEditor-controls {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 0 6px;
+            margin: 0 -24px;
+            padding: 0 24px;
+            overflow: visible;
+            white-space: normal;
+            border-top: 1px solid var(--st-rule);
+
+            > li {
+                margin: 0;
+            }
+
+            > .TextEditor-toolbar {
+                display: contents;
+
+                > * {
+                    order: 2;
+                }
+            }
+
+            .MarkdownToolbar {
+                display: none;
+                flex: ~"0 0 calc(100% + 48px)";
+                order: 1;
+                align-items: center;
+                gap: 2px;
+                height: 44px;
+                margin: 0 -24px;
+                padding: 0 18px;
+                border-bottom: 1px solid var(--st-rule);
+            }
+
+            .Button--icon {
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                width: 38px;
+                height: 66px;
+                margin: 0;
+                padding: 0;
+                color: var(--st-text-muted);
+                background: none;
+                border-radius: 0;
+
+                .Button-icon {
+                    margin: 0;
+                    font-size: 17px;
+                }
+
+                &:hover,
+                &.is-on {
+                    color: var(--st-accent);
+                }
+            }
+
+            .MarkdownToolbar .Button--icon {
+                width: 36px;
+                height: 44px;
+
+                .Button-icon {
+                    font-size: 15px;
+                }
+            }
+
+            .spotter-upload-button {
+                width: auto !important;
+                margin-right: 12px;
+                font-size: 15px;
+                font-weight: 600;
+                color: var(--st-text-strong);
+
+                .icon {
+                    margin: 0;
+                    font-size: 17px;
+                    color: var(--st-accent);
+                }
+
+                .Button-label {
+                    display: inline !important;
+                    margin-left: 8px;
+                }
+            }
+
+            > .item-preview {
+                order: 8;
+                margin-left: auto;
+
+                .Button {
+                    height: 42px;
+                    padding: 0 14px;
+                    font-size: 15px;
+                    font-weight: 600;
+                    color: var(--st-text-strong);
+                    background: none;
+
+                    .Button-icon {
+                        margin-right: 8px;
+                        color: var(--st-text-muted);
+                    }
+
+                    &:hover {
+                        color: var(--st-accent);
+                        text-decoration: none;
+                    }
+                }
+            }
+
+            > .item-submit {
+                position: static;
+                float: none;
+                order: 9;
+
+                .Button {
+                    display: flex;
+                    align-items: center;
+                    justify-content: center;
+                    min-width: 116px;
+                    height: 42px;
+                    padding: 0 26px;
+                    font-family: inherit;
+                    font-size: 15px;
+                    font-weight: 700;
+                    border-radius: 0;
+                }
+
+                .Button--primary {
+                    color: #fff;
+                    background: var(--st-accent-fill);
+
+                    &:hover {
+                        background: ~"color-mix(in srgb, var(--st-accent-fill) 84%, #000)";
+                    }
+
+                    .Button-icon {
+                        display: none;
+                    }
+                }
+            }
+
+            > .item-submit:not(:has(~ .item-preview)) {
+                margin-left: auto;
+            }
+        }
+
+        .Compose .is-formatting .MarkdownToolbar {
+            display: flex;
+        }
+
+        /* ── Üye, gönderi ve emoji önerileri ── */
+        .MentionsDropdown,
+        .EmojiDropdown {
+            width: 400px;
+            max-width: none;
+            max-height: 268px;
+            margin: 5px 0 !important;
+            padding: 8px 0;
+            font-family: var(--st-font);
+            color: var(--st-text-strong);
+            background: var(--st-canvas);
+            border: 1px solid var(--st-rule);
+            border-radius: 0;
+            box-shadow: var(--st-float);
+
+            > li > button {
+                display: flex;
+                align-items: center;
+                min-height: 44px;
+                padding: 6px 16px;
+                font-size: 15px;
+                color: var(--st-text-strong);
+            }
+
+            > li > button:hover {
+                background: none;
+            }
+
+            > li.active > button {
+                background: var(--st-surface-hover);
+            }
+
+            mark {
+                padding: 0;
+                font-weight: 800;
+                color: inherit;
+                background: none;
+                box-shadow: none;
+            }
+        }
+
+        .EmojiDropdown {
+            width: 280px;
+            overflow-x: hidden;
+            overflow-y: auto;
+
+            > li > button {
+                min-height: 38px;
+            }
+
+            > .Dropdown-header {
+                font-size: 13px;
+                font-weight: 400;
+                text-transform: none;
+                color: var(--st-text-muted);
+                border: 0;
+            }
+        }
+
+        .MentionsDropdown {
+            > li:first-child:has(> .MentionsDropdown-user)::before,
+            > li:first-child:has(> .MentionsDropdown-post)::before,
+            > li:has(> .MentionsDropdown-user) + li:has(> .MentionsDropdown-post)::before {
+                display: block;
+                padding: 4px 16px 5px;
+                font-size: 13px;
+                color: var(--st-text-muted);
+            }
+
+            > li:first-child:has(> .MentionsDropdown-user)::before {
+                content: 'Üyeler';
+            }
+
+            > li:first-child:has(> .MentionsDropdown-post)::before,
+            > li:has(> .MentionsDropdown-user) + li:has(> .MentionsDropdown-post)::before {
+                content: 'Bu konudaki gönderiler';
+            }
+
+            .PostPreview-content {
+                display: flex;
+                align-items: center;
+                width: 100%;
+                padding: 0;
+                overflow: hidden;
+                line-height: 1.4;
+                text-overflow: ellipsis;
+                white-space: nowrap;
+            }
+
+            .PostPreview .Avatar.Avatar {
+                flex: none;
+                width: 30px;
+                height: 30px;
+                margin: 0 12px 0 0;
+                font-size: 14px;
+                line-height: 30px;
+            }
+
+            .PostPreview .username {
+                flex: none;
+                margin-right: 10px;
+                font-weight: 400;
+                color: var(--st-text-strong);
+            }
+
+            .MentionsDropdown-post .username {
+                font-weight: 700;
+            }
+
+            span:not([class]) {
+                flex: none;
+            }
+
+            small {
+                min-width: 0;
+                margin-left: auto;
+                padding-left: 16px;
+                overflow: hidden;
+                font-size: 14px;
+                text-overflow: ellipsis;
+                color: var(--st-text-muted);
+            }
+        }
+
+        /* ── Emoji penceresi ── */
+        em-emoji-picker.flamoji-picker-popup {
+            --border-radius: 0;
+            --shadow: none;
+            --flamoji-search-radius: 0;
+            --font-family: var(--st-font);
+            --font-size: 15px;
+            --category-icon-size: 17px;
+            --rgb-accent: 165, 0, 0 !important;
+            --rgb-background: 255, 255, 255 !important;
+            --rgb-input: 243, 244, 246 !important;
+            --rgb-color: 17, 24, 39 !important;
+            --color-border: var(--st-rule);
+            --flamoji-category-header-color: var(--st-text-muted);
+            border: 1px solid var(--st-rule);
+            border-radius: 0;
+            box-shadow: var(--st-float) !important;
+        }
+
+        .flamoji-picker-loader {
+            font-family: var(--st-font);
+            background: var(--st-canvas);
+            border-color: var(--st-rule);
+            border-radius: 0;
+            box-shadow: var(--st-float);
+        }
+
+        /* ── Taslaklar ── */
+        .DraftsDropdown .Dropdown-menu {
+            width: 460px;
+        }
+
+        .DraftsList .DraftsList-filterTabs {
+            display: flex;
+            gap: 24px;
+            margin: -8px 0 0;
+            padding: 0 20px;
+            background: none;
+            border: 0;
+            border-bottom: 1px solid var(--st-rule);
+        }
+
+        .HeaderDropdown .DraftsList .HeaderList-header {
+            padding-bottom: 14px;
+
+            &:has(+ .HeaderList-content > .DraftsList-filterTabs) {
+                border: 0;
+            }
+        }
+
+        .DraftsList .DraftsList-tabBtn {
+            padding: 9px 0 8px;
+            font-family: inherit;
+            font-size: 15px;
+            font-weight: 600;
+            color: var(--st-text-muted);
+            background: none;
+            border: 0;
+            border-bottom: 3px solid transparent;
+            border-radius: 0;
+            box-shadow: none;
+
+            &.active {
+                color: var(--st-text-strong);
+                background: none;
+                border-bottom-color: var(--st-accent);
+            }
+
+            small {
+                font-size: 14px;
+                font-weight: 400;
+                color: var(--st-text-muted);
+            }
+        }
+
+        .DraftRow {
+            position: relative;
+            display: grid;
+            grid-template-columns: 78px minmax(0, 1fr) auto;
+            align-items: center;
+            gap: 14px;
+            padding: 12px 20px;
+            cursor: pointer;
+
+            &:hover,
+            &:focus-within {
+                background: var(--st-surface-hover);
+            }
+
+            strong,
+            small {
+                display: block;
+                overflow: hidden;
+                text-overflow: ellipsis;
+                white-space: nowrap;
+            }
+
+            strong {
+                font-size: 16px;
+                font-weight: 700;
+                line-height: 1.4;
+            }
+
+            small {
+                font-size: 14px;
+                color: var(--st-text-muted);
+
+                .icon {
+                    margin-right: 6px;
+                    color: var(--st-accent);
+                }
+
+                &.is-error {
+                    color: var(--st-accent);
+                }
+            }
+        }
+
+        .DraftRow:hover .DraftRow-actions,
+        .DraftRow:focus-within .DraftRow-actions {
+            opacity: 1;
+        }
+
+        li + li > .DraftRow {
+            border-top: 1px solid var(--st-rule);
+        }
+
+        .DraftRow-photo {
+            display: grid;
+            place-items: center;
+            width: 78px;
+            height: 52px;
+            color: var(--st-text-muted);
+            background: var(--st-surface-hover);
+
+            img {
+                width: 100%;
+                height: 100%;
+                object-fit: contain;
+            }
+        }
+
+        .DraftRow-actions {
+            display: flex;
+            gap: 14px;
+            opacity: 0;
+
+            .Button {
+                padding: 6px 2px;
+                color: var(--st-text-muted);
+
+                .Button-icon {
+                    margin: 0;
+                    font-size: 15px;
+                }
+
+                &:hover {
+                    color: var(--st-accent);
+                }
+            }
+        }
+
+        /* ── Yayın zamanı ── */
+        .ScheduleModal {
+            max-width: 460px;
+
+            .Form-group {
+                margin: 0;
+            }
+
+            p {
+                margin: 18px 0;
+                line-height: 1.55;
+                color: var(--st-text-muted);
+
+                b {
+                    color: var(--st-text-strong);
+                }
+            }
+
+            .Button--primary {
+                width: 100%;
+            }
+
+            .ScheduleModal-cancel {
+                width: 100%;
+                margin-top: 10px;
+                font-size: 15px;
+                font-weight: 600;
+                color: var(--st-text-muted);
+                background: none;
+            }
+        }
+
+        .ScheduleModal-quick {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            border: 1px solid var(--st-field);
+
+            button {
+                padding: 10px 0;
+                font: inherit;
+                font-weight: 600;
+                line-height: 1.35;
+                color: var(--st-text-strong);
+                background: none;
+                border: 0;
+
+                + button {
+                    border-left: 1px solid var(--st-rule);
+                }
+
+                small {
+                    display: block;
+                    font-size: 14px;
+                    font-weight: 400;
+                    color: var(--st-text-muted);
+                }
+
+                &:hover {
+                    background: var(--st-surface-hover);
+                }
+
+                &[aria-pressed='true'] {
+                    color: var(--st-canvas);
+                    background: var(--st-text-strong);
+
+                    small {
+                        color: inherit;
+                        opacity: 0.75;
+                    }
+                }
+            }
+        }
+
+        .ScheduleModal-when {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 14px;
+            margin-top: 18px;
+        }
+    }
+
+    .St-New[data-theme^='dark'] {
+        em-emoji-picker.flamoji-picker-popup {
+            --rgb-accent: 238, 75, 75 !important;
+            --rgb-background: 12, 13, 16 !important;
+            --rgb-input: 27, 30, 37 !important;
+            --rgb-color: 243, 244, 246 !important;
+            --color-border: rgba(255, 255, 255, 0.1);
+        }
+
+        .Compose,
+        .Compose-quickPicker,
+        .MentionsDropdown,
+        .EmojiDropdown {
+            border-color: rgba(255, 255, 255, 0.14);
+        }
+
+        .Compose--reply,
+        .Compose.minimized {
+            border-top-color: var(--st-accent);
+        }
+
+        input[type='date'],
+        input[type='time'] {
+            color-scheme: dark;
+        }
+    }
+}

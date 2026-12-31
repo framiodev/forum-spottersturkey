@@ -1,18 +1,21 @@
-import Component, { ComponentAttrs } from 'flarum/common/Component';
+import { ComponentAttrs } from 'flarum/common/Component';
+import Page from 'flarum/common/components/Page';
+import PageStructure from 'flarum/forum/components/PageStructure';
+import IndexSidebar from 'flarum/forum/components/IndexSidebar';
 import Mithril from 'mithril';
-import IndexPage from 'flarum/forum/components/IndexPage';
-import listItems from 'flarum/common/helpers/listItems';
 import app from 'flarum/forum/app';
 import { ApiStoryResponse } from '../types';
 import LoadingIndicator from 'flarum/common/components/LoadingIndicator';
 import CompleteStoryModal from "../components/modals/CompleteStoryModal";
 
-export default class GlobalStories extends Component {
+export default class GlobalStories extends Page {
   public loading: boolean = false;
   public globalStories: ApiStoryResponse | null = null;
+  public denied: boolean = false;
 
   oninit(vnode: Mithril.Vnode<ComponentAttrs, this>) {
     super.oninit(vnode);
+    app.setTitle(String(app.translator.trans('justoverclock-profile-stories.forum.globalStoriesTitle')));
     this.getStories();
   }
 
@@ -23,11 +26,16 @@ export default class GlobalStories extends Component {
       .request({
         method: 'GET',
         url,
+        errorHandler: (error) => {
+          this.denied = error.status === 401 || error.status === 403;
+          if (!this.denied) throw error;
+        },
       })
       .then((res) => {
         this.globalStories = res as ApiStoryResponse;
         m.redraw();
       })
+      .catch(() => {})
       .finally(() => {
         this.loading = false;
         m.redraw();
@@ -36,18 +44,13 @@ export default class GlobalStories extends Component {
 
   view(vnode: Mithril.Vnode<ComponentAttrs, this>): Mithril.Children {
     return (
-      <div className="IndexPage">
-        {IndexPage.prototype.hero()}
-        <div className="container">
-          <div className="sideNavContainer">
-            <nav className="IndexPage-nav sideNav">
-              <ul>{listItems(IndexPage.prototype.sidebarItems().toArray())}</ul>
-            </nav>
-            <div className="IndexPage-results sideNavOffset">
+      <PageStructure className="IndexPage GlobalStoriesPage" sidebar={() => <IndexSidebar />}>
+            <div className="IndexPage-results">
               <h1 style={{ margin: 0 }} className="glostitle">
                 {app.translator.trans('justoverclock-profile-stories.forum.globalStoriesTitle')}
               </h1>
               {this.loading && <LoadingIndicator />}
+              {this.denied && <p className="global-stories-description">Bu bölümü görmeye yetkiniz yok.</p>}
               {!this.loading && this.globalStories && this.globalStories.data.length <= 0 && (
                 <p className="global-stories-description">{app.translator.trans('justoverclock-profile-stories.forum.globalStoriesEmpty')}</p>
               )}
@@ -100,9 +103,7 @@ export default class GlobalStories extends Component {
                 </div>
               )}
             </div>
-          </div>
-        </div>
-      </div>
+      </PageStructure>
     );
   }
 }

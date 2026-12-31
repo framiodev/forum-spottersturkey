@@ -6,16 +6,16 @@ fof-recaptcha:
   admin:
     maintenance_mode_warning: 'Forum bakım modundayken yöneticilerin kilitli kalmaması için giriş sayfasında reCAPTCHA devre dışı bırakılır.'
     permissions:
-      post_without_captcha: 'Captcha olmadan gönderi ve tartışmalar oluşturun'
+      post_without_captcha: 'Captcha olmadan gönderi ve tartışmalar oluştur'
     settings:
       forgot: '=> core.forum.forgot_password.title'
-      help_text: 'Google reCAPTCHA bilgilerinizi <a>buradan</a> alın.'
+      help_text: 'Google reCAPTCHA bilgilerini <a>buradan</a> alın.'
       secret_key_label: 'Gizli Anahtar (Secret Key)'
       signin: '=> core.forum.log_in.title'
       signup: '=> core.forum.sign_up.title'
       site_key_label: 'Site Anahtarı (Site Key)'
       type_label: 'reCAPTCHA Tipi'
-      type_help: 'Seçilen tip, reCAPTCHA kimlik bilgilerinizin tipiyle eşleşmelidir. Onay Kutusu (Checkbox) ve Görünmez (Invisible) seçeneklerinin her ikisi de reCAPTCHA v2''dir; v3 ise puan tabanlıdır ve arka planda sessizce çalışır.'
+      type_help: 'Seçilen tip, reCAPTCHA kimlik bilgilerinin tipiyle eşleşmelidir. Onay Kutusu (Checkbox) ve Görünmez (Invisible) seçeneklerinin her ikisi de reCAPTCHA v2''dir; v3 ise puan tabanlıdır ve arka planda sessizce çalışır.'
       type_options:
         checkbox: 'v2 Onay Kutusu (Checkbox)'
         invisible: 'v2 Görünmez (Invisible)'

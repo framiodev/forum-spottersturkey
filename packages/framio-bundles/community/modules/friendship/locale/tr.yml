@@ -31,7 +31,7 @@ forumaker-friendship:
       success: "Arkadaşlık isteği gönderildi"
 
     pending_modal:
-      text: "Bu kullanıcı zaten sana arkadaşlık isteği göndermiş"
+      text: "Bu kullanıcı zaten size arkadaşlık isteği göndermiş"
       accept_btn: "Arkadaş Ekle"
       decline_btn: "Reddet"
 

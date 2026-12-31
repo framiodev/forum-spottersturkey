@@ -386,8 +386,13 @@ class Broadcaster
     public function telegram(string $method, array $params): array
     {
         $token = trim((string) $this->setting('telegram_bot_token'));
-        $response = (new Client(['timeout' => 20, 'http_errors' => false]))
-            ->post("https://api.telegram.org/bot{$token}/{$method}", ['form_params' => $params]);
+        try {
+            $response = (new Client(['timeout' => 20, 'http_errors' => false]))
+                ->post("https://api.telegram.org/bot{$token}/{$method}", ['form_params' => $params]);
+        } catch (\Throwable $e) {
+            // Bot anahtarı adreste durur; hata metniyle kayda ve ekrana gitmesin
+            throw new \RuntimeException($token === '' ? $e->getMessage() : str_replace($token, '***', $e->getMessage()));
+        }
         $body = json_decode((string) $response->getBody(), true);
         if (!is_array($body) || empty($body['ok'])) {
             throw new \RuntimeException(is_array($body) ? (string) ($body['description'] ?? 'Bilinmeyen hata') : 'HTTP ' . $response->getStatusCode());

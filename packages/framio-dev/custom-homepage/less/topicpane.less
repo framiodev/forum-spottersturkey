@@ -1,0 +1,97 @@
+/* ==========================================================================
+   KATEGORİ ADINDAKİ MENÜ VE KONUDA SOLDAN AÇILAN LİSTE (yeni tasarım, 768px ve üstü)
+   CatTitle-: components/CategoryTitle.js; TopicPane: components/TopicPane.js
+   ========================================================================== */
+@media all {
+    /* Menü karşılama alanının altına taşar: fotoğraflar kendi katmanında kesilir */
+    .Welcome.is-tag { overflow: visible; }
+    .Welcome.is-tag .Welcome-slides { overflow: hidden; }
+
+    .St-New.St-New {
+        .CatTitle {
+            position: relative;
+            margin-top: auto;
+            h1 { margin: 0; }
+            h1 button { padding: 0; font: inherit; letter-spacing: inherit; line-height: inherit; text-align: left; text-wrap: balance; text-shadow: 0 1px 12px rgba(0, 0, 0, 0.45); color: inherit; background: none; border: 0; cursor: pointer; }
+            h1 .icon { display: inline-grid; place-items: center; width: 32px; height: 32px; margin: 0 0 0 8px; font-size: 14px; line-height: 1; vertical-align: middle; text-shadow: none; border: 1px solid rgba(255, 255, 255, 0.6); border-radius: 50%; transition: background-color 0.15s, border-color 0.15s, transform 0.2s; }
+            &.is-open h1 .icon { transform: rotate(180deg); }
+            h1 button:hover .icon, &.is-open h1 .icon { background: var(--st-accent-fill); border-color: var(--st-accent-fill); }
+        }
+        .Welcome-parent + .CatTitle { margin-top: 0; }
+        /* Portfolyodaki kategori menüsünün ölçüleri ve renkleri (yuvarlak köşe dahil); oradan sapma */
+        .CatTitle-menu {
+            position: absolute;
+            z-index: 20;
+            top: ~"calc(100% + 8px)";
+            left: 0;
+            display: grid;
+            grid-template-columns: ~"5fr 7fr";
+            gap: 12px;
+            width: ~"min(560px, 90vw)";
+            padding: 12px;
+            font-size: 14px;
+            line-height: 20px;
+            text-align: left;
+            text-shadow: none;
+            color: var(--cat-ink);
+            background: var(--cat-bg);
+            border: 1px solid var(--cat-edge);
+            border-radius: 16px;
+            box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0.1);
+            backdrop-filter: blur(12px);
+            transform-origin: top left;
+            animation: CatTitle-in 0.15s cubic-bezier(0.4, 0, 0.2, 1);
+            --cat-bg: rgba(255, 255, 255, 0.95); --cat-edge: rgba(229, 231, 235, 0.9); --cat-ink: #374151; --cat-strong: #111827; --cat-rule: #f3f4f6; --cat-hover: #f9fafb; --cat-on: rgba(254, 242, 242, 0.8); --cat-red: #a50000; --cat-label: #9ca3af;
+
+            &.is-single { grid-template-columns: ~"minmax(0, 1fr)"; width: 288px; }
+            nav { display: flex; flex-direction: column; gap: 2px; min-width: 0; margin: 0; padding: 0; }
+            nav:first-child:not(:last-child) { padding-right: 12px; border-right: 1px solid var(--cat-rule); }
+            nav > div { display: grid; grid-template-columns: ~"repeat(2, minmax(0, 1fr))"; gap: 4px; }
+            h2 { margin: 0 0 4px; padding: 4px 10px; font-family: inherit; font-size: 11px; line-height: 16.5px; font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase; color: var(--cat-label); }
+            a { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; padding: 6px 10px; color: var(--cat-ink); text-decoration: none; border-radius: 12px; transition: background-color 0.15s, color 0.15s; }
+            a:hover { color: var(--cat-strong); background: var(--cat-hover); }
+            a:focus-visible { outline: 2px solid var(--cat-red); outline-offset: -2px; }
+            a.is-all { font-weight: 500; &:hover { color: var(--cat-red); } }
+            a.is-on { font-weight: 600; color: var(--cat-red); background: var(--cat-on); }
+            a span { min-width: 0; overflow-wrap: anywhere; }
+            a i { flex: none; width: 6px; height: 6px; background: var(--cat-red); border-radius: 50%; }
+        }
+        &[data-theme^=dark] .CatTitle-menu { --cat-bg: rgba(24, 27, 33, 0.95); --cat-edge: rgba(255, 255, 255, 0.12); --cat-ink: #d1d5db; --cat-strong: #fff; --cat-rule: rgba(255, 255, 255, 0.1); --cat-hover: rgba(255, 255, 255, 0.06); --cat-on: rgba(248, 113, 113, 0.14); --cat-red: #f87171; }
+
+        --pane-width: 430px;
+        .DiscussionListPane { font-family: var(--st-font); background: var(--st-surface); border-top: 0; box-shadow: none; }
+        .paneShowing .DiscussionListPane { box-shadow: 14px 0 44px rgba(0, 0, 0, 0.28); }
+        .panePinned:not(.paneShowing) .DiscussionListPane { border-right: 1px solid var(--st-rule); }
+        .TopicPane {
+            font-size: 16px;
+            line-height: 1.35;
+            color: var(--st-text-strong);
+
+            header { position: sticky; top: 0; z-index: 2; display: flex; align-items: baseline; justify-content: space-between; gap: 16px; padding: 20px 24px 14px; background: var(--st-surface); border-bottom: 1px solid var(--st-rule); > a, > b { font-size: 18px; font-weight: 800; color: inherit; } > a:hover { color: var(--st-accent); text-decoration: none; } }
+            button { flex: none; padding: 0; font: inherit; font-size: 15px; font-weight: 600; color: var(--st-accent); background: none; border: 0; cursor: pointer; &:hover { text-decoration: underline; } }
+            ul { margin: 0; padding: 0; list-style: none; }
+            li > a { display: grid; grid-template-columns: ~"116px minmax(0, 1fr)"; align-items: center; gap: 16px; padding: 13px 24px; color: inherit; text-decoration: none; border-bottom: 1px solid var(--st-rule); &:hover b { color: var(--st-accent); } &:focus-visible { outline: 2px solid var(--st-accent); outline-offset: -2px; } &.is-on { background: var(--st-surface-hover); box-shadow: ~"inset 3px 0 0 var(--st-accent)"; } }
+            img { display: block; width: 100%; background: var(--st-surface-hover); }
+            li > a > i { display: grid; place-items: center; aspect-ratio: ~"3 / 2"; font-size: 20px; color: var(--st-text-muted); background: var(--st-surface-hover); }
+            li b { display: block; font-weight: 700; overflow-wrap: anywhere; }
+            small { display: block; margin-top: 3px; font-size: 14.5px; color: var(--st-text-muted); }
+            em { font-style: normal; font-weight: 700; color: var(--st-accent); }
+            > p { margin: 0; padding: 20px 24px; color: var(--st-text-muted); }
+            .TopicPane-more { display: block; width: 100%; padding: 18px 24px; text-align: center; }
+        }
+    }
+}
+
+/* Sabitlenince sayfa kalan genişliğe sığar; üst menü yerinde kalır ve listenin üstünde de koyu zeminde durur */
+@media (min-width: 1100px) {
+    .St-New.St-New .hasPane.panePinned {
+        .App-content { --sc-width: ~"min(1360px, calc((100vw - var(--pane-width)) * 0.94))"; }
+        #header.App-header, .App-header { background: rgba(18, 21, 26, 0.96) !important; }
+        .Header-navigation { position: absolute; width: auto; }
+    }
+}
+
+/* Sabitleme çekirdekte yalnız geniş ekranda çalışır */
+@media (max-width: 1099px) { .St-New.St-New .TopicPane header button { display: none; } }
+
+@keyframes CatTitle-in { from { opacity: 0; transform: scale(0.95); } }

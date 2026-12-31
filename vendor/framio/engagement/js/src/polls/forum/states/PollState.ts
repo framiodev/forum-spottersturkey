@@ -4,6 +4,7 @@ import PollOption from '../models/PollOption';
 import PollVote from '../models/PollVote';
 import Post from 'flarum/common/models/Post';
 import { ApiPayloadSingle } from 'flarum/common/Store';
+import { isModern } from '../../../modern/util';
 
 export default class PollState {
   public poll: Poll;
@@ -18,7 +19,8 @@ export default class PollState {
   constructor(poll: Poll, post?: Post) {
     this.poll = poll;
     this.post = post;
-    this.useSubmitUI = !poll?.canChangeVote() && poll?.allowMultipleVotes();
+    // Yeni tasarımda birden çok seçimli anket hep "Oy ver" ile gönderilir
+    this.useSubmitUI = poll?.allowMultipleVotes() && (isModern() || !poll?.canChangeVote());
     this.showCheckMarks = !app.session.user || (!poll.hasEnded() && poll.canVote() && (!this.hasVoted() || poll.canChangeVote()));
     this.canSeeVoteCount = typeof poll.voteCount() === 'number';
     this.init();
@@ -28,6 +30,15 @@ export default class PollState {
    * used as en extendable entry point for init customizations
    */
   init(): void {}
+
+  /**
+   * Mesaj yalnız kayıtlı veri değişince yeniden çizilir (addPollsToPost'taki denetim);
+   * ekrandaki geçici durum değişince bu sayaç artar.
+   */
+  touch(): void {
+    (this.poll as any).uiRev = ((this.poll as any).uiRev || 0) + 1;
+    m.redraw();
+  }
 
   isShowResult(): boolean {
     return this.poll.hasEnded() || (this.canSeeVoteCount && !!app.session.user && this.hasVoted());
@@ -81,7 +92,7 @@ export default class PollState {
     this.pendingSubmit = !!this.pendingOptions;
 
     if (this.useSubmitUI) {
-      m.redraw();
+      this.touch();
       return;
     }
 
@@ -108,7 +119,7 @@ export default class PollState {
 
   submit(optionIds: Set<string>, cb: Function | null, onerror: Function | null = null) {
     this.loadingOptions = true;
-    m.redraw();
+    this.touch();
 
     return app
       .request<ApiPayloadSingle>({
@@ -130,7 +141,7 @@ export default class PollState {
       .finally(() => {
         this.loadingOptions = false;
         this.canSeeVoteCount = typeof this.poll.voteCount() === 'number';
-        m.redraw();
+        this.touch();
       });
   }
 

@@ -46,7 +46,8 @@ export function renderHealthPanel(page) {
     const cronTone = !d.web_cron.enabled ? 'muted' : (cronAge !== null && cronAge < 600 ? 'ok' : 'bad');
     const pct = d.indexing.backfill_total ? Math.round(100 * d.indexing.backfill_cursor / d.indexing.backfill_total) : 0;
 
-    const audit = d.audit || {};
+    // Hiç denetim yapılmadıysa sunucu boş dizi döner; dizinin kendi at() işlevi "denetlendi" sanılıyordu
+    const audit = Array.isArray(d.audit || {}) ? {} : d.audit || {};
     const statics = d.static_files || [];
     const lic = d.license || {};
     const licOk = !!(lic.license_url && lic.acquire_url);
@@ -63,7 +64,7 @@ export function renderHealthPanel(page) {
         m('div.FramioHealth-head', [
             m('div.FramioHealth-score', { className: score >= 80 ? 'is-ok' : score >= 50 ? 'is-warn' : 'is-bad' }, [m('b', score), m('span', 'Sağlık')]),
             m('div', [
-                m('h4', 'Sistem Sağlığı'),
+                m('h4', 'Genel durum'),
                 m('p', 'Tarama, dizine ekleme ve zamanlanmış görevlerin anlık durumu.')
             ]),
             m('button.Button.Button--icon', { title: 'Yenile', onclick: () => loadHealth(page) }, m('i.fas.fa-sync-alt', { className: st.loading ? 'fa-spin' : '' }))

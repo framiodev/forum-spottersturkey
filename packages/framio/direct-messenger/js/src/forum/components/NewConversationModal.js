@@ -398,7 +398,7 @@ export default class NewConversationModal extends Modal {
       }
     }).catch(err => {
       const msg = (err.response && err.response.error) || 'Kanalda paylaşılırken hata oluştu.';
-      alert(msg);
+      app.alerts.show({ type: 'error' }, msg);
     });
   }
 

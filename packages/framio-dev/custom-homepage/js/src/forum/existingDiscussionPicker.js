@@ -185,13 +185,13 @@ class ExistingDiscussionPicker extends Component {
 
         let body;
         if (browsing) {
-            body = [m('div.UA-Picker-hint', 'Bir kategori seçin ya da tartışma adına göre arayın.'), ...this.categoryRows()];
+            body = [m('div.UA-Picker-hint', 'Kategori seçin ya da konu adına göre arayın.'), ...this.categoryRows()];
         } else {
             body = [];
             this.items.forEach((d) => body.push(this.discussionRow(d)));
             if (this.loading) body.push(m('div.UA-Picker-state', 'Yükleniyor…'));
-            else if (this.failed) body.push(m('div.UA-Picker-state', 'Tartışmalar yüklenemedi. Biraz sonra tekrar deneyin.'));
-            else if (!this.items.length) body.push(m('div.UA-Picker-state', 'Bu aramayla eşleşen tartışma yok.'));
+            else if (this.failed) body.push(m('div.UA-Picker-state', 'Konular yüklenemedi. Biraz sonra tekrar deneyin.'));
+            else if (!this.items.length) body.push(m('div.UA-Picker-state', 'Bu aramayla eşleşen konu yok.'));
             if (this.more && !this.loading) body.push(m('button.UA-Picker-more', { type: 'button', onclick: () => this.load(false) }, 'Daha fazla göster'));
         }
 
@@ -202,17 +202,17 @@ class ExistingDiscussionPicker extends Component {
                     if (e.target === e.currentTarget) this.attrs.onclose();
                 },
             },
-            m('div.UA-Picker-panel', { role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Mevcut tartışmaya ekle' }, [
+            m('div.UA-Picker-panel', { role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Mevcut konuya ekle' }, [
                 m('div.UA-Picker-head', [
                     this.tag ? m('button.UA-Picker-back', { type: 'button', 'aria-label': 'Geri', onclick: () => this.back() }, '‹') : null,
-                    m('div.UA-Picker-title', this.tag ? this.tag.name() : 'Mevcut tartışmaya ekle'),
+                    m('div.UA-Picker-title', this.tag ? this.tag.name() : 'Mevcut konuya ekle'),
                     m('button.UA-Picker-close', { type: 'button', 'aria-label': 'Kapat', onclick: () => this.attrs.onclose() }, '×'),
                 ]),
                 m(
                     'div.UA-Picker-search',
                     m('input.FormControl', {
                         type: 'search',
-                        placeholder: this.tag ? this.tag.name() + ' içinde ara…' : 'Tartışma ara…',
+                        placeholder: this.tag ? this.tag.name() + ' içinde arayın…' : 'Konu ara…',
                         value: this.q,
                         oninput: (e) => {
                             this.q = e.target.value;
@@ -234,7 +234,15 @@ export function openExistingDiscussionPicker(onPick) {
     root.id = 'ua-picker-root';
     document.body.appendChild(root);
 
+    const onEsc = (e) => {
+        if (e.key !== 'Escape') return;
+        e.stopPropagation(); // arkadaki yazma ekranı kapanmasın
+        close();
+    };
+    document.addEventListener('keydown', onEsc, true);
+
     const close = () => {
+        document.removeEventListener('keydown', onEsc, true);
         m.mount(root, null);
         root.remove();
     };

@@ -140,7 +140,7 @@ export default class MeetingModal extends Component {
       console.error('Error loading Jitsi API:', err);
       this.loading = false;
       m.redraw();
-      alert('Görüntülü toplantı modülü yüklenirken bir sorun oluştu.');
+      app.alerts.show({ type: 'error' }, 'Görüntülü toplantı modülü yüklenirken bir sorun oluştu.');
     });
   }
 

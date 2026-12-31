@@ -12,11 +12,17 @@ import IndexSidebar from 'flarum/forum/components/IndexSidebar';
 import VoiceRoomsWidget from './components/VoiceRoomsWidget';
 import MessengerDock from './components/MessengerDock';
 import messengerState from './states/messengerState';
+import SendModal from './modern/SendModal';
+import { isModern } from './modern/util';
 
 import UserControls from 'flarum/forum/utils/UserControls';
 import UserCard from 'flarum/forum/components/UserCard';
 
 import DiscussionPage from 'flarum/forum/components/DiscussionPage';
+
+/** Paneldeki aç/kapa ayarı (kayıt yoksa açık) */
+const on = (name) => app.forum.attribute(name) !== false;
+const topicVoice = () => on('framioTopicVoiceRooms');
 
 app.initializers.add('framio-direct-messenger', () => {
   app.routes.messages = {
@@ -32,6 +38,7 @@ app.initializers.add('framio-direct-messenger', () => {
 
   // Add prominent, visible "Mesaj Gönder" button right on the user profile card header
   extend(UserCard.prototype, 'controlsItems', function(items) {
+    if (!on('framioProfileMessage')) return;
     const user = this.attrs.user;
     if (
       app.session && 
@@ -81,7 +88,7 @@ app.initializers.add('framio-direct-messenger', () => {
 
   // Add Voice Room action in Discussion sidebar / actions (Category Voice Room)
   extend(DiscussionPage.prototype, 'sidebarItems', function(items) {
-    if (!app.session || !app.session.user) return;
+    if (!app.session || !app.session.user || !topicVoice()) return;
     const discussion = this.discussion;
     if (!discussion) return;
 
@@ -135,7 +142,7 @@ app.initializers.add('framio-direct-messenger', () => {
 
   // Add Voice Room action in IndexSidebar items (e.g. on tag pages)
   extend(IndexSidebar.prototype, 'items', function(items) {
-    if (!app.session || !app.session.user) return;
+    if (!app.session || !app.session.user || !topicVoice()) return;
 
     // Detect if viewing a tag (via app.currentTag() from tags extension or route params)
     let currentTag = null;
@@ -174,6 +181,7 @@ app.initializers.add('framio-direct-messenger', () => {
       <Button
         className={`Button DiscussionHero-voiceRoomBtn ${isJoined ? 'active' : ''}`}
         icon={isJoined ? "fas fa-volume-up" : "fas fa-headset"}
+        title={`${tagTitle}: sesli oda`}
         itemClassName="App-primaryControl"
         onclick={() => {
           if (app.voiceRoomsWidget) {
@@ -194,7 +202,7 @@ app.initializers.add('framio-direct-messenger', () => {
           }
         }}
       >
-        {isJoined ? `${tagTitle} Ses Kanalındasınız` : `${tagTitle} Ses Kanalına Katıl`}
+        {isJoined ? 'Sesli odadasınız' : 'Sesli oda'}
       </Button>,
       8
     );
@@ -231,7 +239,7 @@ app.initializers.add('framio-direct-messenger', () => {
         className="Button Button--link"
         icon="far fa-paper-plane"
         onclick={() => {
-          app.modal.show(NewConversationModal, {
+          app.modal.show(isModern() ? SendModal : NewConversationModal, {
             sharePost: post,
             onConversationCreated: (id) => {
               messengerState.openConversation(id);

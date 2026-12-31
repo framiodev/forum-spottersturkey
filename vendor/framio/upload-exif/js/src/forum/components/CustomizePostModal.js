@@ -1,6 +1,7 @@
 import Modal from "flarum/common/components/Modal";
 import Button from "flarum/common/components/Button";
 import app from "flarum/forum/app";
+import { isModernView } from "../utils/modernView";
 import { loadMapLibre, OPENFREEMAP_STYLE, setMapPitchMode, setSatelliteLayer } from "../utils/loadMapLibre";
 
 export default class CustomizePostModal extends Modal {
@@ -56,10 +57,11 @@ export default class CustomizePostModal extends Modal {
   }
 
   className() {
-    return "CustomizePostModal Modal--medium";
+    return "CustomizePostModal Modal--medium" + (isModernView() ? " is-modern" : "");
   }
 
   title() {
+    if (isModernView()) return "Müzik ve konum";
     return (
       <span className="CustomizePostModal-titleWrapper">
         {this.attrs.onback && (
@@ -163,7 +165,7 @@ export default class CustomizePostModal extends Modal {
     const duration = playFromOffset ? this.clipDuration : 30;
 
     this.previewAudio.addEventListener("loadedmetadata", () => {
-      if (this.previewAudio.duration && !isNaN(this.previewAudio.duration)) {
+      if (this.previewAudio && this.previewAudio.duration && !isNaN(this.previewAudio.duration)) {
         this.audioDuration = Math.floor(this.previewAudio.duration);
         m.redraw();
       }
@@ -596,7 +598,7 @@ export default class CustomizePostModal extends Modal {
               this.activeTab = "music";
             }}
           >
-            <i className="fas fa-music"></i> Gönderi Müziği
+            <i className="fas fa-music"></i> {isModernView() ? "Müzik" : "Gönderi Müziği"}
             {this.selectedMusic && <span className="tab-badge">1</span>}
           </button>
           <button
@@ -613,7 +615,7 @@ export default class CustomizePostModal extends Modal {
               }, 150);
             }}
           >
-            <i className="fas fa-map-marker-alt"></i> Çekim Konumu
+            <i className="fas fa-map-marker-alt"></i> {isModernView() ? "Konum" : "Çekim Konumu"}
             {this.selectedGps && <span className="tab-badge">1</span>}
           </button>
         </div>
@@ -656,7 +658,7 @@ export default class CustomizePostModal extends Modal {
               <div className="Customize-audio-trimmer">
                 <div className="trimmer-header">
                   <span className="trimmer-title">
-                    <i className="fas fa-sliders-h"></i> Şarkı Başlangıç ve Süre Ayarı (Instagram Tarzı)
+                    <i className="fas fa-sliders-h"></i> {isModernView() ? "Çalacak bölüm" : "Şarkı Başlangıç ve Süre Ayarı (Instagram Tarzı)"}
                   </span>
                   <span className="trimmer-values">
                     {this.startOffset} sn - {this.startOffset + this.clipDuration} sn ({this.clipDuration} sn)
@@ -698,9 +700,9 @@ export default class CustomizePostModal extends Modal {
                     >
                       <option value="5">5 Saniye</option>
                       <option value="10">10 Saniye</option>
-                      <option value="15">15 Saniye (Varsayılan)</option>
+                      <option value="15">15 Saniye</option>
                       <option value="20">20 Saniye</option>
-                      <option value="30">30 Saniye (Tam Önizleme)</option>
+                      <option value="30">30 Saniye</option>
                     </select>
                   </label>
                   <span className="trimmer-hint">Kaydırıcıyı hareket ettirerek şarkının başlamasını istediğiniz yeri seçin.</span>
@@ -715,7 +717,7 @@ export default class CustomizePostModal extends Modal {
             <input
               type="text"
               className="FormControl Customize-input"
-              placeholder="Instagram gibi: Şarkı veya sanatçı adı yazın..."
+              placeholder={isModernView() ? "Şarkı ya da sanatçı ara" : "Instagram gibi: Şarkı veya sanatçı adı yazın..."}
               value={this.searchQuery}
               oninput={(e) => this.onMusicSearchInput(e.target.value)}
             />
@@ -788,7 +790,7 @@ export default class CustomizePostModal extends Modal {
           <div className="Customize-map-instructions">
             <i className="fas fa-info-circle"></i>
             <span>
-              Fotoğrafın çekildiği yeri haritada arayın veya doğrudan haritaya tıklayarak pini bırakın.
+              {isModernView() ? "Fotoğrafın çekildiği yeri arayın ya da haritada işaretleyin." : "Fotoğrafın çekildiği yeri haritada arayın veya doğrudan haritaya tıklayarak pini bırakın."}
               {this.hasPinnedLocation && (
                 <strong style={{ marginLeft: "5px", color: "#27ae60" }}>
                   (Konum: {this.currentLat}, {this.currentLon})
@@ -996,7 +998,7 @@ export default class CustomizePostModal extends Modal {
               Vazgeç
             </Button>
             <Button className="Button Button--primary" onclick={this.confirmSettings.bind(this)}>
-              <i className="fas fa-check" style={{ marginRight: "6px" }}></i> Tamamla ve Kaydet
+              <i className="fas fa-check" style={{ marginRight: "6px" }}></i> {isModernView() ? "Tamam" : "Tamamla ve Kaydet"}
             </Button>
           </div>
         </div>

@@ -179,7 +179,7 @@ class NotificationService
             $result = @file_get_contents($url, false, $context);
 
             if ($result === false) {
-                $this->logger->warning("[Notifications/{$channel}] HTTP isteği başarısız. URL: {$url}");
+                $this->logger->warning("[Notifications/{$channel}] HTTP isteği başarısız: " . parse_url($url, PHP_URL_HOST));
             }
         } catch (\Throwable $e) {
             $this->logger->error("[Notifications/{$channel}] Hata: " . $e->getMessage());

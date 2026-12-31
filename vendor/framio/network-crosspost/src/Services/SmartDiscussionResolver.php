@@ -181,8 +181,9 @@ class SmartDiscussionResolver
         try {
             $client = new Client(['timeout' => 10.0, 'connect_timeout' => 4.0, 'http_errors' => false, 'verify' => false]);
             $resp = $client->post(
-                'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=' . urlencode($apiKey),
+                'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent',
                 [
+                    'headers' => ['x-goog-api-key' => $apiKey],
                     'json' => [
                         'contents' => [['parts' => [['text' => $prompt]]]],
                         'generationConfig' => ['temperature' => 0, 'maxOutputTokens' => 16],
@@ -500,8 +501,9 @@ class SmartDiscussionResolver
                     . "Sadece şu 3 kelimeden tek birini yaz, başka hiçbir şey yazma: sehirlerarasi, turizm, servis";
 
                 $resp = $client->post(
-                    'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=' . urlencode($apiKey),
+                    'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent',
                     [
+                        'headers' => ['x-goog-api-key' => $apiKey],
                         'json' => [
                             'contents' => [['parts' => [['text' => $prompt]]]],
                             'generationConfig' => ['temperature' => 0, 'maxOutputTokens' => 16],

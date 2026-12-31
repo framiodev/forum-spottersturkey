@@ -1,0 +1,77 @@
+# Türkçe dil paketinde "sen" ile yazılmış metinlerin "siz" karşılıkları (paketin kendisine dokunulmaz)
+core:
+  admin:
+    appearance:
+      enter_hex_message: 'Lütfen onaltılık bir renk kodu girin.'
+    basics:
+      welcome_banner_text: 'Tüm Tartışmalar sayfasında görünecek karşılama yazısını ayarlayın. Ziyaretçileri karşılamak için bunu kullanın.'
+    edit_group:
+      delete_confirmation: 'Bu grubu silmek istediğinize emin misiniz? Grup üyeleri silinmeyecek.'
+    extension:
+      confirm_purge: 'Temizleme, uzantıyla ilgili tüm veritabanı girdilerini ve varlıkları kaldıracaktır. Uzantıyı kaldırmaz; kaldırma işlemi Composer aracılığıyla yapılmalıdır. Devam etmek istediğinize emin misiniz?'
+    upload_image:
+      upload_button: 'Bir görüntü seçin...'
+  email:
+    activate_account:
+      subject: 'Yeni Hesabınızı Etkinleştirin'
+    confirm_email:
+      subject: 'Yeni E-posta Adresinizi Doğrulayın'
+  forum:
+    composer_discussion:
+      body_placeholder: 'Bir gönderi yazın...'
+      discard_confirmation: 'Tartışmayı göndermediniz. İptal etmek ister misiniz?'
+    composer_edit:
+      discard_confirmation: 'Değişikliklerinizi kaydetmediniz. Onları iptal etmek ister misiniz?'
+    discussion_controls:
+      cannot_reply_button: Yanıtlayamazsınız
+      delete_confirmation: 'Bu tartışmayı silmek istediğinize emin misiniz?'
+    index:
+      cannot_start_discussion_button: 'Tartışma Başlatamazsınız'
+      mark_all_as_read_confirmation: 'Tüm tartışmaları okundu olarak işaretlemek istediğinizden emin misiniz?'
+    log_in:
+      forgot_password_link: 'Şifrenizi mi unuttunuz?'
+      sign_up_text: 'Hesabınız yok mu? <a> Kayıt Ol </a>'
+    sign_up:
+      log_in_text: 'Zaten hesabınız var mı? <a> Giriş Yap </a>'
+  lib:
+    error:
+      rate_limit_exceeded_message: 'Biraz fazla hızlı gidiyorsunuz. Lütfen birkaç saniye içinde tekrar deneyin.'
+  ref:
+    confirm_email: 'E-posta adresinizi doğrulayın'
+    confirmation_email_sent: '{email} adresine bir onay e-postası gönderdik. Yakında gelmezse spam klasörünüzü kontrol edin.'
+    reset_your_password: 'Şifrenizi Sıfırlayın'
+    write_a_reply: 'Bir yanıt yazın...'
+    you: Siz
+  views:
+    error:
+      csrf_token_mismatch: 'Çok uzun süre işlem yapmadınız.'
+    log_out:
+      log_out_confirmation: '{forum} oturumundan çıkış yapmak istediğinize emin misiniz?'
+flarum-tags:
+  admin:
+    edit_tag:
+      delete_tag_confirmation: 'Bu etiketi silmek istediğinize emin misiniz? Etiketin tartışmaları silinmeyecek.'
+flarum-mentions:
+  email:
+    post_mentioned:
+      subject: '{replier_display_name}, {title} tartışmasındaki gönderinizi yanıtladı'
+    user_mentioned:
+      subject: '{mentioner_display_name}, {title} tartışmasında sizden bahsetti'
+  forum:
+    notifications:
+      post_mentioned_text: '{username} gönderinizi yanıtladı'
+      user_mentioned_text: '{username} sizden bahsetti'
+flarum-lock:
+  forum:
+    settings:
+      notify_discussion_locked_label: 'Birisi başlattığınız bir tartışmayı kilitlediğinde'
+flarum-likes:
+  forum:
+    notifications:
+      post_liked_text: '{username} gönderinizi beğendi'
+    settings:
+      notify_post_liked_label: 'Biri gönderilerinizden birini beğendiğinde'
+flarum-emoji:
+  forum:
+    composer:
+      type_to_search_text: 'Bir ifade aramak için yazın'

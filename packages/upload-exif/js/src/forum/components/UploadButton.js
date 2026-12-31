@@ -8,6 +8,8 @@ import InfoModal from './InfoModal';
 import EraRedirectModal from './EraRedirectModal';
 import ArchivePickerModal, { hasArchiveSources } from './ArchivePickerModal';
 import { findArchiveExifInfo } from '../utils/exifYear';
+import PhotoDeskModal from './PhotoDeskModal';
+import { isModernView } from '../utils/modernView';
 
 export default class UploadButton extends Component {
   oninit(vnode) {
@@ -94,7 +96,7 @@ export default class UploadButton extends Component {
             input.click();
         }}>
             <Icon name="fas fa-camera" />
-            <span className="Button-label">Fotoğraf Yükle</span>
+            <span className="Button-label">{document.documentElement.classList.contains('St-New') ? 'Fotoğraf ekle' : 'Fotoğraf Yükle'}</span>
             <input type="file" multiple accept="image/*" style="display:none" onchange={this.process.bind(this)} />
         </button>
       </Tooltip>
@@ -280,6 +282,8 @@ export default class UploadButton extends Component {
     // Fotoğraflar çözülüp imza penceresi açılana kadar kullanıcıya geri bildirim ver
     this.showPrepareOverlay(fileList.length);
 
+    if (isModernView()) return this.openPhotoDesk(fileList);
+
     app.modal.show(WatermarkModal, {
         files: fileList,
         onconfirm: (result) => this.maybePromptTargetWatermark(result.files || fileList, result)
@@ -287,10 +291,32 @@ export default class UploadButton extends Component {
   }
 
   /**
+   * Yeni tasarım: imza ve künye tek pencerede. Yükleme pencere onaylanınca başlar, metin yükleme bitince
+   * editöre eklenir (eski akıştaki finishProcess).
+   */
+  openPhotoDesk(fileList) {
+    const session = { fileList, completedUploads: [], isCancelled: false };
+    const finish = (text, customData, infos) => {
+        const result = session.result;
+        this.attachCustomDataToSession(session, customData);
+        this.maybePromptTargetWatermark(result.files, result, () => {
+            const uploadPromise = this.beginUpload(result.files, result, session);
+            this.finishProcess(uploadPromise, text, infos && infos.length ? infos : null);
+        });
+    };
+    app.modal.show(PhotoDeskModal, {
+        files: fileList,
+        session,
+        onsubmit: finish,
+        onskip: (customData, infos) => finish(null, customData, infos),
+    });
+  }
+
+  /**
    * Otonom Ortak Paylaşım açıksa ve hedef sitede >1 imza varsa (örn. Spotters Turkey),
    * kaynak sitenin imza modalından hemen sonra hedef sitenin kendi imza modalını birebir açar.
    */
-  maybePromptTargetWatermark(files, sourceResult) {
+  maybePromptTargetWatermark(files, sourceResult, next = () => this.startUpload(files, sourceResult)) {
     window.__framioAutoTargetWmSelections = null;
     const user = app.session && app.session.user;
     const prefs = (user && user.preferences && user.preferences()) || {};
@@ -299,7 +325,7 @@ export default class UploadButton extends Component {
     const autoNodes = Array.isArray(prefs.crosspostAutoNodes) ? prefs.crosspostAutoNodes.map(String).filter(Boolean) : [];
 
     if (!user || !window.flarum || !flarum.extensions || !flarum.extensions['framio-network-crosspost'] || !prefs.crosspostAutoEnabled || !adminPrompt || !userPrompt || !autoNodes.length) {
-        this.startUpload(files, sourceResult);
+        next();
         return;
     }
 
@@ -318,7 +344,7 @@ export default class UploadButton extends Component {
         });
 
         if (!multi) {
-            this.startUpload(files, sourceResult);
+            next();
             return;
         }
 
@@ -334,18 +360,20 @@ export default class UploadButton extends Component {
 
         // Kaynak modal kapandıktan hemen sonra hedef site imza modalını aç
         setTimeout(() => {
-            app.modal.show(WatermarkModal, {
+            app.modal.show(isModernView() ? PhotoDeskModal : WatermarkModal, {
+                only: 'signature',
+                confirmLabel: 'Devam et',
                 files,
-                customTitle: 'Hedef Site İmza Seçimi',
+                customTitle: isModernView() ? 'Diğer sitedeki imza' : 'Hedef Site İmza Seçimi',
                 customWatermarks: targetWatermarks,
                 onconfirm: (targetRes) => {
                     window.__framioAutoTargetWmSelections = (targetRes && targetRes.selections) || [];
-                    this.startUpload(files, sourceResult);
+                    next();
                 },
             });
         }, 120);
     }).catch(() => {
-        this.startUpload(files, sourceResult);
+        next();
     });
   }
 
@@ -379,7 +407,7 @@ export default class UploadButton extends Component {
     // Takılırsa dokununca kapanır
     el.addEventListener('click', remove);
     const poll = setInterval(() => {
-        if (document.querySelector('.WatermarkModal')) remove();
+        if (document.querySelector('.WatermarkModal, .PhotoDesk')) remove();
     }, 150);
     const limit = setTimeout(remove, maxMs || 20000);
   }
@@ -419,6 +447,12 @@ export default class UploadButton extends Component {
   }
 
   startUpload(fileList, result) {
+    const session = {};
+    this.openAttributeModal(this.beginUpload(fileList, result, session), null, session);
+  }
+
+  /** Arka planda yüklemeyi başlatır; `session` verilen nesnenin içinde kurulur */
+  beginUpload(fileList, result, session) {
     // "Üye adına paylaş": düzenleyici o üye adına gönderir (konu veya yanıt)
     if (result && result.postAs && app.composer && app.composer.body && app.composer.body.attrs) {
         app.composer.body.attrs.framioPostAs = result.postAs;
@@ -430,19 +464,17 @@ export default class UploadButton extends Component {
     this.isHoveringCancel = false;
     m.redraw();
     
-    const session = {
+    Object.assign(session, {
         abortController: new AbortController(),
         completedUploads: [],
         fileList: fileList,
         result: result,
         isCancelled: false
-    };
+    });
     
     this.session = session;
 
-    const uploadPromise = this.performBackgroundUpload(fileList, result, session);
-    
-    this.openAttributeModal(uploadPromise, null, session);
+    return this.performBackgroundUpload(fileList, result, session);
   }
 
   // --- NAVİGASYON FONKSİYONLARI (Modallar arası geçiş) ---

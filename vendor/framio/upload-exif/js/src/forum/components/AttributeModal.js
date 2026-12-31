@@ -3,6 +3,7 @@ import Button from 'flarum/common/components/Button';
 import Stream from 'flarum/common/utils/Stream';
 import app from 'flarum/forum/app';
 import CustomizePostModal from './CustomizePostModal';
+import ModelCombobox from './ModelCombobox';
 import { fileUrl, warm, drawThumb, drawPreview } from '../utils/previewCache';
 
 // Formdaki bütün eylem düğmeleri aynı ölçüde (sol ve sağ sütun alt hizası eşit kalsın)
@@ -97,27 +98,34 @@ function bestMatch(text, options) {
   found = options.filter((o) => norm(o).includes(t) || t.includes(norm(o))).sort((a, b) => Math.abs(norm(a).length - t.length) - Math.abs(norm(b).length - t.length))[0];
   if (found) return found;
   const words = t.split(' ');
+  const codeTokens = (arr) => arr.filter((w) => /\d/.test(w));
+  const tCodes = codeTokens(words);
   let best = '';
   let score = 0;
   options.forEach((o) => {
     const ow = norm(o).split(' ');
+    // Sayısal/nesil kodu çakışması varsa (ör. MP6 vs MP5, 16 vs 15, 500 vs 480) asla yanlış modele zorlama
+    const oCodes = codeTokens(ow);
+    if (tCodes.length && oCodes.length && tCodes.some((c) => !oCodes.includes(c))) {
+      return;
+    }
     const sc = ow.filter((w) => words.includes(w)).length / Math.max(ow.length, words.length);
     if (sc > score) {
       score = sc;
       best = o;
     }
   });
-  return score >= 0.5 ? best : '';
+  return score >= 0.6 ? best : '';
 }
 
 /** Framio AI için görseli en fazla 768 px JPEG'e küçültür (başarısızsa özgün dosya) */
 // Hızlı ve doğruluk kipi aynı küçültülmüş görseli paylaşır (dosya başına bir kez çözülür)
 const shrunk = new WeakMap();
-function shrinkForAi(file, max = 768) {
+function shrinkForAi(file, max = 1024) {
   if (!file || !window.createImageBitmap || !/^image\//.test(file.type || 'image/')) return Promise.resolve(file);
   if (shrunk.has(file)) return shrunk.get(file);
   // Tam çözünürlükte çözmek yerine tarayıcı arka planda doğrudan küçük boyutta çözer (telefonda çok daha hafif)
-  const p = createImageBitmap(file, { resizeWidth: max, resizeQuality: 'low' })
+  const p = createImageBitmap(file, { resizeWidth: max, resizeQuality: 'high' })
     .then((bmp) => {
       const scale = Math.min(1, max / Math.max(bmp.width, bmp.height));
       const w = Math.max(1, Math.round(bmp.width * scale));
@@ -147,13 +155,14 @@ function shrinkForAi(file, max = 768) {
  */
 const aiRequests = new WeakMap();
 const aiDeep = new WeakMap();
-export function prefetchAi(file, deep = false) {
+export function prefetchAi(file, deep = false, hintBrand = '') {
   const store = deep ? aiDeep : aiRequests;
   if (!file || app.forum.attribute('framio-upload-exif.ai_enabled') === '0') return null;
   if (store.has(file)) return store.get(file);
   const formData = new FormData();
   if (deep) formData.append('deep', '1');
-  const discussion = app.current && typeof app.current.get === 'function' ? app.current.get('discussion') : null;
+  if (hintBrand) formData.append('hint_brand', hintBrand);
+  const discussion = !window.__framioActiveQuickShare && app.current && typeof app.current.get === 'function' ? app.current.get('discussion') : null;
   if (discussion && discussion.id) {
     formData.append('discussion_id', discussion.id());
     const tags = discussion.tags && discussion.tags();
@@ -169,8 +178,6 @@ export function prefetchAi(file, deep = false) {
   });
   p.catch(() => store.delete(file));
   store.set(file, p);
-  // Hızlı okuma ile birlikte doğruluk kipi de başlar (güçlü model marka/modeli doğrular)
-  if (!deep) prefetchAi(file, true);
   return p;
 }
 
@@ -288,7 +295,8 @@ export default class AttributeModal extends Modal {
     this.isCityMode = false;
     this._currentTagSlugs = []; // Konunun tag slug'ları
 
-    if (!this.attrs.globalContext && app.current && typeof app.current.get === 'function') {
+    const isGlobalContext = Boolean(this.attrs.globalContext || window.__framioActiveQuickShare);
+    if (!isGlobalContext && app.current && typeof app.current.get === 'function') {
         const discussion = app.current.get('discussion');
         if (discussion) {
             const tags = discussion.tags();
@@ -301,7 +309,7 @@ export default class AttributeModal extends Modal {
             }
         }
     }
-    if (!this.isCityMode) {
+    if (!this.isCityMode && !isGlobalContext) {
         const path = window.location.pathname;
         if (path.includes(cityTagSlug) || path.includes('sehirici') || path.includes('sehir-ici')) {
             this.isCityMode = true;
@@ -394,9 +402,13 @@ export default class AttributeModal extends Modal {
       this.crosspostNodes = null;
       this.crosspost = (this.attrs.session && this.attrs.session.crosspost) || { mode: 'off', payload: null };
       if (!window.flarum || !flarum.extensions || !flarum.extensions['framio-network-crosspost'] || !app.session.user) return;
-      app.request({ method: 'GET', url: app.forum.attribute('apiUrl') + '/framio/crosspost/nodes' })
+      if (!window.__framioCrosspostNodesPromise) {
+          window.__framioCrosspostNodesPromise = app.request({ method: 'GET', url: app.forum.attribute('apiUrl') + '/framio/crosspost/nodes' })
+              .catch((err) => { window.__framioCrosspostNodesPromise = null; throw err; });
+      }
+      window.__framioCrosspostNodesPromise
           .then((res) => {
-              if (!res.can_crosspost || !(res.nodes || []).length) return;
+              if (!res || !res.can_crosspost || !(res.nodes || []).length) return;
               this.crosspostNodes = res.nodes;
               m.redraw();
           })
@@ -429,6 +441,7 @@ export default class AttributeModal extends Modal {
           discussion,
           isReply: !!discussion,
           previewImages,
+          previewKunye: this.crosspostKunye(),
           initialPayload: this.crosspostActive() ? this.crosspost.payload : null,
           onconfirm: (payload) => {
               this.crosspost = payload ? { mode: 'payload', payload } : { mode: 'off', payload: null };
@@ -436,6 +449,14 @@ export default class AttributeModal extends Modal {
               m.redraw();
           },
       }, true); // üst üste: künye formu açık kalır
+  }
+
+  /** Her fotoğrafın o anki künyesi (aktarma ekranındaki önizleme ve siteye özel künye için) */
+  crosspostKunye() {
+      try {
+          const text = this.isMulti() ? this.buildPerPhotoTexts(false) : this.wrapKunye(this.prepareData(), false);
+          return Array.isArray(text) ? text.map((t) => String(t || '')) : this.files.map(() => String(text || ''));
+      } catch (e) { return []; }
   }
 
   clearCrosspost(e) {
@@ -579,7 +600,8 @@ export default class AttributeModal extends Modal {
       m.redraw();
 
       // Analiz genelde imza ekranında başlamış olur (prefetchAi); burada hazır sonuç alınır
-      (prefetchAi(this.files[0]) || Promise.reject()).then(res => {
+      const aiFile = this.files[0];
+      (prefetchAi(aiFile) || Promise.reject()).then(res => {
           this.isAnalyzingAi = false;
           if (res && res.success === false) {
               // Yapılandırılmamış / kapalı: kullanıcıya hiçbir şey gösterme
@@ -590,6 +612,9 @@ export default class AttributeModal extends Modal {
               return;
           }
           if (res && res.data) {
+              // Tek ekranlı pencerede bu sırada başka fotoğrafın künyesi açık olabilir: sonuç kendi fotoğrafına yazılır
+              const back = this.aiTarget ? this.aiTarget(aiFile) : null;
+              if (back === false) { this.aiStatus('idle'); m.redraw(); return; }
               const ai = res.data;
               // AI'nın ham marka/modeli: kullanıcı onayda değiştirirse yazım eşlemesi öğrenilir
               this.aiRaw = { brand: ai.brand || '', model: ai.model || '' };
@@ -614,6 +639,12 @@ export default class AttributeModal extends Modal {
                   const brands = this.getSortedBrands ? this.getSortedBrands() : [];
                   const brand = brands.length ? bestMatch(ai.brand, brands) : ai.brand;
                   if (brand) {
+                      // Kendiliğinden gelen ilk markanın tek modeli de kendiliğinden dolmuş olabilir: marka değişince o model kalmasın
+                      if (this.isDefaultBrand && brand !== this.brand()) {
+                          this.model('');
+                          if (this.dynamicFields) this.dynamicFields.model = '';
+                      }
+                      this.isDefaultBrand = false;
                       this.brand(brand);
                       this.updateModels(brand);
                       filledCount++;
@@ -672,15 +703,24 @@ export default class AttributeModal extends Modal {
               const hist = res.history || [];
               const locLabel = { gps: 'çekim yeri fotoğrafın GPS bilgisinden', session: 'çekim yeri aynı çekim oturumundaki fotoğraflarınızdan', similar: 'çekim yeri forumdaki %' + Math.round(((res.similar && res.similar.score) || 0) * 100) + ' benzeyen fotoğraftan', ai_guess: 'çekim yeri tahmin, lütfen kontrol edin' }[res.location_source];
               const source = (locLabel ? ' · ' + locLabel : '') + (hist.includes('plate') ? ' (plaka forumda kayıtlı, bilgiler o künyeden)' : '');
-              this.aiMessage(filledCount ? `${filledCount} alan dolduruldu${source}, kontrol etmeyi unutmayın.` : '');
+              const adminErr = (res.ai_error && app.session && app.session.user && app.session.user.isAdmin && app.session.user.isAdmin()) ? ' · AI hatası: ' + res.ai_error : '';
+              this.aiMessage((filledCount ? `${filledCount} alan dolduruldu${source}, kontrol etmeyi unutmayın.` : '') + adminErr);
+              if (back) back();
           } else {
               this.aiStatus('idle');
           }
           m.redraw();
       }).catch(err => {
           this.isAnalyzingAi = false;
-          this.aiStatus('idle');
-          this.aiMessage('');
+          if (app.session && app.session.user && app.session.user.isAdmin && app.session.user.isAdmin()) {
+              const status = err && (err.status || (err.xhr && err.xhr.status));
+              const detail = (err && err.response && (err.response.error || (err.response.errors && err.response.errors[0] && (err.response.errors[0].detail || err.response.errors[0].code)))) || (err && err.message) || 'Bilinmeyen hata';
+              this.aiStatus('error');
+              this.aiMessage(`AI hatası${status ? ' (HTTP ' + status + ')' : ''}: ${detail}`);
+          } else {
+              this.aiStatus('idle');
+              this.aiMessage('');
+          }
           m.redraw();
       });
   }
@@ -690,7 +730,7 @@ export default class AttributeModal extends Modal {
    * Framio AI işaretiyle kalır ve sonuç çubuğunda belirtilir.
    */
   refineWithDeep(file) {
-      const p = prefetchAi(file, true);
+      const p = prefetchAi(file, true, this.brand ? this.brand() : '');
       if (!p) return;
       const before = { brand: this.brand(), model: this.model() };
       p.then((res) => {
@@ -981,7 +1021,7 @@ export default class AttributeModal extends Modal {
               const taxCity = this.taxonomy.find(t => t.city);
               if (taxCity) matchedCity = taxCity.city;
           }
-          if (!matchedCity && app.current && typeof app.current.get === 'function') {
+          if (!matchedCity && !this.attrs.globalContext && !window.__framioActiveQuickShare && app.current && typeof app.current.get === 'function') {
               const discussion = app.current.get('discussion');
               if (discussion) {
                   if (typeof discussion.tags === 'function') {
@@ -1067,12 +1107,13 @@ export default class AttributeModal extends Modal {
 
   loadTaxonomy() {
       let discussionId = null;
-      if (!this.attrs.globalContext && app.current && typeof app.current.get === 'function') {
+      const isGlobal = Boolean(this.attrs.globalContext || window.__framioActiveQuickShare);
+      if (!isGlobal && app.current && typeof app.current.get === 'function') {
           const discussion = app.current.get('discussion');
           if (discussion) discussionId = discussion.id();
       }
       
-      if (!discussionId && !this.attrs.globalContext) {
+      if (!discussionId && !isGlobal) {
           const match = window.location.pathname.match(/\/d\/(\d+)/);
           if (match) discussionId = match[1];
       }
@@ -1197,6 +1238,10 @@ export default class AttributeModal extends Modal {
           seen.add(key);
           return true;
       });
+      if (this.availableModels.length === 1 && !this.model()) {
+          this.model(this.availableModels[0].model);
+          if (this.dynamicFields) this.dynamicFields['model'] = this.availableModels[0].model;
+      }
       m.redraw();
   }
 
@@ -1528,10 +1573,13 @@ export default class AttributeModal extends Modal {
                                         <option>Yükleniyor...</option>
                                     </select>
                                 ) : brands.length > 0 ? (
-                                    <select className="FormControl" value={this.model()} onchange={e => this.model(e.target.value)} disabled={!this.brand()}>
-                                        <option value="">-- Model Seç --</option>
-                                        {this.availableModels.map(mod => <option value={mod.model}>{mod.model}</option>)}
-                                    </select>
+                                    <ModelCombobox
+                                        value={this.model()}
+                                        options={this.availableModels.map(mod => mod.model)}
+                                        disabled={!this.brand()}
+                                        placeholder="Model seçin veya yazın"
+                                        onChange={val => this.model(val)}
+                                    />
                                 ) : (
                                     <input 
                                         className="FormControl" 
@@ -1722,10 +1770,13 @@ export default class AttributeModal extends Modal {
                                         <option>Yükleniyor...</option>
                                     </select>
                                 ) : brands.length > 0 ? (
-                                    <select className="FormControl" value={this.model()} onchange={e => this.model(e.target.value)} disabled={!this.brand()}>
-                                        <option value="">-- Model Seç --</option>
-                                        {this.availableModels.map(mod => <option value={mod.model}>{mod.model}</option>)}
-                                    </select>
+                                    <ModelCombobox
+                                        value={this.model()}
+                                        options={this.availableModels.map(mod => mod.model)}
+                                        disabled={!this.brand()}
+                                        placeholder="Model seçin veya yazın"
+                                        onChange={val => this.model(val)}
+                                    />
                                 ) : (
                                     <input 
                                         className="FormControl" 
@@ -2146,12 +2197,14 @@ export default class AttributeModal extends Modal {
                   <option>Yükleniyor...</option>
               </select>
           ) : brands.length > 0 ? (
-              <select className="FormControl" value={val} style={inputStyle}
-                  onchange={e => { this.dynamicFields[field.key] = e.target.value; this.model(e.target.value); }}
-                  disabled={!this.dynamicFields['brand']}>
-                  <option value="">-- {field.label} Seç --</option>
-                  {this.availableModels.map(mod => <option value={mod.model}>{mod.model}</option>)}
-              </select>
+              <ModelCombobox
+                  value={val}
+                  options={this.availableModels.map(mod => mod.model)}
+                  disabled={!this.dynamicFields['brand']}
+                  style={inputStyle}
+                  placeholder={`${field.label} seçin veya yazın`}
+                  onChange={nextVal => { this.dynamicFields[field.key] = nextVal; this.model(nextVal); }}
+              />
           ) : (
               <input className="FormControl" value={val} style={inputStyle}
                   oninput={e => { this.dynamicFields[field.key] = e.target.value; this.model(e.target.value); }}
@@ -2219,8 +2272,9 @@ export default class AttributeModal extends Modal {
           customGps: this.customGps(),
           customScope: this.customScope(),
       };
-      // Dinamik alanları da ekle (kullanıcının dinamik formda değiştirdiği değerler önceliklidir)
-      if (this.dynamicFields) {
+      // Dinamik alanları yalnızca aktif bir kategori şeması (dinamik form) kullanılıyorsa önceliklendir;
+      // standart formdayken AI'nın dynamicFields'a yazdığı eski değerler kullanıcının düzenlemelerini ezmemeli!
+      if (this.categorySchema && this.categorySchema.fields_config && this.dynamicFields) {
           base.dynamicFields = { ...this.dynamicFields };
           Object.keys(this.dynamicFields).forEach(key => {
               const v = this.dynamicFields[key];
@@ -2439,7 +2493,7 @@ export default class AttributeModal extends Modal {
       if (!raw || !raw.model || !this.model()) return;
       const fold = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9çğıöşü]+/g, ' ').trim();
       if (fold(raw.brand + ' ' + raw.model) === fold(this.brand() + ' ' + this.model())) return;
-      const discussion = app.current && typeof app.current.get === 'function' ? app.current.get('discussion') : null;
+      const discussion = !window.__framioActiveQuickShare && app.current && typeof app.current.get === 'function' ? app.current.get('discussion') : null;
       app.request({
           method: 'POST',
           url: app.forum.attribute('apiUrl') + '/framio-media/ai-alias',

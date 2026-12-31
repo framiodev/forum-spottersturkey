@@ -6,6 +6,8 @@ import SpotterCarousel from './SpotterCarousel';
 import CustomizePostModal from './CustomizePostModal';
 import ExifLightboxModal from './ExifLightboxModal';
 import DownloadChoice from './DownloadChoice';
+import PhotoMosaic, { isMosaicArea } from './PhotoMosaic';
+import { isModernView } from '../utils/modernView';
 
 // Global audio & playback state across all images (Instagram style)
 let globalSpotterAudio = null;
@@ -17,6 +19,29 @@ const observedCardElements = new Map(); // DOM element -> SpotterImageCard
 // Global card instance registry — key: photoId (string), value: SpotterImageCard instance
 // Used for instant updates (no page reload) after customize modal saves
 const cardRegistry = new Map();
+
+/** Sayfada düzenlenen görsellerin (müzik, konum) son hali: mesajdaki kaydın yerine geçer; mesaj yenilenince unutulur */
+const editedImages = new Map();
+
+/** Mesajın verisindeki görsel kaydı (PostResource photoData) */
+function knownImage(post, id) {
+  const all = post && typeof post.attribute === 'function' ? post.attribute('photoData') : null;
+  const base = all && all[id];
+  if (!base) return null;
+  const edited = editedImages.get(String(id));
+  return edited && edited.base === base ? edited.data : base;
+}
+
+/** Özelleştirme kaydedilince: açık kart ve sonradan kurulacak kartlar yeni bilgiyi gösterir */
+function applyCustomData(post, id, res) {
+  const change = { music_data: res.music_data, exif_data: typeof res.exif_data === 'string' ? res.exif_data : JSON.stringify(res.exif_data) };
+  const card = cardRegistry.get(String(id));
+  const owner = (card && card.attrs.post) || post;
+  const all = owner && typeof owner.attribute === 'function' ? owner.attribute('photoData') : null;
+  const base = all && all[id];
+  if (base) editedImages.set(String(id), { base, data: { ...knownImage(owner, id), ...change } });
+  if (card) card.data = { ...card.data, ...change };
+}
 
 function getGlobalObserver() {
   if (!globalIntersectionObserver && typeof IntersectionObserver !== 'undefined') {
@@ -64,7 +89,18 @@ class SpotterImageCard extends Component {
     this.fetchExifData();
   }
 
+  /** Bilgi mesajla birlikte geldiyse kart hemen dolu açılır; gelmediyse (eski önbellek, düzenleme önizlemesi) sunucudan istenir */
   fetchExifData() {
+    const ready = knownImage(this.attrs.post, this.id);
+    if (ready) {
+      this.useData(ready);
+      return;
+    }
+    // Çok eski mesajlardaki fotoğrafların kayıt numarası yoktur: sorulacak bir şey de yok
+    if (!this.id) {
+      this.failed = true;
+      return;
+    }
     app.request({
       method: 'GET',
       url: app.forum.attribute('apiUrl') + '/framio-media/image/' + this.id,
@@ -72,22 +108,29 @@ class SpotterImageCard extends Component {
       // kart EXIF verisi olmadan görseli göstermeye devam eder.
       errorHandler: () => {}
     }).then(response => {
-      this.data = response;
-      cardRegistry.set(String(this.id), this);
-      // Eğer bu kart mount olduğunda zaten aynı müzik global olarak çalıyorsa, çalma durumunu koru
-      const currentMusic = this.getMusicData();
-      if (globalSpotterAudio && !globalSpotterAudio.paused && currentMusic && globalActiveTrackCard) {
-        const activeMusic = globalActiveTrackCard.getMusicData();
-        if (activeMusic && (activeMusic.preview_url === currentMusic.preview_url || activeMusic.id === currentMusic.id)) {
-          this.isPlayingMusic = true;
-          globalActiveTrackCard = this;
-        }
-      }
+      this.useData(response);
       m.redraw();
     }).catch(() => {
       this.data = null;
+      this.failed = true;
       m.redraw();
     });
+  }
+
+  useData(data) {
+    this.data = data;
+    // Kaydırıcıda bu kart yüklenirken açılıp kapatılmış olabilir
+    if (this.attrs.initialExifOpen !== undefined) this.showExif = Boolean(this.attrs.initialExifOpen);
+    cardRegistry.set(String(this.id), this);
+    // Eğer bu kart mount olduğunda zaten aynı müzik global olarak çalıyorsa, çalma durumunu koru
+    const currentMusic = this.getMusicData();
+    if (globalSpotterAudio && !globalSpotterAudio.paused && currentMusic && globalActiveTrackCard) {
+      const activeMusic = globalActiveTrackCard.getMusicData();
+      if (activeMusic && (activeMusic.preview_url === currentMusic.preview_url || activeMusic.id === currentMusic.id)) {
+        this.isPlayingMusic = true;
+        globalActiveTrackCard = this;
+      }
+    }
   }
 
   oncreate(vnode) {
@@ -110,6 +153,15 @@ class SpotterImageCard extends Component {
     if (!wrapper) return;
     wrapper.style.position = 'relative';
     
+    // Yeni tasarım: fotoğrafa tıklayınca her EXIF temasında ortak büyük görünüm açılır, üstünde ayrı düğme durmaz
+    if (isModernView()) {
+      wrapper.style.cursor = 'zoom-in';
+      wrapper.onclick = (e) => {
+        if (!e.target.closest('button, a, .SpotterCarousel-Arrow, .SpotterCarousel-Dot')) this.toggleExif(e);
+      };
+      return;
+    }
+
     let btn = wrapper.querySelector('.SpotterCard-InfoToggle');
     const exifTheme = app.forum.attribute('framio-upload-exif.exif_theme') || 'lightbox_modal';
     
@@ -216,7 +268,8 @@ class SpotterImageCard extends Component {
     return cleanFallback;
   }
 
-  toggleExif(e) {
+  /** @param photoId büyük görünümde açılacak fotoğraf (mozaikte kartın kendi fotoğrafından başkası olabilir) */
+  toggleExif(e, photoId = this.id) {
     if (e) {
       e.preventDefault();
       e.stopPropagation();
@@ -224,7 +277,7 @@ class SpotterImageCard extends Component {
     const theme = app.forum.attribute('framio-upload-exif.exif_theme') || 'lightbox_modal';
 
     // Kullanıcı Medyası Lightbox Modu (Tüm tartışmadaki görseller arasında oklarla gezinme)
-    if (theme === 'lightbox_modal') {
+    if (theme === 'lightbox_modal' || isModernView()) {
       const allContainers = Array.from(document.querySelectorAll('.framio-image-container[data-id], .ulasimarsiv-image-container[data-id], .SpotterCard[data-id]'));
       const seenIds = new Set();
       const items = [];
@@ -237,14 +290,16 @@ class SpotterImageCard extends Component {
         let pPost = null;
         const postEl = container.closest('.Post');
         if (postEl) {
-          const postId = postEl.getAttribute('data-id');
+          // Akış ve profilde mesaj öğesi kimlik taşımaz
+          const body = postEl.querySelector('.Post-body');
+          const postId = postEl.getAttribute('data-id') || (body && body.dataset.postId);
           if (postId && app.store) {
             pPost = app.store.getById('posts', postId);
           }
         }
 
         const registeredCard = cardRegistry.get(String(pId));
-        const itemData = registeredCard ? registeredCard.data : (String(pId) === String(this.id) ? this.data : null);
+        const itemData = (registeredCard && registeredCard.data) || knownImage(pPost, pId) || (String(pId) === String(this.id) ? this.data : null);
         const imgEl = container.querySelector('img');
         const fallbackUrl = imgEl ? imgEl.src : '';
 
@@ -257,7 +312,7 @@ class SpotterImageCard extends Component {
         });
       });
 
-      let currentIndex = items.findIndex(item => String(item.photoId) === String(this.id));
+      let currentIndex = items.findIndex(item => String(item.photoId) === String(photoId));
       if (currentIndex === -1) {
         currentIndex = 0;
         items.unshift({
@@ -344,14 +399,7 @@ class SpotterImageCard extends Component {
           body: { custom_music: customData.music, custom_gps: customData.gps }
         }).then(res => {
           ids.forEach(id => {
-            const card = cardRegistry.get(String(id));
-            if (card) {
-              card.data = {
-                ...card.data,
-                music_data: res.music_data,
-                exif_data: typeof res.exif_data === 'string' ? res.exif_data : JSON.stringify(res.exif_data)
-              };
-            }
+            applyCustomData(this.attrs.post, id, res);
           });
           if (globalActiveTrackCard && ids.includes(String(globalActiveTrackCard.id))) {
             const oldMusic = globalActiveTrackCard.getMusicData() || {};
@@ -449,7 +497,24 @@ class SpotterImageCard extends Component {
     }
   }
 
+  exifCard(exif) {
+    return m(window.FramioShowcase.ExifCard, {
+      exif,
+      folds: true,
+      open: this.showExif,
+      ontoggle: (open) => {
+        this.showExif = open;
+        if (this.attrs.onToggleExif) this.attrs.onToggleExif(open);
+        m.redraw();
+      }
+    });
+  }
+
   view() {
+    if (!this.data && !this.failed && isModernView()) {
+      // Bilgiler gelene kadar kartın yeri tutulur: kaydırıcıda fotoğraf değişince altındaki künye zıplamaz
+      return <div className="ExifCard is-loading"></div>;
+    }
     if (!this.data) {
       return <div className="SpotterCard-loading" style={{ display: 'none' }}></div>;
     }
@@ -543,7 +608,10 @@ class SpotterImageCard extends Component {
         </div>
 
         {/* KLASİK AKORDİYON EXIF PANELİ (Spotters Turkey Tasarımı - Fotoğraf Altında) */}
-        {canSeeExif && currentTheme === 'classic' && (
+        {canSeeExif && isModernView() ? (
+          this.exifCard({ camera, lens, aperture, exposure, iso, focal, date: exif.date, lat: exif.lat, lon: exif.lon })
+        ) : null}
+        {canSeeExif && currentTheme === 'classic' && !isModernView() && (
           <div className="SpotterCard-exif-wrapper">
             <div
               className="SpotterCard-toggle"
@@ -611,6 +679,24 @@ class SpotterImageCard extends Component {
   }
 }
 
+/** Her fotoğrafın ayrı künyesi varsa künyeler mozaiğin altında yan yana dizilir */
+function markFeedPost(postBody) {
+  postBody.classList.toggle('is-many', postBody.querySelectorAll(':scope > ul, :scope > .framio-kunye-card').length > 1);
+}
+
+/** Görseller HTML'de kalır (arama motorları okur), ekranda yerlerini ilk görselin içine kurulan mozaik alır */
+function mountMosaic(containers, post) {
+  const photos = Array.from(containers).map((el) => ({ id: el.getAttribute('data-id'), img: el.querySelector('img') }));
+  containers.forEach((el, i) => {
+    el.classList.add('SpotterCard');
+    if (i) return el.classList.add('is-inMosaic');
+    const wrapper = el.querySelector('.SpotterCard-image-wrapper');
+    if (wrapper) wrapper.classList.add('is-inMosaic');
+    const target = el.querySelector('.spotter-exif-placeholder');
+    if (target && !target.hasChildNodes()) m.mount(target, { view: () => m(PhotoMosaic, { photos, post, SpotterImageCard }) });
+  });
+}
+
 export default {
   init: () => {
     const mountSpotterImages = function() {
@@ -632,6 +718,17 @@ export default {
         const carouselEnabled = adminEnabled && userEnabled;
         const post = this.attrs ? this.attrs.post : null;
 
+        if (post && post.id) postBody.dataset.postId = post.id();
+
+        // Yeni tasarım, Akış ve profil: paylaşımın bütün fotoğrafları bir arada, künye yanında
+        if (isModernView() && isMosaicArea(postBody)) {
+          markFeedPost(postBody);
+          if (containers.length > 1) {
+            mountMosaic(containers, post);
+            return;
+          }
+        }
+
         if (carouselEnabled && containers.length > 1) {
           const imagesList = Array.from(containers).map(el => ({
             id: el.getAttribute('data-id'),
@@ -650,6 +747,11 @@ export default {
           const kunyes = Array.from(containers).map(kunyeOf);
           const distinct = new Set(kunyes.filter(Boolean).map(n => n.textContent.replace(/\s+/g, ' ').trim()));
           const perPhotoKunye = kunyes.filter(Boolean).length > 1 && distinct.size > 1;
+          // Yeni tasarım: art arda gelen fotoğrafların künyesi ortaktır (sonrakinin, yoksa öncekinin künyesi görünür)
+          if (perPhotoKunye && isModernView()) {
+            for (let i = kunyes.length - 2; i >= 0; i--) kunyes[i] = kunyes[i] || kunyes[i + 1];
+            for (let i = 1; i < kunyes.length; i++) kunyes[i] = kunyes[i] || kunyes[i - 1];
+          }
 
           containers.forEach((el, index) => {
             el.classList.add('SpotterCard');
@@ -712,5 +814,6 @@ export default {
     extend(CommentPost.prototype, 'onupdate', mountSpotterImages);
   },
   SpotterImageCard,
-  cardRegistry
+  cardRegistry,
+  applyCustomData
 };

@@ -22,7 +22,10 @@ use Flarum\Extension\ExtensionManager;
 return [
     (new Extend\Frontend('forum'))
         ->css(__DIR__.'/less/forum.less')
-        ->js(__DIR__.'/assets/dist/forum.js'),
+        ->js(__DIR__.'/assets/dist/forum.js')
+        // emoji-mart parçaları ilk açılışta yüklenir. Paket birleştirilince assets/ klasörü yayımlanmaz oldu: çekirdek
+        // bunları önbellek temizlenirken assets/js/framio-content/forum/ altına kopyalar (PickerController bu yolu kullanır)
+        ->jsDirectory(__DIR__.'/assets/dist'),
 
     (new Extend\Frontend('admin'))
         ->css(__DIR__.'/less/admin.less')

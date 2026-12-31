@@ -1,5 +1,6 @@
 import UserPage from 'flarum/forum/components/UserPage';
 import PhotoMapView from './PhotoMapView';
+import { isModernView } from '../utils/modernView';
 
 export default class UserPhotoMapPage extends UserPage {
   oninit(vnode) {
@@ -9,6 +10,7 @@ export default class UserPhotoMapPage extends UserPage {
 
   content() {
     if (!this.user) return null;
+    if (isModernView()) return <div className="UserPhotoMapPage"><PhotoMapView username={this.user.username()} height="min(680px, calc(100vh - 150px))" /></div>;
 
     return (
       <div className="UserPhotoMapPage">

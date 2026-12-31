@@ -12,6 +12,8 @@ import type { Friendship } from '../../common';
 import RequestsModal from './RequestsModal';
 import RemoveFriendConfirmModal from './RemoveFriendConfirmModal';
 import showFriendActionModal from '../showFriendActionModal';
+import { friendsTab } from '../../../modern/Friends';
+import { isModern } from '../../../modern/util';
 
 const SEARCH_DEBOUNCE_MS = 700;
 
@@ -39,7 +41,7 @@ export default class FriendsPage extends UserPage {
     // render pass, and app.modal.show() there throws "Node is currently
     // being rendered to and thus is locked".
     const requestId = m.route.param('requestId');
-    if (requestId && app.session.user?.id() === user.id()) {
+    if (requestId && !isModern() && app.session.user?.id() === user.id()) {
       setTimeout(() => this.showRequestsModal(String(requestId)), 0);
     }
   }
@@ -120,6 +122,8 @@ export default class FriendsPage extends UserPage {
   }
 
   content(): Mithril.Children {
+    if (isModern()) return friendsTab(this);
+
     // Bare spinner, no header/search chrome, while the very first load is
     // still in flight — we don't yet know if this actor even has permission
     // to see anything, so nothing below should render prematurely (was

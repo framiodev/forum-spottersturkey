@@ -1,5 +1,6 @@
 import app from 'flarum/forum/app';
 import Component from 'flarum/common/Component';
+import { isModernView } from '../utils/modernView';
 
 /**
  * Fotoğraf indirme düğmesi. Admin ayarı "Her seferinde sor" ise tıklanınca JPG / WebP seçimi açılır;
@@ -17,15 +18,27 @@ export default class DownloadChoice extends Component {
       if (this.element && !this.element.contains(e.target)) this.setOpen(false);
     };
     document.addEventListener('click', this.closeOnOutside, true);
+    // Açık menüde Escape yalnız menüyü kapatır, büyük fotoğraf penceresi açık kalır
+    this.closeOnEscape = (e) => {
+      if (e.key !== 'Escape' || !isModernView() || !this.element || !this.element.classList.contains('is-open')) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      this.setOpen(false);
+      this.element.querySelector('button').focus();
+    };
+    window.addEventListener('keydown', this.closeOnEscape, true);
   }
 
   onremove(vnode) {
     super.onremove(vnode);
     document.removeEventListener('click', this.closeOnOutside, true);
+    window.removeEventListener('keydown', this.closeOnEscape, true);
   }
 
   setOpen(open) {
-    if (this.element) this.element.classList.toggle('is-open', open);
+    if (!this.element) return;
+    this.element.classList.toggle('is-open', open);
+    if (isModernView() && this.mode() === 'ask') this.element.querySelector('button').setAttribute('aria-expanded', String(open));
   }
 
   mode() {
@@ -46,6 +59,7 @@ export default class DownloadChoice extends Component {
   view() {
     const { className = '', tooltip = 'Fotoğrafı İndir', tooltipAttr = 'title', menuPlacement = 'down' } = this.attrs;
     const mode = this.mode();
+    const modern = isModernView();
     const pick = (format) => (e) => {
       e.preventDefault();
       e.stopPropagation();
@@ -70,14 +84,14 @@ export default class DownloadChoice extends Component {
 
         {mode === 'ask' && (
           <div className={'FramioDownload-menu FramioDownload-menu--' + menuPlacement}>
-            <div className="FramioDownload-title">İndirme biçimi</div>
+            {modern ? null : <div className="FramioDownload-title">İndirme biçimi</div>}
             <button type="button" className="FramioDownload-option" onclick={pick('jpg')}>
-              <strong>JPG</strong>
-              <span>En uyumlu biçim · EXIF ve künye bilgileriyle</span>
+              <strong>{modern ? 'JPG indir' : 'JPG'}</strong>
+              <span>{modern ? 'Her yerde açılır, EXIF ve künye içinde' : 'En uyumlu biçim · EXIF ve künye bilgileriyle'}</span>
             </button>
             <button type="button" className="FramioDownload-option" onclick={pick('webp')}>
-              <strong>WebP</strong>
-              <span>Daha küçük dosya · EXIF bilgileriyle</span>
+              <strong>{modern ? 'WebP indir' : 'WebP'}</strong>
+              <span>{modern ? 'Daha küçük dosya, EXIF içinde' : 'Daha küçük dosya · EXIF bilgileriyle'}</span>
             </button>
           </div>
         )}

@@ -1,3 +1,5 @@
+// Yalnız "Yeni tasarım" kapalıyken derlenir; açıkken telefon görünümü phone.less ile ortak dosyalardan gelir
+& when (@framio-new-design = 0) {
 // ============================================================================
 // Ulaşım Arşiv — Kapsamlı Mobil Tasarım (Instagram / Flickr + Exo 2) [v1.0]
 // Yalnızca telefon kırılımında (@media (max-width: 767px)); masaüstüne dokunmaz.
@@ -486,4 +488,5 @@
   .UA-MobileFeed {
     display: none !important;
   }
+}
 }

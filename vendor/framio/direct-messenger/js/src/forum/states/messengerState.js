@@ -10,6 +10,9 @@ class MessengerState {
     this.totalUnread = 0;
     this.searchQuery = '';
     this.pollInterval = null;
+    this.drafts = {}; // sohbet → yarım kalan yazı
+    this.returnTo = null;
+    this.leaving = false;
 
     // Active Meeting State
     this.activeMeeting = null; // { roomName, meetingTitle, audioOnly }
@@ -95,7 +98,7 @@ class MessengerState {
     const targetUserId = typeof user.id === 'function' ? String(user.id()) : String(user.id);
 
     if (targetUserId === currentUserId) {
-      alert('Kendinize mesaj gönderemezsiniz.');
+      app.alerts.show({ type: 'error' }, 'Kendinize mesaj gönderemezsiniz.');
       return;
     }
 
@@ -118,7 +121,7 @@ class MessengerState {
       }
     }).catch(err => {
       console.error('Error starting conversation with user:', err);
-      alert('Sohbet başlatılırken bir hata oluştu.');
+      app.alerts.show({ type: 'error' }, 'Sohbet başlatılırken bir hata oluştu.');
     });
   }
 

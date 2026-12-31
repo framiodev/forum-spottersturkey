@@ -21,7 +21,7 @@ class ListStoriesController implements RequestHandlerInterface
         $now = Carbon::now();
 
         $stories = Story::query()
-            ->with(['user', 'discussion'])
+            ->with(['user', 'discussion', 'post'])
             ->withCount('views')
             ->where('expires_at', '>', $now)
             ->orderBy('created_at', 'asc')
@@ -81,6 +81,7 @@ class ListStoriesController implements RequestHandlerInterface
                 'imageUrl' => $story->image_url,
                 'caption' => $story->caption,
                 'postId' => $story->post_id,
+                'photoUrl' => $this->photoOf($story),
                 'discussionId' => $story->discussion_id,
                 'discussionTitle' => $story->discussion ? $story->discussion->title : null,
                 'discussionSlug' => $story->discussion ? ($story->discussion->id . '-' . $story->discussion->slug) : null,
@@ -112,5 +113,13 @@ class ListStoriesController implements RequestHandlerInterface
             'groups' => $list,
             'canCreate' => !$actor->isGuest() && ($actor->isAdmin() || $actor->can('framio-stories.create') || true),
         ]);
+    }
+
+    /** Hikâyenin geldiği gönderinin ilk fotoğrafı (izleme ekranındaki konu satırı için) */
+    private function photoOf(Story $story): ?string
+    {
+        $xml = $story->post ? (string) $story->post->getRawOriginal('content') : '';
+
+        return preg_match('/<[A-Z][A-Z0-9_-]*IMAGE\b[^>]*?\surl="(https?:[^"]+)"/', $xml, $m) ? html_entity_decode($m[1]) : null;
     }
 }

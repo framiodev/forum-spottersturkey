@@ -5,6 +5,7 @@ import Button from 'flarum/common/components/Button';
 import FormModal, { IFormModalAttrs } from 'flarum/common/components/FormModal';
 import LoadingIndicator from 'flarum/common/components/LoadingIndicator';
 import type Draft from '../models/Draft';
+import { isNewDesign } from '../utils/newDesign';
 
 interface ScheduleDraftModalAttrs extends IFormModalAttrs {
   draft: Draft;
@@ -20,7 +21,9 @@ export default class ScheduleDraftModal extends FormModal<ScheduleDraftModalAttr
   oninit(vnode: any) {
     super.oninit(vnode);
 
-    const now = dayjs();
+    // Zamanlanmış taslak kendi zamanıyla açılır; yeni tasarımda öneri 2 saat sonrası
+    const planned = this.attrs.draft.scheduledFor();
+    const now = planned && isNewDesign() ? dayjs(planned) : isNewDesign() ? dayjs().add(2, 'hour') : dayjs();
     this.date = now.format('YYYY-MM-DD');
     this.time = now.format('HH:mm');
 
@@ -28,10 +31,12 @@ export default class ScheduleDraftModal extends FormModal<ScheduleDraftModalAttr
   }
 
   className(): string {
-    return 'ScheduleDraftModal';
+    return isNewDesign() ? 'ScheduleModal' : 'ScheduleDraftModal';
   }
 
   title(): string {
+    if (isNewDesign()) return 'Yayın zamanını seçin';
+
     return app.translator.trans('fof-drafts.forum.schedule_draft_modal.title') as string;
   }
 
@@ -39,6 +44,8 @@ export default class ScheduleDraftModal extends FormModal<ScheduleDraftModalAttr
     if (this.loading) {
       return <LoadingIndicator />;
     }
+
+    if (isNewDesign()) return this.compact();
 
     return [
       this.attrs.draft.scheduledFor() ? (
@@ -224,6 +231,90 @@ export default class ScheduleDraftModal extends FormModal<ScheduleDraftModalAttr
             </Button>
           </div>
         </Form>
+      </div>,
+    ];
+  }
+
+  /** Yeni tasarım: hazır seçenekler, tarih, saat ve tek cümlelik özet */
+  compact() {
+    const { draft } = this.attrs;
+    const quick: [string, any][] = [
+      ['2 saat sonra', dayjs().add(2, 'hour')],
+      ['Yarın sabah', dayjs().add(1, 'day').hour(9).minute(0)],
+      ['Yarın akşam', dayjs().add(1, 'day').hour(20).minute(0)],
+    ];
+    const at = this.scheduledFor();
+    const valid = at && !isNaN(at.getTime());
+    const past = valid && at!.getTime() <= Date.now();
+    const error = this.titleError ? 'Konunun başlığı yok. Zamanlamadan önce bir başlık yazın.' : draft.scheduledValidationError();
+
+    return [
+      error ? (
+        <div className="Modal-alert">
+          <Alert type="error" dismissible={false}>
+            {error}
+          </Alert>
+        </div>
+      ) : null,
+      <div className="Modal-body">
+        <div className="ScheduleModal-quick">
+          {quick.map(([label, time]) => (
+            <button
+              type="button"
+              aria-pressed={String(this.date === time.format('YYYY-MM-DD') && this.time === time.format('HH:mm'))}
+              onclick={() => {
+                this.date = time.format('YYYY-MM-DD');
+                this.time = time.format('HH:mm');
+              }}
+            >
+              {label}
+              <small>{time.format('HH.mm')}</small>
+            </button>
+          ))}
+        </div>
+        <div className="ScheduleModal-when">
+          <div className="Form-group">
+            <label for="schedule-date">Tarih</label>
+            <input
+              id="schedule-date"
+              className="FormControl"
+              type="date"
+              min={dayjs().format('YYYY-MM-DD')}
+              value={this.date}
+              oninput={(e: Event) => (this.date = (e.target as HTMLInputElement).value)}
+            />
+          </div>
+          <div className="Form-group">
+            <label for="schedule-time">Saat</label>
+            <input
+              id="schedule-time"
+              className="FormControl"
+              type="time"
+              value={this.time}
+              oninput={(e: Event) => (this.time = (e.target as HTMLInputElement).value)}
+            />
+          </div>
+        </div>
+        <p>
+          {!valid ? (
+            'Bir tarih ve saat seçin.'
+          ) : past ? (
+            'Seçtiğiniz zaman geçmiş. İleri bir zaman seçin.'
+          ) : (
+            <>
+              Yayın zamanı: <b>{at!.toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', weekday: 'long' }) + ', ' + this.time.replace(':', '.')}</b>. O zamana kadar
+              taslaklarınızda durur.
+            </>
+          )}
+        </p>
+        <Button className="Button Button--primary" type="submit" disabled={!valid || past}>
+          {this.isScheduled() ? 'Zamanı değiştir' : 'Zamanla'}
+        </Button>
+        {this.isScheduled() ? (
+          <Button className="Button ScheduleModal-cancel" onclick={this.unschedule.bind(this)}>
+            Zamanlamayı kaldır
+          </Button>
+        ) : null}
       </div>,
     ];
   }

@@ -4,4 +4,4 @@ fof-news-widget:
       add_line: Haber Satırı Ekle
       remove_line: Satırı kaldır
       lines: Haber ve Duyuru Satırları
-      html_warning: Lütfen dikkatli olun, girdiğiniz tüm HTML kodları doğrudan render edilecektir.
+      html_warning: dikkatli olun, girdiğiniz tüm HTML kodları doğrudan render edilecektir.

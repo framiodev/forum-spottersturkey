@@ -1,0 +1,826 @@
+/* ==========================================================================
+   BÜYÜK FOTOĞRAF PENCERESİ (yeni tasarım, 768px ve üstü). Bileşenler: PhotoViewer, ExifCard
+   Siyah zeminde solda fotoğraf, sağda bitişik tek panel: fotoğrafçı, künye, çekim bilgileri, benzerleri.
+   ========================================================================== */
+html:has(.Viewer),
+.ModalManager:has(.Viewer) {
+    overflow: hidden !important;
+}
+
+/* Tartışmada pencere Flarum'un penceresi içinde açılır: kendi zemini üst üste binmesin */
+body:has(.Viewer) .Modal-backdrop {
+    background: none !important;
+}
+
+body:has(.Viewer) .FramioAssistant-fab {
+    display: none !important;
+}
+
+.Viewer {
+    --side: 430px;
+    /* Fotoğrafın yüksekliği: pencere ekrana sığar, 3:2 fotoğraf alanı tam doldurur */
+    --photo: ~"min(calc(100vh - 80px), calc((100vw - 170px - var(--side)) / 1.5), 880px)";
+    position: fixed;
+    inset: 0;
+    z-index: 1300;
+    display: grid;
+    place-items: center;
+    font-family: var(--st-font);
+    text-align: left;
+    color: var(--st-text-strong);
+    background: rgba(8, 9, 11, 0.95);
+    outline: none;
+    animation: viewer-in 0.18s ease-out;
+
+    button {
+        font-family: inherit;
+        cursor: pointer;
+    }
+
+    a {
+        text-decoration: none;
+    }
+
+    a:focus-visible,
+    button:focus-visible {
+        outline: 3px solid var(--st-accent);
+        outline-offset: 2px;
+    }
+}
+
+@keyframes viewer-in {
+    from {
+        opacity: 0;
+    }
+}
+
+.Viewer-box {
+    display: grid;
+    grid-template-columns: ~"calc(var(--photo) * 1.5) var(--side)";
+    height: var(--photo);
+    background: var(--st-canvas);
+
+    /* Panel kapalıyken fotoğraf büyür */
+    &.is-alone {
+        --photo: ~"min(calc(100vh - 80px), calc((100vw - 170px) / 1.5))";
+        grid-template-columns: ~"calc(var(--photo) * 1.5)";
+    }
+}
+
+.Viewer-close {
+    position: absolute;
+    top: 12px;
+    right: 18px;
+    z-index: 2;
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    font-size: 24px;
+    color: #fff;
+    background: none;
+    border: 0;
+
+    &:hover {
+        color: #ee4b4b;
+    }
+}
+
+.Viewer-tools {
+    display: flex;
+    flex: none;
+    justify-content: flex-end;
+    gap: 2px;
+    margin: 0 -10px 0 auto;
+
+    .FramioDownload-menu {
+        top: 48px;
+    }
+}
+
+.Viewer-tool {
+    display: grid;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+    padding: 0;
+    font-size: 15px;
+    color: var(--st-text-muted);
+    background: none;
+    border: 0;
+
+    &:hover,
+    &[aria-expanded="true"] {
+        color: var(--st-text-strong);
+        background: var(--st-surface-hover);
+    }
+
+    &.is-close {
+        font-size: 19px;
+    }
+}
+
+.Viewer-stage {
+    position: relative;
+    height: var(--photo);
+    overflow: hidden;
+    background: #14171c;
+    touch-action: none;
+
+    &.is-zoomed {
+        cursor: grab;
+
+        &:active {
+            cursor: grabbing;
+        }
+
+        .Viewer-thumbs {
+            opacity: 0;
+            pointer-events: none;
+        }
+    }
+
+    button:focus-visible {
+        outline-color: #fff;
+    }
+}
+
+/* 3:2 olmayan fotoğrafın yanları kendi flu haliyle dolar */
+.Viewer-blur {
+    position: absolute;
+    inset: -40px;
+    background-position: center;
+    background-size: cover;
+    filter: blur(28px) brightness(0.45);
+}
+
+.Viewer-photo {
+    position: absolute;
+    inset: 0;
+
+    img {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        object-fit: contain;
+    }
+
+    .is-large,
+    .is-full {
+        opacity: 0;
+        transition: opacity 0.25s ease;
+    }
+
+    .is-loaded {
+        opacity: 1;
+    }
+}
+
+.Viewer-info {
+    position: absolute;
+    top: 14px;
+    right: 14px;
+    display: grid;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+    padding: 0;
+    font-size: 15px;
+    color: #fff;
+    background: rgba(22, 24, 29, 0.78);
+    border: 0;
+    border-radius: 50%;
+
+    &:hover {
+        background: var(--st-accent-fill);
+    }
+}
+
+.Viewer-thumbs {
+    position: absolute;
+    bottom: 12px;
+    left: 12px;
+    display: flex;
+    gap: 5px;
+    max-width: ~"calc(100% - 130px)";
+    padding: 5px;
+    overflow-x: auto;
+    scrollbar-width: none;
+    background: rgba(16, 19, 24, 0.66);
+    backdrop-filter: blur(8px);
+    transition: opacity 0.15s ease;
+
+    button {
+        flex: none;
+        height: 40px;
+        padding: 0;
+        overflow: hidden;
+        background: none;
+        border: 0;
+        opacity: 0.6;
+
+        &:hover {
+            opacity: 1;
+        }
+
+        &.is-active {
+            opacity: 1;
+            box-shadow: 0 0 0 2px #fff;
+        }
+    }
+
+    img {
+        display: block;
+        width: auto;
+        height: 100%;
+    }
+}
+
+.Viewer-arrow {
+    position: absolute;
+    top: 50%;
+    z-index: 1;
+    display: grid;
+    place-items: center;
+    width: 50px;
+    height: 50px;
+    margin-top: -25px;
+    font-size: 18px;
+    color: #fff;
+    background: none;
+    border: 0;
+    opacity: 0.8;
+
+    &:hover {
+        opacity: 1;
+    }
+
+    &.is-prev {
+        left: 18px;
+    }
+
+    &.is-next {
+        right: 18px;
+    }
+}
+
+.Viewer-side {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+    padding: 0 22px;
+    container-type: size;
+    container-name: viewer-side;
+
+    a {
+        color: inherit;
+
+        &:hover {
+            color: var(--st-accent);
+        }
+    }
+
+    h2 {
+        margin: 18px 0 0;
+        font-size: 20px;
+        font-weight: 700;
+        line-height: 1.35;
+    }
+
+    h3 {
+        margin: 0;
+        padding: 19px 0 10px;
+        font-size: 13px;
+        font-weight: 700;
+        letter-spacing: 0.02em;
+        color: var(--st-text-muted);
+    }
+}
+
+.Viewer .Viewer-side a.Viewer-tool:not(:hover) {
+    color: var(--st-text-muted);
+}
+
+.Viewer-head {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 12px;
+    padding: 15px 0;
+    border-bottom: 1px solid var(--st-rule);
+}
+
+.Viewer-author {
+    flex: none;
+
+    .Avatar {
+        display: block;
+        width: 40px;
+        height: 40px;
+        font-size: 18px;
+        line-height: 40px;
+        text-align: center;
+    }
+}
+
+.Viewer-by {
+    flex: 1;
+    min-width: 0;
+
+    a {
+        display: block;
+        overflow: hidden;
+        font-size: 15px;
+        font-weight: 700;
+        line-height: 1.4;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    a.is-topic:not(:hover) {
+        color: var(--st-text-muted);
+    }
+
+    a.is-topic {
+        font-size: 13px;
+        font-weight: 400;
+    }
+}
+
+.Viewer-scroll {
+    flex: 1;
+    min-height: 0;
+    margin-right: -12px;
+    padding: 0 12px 18px 0;
+    overflow-y: auto;
+    scrollbar-width: thin;
+    scrollbar-color: var(--st-rule) transparent;
+}
+
+/* Mesajın içindeki künyeyle aynı düzen ve ölçü */
+.Viewer-kunye {
+    display: grid;
+    grid-template-columns: ~"40px minmax(0, 1fr) auto";
+    align-items: center;
+    gap: 0 13px;
+    padding: 12px 14px;
+    border: 1px solid var(--st-rule);
+
+    p {
+        margin: 0;
+        font-size: 14px;
+        line-height: 1.5;
+        color: var(--st-text-muted);
+    }
+
+    > div:not(.Viewer-place) {
+        overflow: hidden;
+    }
+
+    .Viewer-line {
+        font-size: 15px;
+        color: var(--st-text-strong);
+    }
+
+    /* Ayraç plakanın solundadır; plaka alt satıra inerse hücrenin dışında kalır, görünmez */
+    > div:not(.Viewer-place) > .Viewer-line {
+        display: flex;
+        flex-wrap: wrap;
+        margin-left: -12px;
+
+        > * {
+            padding: 0 11px 0 12px;
+        }
+    }
+
+    strong,
+    .is-only {
+        font-weight: 700;
+    }
+
+    .is-second {
+        position: relative;
+        white-space: nowrap;
+
+        &::before {
+            content: '';
+            position: absolute;
+            top: 5px;
+            left: 0;
+            width: 1px;
+            height: 13px;
+            background: var(--st-text-muted);
+            opacity: 0.55;
+        }
+    }
+}
+
+.Viewer-place {
+    align-self: start;
+    max-width: 130px;
+    text-align: right;
+}
+
+.Viewer-icon {
+    display: grid;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+    font-size: 16px;
+    color: var(--st-accent);
+    border: 1px solid var(--st-rule);
+}
+
+.Viewer-exif:has(.ExifCard-none) {
+    display: none;
+}
+
+.Viewer .ExifCard {
+    background: none;
+
+    .ExifCard-head {
+        padding: 12px 14px;
+    }
+
+    .ExifCard-gear strong {
+        font-size: 15px;
+    }
+
+    dl {
+        margin: 0 14px;
+        padding: 12px 0;
+        border-top: 1px solid var(--st-rule);
+    }
+
+    dl > div {
+        padding: 0 4px;
+    }
+
+    dd {
+        font-size: 16px;
+        font-weight: 700;
+    }
+
+    .ExifCard-when {
+        display: flex;
+        justify-content: space-between;
+        margin: 0 14px;
+        padding: 10px 0;
+        border-top: 1px solid var(--st-rule);
+
+        strong,
+        span span {
+            display: inline;
+            margin-right: 8px;
+        }
+
+        strong {
+            font-weight: 600;
+        }
+
+        a {
+            color: var(--st-accent);
+        }
+    }
+}
+
+/* EXIF'in altında kalan yer kadar: bir sıra, uzun panelde iki sıra */
+.Viewer-similar > div {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+
+    a:nth-child(n + 4) {
+        display: none;
+    }
+
+    img {
+        display: block;
+        width: 100%;
+        aspect-ratio: ~"3 / 2";
+        object-fit: cover;
+        transition: opacity 0.15s ease;
+    }
+
+    a:hover img {
+        opacity: 0.8;
+    }
+}
+
+@container viewer-side (min-height: 655px) {
+    .Viewer-similar > div a:nth-child(n + 4) {
+        display: block;
+    }
+}
+
+.Viewer .Viewer-side .Viewer-go {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    gap: 9px;
+    width: 100%;
+    height: 46px;
+    margin: 14px 0 20px;
+    font-size: 15px;
+    font-weight: 700;
+    color: #fff;
+    background: var(--st-accent-fill);
+    border: 0;
+
+    &:hover {
+        color: #fff;
+        filter: brightness(1.14);
+    }
+}
+
+.Viewer-share {
+    position: relative;
+}
+
+.Viewer-menu {
+    position: absolute;
+    top: 48px;
+    right: 0;
+    z-index: 5;
+    display: flex;
+    flex-direction: column;
+    width: 214px;
+    padding: 6px;
+    background: var(--st-canvas);
+    border: 1px solid var(--st-rule);
+    box-shadow: 0 14px 36px rgba(0, 0, 0, 0.2);
+
+    a,
+    button {
+        display: flex;
+        align-items: center;
+        gap: 11px;
+        padding: 9px 11px;
+        font-size: 15px;
+        text-align: left;
+        color: var(--st-text-strong);
+        background: none;
+        border: 0;
+
+        &:hover {
+            background: var(--st-surface-hover);
+        }
+    }
+
+    .icon {
+        width: 18px;
+        text-align: center;
+    }
+}
+
+/* Koyu temada pencere arkasındaki sayfadan bir ton açık yüzeyle ayrılır, içindeki kartlar koyu kalır */
+html[data-theme^=dark] .Viewer {
+    .Viewer-box {
+        background: var(--st-surface);
+    }
+}
+
+/* ── Mesajlardaki açılır çekim bilgileri kartı ── */
+.ExifCard {
+    font-family: var(--st-font);
+    line-height: 1.35;
+    color: var(--st-text-strong);
+    background: var(--st-surface);
+    border: 1px solid var(--st-rule);
+
+    dl {
+        display: grid;
+        grid-auto-columns: 1fr;
+        grid-auto-flow: column;
+        margin: 0;
+    }
+
+    dl > div {
+        display: flex;
+        flex-direction: column-reverse;
+        padding: 0 8px;
+        text-align: center;
+
+        & + div {
+            border-left: 1px solid var(--st-rule);
+        }
+    }
+
+    dt {
+        font-size: 13px;
+        font-weight: 400;
+        color: var(--st-text-muted);
+    }
+
+    dd {
+        margin: 0;
+        font-size: 18px;
+        font-weight: 800;
+        letter-spacing: -0.01em;
+        white-space: nowrap;
+        font-variant-numeric: tabular-nums;
+    }
+}
+
+.ExifCard-head {
+    display: flex;
+    align-items: center;
+    gap: 13px;
+    min-width: 0;
+    text-align: left;
+}
+
+.ExifCard-icon {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+    font-size: 16px;
+    color: var(--st-accent);
+    background: var(--st-canvas);
+    border: 1px solid var(--st-rule);
+}
+
+.ExifCard-gear {
+    min-width: 0;
+
+    strong,
+    span {
+        display: block;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    strong {
+        font-size: 16px;
+        font-weight: 700;
+    }
+
+    span {
+        font-size: 14px;
+        color: var(--st-text-muted);
+    }
+}
+
+.ExifCard-when {
+    font-size: 14px;
+
+    strong,
+    span span {
+        display: block;
+    }
+
+    span span {
+        color: var(--st-text-muted);
+    }
+
+    a {
+        font-weight: 700;
+        color: var(--st-accent);
+    }
+}
+
+/* Mesajda: makine satırı görünür, ayarlar altından açılır */
+.ExifCard.is-folding {
+    margin-top: 12px;
+
+
+    .ExifCard-head {
+        width: 100%;
+        padding: 11px 14px;
+        font-family: inherit;
+        color: inherit;
+        background: none;
+        border: 0;
+        cursor: pointer;
+
+        &:hover .ExifCard-chevron {
+            color: #fff;
+            background: var(--st-accent-fill);
+        }
+
+        &:focus-visible {
+            outline: 3px solid var(--st-accent);
+            outline-offset: 2px;
+        }
+    }
+
+    .ExifCard-label {
+        flex: none;
+        margin-left: auto;
+        font-size: 14px;
+        font-weight: 600;
+        color: var(--st-text-muted);
+    }
+
+    .ExifCard-chevron {
+        display: grid;
+        flex: none;
+        place-items: center;
+        width: 28px;
+        height: 28px;
+        font-size: 11px;
+        background: var(--st-surface-hover);
+        border-radius: 50%;
+        transition: transform 0.25s ease, background-color 0.15s ease;
+    }
+
+    .ExifCard-fold {
+        display: grid;
+        grid-template-rows: 0fr;
+        transition: grid-template-rows 0.25s ease;
+    }
+
+    .ExifCard-body {
+        min-height: 0;
+        overflow: hidden;
+    }
+
+    dl {
+        margin: 0 14px;
+        padding: 15px 0;
+        border-top: 1px solid var(--st-rule);
+    }
+
+    .ExifCard-when {
+        display: flex;
+        justify-content: space-between;
+        margin: 0 14px;
+        padding: 11px 0 13px;
+        border-top: 1px solid var(--st-rule);
+
+        strong,
+        span span {
+            display: inline;
+            margin-right: 8px;
+        }
+    }
+
+    &.is-open {
+        .ExifCard-chevron {
+            transform: rotate(180deg);
+        }
+
+        .ExifCard-fold {
+            grid-template-rows: 1fr;
+        }
+    }
+}
+
+.ExifCard.is-loading {
+    height: 64px;
+    margin-top: 12px;
+}
+
+/* Dar ekran: panel fotoğrafın altına iner, pencere içinde kaydırılır */
+@media (max-width: 1099px) {
+    .Viewer {
+        --photo: ~"min(calc((100vw - 110px) / 1.5), 60vh)";
+    }
+
+    .Viewer-box,
+    .Viewer-box.is-alone {
+        --photo: ~"min(calc((100vw - 110px) / 1.5), 60vh)";
+        grid-template-columns: ~"calc(100vw - 110px)";
+        grid-template-rows: ~"var(--photo) auto";
+        height: auto;
+        max-height: ~"calc(100vh - 110px)";
+        overflow-y: auto;
+    }
+
+    .Viewer-side {
+        container-type: normal;
+    }
+
+    .Viewer-scroll {
+        overflow: visible;
+    }
+
+    .Viewer-arrow {
+        width: 42px;
+        height: 42px;
+
+        &.is-prev {
+            left: 6px;
+        }
+
+        &.is-next {
+            right: 6px;
+        }
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .Viewer,
+    .ExifCard-fold,
+    .ExifCard-chevron {
+        animation: none;
+        transition: none !important;
+    }
+}

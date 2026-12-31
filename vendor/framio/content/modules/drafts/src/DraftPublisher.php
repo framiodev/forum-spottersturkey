@@ -38,14 +38,27 @@ class DraftPublisher
             return 0;
         }
 
-        $query = Draft::where('scheduled_for', '<=', Carbon::now())->with('user');
+        // Hata almış taslak, sahibi düzeltip yeniden kaydedene kadar denenmez (kaydedince hata silinir)
+        $query = Draft::where('scheduled_for', '<=', Carbon::now())
+            ->where(fn ($q) => $q->whereNull('scheduled_validation_error')->orWhere('scheduled_validation_error', ''))
+            ->with('user');
         if ($userId !== null) {
             $query->where('user_id', $userId);
         }
 
         $publishedCount = 0;
 
+        $cache = resolve(\Illuminate\Contracts\Cache\Repository::class);
         foreach ($query->get() as $draft) {
+            // Sunucu cron'u ile web cron aynı anda çalışırsa taslak iki kez yayınlanmasın
+            $lock = $cache->lock('fof-drafts.publish.'.$draft->id, 600);
+            if (!$lock->get()) {
+                continue;
+            }
+            if (!Draft::whereKey($draft->id)->exists()) {
+                $lock->release();
+                continue;
+            }
             try {
                 $relationships = $draft->relationships;
 
@@ -117,7 +130,16 @@ class DraftPublisher
                 $draft->scheduled_validation_error = $e->getMessage();
                 $draft->save();
             } catch (\Throwable $e) {
-                error_log('Draft publish error: ' . $e->getMessage());
+                resolve('log')->error('[drafts] Planlı taslak yayınlanamadı (#'.$draft->id.'): '.$e->getMessage());
+                // Ayrıntı günlükte; taslağın sahibi anlaşılır bir not görür
+                $draft->scheduled_validation_error = match (true) {
+                    $e instanceof \Illuminate\Database\Eloquent\ModelNotFoundException => 'Konu bulunamadı, silinmiş olabilir.',
+                    $e instanceof \Flarum\User\Exception\PermissionDeniedException => 'Bu konuya ya da kategoriye yazma izniniz yok.',
+                    default => 'Taslak yayınlanamadı. Yeniden zamanlamayı deneyin.',
+                };
+                $draft->save();
+            } finally {
+                $lock->release();
             }
         }
 

@@ -30,7 +30,7 @@ class Document
     {
         unset($queryParams['page']);
 
-        $buildUrl = function (int $newOffset) use ($url, $queryParams) {
+        $buildUrl = function (int $newOffset) use ($url, $queryParams, $limit) {
             $params = $queryParams;
             if ($newOffset > 0) {
                 $params['page']['offset'] = $newOffset;

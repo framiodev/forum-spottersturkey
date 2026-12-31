@@ -1,0 +1,232 @@
+/* ==========================================================================
+   AĞA AKTARMA (yeni tasarım, 768px ve üstü): crosspost js/src/forum/modern
+   Pencere paylaşma ekranının parçalarını kullanır (Sh-, share.less); Ag- bu ekrana özel.
+   ========================================================================== */
+@media all {
+    .St-New.St-New {
+        .is-crosspost .Sh-window { grid-template-columns: ~"minmax(0, 1fr) clamp(350px, 31%, 420px)"; }
+        .Ag-stage { display: grid; min-width: 0; min-height: 0; > * { min-width: 0; min-height: 0; } }
+
+        /* ── Fotoğraf ve üstündeki imza ── */
+        .Ag-photo {
+            position: relative;
+            overflow: hidden;
+            width: 100%;
+            aspect-ratio: ~"var(--r)";
+            > img:first-child { display: block; width: 100%; height: 100%; margin: 0; object-fit: contain; }
+            &.is-main { width: ~"min(100cqw, calc(100cqh * var(--r)))"; }
+        }
+        .Ag-mark {
+            position: absolute;
+            left: 0;
+            bottom: 0;
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            object-position: bottom;
+            pointer-events: none;
+            &.is-strip, &.is-center { height: auto; }
+            &.is-center { bottom: 50%; transform: translateY(50%); }
+        }
+
+        .Ag-sign {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            b { max-width: 270px; } button + b { min-width: 116px; } b { overflow: hidden; text-overflow: ellipsis; text-align: center; }
+            button { width: 30px; height: 34px; text-align: center; }
+        }
+        .ShareDesk .Ag-sign button i { margin: 0; }
+        .ShareDesk .Ag-check { display: flex; align-items: center; > span { width: 19px; height: 19px; margin-right: 10px; display: grid; place-items: center; box-shadow: inset 0 0 0 1px #6b7280; i { margin: 0; font-size: 11px; color: #fff !important; } } &[aria-checked='true'] > span { background: var(--st-accent-fill); box-shadow: none; } }
+        .ShareDesk .Ag-file { cursor: pointer; text-decoration: underline; text-underline-offset: 4px; }
+        .Ag-views { display: flex; gap: 20px; margin-left: auto; color: #aab1bd; .is-on { color: #fff; box-shadow: 0 4px 0 var(--st-accent-fill); } }
+
+        /* ── Hedef sitede görünüm: sitenin kendi renkleri, tema değişse de aynı ── */
+        .Ag-frame { overflow: hidden auto; scrollbar-width: thin; background: #fefefe; > * { width: 1010px; min-height: 674px; } }
+
+        .Ag-site {
+            --p: #374151;
+            font: ~"14px/1.5 'Exo 2', 'Titillium Web', sans-serif";
+            color: #1b2230;
+            background: #fefefe;
+
+            header { display: flex; align-items: center; height: 50px; padding: 0 34px; color: #fefefe; background: var(--p); img { height: 34px; max-width: 220px; object-fit: contain; } b { font-size: 19px; } span { margin-left: auto; display: flex; gap: 20px; } }
+            p { margin: 0 0 12px; white-space: pre-line; }
+            ul { margin: 16px 0; padding-left: 34px; font-weight: 700; line-height: 1.65; }
+            li { list-style: disc; }
+            blockquote { margin: 0 0 14px; padding: 10px 16px; color: inherit; background: #f1f2f4; border: 0; border-left: 3px solid var(--p); b { display: block; margin-bottom: 6px; } p:last-child { margin: 0; } }
+            aside { display: grid; gap: 10px; align-content: start; span { display: grid; place-items: center; height: 34px; font-size: 13px; color: #6b7280; background: #ecedf0; border-radius: 4px; &:first-child { font-weight: 700; color: #fefefe; background: var(--p); } } }
+            [data-key] { scroll-margin: 16px; + [data-key] { margin-top: 14px; } }
+        }
+        .Ag-siteTitle { padding: 12px 34px; font-size: 18px; font-weight: 600; color: #fefefe; background: var(--p); border-top: 1px solid rgba(255, 255, 255, 0.14); }
+        .Ag-siteBody { display: grid; grid-template-columns: 58px minmax(0, 1fr) 168px; gap: 14px; padding: 16px 34px; }
+        .Ag-siteAvatar { display: grid; place-items: center; width: 54px; height: 54px; font-size: 24px; color: #fefefe; border-radius: 50%; object-fit: cover; background: #9aa1ad; }
+        .Ag-siteUser { display: flex; gap: 10px; margin-bottom: 8px; span { color: #6b7280; } }
+        .Ag-siteActs { display: flex; justify-content: flex-end; gap: 22px; color: #6b7280; }
+
+        .Ag-folio {
+            padding: 26px;
+            font: ~"15px/1.5 Cairo, 'Titillium Web', sans-serif";
+            color: #1f2937;
+            background: #3a3b3d;
+            > div { min-height: 622px; padding: 18px 22px; background: #fefefe; border-radius: 8px; }
+            h4 { display: flex; justify-content: space-between; margin: 0 0 16px; font-size: 18px; font-weight: 600; span { display: flex; gap: 20px; color: #6b7280; } }
+            h5 { margin: 0 0 8px; font-size: 16px; font-weight: 600; }
+            p { margin: 0 0 18px; color: #4b5563; }
+            small { display: block; font-size: 12.5px; color: #6b7280; }
+        }
+        .Ag-folio .Ag-photo + .Ag-folioBox { margin-top: 14px; }
+        .Ag-frame:has(.Ag-folio) { background: #3a3b3d; }
+        .Ag-folioGrid { display: grid; grid-template-columns: 560px minmax(0, 1fr); gap: 28px; }
+        .Ag-folioBox {
+            padding: 4px 14px;
+            background: #f9fafb;
+            border: 1px solid #e5e7eb;
+            border-radius: 9px;
+            > div { display: flex; align-items: center; gap: 12px; padding: 9px 0; line-height: 1.35; + div { border-top: 1px solid #e5e7eb; } > i { width: 28px; text-align: center; color: #a50020; } }
+            .Ag-folioShot { justify-content: space-around; text-align: center; }
+        }
+
+        /* ── Sağ panel ── */
+        .ShareDesk .Ag-body { padding-top: 14px; }
+        .Ag-row {
+            display: flex;
+            justify-content: space-between;
+            gap: 16px;
+            padding: 13px 0;
+            line-height: 1.35;
+            border-top: 1px solid var(--st-rule);
+            > div { display: flex; flex-direction: column; align-items: flex-end; gap: 5px; }
+            .Ag-name { flex: 1; min-width: 0; opacity: 1; }
+            b { display: block; font-size: 17px; font-weight: 700; }
+            small { display: block; margin-top: 2px; font-size: 15px; color: var(--st-text-muted); }
+            .Sh-link { font-size: 15px; }
+            &.is-off b { font-weight: 600; color: var(--st-text-muted); }
+        }
+        .Ag-switch, .ShareDesk .Ag-switch {
+            position: relative;
+            flex: none;
+            width: 42px;
+            height: 24px;
+            border-radius: 12px;
+            background: var(--st-field);
+            transition: background 0.15s;
+            &::after { content: ''; position: absolute; left: 3px; top: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fefefe; transition: transform 0.15s; }
+            &.is-on { background: var(--st-accent-fill); &::after { transform: translateX(18px); } }
+        }
+        .ShareDesk .Ag-long { align-items: flex-start; padding: 11px 0; textarea { flex: 1; min-width: 0; padding: 0; line-height: 1.45; text-align: right; font-weight: 600; resize: none; overflow: hidden; &::placeholder { font-weight: 400; color: var(--st-text-muted); } } }
+        .Ag-note { padding-top: 10px !important; font-size: 14.5px; color: var(--st-text-muted) !important; }
+        .Ag-empty { padding: 28px 0; color: var(--st-text-muted) !important; }
+        .Ag-delays { display: grid; grid-template-columns: 1fr 1fr; gap: 0 18px; button { padding: 7px 0; &:hover, &.is-on { color: var(--st-accent); } &.is-on { font-weight: 700; } } }
+
+        .Ag-back { font-size: 21px; font-weight: 800; color: var(--st-text-strong) !important; button { display: flex; align-items: center; gap: 13px; } i { font-size: 16px; color: var(--st-text-muted); } button:hover i { color: var(--st-accent); } }
+        .ShareDesk .Ag-reset.Ag-reset { margin-left: auto; font-size: 14.5px; font-weight: 600; color: var(--st-accent); + .Sh-x { margin-left: -12px; } }
+
+        .is-crosspost {
+            .Sh-when.is-open + .Sh-when .Sh-row, .Sh-when.is-open + .Sh-row { border-top-color: transparent; }
+            .Sh-when .Sh-row > b, .Ag-row small { overflow-wrap: anywhere; text-align: right; }
+            .Ag-row small { text-align: left; }
+            .Sh-seg { padding-bottom: 6px; }
+            .Sh-search { margin-bottom: 6px; input { padding: 0; } }
+            .Sh-whenList { > button { gap: 14px; span:last-child:not(:first-child) { flex: none; font-size: 14.5px; } } > button.is-on span:first-child { color: var(--st-accent); } }
+            .Sh-whenList .Sh-link { display: block; width: auto; padding: 9px 0; }
+            .Sh-whenList .Sh-note { width: 100%; padding: 8px 0; margin-bottom: 0; }
+        }
+
+        .Ag-kunyeHead { display: flex; justify-content: space-between; gap: 14px; padding: 16px 0 9px; font-size: 14.5px; color: var(--st-text-muted); border-top: 1px solid var(--st-rule); + .Ag-field .Sh-row { border-top: 0; min-height: 38px; } }
+        .ShareDesk .Ag-field {
+            .Sh-row { min-height: 42px; cursor: text; }
+            .is-changed input { color: var(--st-accent); }
+            &.is-open { margin: 0 -28px; padding: 0 28px; background: var(--st-surface-hover); }
+        }
+        .Ag-hits { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 2px 18px; max-height: 148px; padding-bottom: 12px; overflow: auto; scrollbar-width: thin; button { padding: 5px 0; &:hover, &.is-on { color: var(--st-accent); } &.is-on { font-weight: 700; } } }
+
+        .Ag-extras {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px 22px;
+            padding: 15px 0;
+            font-size: 15px;
+            font-weight: 600;
+            border-top: 1px solid var(--st-rule);
+            > span { display: flex; align-items: center; max-width: 100%; }
+            i { margin-right: 8px; color: var(--st-text-muted); }
+            button { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; &:hover, &:hover i { color: var(--st-accent); } }
+            .is-on, .is-on > button:first-child i { color: var(--st-accent); }
+            .Ag-clear { width: 26px; text-align: center; i { margin: 0; font-size: 13px; } }
+        }
+
+        .Ag-result {
+            display: flex;
+            gap: 14px;
+            padding: 16px 0;
+            line-height: 1.4;
+            border-top: 1px solid var(--st-rule);
+            > i { width: 20px; margin-top: 3px; font-size: 18px; text-align: center; color: var(--st-text-muted); }
+            > div { flex: 1; min-width: 0; }
+            b { display: block; font-size: 17px; font-weight: 700; }
+            small { display: block; font-size: 15px; color: var(--st-text-muted); overflow-wrap: anywhere; }
+            > .Sh-link { align-self: flex-start; }
+            &.is-ok > i { color: #1c8a4d; }
+            &.is-no > i { color: var(--st-accent); }
+        }
+
+        /* ── Konuda kaynak satırı ── */
+        .Ag-source {
+            display: flex;
+            align-items: center;
+            gap: 13px;
+            margin: -6px 0 8px;
+            padding: 13px 20px;
+            font-size: 15.5px;
+            line-height: 1.4;
+            color: var(--st-text-strong);
+            border: 1px solid var(--st-rule);
+            .icon { color: var(--st-accent); }
+            span { min-width: 0; }
+            a { margin-left: auto; white-space: nowrap; font-weight: 600; color: var(--st-accent); &:hover { text-decoration: underline; } }
+        }
+
+        /* ── Ayarlar: ortak paylaşım ── */
+        .Ag-settings {
+            max-width: 620px;
+            font-size: 16px;
+            line-height: 1.45;
+            color: var(--st-text-strong);
+
+            h3 { margin: 0 0 8px; font-size: 21px; font-weight: 800; color: inherit; text-transform: none; letter-spacing: normal; }
+            > p { margin: 0 0 18px; color: var(--st-text-muted); }
+            button { padding: 0; font: inherit; color: inherit; text-align: left; background: none; border: 0; border-radius: 0; &:focus-visible { outline: 2px solid var(--st-accent); outline-offset: 2px; } }
+            small { display: block; font-size: 14.5px; color: var(--st-text-muted); }
+        }
+        .Ag-settings .Ag-set {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 24px;
+            width: 100%;
+            padding: 15px 0;
+            border-top: 1px solid var(--st-rule);
+            em { flex: none; font-style: normal; font-weight: 600; i { margin-left: 9px; font-size: 11px; } }
+        }
+        .Ag-settings .Ag-picks {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px 22px;
+            button { font-weight: 600; color: var(--st-text-muted); &:hover, &.is-on { color: var(--st-accent); } }
+            label { margin: 0; font-weight: 400; color: var(--st-text-muted); }
+            input { width: 52px; padding: 0; font: inherit; font-weight: 600; text-align: right; color: var(--st-text-strong); background: none; border: 0; border-bottom: 1px solid var(--st-field); outline: 0; }
+        }
+        .Ag-setWhen.is-open { padding-bottom: 16px; }
+    }
+}
+
+@media (max-width: 1100px) {
+    .St-New.St-New {
+        .is-crosspost .Sh-window { grid-template-columns: minmax(0, 1fr) 330px; }
+        .is-crosspost .Sh-panel { padding: 20px 20px 20px; }
+        .is-crosspost .Sh-body { margin: 0 -20px; padding: 12px 20px 0; }
+        .is-crosspost .Sh-when.is-open, .ShareDesk .Ag-field.is-open { margin: 0 -20px; padding-left: 20px; padding-right: 20px; }
+        .Ag-views { width: 100%; margin: 0; }
+    }
+}

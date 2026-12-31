@@ -60,6 +60,7 @@ export default class ModelCombobox extends Component {
             disabled = false,
             placeholder = 'Model seçin veya yazın',
             style = {},
+            label = 'Model',
             onChange = () => {},
         } = vnode.attrs;
 
@@ -114,6 +115,7 @@ export default class ModelCombobox extends Component {
                         value={value}
                         disabled={disabled}
                         placeholder={placeholder}
+                        aria-label={label}
                         autocomplete="off"
                         style={{
                             ...style,
@@ -138,6 +140,11 @@ export default class ModelCombobox extends Component {
                             this.highlightIndex = -1;
                         }}
                         onkeydown={handleKeyDown}
+                        onblur={() => {
+                            // Listeye ve düğmelere basmak odağı almaz (mousedown engellenir); odak gidince liste kapanır
+                            this.isOpen = false;
+                            this.isFiltering = false;
+                        }}
                     />
 
                     {value && !disabled && (

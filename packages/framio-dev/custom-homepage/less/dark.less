@@ -1,0 +1,91 @@
+/* ==========================================================================
+   YENİ TASARIM: KARANLIK TEMA (768px ve üstü)
+   Çekirdek ve eklentiler Flarum'un renk değişkenlerini kullanır; burada yeni paletle eşitlenirler.
+   Böylece Akış, Keşfet, profil, pencereler ve menüler de ana sayfayla aynı tonda olur.
+   Yüksek kontrast teması (dark-hc) kendi değerlerini korur.
+   ========================================================================== */
+@media all {
+    .St-New[data-theme=dark] {
+        --body-bg: var(--st-canvas);
+        --body-bg-shaded: #08090b;
+        --body-bg-light: var(--st-surface);
+        --body-bg-faded: rgba(12, 13, 16, 0.93);
+        --framio-dm-surface: var(--st-surface);
+
+        --header-bg: var(--st-surface);
+
+        --text-color: #d7dbe2;
+        --heading-color: var(--st-text-strong);
+        --discussion-title-color: var(--st-text-strong);
+        --muted-color: var(--st-text-muted);
+        --muted-more-color: #858d9a;
+
+        --control-bg: var(--st-surface-hover);
+        --control-bg-light: #242832;
+        --control-bg-shaded: var(--st-surface);
+        --control-body-bg-mix: var(--st-surface);
+        --control-color: #a8aeb9;
+        --control-muted-color: #858d9a;
+
+        --button-bg: var(--st-surface-hover);
+        --button-bg-hover: #242832;
+        --button-bg-active: #2c313c;
+        --button-bg-disabled: var(--st-surface);
+        --button-color: #a8aeb9;
+
+        --button-primary-bg: #343b48;
+        --button-primary-bg-hover: #414958;
+        --button-primary-bg-active: #4b5466;
+        --button-primary-bg-disabled: #343b48;
+
+        --hero-bg: var(--st-surface);
+        --hero-color: var(--st-text-strong);
+        --discussion-list-item-bg-hover: var(--st-surface);
+        --overlay-bg: rgba(6, 7, 9, 0.88);
+
+        body {
+            background: var(--st-canvas);
+        }
+
+        /* Beyaz düğme koyu sayfada göz alıyor */
+        .Showcase-More .Button {
+            color: var(--st-text-strong);
+            background: var(--st-surface-hover);
+
+            &:hover {
+                color: #fff;
+                background: var(--st-accent-fill);
+            }
+        }
+
+        /* Rengi neredeyse siyah olan kategorilerde düğme zemine karışıyor */
+        .Button--tagColored[style*="#2b2b2b"] {
+            /* text-contrast--light sınıfı --button-primary-bg'yi düğme üzerinde sıfırlıyor: renk doğrudan yazılır */
+            background-color: #343b48 !important;
+
+            &:hover {
+                background-color: #414958 !important;
+            }
+        }
+
+        /* Zeminle aynı renkteki pencere ve menülerin kenarı belirgin. Yalnızca .open: masaüstünde yan menü ve
+           konu kaydırma çubuğu da .Dropdown-menu sınıfını taşır ama sayfanın içinde durur */
+        .open > .Dropdown-menu,
+        .Modal-content {
+            border-color: rgba(255, 255, 255, 0.14);
+        }
+
+        /* Gri üstüne beyaz harf/rakam: 6:1 */
+        .FStats-member-avatar.is-letter,
+        .PostComments-CountBadge,
+        .FramioStoriesBar-plus {
+            color: #fff;
+            background: #596172;
+        }
+
+        /* Harita her temada açık renk: üstündeki beyaz düğmelerin yazısı koyu kalmalı */
+        .FramioPhotoMap-topbar button[style*="rgb(31, 41, 55)"] {
+            color: #1f2937 !important;
+        }
+    }
+}

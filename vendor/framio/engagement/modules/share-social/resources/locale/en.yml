@@ -13,11 +13,11 @@ framio-share-social: &share_social_en
         Add your own custom platforms here, one per line, using this format:
         Platform Name | Icon Class | Share URL Template | Button Color (Optional Hex)
 
-        Supported variables: {url}, {title}, {description}
+        Supported variables: '{url}', '{title}', '{description}'
 
         Examples:
-        Discord | fa-brands fa-discord | https://discord.com/channels/@me?content={title}%20{url} | #5865F2
-        Signal | fas fa-comment-dots | sgnl://share?text={title}%20{url} | #3A76F0
+        Discord | fa-brands fa-discord | https://discord.com/channels/@me?content='{title}'%20'{url}' | #5865F2
+        Signal | fas fa-comment-dots | sgnl://share?text='{title}'%20'{url}' | #3A76F0
       custom-networks-placeholder: "Discord | fa-brands fa-discord | https://discord.com/... | #5865F2"
 
   forum:

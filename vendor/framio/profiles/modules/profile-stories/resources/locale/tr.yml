@@ -1,6 +1,6 @@
 justoverclock-profile-stories:
   admin:
-    uploadLabel: Kullanıcı hikayeleri sayfası için afiş yükleyin
+    uploadLabel: Kullanıcı hikayeleri sayfası için afiş yükle
     uploadLabelHelp: Görselin en az 1920 piksel genişliğinde olması önerilir
     permission:
       createStory: Yeni hikaye oluştur

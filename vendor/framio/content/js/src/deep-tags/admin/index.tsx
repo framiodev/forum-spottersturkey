@@ -183,7 +183,7 @@ function patchTagsPage(TagsPage: any, EditTagModal: any) {
           }}
         >
           {/* 1. Sürükleme Tutamacı (Drag Handle) */}
-          <span className="DeepTags-dragHandle" title="Taşımak veya sıralamak için sürükleyin" onclick={(e: any) => e.stopPropagation()}>
+          <span className="DeepTags-dragHandle" title="Taşımak veya sıralamak için sürükle" onclick={(e: any) => e.stopPropagation()}>
             <i className="fas fa-grip-vertical" />
           </span>
 

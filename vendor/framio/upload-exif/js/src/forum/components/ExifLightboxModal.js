@@ -1,6 +1,7 @@
 import Modal from 'flarum/common/components/Modal';
 import app from 'flarum/forum/app';
 import DownloadChoice from './DownloadChoice';
+import { sharedViewer } from '../utils/modernView';
 import { lightboxOpened, lightboxClosed } from '../insights/tracker';
 
 export default class ExifLightboxModal extends Modal {
@@ -32,6 +33,7 @@ export default class ExifLightboxModal extends Modal {
 
     // Keyboard listener for Left/Right arrow keys
     this.keyHandler = (e) => {
+      if (e.key === 'Escape' && sharedViewer()) app.modal.close();
       if (e.key === 'ArrowLeft' || e.key === 'Left') {
         e.preventDefault();
         this.prev();
@@ -76,7 +78,9 @@ export default class ExifLightboxModal extends Modal {
     const streamItem = container ? container.closest('.PostStream-item') : null;
 
     // Post Numarasını Tespit Et
-    if (postEl && postEl.getAttribute('data-number')) {
+    if (cur.post && typeof cur.post.number === 'function' && cur.post.number()) {
+      postNumber = cur.post.number();
+    } else if (postEl && postEl.getAttribute('data-number')) {
       postNumber = parseInt(postEl.getAttribute('data-number'), 10);
     } else if (streamItem && streamItem.getAttribute('data-index') !== null) {
       postNumber = parseInt(streamItem.getAttribute('data-index'), 10) + 1;
@@ -111,7 +115,7 @@ export default class ExifLightboxModal extends Modal {
       const postBody = postEl.querySelector('.Post-body');
       if (postBody) {
         const clone = postBody.cloneNode(true);
-        clone.querySelectorAll('.framio-image-container, .ulasimarsiv-image-container, .SpotterCard, .spotter-exif-placeholder, figure, img, hr, .Post-mentionedBy, script, style').forEach(n => n.remove());
+        clone.querySelectorAll('.framio-image-container, .ulasimarsiv-image-container, .SpotterCard, .spotter-exif-placeholder, .SpotterCarousel-Dots-Container, figure, img, hr, .Post-mentionedBy, script, style').forEach(n => n.remove());
         rawHtml = clone.innerHTML.trim();
       }
     }
@@ -303,7 +307,7 @@ export default class ExifLightboxModal extends Modal {
     if (thumb.indexOf('?w=') !== -1) {
       // CDN dinamik boyutlandırma: ekrana uygun genişlik (en fazla 2048, retina için)
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      const w = Math.min(2048, Math.ceil((Math.min(window.innerWidth, 1024) * dpr) / 256) * 256);
+      const w = Math.min(2048, Math.ceil((Math.min(window.innerWidth, sharedViewer() ? 1600 : 1024) * dpr) / 256) * 256);
       return main + '?w=' + w;
     }
     // Statik modda 1024 px küçük resim dosyası (lightbox'ta gösterilen boyut)
@@ -343,11 +347,13 @@ export default class ExifLightboxModal extends Modal {
     cur.postNumber = details.postNumber;
 
     // URL'deki post numarasını güncelle
-    this.updateUrl(cur.postNumber);
+    if (document.querySelector('.DiscussionPage')) this.updateUrl(cur.postNumber);
 
     // Eğer EXIF verisi henüz yoksa API'den yükle
-    if (!cur.data && cur.photoId) {
-      this.loading = true;
+    // Akış verisi ortak önbellekten gelir, özgün dosyanın adresini taşımaz (partial): izinli üye için tamamlanır
+    const incomplete = cur.data && cur.data.partial && app.session.user;
+    if ((!cur.data || incomplete) && cur.photoId) {
+      this.loading = !cur.data;
       app.request({
         method: 'GET',
         url: app.forum.attribute('apiUrl') + '/framio-media/image/' + cur.photoId
@@ -488,6 +494,35 @@ export default class ExifLightboxModal extends Modal {
     const curKey = keyOf(cur);
     const sameIdx = this.items.map((it, i) => (keyOf(it) === curKey ? i : -1)).filter((i) => i !== -1);
     const posInPost = sameIdx.indexOf(this.currentIndex) + 1;
+
+    // Yeni tasarım: sitenin ortak büyük görünümü (custom-homepage PhotoViewer)
+    const Viewer = sharedViewer();
+    if (Viewer) {
+      const user = post && typeof post.user === 'function' ? post.user() : null;
+      const discussion = post && typeof post.discussion === 'function' ? post.discussion() : null;
+      const photos = sameIdx.map((i) => {
+        const it = this.items[i];
+        const d = it.data || {};
+        return { id: it.photoId, src: this.displayUrl(it) || this.placeholderUrl(it), thumb: this.placeholderUrl(it), large: d.url || d.path || it.imageUrl, original: d.original_url || d.original_path || d.url || d.path };
+      });
+      return m(Viewer, {
+        title: finalTitle,
+        author: user ? { name: user.displayName(), avatar: user.avatarUrl(), href: app.route.user(user) } : null,
+        topic: discussion ? { title: discussion.title(), href: app.route.post(post) } : null,
+        html: post && post.contentHtml ? post.contentHtml() : cleanHtml,
+        postId: post ? post.id() : undefined,
+        exif: { camera, lens, exposure, aperture, iso, focal, date: exif.date, lat: gps && gps.lat, lon: gps && gps.lon },
+        photos,
+        index: posInPost - 1,
+        onphoto: (i) => {
+          this.currentIndex = sameIdx[i];
+          this.processCurrentItem();
+        },
+        onstep: hasNav ? (dir) => (dir < 0 ? this.prev() : this.next()) : null,
+        onclose: () => app.modal.close(),
+        shareUrl: post && discussion ? window.location.origin + app.route.post(post) : directUrl,
+      });
+    }
 
     return (
       <div

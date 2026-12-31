@@ -63,7 +63,7 @@ export default class UsersPointsPanel extends Component {
       this.total = this.filter === 'all' ? rawTotal : arr.length + this.page * PAGE_SIZE;
       this.users = arr;
     } catch (e: any) {
-      app.alerts.show({ type: 'error' }, e?.response?.errors?.[0]?.detail || 'Failed to load users');
+      app.alerts.show({ type: 'error' }, e?.response?.errors?.[0]?.detail || 'Kullanıcılar yüklenemedi.');
       this.users = [];
     } finally {
       this.loading = false;

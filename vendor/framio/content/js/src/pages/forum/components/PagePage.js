@@ -3,6 +3,7 @@ import LoadingIndicator from 'flarum/common/components/LoadingIndicator';
 import classList from 'flarum/common/utils/classList';
 
 import PageHero from './PageHero';
+import { isModern, textPage } from '../../../modern/Pages';
 
 export default class PagePage extends Page {
   oninit(vnode) {
@@ -21,6 +22,8 @@ export default class PagePage extends Page {
   }
 
   view() {
+    if (isModern()) return textPage(this);
+
     const page = this.page;
 
     return (

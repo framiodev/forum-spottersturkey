@@ -1,3 +1,4 @@
+import coverUrl from '../../common/coverUrl';
 import app from 'flarum/forum/app';
 import Component from 'flarum/common/Component';
 import Link from 'flarum/common/components/Link';
@@ -38,7 +39,7 @@ export default class TagCarousel extends Component {
         const tagCovers = JSON.parse(app.forum.attribute('framioTagCovers') || '{}');
 
         return (
-            <div className="Framio-Carousel-Wrapper">
+            <div className={'Framio-Carousel-Wrapper' + (this.tags.length <= 5 ? ' is-complete' : '')}>
                 <div className="Framio-Carousel-Inner">
                     
                     <button className="Framio-Carousel-Btn prev" onclick={() => this.scroll(-1)}>
@@ -47,14 +48,15 @@ export default class TagCarousel extends Component {
 
                     <div id="Framio-TagSlider" className="Framio-Carousel-Track">
                         {this.tags.map(tag => {
-                            const customCover = tagCovers[tag.id()];
+                            const customCover = coverUrl(tagCovers[tag.id()], 1000);
                             // Flarum 2.x Tag modelinde backgroundUrl() olmayabilir; çökmesin.
                             const modelBg = typeof tag.backgroundUrl === 'function' ? tag.backgroundUrl() : (tag.attribute ? tag.attribute('backgroundUrl') : null);
                             const finalBgUrl = customCover || modelBg;
                             const hasBgImage = !!finalBgUrl;
                             const bgColor = tag.color() || '#333';
                             
-                            let style = {
+                            // attrs.fit (yeni ana sayfa): ölçüyü ayar değil home.less verir, beş kategori yan yana sığar
+                            let style = this.attrs.fit ? {} : {
                                 width: cardWidth,
                                 height: cardHeight,
                                 flex: `0 0 ${cardWidth}`

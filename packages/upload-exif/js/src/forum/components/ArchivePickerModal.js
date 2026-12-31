@@ -1,9 +1,11 @@
 import app from 'flarum/forum/app';
 import Modal from 'flarum/common/components/Modal';
 import ArchiveBrowser from '../assistant/ArchiveBrowser';
+import ArchivePick from './ArchivePick';
 import drive from '../assistant/drive';
 import folder from '../assistant/folder';
 import { prefetchAi } from './AttributeModal';
+import { isModernView } from '../utils/modernView';
 
 /** Kullanıcının bağlı bir Google Drive veya yerel klasörü var mı? */
 export function hasArchiveSources() {
@@ -21,6 +23,7 @@ export function hasArchiveSources() {
 export default class ArchivePickerModal extends Modal {
   oninit(vnode) {
     super.oninit(vnode);
+    this.modern = isModernView();
     this.downloading = false;
     this.statusText = '';
     this.progress = 0;
@@ -40,11 +43,11 @@ export default class ArchivePickerModal extends Modal {
   }
 
   className() {
-    return 'FramioArchivePickerModal Modal--large';
+    return 'FramioArchivePickerModal Modal--large' + (this.modern ? ' PhotoPick ArchivePick' : '');
   }
 
   title() {
-    return 'Drive / Klasörümden Fotoğraf Seç';
+    return this.modern ? 'Drive ve klasörlerim' : 'Drive / Klasörümden Fotoğraf Seç';
   }
 
   async handlePick(arr) {
@@ -109,6 +112,16 @@ export default class ArchivePickerModal extends Modal {
   }
 
   content() {
+    if (this.modern) {
+      return (
+        <div className="Modal-body">
+          <ArchivePick
+            progress={this.downloading ? { done: this.currentIndex, total: this.totalCount } : null}
+            onShareSelected={(arr) => this.handlePick(arr)}
+          />
+        </div>
+      );
+    }
     return (
       <div className="Modal-body" style="padding:0;min-height:420px;max-height:70vh;display:flex;flex-direction:column;">
         {this.downloading ? (

@@ -2,6 +2,8 @@ import Component from 'flarum/common/Component';
 import app from 'flarum/forum/app';
 import StoryStudioModal from './StoryStudioModal';
 import storiesState from '../storiesState';
+import { isModern } from '../../../modern/util';
+import { storiesBar } from '../../../modern/StoryViews';
 
 export default class StoriesBar extends Component {
   oninit(vnode) {
@@ -36,6 +38,7 @@ export default class StoriesBar extends Component {
   }
 
   view() {
+    if (isModern()) return storiesBar(this, storiesState);
     const user = app.session.user;
     const groups = storiesState.groups || [];
     const hideIfEmpty = !!(this.attrs && this.attrs.hideIfEmpty);

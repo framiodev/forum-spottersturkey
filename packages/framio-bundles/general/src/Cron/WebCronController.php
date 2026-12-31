@@ -75,7 +75,7 @@ class WebCronController implements RequestHandlerInterface
                     $code = $console->find($name)->run(new ArrayInput([]), $out);
                     $results[$name] = ['code' => $code, 'ms' => (int) ((microtime(true) - $start) * 1000)];
                 } catch (\Throwable $e) {
-                    $results[$name] = ['error' => $e->getMessage()];
+                    $results[$name] = ['error' => \Framio\General\Secrets\Mask::text($e->getMessage())];
                     resolve('log')->warning("[framio-general] Web cron komutu başarısız: {$name}: " . $e->getMessage());
                 }
             }

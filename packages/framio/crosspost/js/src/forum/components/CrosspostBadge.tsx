@@ -1,6 +1,7 @@
 import Component from 'flarum/common/Component';
 import app from 'flarum/forum/app';
 import Icon from 'flarum/common/components/Icon';
+import { at, isModern } from '../modern/util';
 import type Mithril from 'mithril';
 
 export interface CrosspostBadgeAttrs {
@@ -20,6 +21,16 @@ export default class CrosspostBadge extends Component<CrosspostBadgeAttrs> {
 
     if (!platform) {
       return null;
+    }
+
+    if (isModern()) {
+      return (
+        <div className="Ag-source">
+          <Icon name="fas fa-share-nodes" />
+          <span>{at(platform)} <b>{author}</b> paylaştı</span>
+          {url && /^https?:\/\//i.test(url) ? <a href={url} target="_blank" rel="noopener noreferrer">Aslını aç</a> : null}
+        </div>
+      );
     }
 
     return (

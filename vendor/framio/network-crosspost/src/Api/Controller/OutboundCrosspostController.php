@@ -7,6 +7,7 @@ use Flarum\Http\RequestUtil;
 use Flarum\Http\UrlGenerator;
 use Flarum\Post\Post;
 use Flarum\Settings\SettingsRepositoryInterface;
+use Framio\NetworkCrosspost\Services\PostComposer;
 use GuzzleHttp\Client;
 use GuzzleHttp\Exception\GuzzleException;
 use Illuminate\Database\ConnectionInterface;
@@ -47,6 +48,13 @@ class OutboundCrosspostController implements RequestHandlerInterface
         $watermarkMapByUrl = array_filter((array) Arr::get($body, 'watermark_map', []), 'is_string');
         $targetUsernames = (array) Arr::get($body, 'target_usernames', []);
         $targetUserIds = (array) Arr::get($body, 'target_user_ids', []);
+        // Başka bir üye adına aktarma yalnız yöneticiye açık (pencerede de öyle)
+        if (!$actor->isAdmin()) {
+            $targetUsernames = [];
+            $targetUserIds = [];
+        }
+        // Siteye özel başlık, künye, imza, müzik ve konum (yeni aktarma penceresi)
+        $nodeOverrides = array_filter((array) Arr::get($body, 'node_overrides', []), 'is_array');
         // Birden çok görselli mesajda sıralama ve aktarılmayacak görseller
         $orderedImageUrls = array_values(array_filter(array_map('strval', (array) Arr::get($body, 'ordered_image_urls', []))));
         $orderedImageIds = array_map('intval', (array) Arr::get($body, 'ordered_image_ids', []));
@@ -108,11 +116,15 @@ class OutboundCrosspostController implements RequestHandlerInterface
         $authorName = $authorUser ? ($authorUser->display_name ?: $authorUser->username) : 'Anonim';
         $authorProfileUrl = $authorUser ? $this->url->to('forum')->route('user', ['username' => $authorUser->username]) : null;
 
-        // Görselleri mutlak URL'ye çevir
         $postContent = $targetPost->content;
         if ($excludedIds || $excludedUrls) {
             $postContent = self::removeImages($postContent, $excludedIds, $excludedUrls);
         }
+        if (Arr::get($body, 'reorder_content') && $orderedImageIds) {
+            $postContent = PostComposer::reorder($postContent, $orderedImageIds);
+        }
+
+        // Görselleri mutlak URL'ye çevir
         $postContent = preg_replace(
             '/\!\[(.*?)\]\(\/assets\/files\/(.*?)\)/i',
             '![$1](' . $currentForumUrl . '/assets/files/$2)',
@@ -123,6 +135,8 @@ class OutboundCrosspostController implements RequestHandlerInterface
             'src="' . $currentForumUrl . '/assets/files/$1"',
             $postContent
         );
+        // Siteye özel künye, etiketler Markdown'a çevrilmeden önceki metne işlenir
+        $rawContent = $postContent;
 
         // Ekli görsellerin (EXIF verileri dahil) toplanması
         $attachments = [];
@@ -169,7 +183,7 @@ class OutboundCrosspostController implements RequestHandlerInterface
         }
 
         // [framio-image ...] ve [upl-image-preview ...] etiketlerini Markdown formatına dönüştür ve eksikse attachments'a ekle
-        $postContent = preg_replace_callback(
+        $toMarkdown = fn (string $text) => preg_replace_callback(
             '/\[(?:framio-image|upl-image-preview|spotter-image|ulasimarsiv-image)[^\]]*\]/i',
             function ($matches) use (&$attachments) {
                 $tag = $matches[0];
@@ -217,8 +231,9 @@ class OutboundCrosspostController implements RequestHandlerInterface
 
                 return $tag;
             },
-            $postContent
+            $text
         );
+        $postContent = $toMarkdown($postContent);
 
         // Hariç tutulan görselleri attachments listesinden temizle
         if (!empty($excludedIds) || !empty($excludedUrls)) {
@@ -314,6 +329,7 @@ class OutboundCrosspostController implements RequestHandlerInterface
             if (empty($nodeBaseUrl) || empty($nodeSecret)) {
                 $results[] = [
                     'node' => $nodeName,
+                    'node_id' => $nodeId,
                     'success' => false,
                     'error' => 'Bu ağ düğümünün URL veya Güvenlik Anahtarı tanımlı değil.'
                 ];
@@ -321,6 +337,12 @@ class OutboundCrosspostController implements RequestHandlerInterface
             }
 
             $targetEndpoint = $nodeBaseUrl . '/api/framio/crosspost/inbound';
+
+            $over = $nodeOverrides[$nodeId] ?? [];
+            [$nodeContent, $nodeAttachments] = $this->contentForNode($over, $rawContent, $postContent, $attachments, $toMarkdown);
+            $nodeTitle = trim((string) Arr::get($over, 'title', '')) ?: $finalTitle;
+            $nodeDescription = array_key_exists('description', $over) ? trim((string) $over['description']) : $customDescription;
+            $nodeWatermark = $this->watermarkForNode($over, $watermarkMode, $watermarkId, $watermarkMap, $customWatermark);
 
             $nodeTargetUsername = trim((string) Arr::get($targetUsernames, $nodeId, ''));
             $nodeTargetUserId = Arr::get($targetUserIds, $nodeId, null);
@@ -341,17 +363,13 @@ class OutboundCrosspostController implements RequestHandlerInterface
                 'target_username' => !empty($nodeTargetUsername) ? $nodeTargetUsername : ($authorUser?->username),
                 'target_user_id' => $nodeTargetUserId,
                 'content' => [
-                    'title' => $finalTitle,
-                    'body' => $postContent,
-                    'description' => $customDescription,
+                    'title' => $nodeTitle,
+                    'body' => $nodeContent,
+                    'description' => $nodeDescription,
                 ],
-                'custom_description' => $customDescription,
-                'attachments' => $attachments,
-                'watermark' => [
-                    'mode' => $watermarkMode,
-                    'id' => $watermarkId,
-                    'map' => $watermarkMap,
-                    'custom' => $customWatermark,
+                'custom_description' => $nodeDescription,
+                'attachments' => $nodeAttachments,
+                'watermark' => $nodeWatermark + [
                     'username' => !empty($nodeTargetUsername) ? $nodeTargetUsername : ($authorUser?->username),
                     'require_clean_original' => (bool) Arr::get($body, 'require_clean_original', false),
                 ],
@@ -362,11 +380,11 @@ class OutboundCrosspostController implements RequestHandlerInterface
                 'save_as_draft' => $saveAsDraft,
                 'draft_if_unmatched' => $draftIfUnmatched,
                 'require_exact_user' => $requireExactUser,
-                'auto_match_discussion' => (bool) Arr::get($body, 'auto_match_discussion', true),
-                'photographer_name' => trim((string) Arr::get($body, 'photographer_name', '')),
-                'location_name' => trim((string) Arr::get($body, 'location_name', '')),
-                'latitude' => Arr::get($body, 'latitude', null),
-                'longitude' => Arr::get($body, 'longitude', null),
+                'auto_match_discussion' => (bool) Arr::get($over, 'auto_match_discussion', Arr::get($body, 'auto_match_discussion', true)),
+                'photographer_name' => trim((string) Arr::get($over, 'photographer_name', Arr::get($body, 'photographer_name', ''))),
+                'location_name' => trim((string) Arr::get($over, 'location_name', Arr::get($body, 'location_name', ''))),
+                'latitude' => Arr::get($over, 'latitude', Arr::get($body, 'latitude', null)),
+                'longitude' => Arr::get($over, 'longitude', Arr::get($body, 'longitude', null)),
             ];
 
             try {
@@ -384,6 +402,7 @@ class OutboundCrosspostController implements RequestHandlerInterface
                 if ($statusCode >= 200 && $statusCode < 300 && Arr::get($respBody, 'success')) {
                     $results[] = [
                         'node' => $nodeName,
+                        'node_id' => $nodeId,
                         'success' => true,
                         'duplicate' => Arr::get($respBody, 'duplicate', false),
                         'is_draft' => Arr::get($respBody, 'is_draft', false),
@@ -394,6 +413,7 @@ class OutboundCrosspostController implements RequestHandlerInterface
                 } else {
                     $results[] = [
                         'node' => $nodeName,
+                        'node_id' => $nodeId,
                         'success' => false,
                         'skipped' => Arr::get($respBody, 'skipped', false),
                         'error' => Arr::get($respBody, 'error', 'Sunucudan ' . $statusCode . ' durum kodu alındı.')
@@ -402,6 +422,7 @@ class OutboundCrosspostController implements RequestHandlerInterface
             } catch (GuzzleException $e) {
                 $results[] = [
                     'node' => $nodeName,
+                    'node_id' => $nodeId,
                     'success' => false,
                     'error' => 'Bağlantı hatası: ' . $e->getMessage()
                 ];
@@ -412,6 +433,77 @@ class OutboundCrosspostController implements RequestHandlerInterface
             'success' => true,
             'results' => $results
         ]);
+    }
+
+    /**
+     * Hedef siteye özel künye, müzik, konum, çekim bilgisi ve ek metni uygular.
+     *
+     * @return array{0: string, 1: array}
+     */
+    protected function contentForNode(array $over, string $raw, string $default, array $attachments, callable $toMarkdown): array
+    {
+        $photos = [];
+        foreach ((array) Arr::get($over, 'images', []) as $id => $set) {
+            if ((int) $id > 0 && is_array($set)) $photos[(int) $id] = $set;
+        }
+
+        $kunye = [];
+        foreach ($photos as $id => $set) {
+            if (array_key_exists('kunye', $set)) $kunye[$id] = PostComposer::cleanLines($set['kunye']);
+        }
+        $content = $kunye ? $toMarkdown(PostComposer::withKunye($raw, $kunye)) : $default;
+
+        $extra = trim((string) Arr::get($over, 'extra_text', ''));
+        if ($extra !== '') {
+            $content = trim($content) . "\n\n" . $extra;
+        }
+
+        foreach ($attachments as &$att) {
+            $id = (int) ($att['original_id'] ?? 0);
+            $set = $photos[$id] ?? null;
+            if ($set === null) continue;
+
+            if (isset($kunye[$id])) {
+                $att['kunye'] = implode("\n", $kunye[$id]);
+            }
+            if (array_key_exists('music', $set)) {
+                $att['music_data'] = is_array($set['music']) && $set['music'] ? json_encode($set['music'], JSON_UNESCAPED_UNICODE) : null;
+            }
+            $exif = json_decode((string) ($att['exif_data'] ?? ''), true);
+            $exif = is_array($exif) ? $exif : [];
+            foreach (['make', 'model', 'lens', 'focal', 'aperture', 'exposure', 'iso'] as $k) {
+                if (isset($set['exif'][$k]) && is_scalar($set['exif'][$k])) $exif[$k] = mb_substr(trim((string) $set['exif'][$k]), 0, 100);
+            }
+            if (array_key_exists('gps', $set)) {
+                $gps = is_array($set['gps']) ? $set['gps'] : [];
+                $ok = is_numeric($gps['lat'] ?? null) && is_numeric($gps['lon'] ?? null);
+                $exif['lat'] = $ok ? (float) $gps['lat'] : null;
+                $exif['lon'] = $ok ? (float) $gps['lon'] : null;
+            }
+            if (isset($set['exif']) || array_key_exists('gps', $set)) {
+                $att['exif_data'] = json_encode($exif, JSON_UNESCAPED_UNICODE);
+            }
+        }
+        unset($att);
+
+        return [$content, $attachments];
+    }
+
+    /** Siteye özel imza; yoksa ortak seçim */
+    protected function watermarkForNode(array $over, string $mode, mixed $id, array $map, mixed $custom): array
+    {
+        $wm = Arr::get($over, 'watermark');
+        if (is_array($wm)) {
+            $mode = (string) Arr::get($wm, 'mode', $mode);
+            $id = Arr::get($wm, 'id');
+            $custom = Arr::get($wm, 'custom');
+            $map = [];
+            foreach ((array) Arr::get($over, 'images', []) as $imgId => $set) {
+                if ((int) $imgId > 0 && is_array($set) && is_string($set['wm'] ?? null) && $set['wm'] !== '') $map[(int) $imgId] = $set['wm'];
+            }
+        }
+
+        return ['mode' => $mode, 'id' => $id, 'map' => $map, 'custom' => $custom];
     }
 
     /**
@@ -435,7 +527,7 @@ class OutboundCrosspostController implements RequestHandlerInterface
         $kunye = '(?:\s*\[framio-kunye[^\]]*\].*?\[\/framio-kunye\])?';
 
         $content = preg_replace_callback(
-            '/\[(spotter-image|ulasimarsiv-image|upl-image-preview)\b[^\]]*\](?:.*?\[\/\])?' . $kunye . '/is',
+            '/\[(framio-image|spotter-image|ulasimarsiv-image|upl-image-preview)\b[^\]]*\](?:.*?\[\/\])?' . $kunye . '/is',
             fn ($m) => $matches($m[0]) ? '' : $m[0],
             $content
         );

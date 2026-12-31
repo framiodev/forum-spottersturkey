@@ -5,10 +5,17 @@ import app from 'flarum/forum/app';
 import ForumFeedPickerModal from './ForumFeedPickerModal';
 import SocialActionChooserModal from './SocialActionChooserModal';
 import { groupUserAccounts } from './GroupedAccountCards';
+import { isModern } from '../modern/util';
+import StudioView from '../modern/StudioView';
 
 export default class StoryModal extends Modal {
+  // Yeni tasarımda Esc'yi stüdyo kendi işler (önce açık menü, yazı ya da seçim kapanır)
+  static get isDismissibleViaEscKey() { return !isModern(); }
+  static get isDismissibleViaBackdropClick() { return !isModern(); }
+
   oninit(vnode) {
     super.oninit(vnode);
+    this.modern = isModern();
     this.availableImages = this.extractImagesFromPost();
     this.selectedImage = this.availableImages.length > 0 ? this.availableImages[0] : null;
     this.isDownloading = false;
@@ -806,7 +813,7 @@ export default class StoryModal extends Modal {
   }
 
   className() {
-    return "FramioStoryModal Modal--large";
+    return this.modern ? "ShareDesk is-studio" : "FramioStoryModal Modal--large";
   }
 
   title() {
@@ -814,6 +821,7 @@ export default class StoryModal extends Modal {
   }
 
   view() {
+    if (this.modern) return <div className={'Modal modal-dialog fade ' + this.className()}><StudioView p={this} /></div>;
     return (
       <div className={'Modal modal-dialog ' + this.className()}>
         <div className="Modal-content">
@@ -952,8 +960,8 @@ export default class StoryModal extends Modal {
 
     const applyQuickTemplate = (tpl) => {
       if (tpl === 'classic') {
-        this.photoFrameStyle = 'modern';
-        this.photoBorder = true;
+        this.frameStyle = 'modern';
+        this.photoBorder = true; this.imageBorderWidth = 4;
         this.imageScale = 1.0;
         this.imageYOffset = 0;
         this.titleYOffset = 0;
@@ -961,8 +969,8 @@ export default class StoryModal extends Modal {
         this.footerYOffset = 0;
         this.titleColor = '#ffffff';
       } else if (tpl === 'cinematic') {
-        this.photoFrameStyle = 'modern';
-        this.photoBorder = false;
+        this.frameStyle = 'modern';
+        this.photoBorder = false; this.imageBorderWidth = 0;
         this.imageScale = 1.25;
         this.imageYOffset = -70;
         this.titleYOffset = 140;
@@ -970,16 +978,16 @@ export default class StoryModal extends Modal {
         this.footerYOffset = 70;
         this.titleColor = '#ffffff';
       } else if (tpl === 'polaroid') {
-        this.photoFrameStyle = 'polaroid';
-        this.photoBorder = true;
+        this.frameStyle = 'polaroid';
+        this.photoBorder = true; this.imageBorderWidth = 4;
         this.imageScale = 0.96;
         this.imageYOffset = -10;
         this.titleYOffset = -20;
         this.creditYOffset = 40;
         this.footerYOffset = 20;
       } else if (tpl === 'editorial') {
-        this.photoFrameStyle = 'vintage_film';
-        this.photoBorder = false;
+        this.frameStyle = 'vintage_card';
+        this.photoBorder = false; this.imageBorderWidth = 0;
         this.imageScale = 1.08;
         this.imageYOffset = 10;
         this.titleYOffset = -10;
@@ -1088,7 +1096,7 @@ export default class StoryModal extends Modal {
                   <div style="display: flex; gap: 6px;">
                     <label className="Button Button--primary" style="flex: 1; text-align: center; cursor: pointer; margin: 0; font-size: 11.5px; padding: 6px 8px;">
                       <i className="fas fa-cloud-upload-alt" /> Cihazdan
-                      <input type="file" accept="image/*" style="display: none;" onchange={e => this.handleDevicePhotoUpload(e)} />
+                      <input type="file" accept="image/*" style="display: none;" onchange={e => this.handleDeviceUpload(e)} />
                     </label>
                     <button type="button" className="Button" style="flex: 1; font-size: 11.5px; padding: 6px 8px;" onclick={() => this.openFeedPicker()}>
                       <i className="fas fa-search" /> Forumdan
@@ -1309,7 +1317,7 @@ export default class StoryModal extends Modal {
                 <div style="display: inline-flex; align-items: center; gap: 5px; flex-wrap: nowrap; flex-shrink: 0;">
                   <select
                     value={this.frameStyle || 'modern'}
-                    onchange={e => { this.frameStyle = e.target.value; this.photoFrameStyle = e.target.value; this.updateCanvasSync(); }}
+                    onchange={e => { this.frameStyle = e.target.value; this.updateCanvasSync(); }}
                     style="height: 28px; font-size: 11px; font-weight: 600; border: 1px solid #e2e8f0; border-radius: 7px; padding: 0 6px; background: #f8fafc; color: #0f172a; cursor: pointer;"
                     title="Çerçeve Stili"
                   >
@@ -1643,18 +1651,18 @@ export default class StoryModal extends Modal {
                     </select>
                     <div style="display: flex; gap: 12px; font-weight: 600;">
                       <label style="display: flex; align-items: center; gap: 5px; cursor: pointer;">
-                        <input type="checkbox" checked={this.publishToIgStory} onchange={e => { this.publishToIgStory = e.target.checked; }} /> IG Story
+                        <input type="checkbox" checked={this.storyPublishIg} onchange={e => { this.storyPublishIg = e.target.checked; }} /> IG Story
                       </label>
                       <label style="display: flex; align-items: center; gap: 5px; cursor: pointer;">
-                        <input type="checkbox" checked={this.publishToFbStory} onchange={e => { this.publishToFbStory = e.target.checked; }} /> FB Story
+                        <input type="checkbox" checked={this.storyPublishFb} onchange={e => { this.storyPublishFb = e.target.checked; }} /> FB Story
                       </label>
                     </div>
-                    <Button className="Button Button--primary Button--block" loading={this.isStoryPublishing} onclick={() => this.publishStoryToMeta()}>
+                    <Button className="Button Button--primary Button--block" loading={this.isStoryPublishing} onclick={() => this.publishOrScheduleStory()}>
                       Meta'da Yayınla
                     </Button>
                   </div>
                 )}
-                <Button className="Button Button--block" icon="fas fa-history" loading={this.isPublishingForumStory} onclick={() => this.publishToForumStory()}>
+                <Button className="Button Button--block" icon="fas fa-history" loading={this.isForumStoryPublishing} onclick={() => this.publishToForumStory()}>
                   Forumda Hikaye Paylaş (24s)
                 </Button>
               </div>
@@ -1978,6 +1986,7 @@ export default class StoryModal extends Modal {
 
   oncreate(vnode) {
     super.oncreate(vnode);
+    if (this.modern) return;
     const ex = this.extractExifFromDOM();
     if (ex.camera) {
         this.exifData = ex;
@@ -2319,7 +2328,8 @@ export default class StoryModal extends Modal {
             ? (isPolaroid ? 550 : (frame === 'vintage_card' ? 620 : 680)) 
             : 950;
         const maxCh = Math.round(maxChBase * scale);
-        if (ch > maxCh) ch = maxCh;
+        // Dikey fotoğraf basılmaz; oranı korunarak daralır
+        if (ch > maxCh) { imgW = Math.round(imgW * (maxCh / ch)); imgX = Math.round(540 - imgW / 2 + (this.imageXOffset || 0)); ch = maxCh; }
 
         if (isExif) {
             // EXIF modunda: Çerçeve yüksekliğine göre merkezi dinamik hizala (Polaroid'de 135px alt taban vardır)
@@ -2458,7 +2468,7 @@ export default class StoryModal extends Modal {
                     if (showPolCred && photoPlacement === 'separate_line') {
                         const credSize = this.creditsSize || 21;
                         let credWeight = subWeight;
-                        if (this.creditsIsBold && (!isSingleWeight || this.fontScope !== 'all')) credWeight = "bold";
+                        if (this.creditsIsBold && (!badgeIsSingleWeight || this.fontScope !== 'all')) credWeight = "bold";
                         let credStyle = this.creditsIsItalic ? "italic " : "";
                         ctx.font = `${credStyle}${credWeight} ${credSize}px ${detailFont}`;
                         ctx.fillStyle = this.creditsColor || "#64748b";
@@ -2476,7 +2486,7 @@ export default class StoryModal extends Modal {
 
                 if (this.creditsText.trim() !== "") {
                     let credWeight = subWeight;
-                    if (this.creditsIsBold && (!isSingleWeight || this.fontScope !== 'all')) credWeight = "bold";
+                    if (this.creditsIsBold && (!badgeIsSingleWeight || this.fontScope !== 'all')) credWeight = "bold";
                     let credStyle = this.creditsIsItalic ? "italic " : "";
                     ctx.font = `${credStyle}${credWeight} ${this.creditsSize || 22}px ${detailFont}`;
                     ctx.fillStyle = this.creditsColor || "#64748b";
@@ -2737,7 +2747,7 @@ export default class StoryModal extends Modal {
                     ctx.textAlign = alignMode;
                     const credSize = this.creditsSize || 21;
                     let credWeight = subWeight;
-                    if (this.creditsIsBold && (!isSingleWeight || this.fontScope !== 'all')) credWeight = "bold";
+                    if (this.creditsIsBold && (!badgeIsSingleWeight || this.fontScope !== 'all')) credWeight = "bold";
                     let credStyle = this.creditsIsItalic ? "italic " : "";
                     ctx.font = `${credStyle}${credWeight} ${credSize}px ${detailFont}`;
                     ctx.fillStyle = this.creditsColor || (isDark ? "#cbd5e1" : "#475569");
@@ -2982,7 +2992,7 @@ export default class StoryModal extends Modal {
         ctx.fillStyle = this.creditsColor || (bgInfo.textColor !== "#111111" ? "#e2e8f0" : "#334155");
         let fstr = "";
         if (this.creditsIsItalic) fstr += "italic ";
-        if (this.creditsIsBold && (!isSingleWeight || this.fontScope !== 'all')) fstr += "bold ";
+        if (this.creditsIsBold && (!badgeIsSingleWeight || this.fontScope !== 'all')) fstr += "bold ";
         fstr += (this.creditsSize || 28) + `px ${detailFont}`;
         ctx.font = fstr;
         let cY = 1300;

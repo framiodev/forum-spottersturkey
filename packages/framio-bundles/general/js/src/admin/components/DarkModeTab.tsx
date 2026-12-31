@@ -237,7 +237,7 @@ export default class DarkModeTab extends Component {
 
     return (
       <div className="container FramioDM">
-        <h2>Karanlık Mod</h2>
+        <h2 className="Pn-dup">Karanlık Mod</h2>
         <p className="helpText">
           Flarum'un karanlık temasında okunmayan yazıları ve karanlığa geçmeyen alanları düzeltir. Ayarlar yalnızca karanlık temada uygulanır; açık tema
           etkilenmez.

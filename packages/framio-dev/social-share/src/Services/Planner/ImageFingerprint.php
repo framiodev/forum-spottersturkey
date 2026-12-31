@@ -2,7 +2,7 @@
 
 namespace Framio\SocialShare\Services\Planner;
 
-use GuzzleHttp\Client;
+use Framio\SocialShare\Services\SafeClient as Client;
 
 /**
  * Algısal görsel parmak izi (64-bit dHash, 16 hex).

@@ -4,6 +4,7 @@ import FormModal, { IFormModalAttrs } from 'flarum/common/components/FormModal';
 import PollForm from './Poll/PollForm';
 import PollModel from '../models/Poll';
 import PollFormState from '../states/PollFormState';
+import { isModern } from '../../../modern/util';
 
 interface CreatePollModalAttrs extends IFormModalAttrs {
   poll: PollModel;
@@ -16,7 +17,22 @@ export default class CreatePollModal extends FormModal<CreatePollModalAttrs> {
   }
 
   className(): string {
-    return 'PollDiscussionModal Modal--medium';
+    return this.modern ? 'Ek-pollModal' : 'PollDiscussionModal Modal--medium';
+  }
+
+  modern: boolean = isModern();
+  // Yazılanlar yanlışlıkla dışarı tıklayınca kaybolmasın
+  static get isDismissibleViaBackdropClick() {
+    return !isModern();
+  }
+
+  view() {
+    if (!this.modern) return super.view();
+    return (
+      <div className={'Modal modal-dialog fade ' + this.className()}>
+        <PollForm poll={this.attrs.poll} onsubmit={this.onFormSubmit.bind(this)} onclose={() => this.hide()}></PollForm>
+      </div>
+    );
   }
 
   content(): Mithril.Children {

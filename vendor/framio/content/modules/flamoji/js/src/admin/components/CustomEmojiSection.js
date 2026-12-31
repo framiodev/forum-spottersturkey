@@ -56,7 +56,7 @@ export default class CustomEmojiSection extends Component {
         }
 
         if (emojis.length === 0) {
-          app.alerts.show({ type: 'warning' }, app.translator.trans('core.forum.post_stream.no_results'));
+          app.alerts.show({ type: 'warning' }, 'Dışa aktarılacak özel emoji yok.');
           return;
         }
 
@@ -90,7 +90,7 @@ export default class CustomEmojiSection extends Component {
         setTimeout(() => URL.revokeObjectURL(blobUrl), 1000);
       })
       .catch((err) => {
-        app.alerts.show({ type: 'error' }, 'Failed to export emojis.');
+        app.alerts.show({ type: 'error' }, 'Emojiler dışa aktarılamadı.');
         console.error(err);
       });
   }

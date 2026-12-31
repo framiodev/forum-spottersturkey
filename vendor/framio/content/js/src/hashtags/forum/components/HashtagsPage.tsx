@@ -8,6 +8,7 @@ import LoadingIndicator from 'flarum/common/components/LoadingIndicator';
 import Button from 'flarum/common/components/Button';
 import extractText from 'flarum/common/utils/extractText';
 import type Mithril from 'mithril';
+import { isModern, hashtagsPage } from '../../../modern/Pages';
 import type Hashtag from '../models/Hashtag';
 
 /** Sort key → the API sort alias declared in HashtagResource::sorts(). */
@@ -76,6 +77,8 @@ export default class HashtagsPage<CustomAttrs extends IPageAttrs = IPageAttrs> e
   }
 
   view() {
+    if (isModern()) return hashtagsPage(this);
+
     return (
       <PageStructure className="HashtagsPage Page--vertical" hero={this.hero.bind(this)} sidebar={this.sidebar.bind(this)}>
         {this.content()}

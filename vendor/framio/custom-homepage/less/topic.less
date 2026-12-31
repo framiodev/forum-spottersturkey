@@ -1,0 +1,13 @@
+/* ==========================================================================
+   KONU SAYFASI (yeni tasarım)
+   Düzen, fotoğraf boyutu ve künye bilinçli olarak özgün haliyle bırakıldı.
+   Tek fark: dik fotoğraflar genişliğe zorlanıp üstten/alttan kesilmez (js/src/forum/utils/topicPhotos.js).
+   ========================================================================== */
+@media all {
+    .St-New .DiscussionPage .Post-body .SpotterCard-image-wrapper img.is-portrait {
+        width: auto;
+        max-width: 100%;
+        max-height: ~"min(850px, calc(100vh - 120px))";
+        object-fit: contain;
+    }
+}

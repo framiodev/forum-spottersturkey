@@ -1,0 +1,145 @@
+/* ==========================================================================
+   DÜĞME DİLİ, SAYFA ALTI VE HAREKETLER (yeni tasarım, 768px ve üstü)
+   Hareketlerin hiçbiri bittikten sonra elemanda iz bırakmaz (fill: backwards): iz kalsaydı menüler ve
+   tam ekran fotoğraf penceresi kartların arkasında kalırdı. Gönderilerin kendisi bu yüzden canlandırılmaz.
+   ========================================================================== */
+@media all {
+    .St-New.St-New {
+        /* ── Eski görünümden kalan düğmeler ── */
+        .Welcome-search, .Welcome-new, .Home-more, .FramioHub-head input { border-radius: 0; }
+        .DiscussionList-loadMore, .PostList-loadMore { margin: 34px 0 0; padding: 0; text-align: center; }
+        .DiscussionList-loadMore > .Button, .PostList-loadMore > .Button, .PostStream .Button--more, .UserPage .Page-content .PostsUserPage-loadMore > .Button {
+            height: auto; padding: 13px 34px; font-size: 16px; line-height: 1.4; font-weight: 700; color: var(--st-text-strong); background: var(--st-surface-hover); border: 0; border-radius: 0; box-shadow: none;
+            &:hover { color: #fff; background: var(--st-accent-fill); }
+        }
+        .Navigation .Navigation-back.Navigation-back { width: 38px; height: 38px; color: #fff; background: none; border: 0; border-radius: 0; box-shadow: none; .icon { font-size: 17px; transition: transform 0.2s ease; } &:hover { background: rgba(255, 255, 255, 0.14); .icon { transform: translateX(-3px); } } }
+        .SignatureSettings, .ProfileConfigurePane, .UserPage .Page-content { > .Button, .SignatureSettings > .Button, .Signature-edit, form > .Button, .Form-controls > .Button { width: auto; height: auto; min-height: 42px; padding: 9px 24px; font-size: 16px; font-weight: 700; border: 0; border-radius: 0; box-shadow: none; } }
+        .PhotoMap .PhotoMap-count { border-radius: 0; }
+        .PostMenu .item-framio-unread > .Button { font-size: inherit; color: var(--st-text-strong); }
+
+        /* ── Galeri ve kategorilerin altı: bölümler eşit sütunlarda, aralarında çizgi ── */
+        .IndexPage.St-Wide .Yp-column {
+            display: grid;
+            grid-template-columns: ~"repeat(4, minmax(0, 1fr))";
+            align-items: start;
+            gap: 0;
+            margin: 64px 0 40px;
+            padding: 34px 0 0;
+            .Yp-side { min-width: 0; padding: 0 0 0 32px; margin: 0; border: 0; border-left: 1px solid var(--st-rule); align-self: stretch; }
+            .Yp-side:first-child { padding-left: 0; border-left: 0; }
+            .Yp-side:not(:nth-last-child(-n + 2)):not(.is-sum) { padding-right: 32px; }
+            /* Sosyal hesaplar kendi satırında, ortada */
+            .Yp-side.is-social { grid-column: ~"1 / -1"; justify-content: center; margin-top: 34px; padding: 24px 0 0; border-left: 0; border-top: 1px solid var(--st-rule); }
+        }
+
+        /* Konu satırında okuyanların küçük yüzleri: yalnız sayfa içinden gelince çıkıyor, satırı kalabalıklaştırıyordu */
+        .is-topicRow .item-who-read { display: none; }
+
+        /* ── Forumun sayıları ── */
+        .Yp-side.is-sum {
+            dl { display: grid; grid-template-columns: ~"repeat(2, minmax(0, 1fr))"; gap: 16px 20px; margin: 4px 0 0; }
+            dt { font-size: 15px; font-weight: 400; color: var(--st-text-muted); }
+            dl > div { display: flex; flex-direction: column-reverse; }
+            dd { margin: 0; font-size: 27px; line-height: 1.15; font-weight: 800; letter-spacing: -0.02em; color: var(--st-text-strong); }
+            p { margin-top: 14px; font-size: 15px; color: var(--st-text-muted); }
+        }
+
+        /* ── Ayarlar: düğmeler yazıya yapışmaz, alan ile düğmesi aynı hizada ── */
+        .Ay-body {
+            .FramioSocial-DevGuide { margin-top: 34px; }
+            .FramioSocial-DevGuideTitle { display: block; margin: 0 0 20px; font-size: 17px; line-height: 1.4; font-weight: 800; color: var(--st-text-strong); > i { display: none; } }
+            .FramioSocial-DevStep { gap: 16px; margin: 0 0 26px; }
+            .FramioSocial-StepNum { flex: 0 0 26px; width: 26px; height: 26px; font-size: 14px; }
+            .FramioSocial-StepContent { padding-top: 2px; font-size: 16px; line-height: 1.5; > div[style] { margin-top: 14px !important; } }
+            .FramioSocial-AccessForm { flex-wrap: nowrap; align-items: stretch; gap: 14px; max-width: 640px; margin-top: 12px; .FormControl { flex: 1; min-width: 0; height: 44px; margin: 0; padding: 0; font-size: 16px; background: none; border: 0; border-bottom: 1px solid var(--st-field); } .Button { flex: none; margin: 0; } }
+            .FramioSocial-ReqStatus { margin-top: 12px; font-size: 15px; }
+            .FramioSocial-ConnectBar { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 4px; .Button { margin: 0; } }
+            .FramioAssistant-sourceAdd { gap: 12px; margin: 10px 0 14px; }
+            .Form-group .FormControl + .helpText, .helpText + .Button { margin-top: 12px; }
+            .UserSecurityPage .FieldSet .Button--block { width: auto; }
+            .helpText { margin-bottom: 14px; }
+            .Checkbox--switch .helpText { margin-bottom: 0; }
+            .LinkedAccountsList { margin-top: 0; }
+            select.FormControl { min-width: 260px; }
+            .Select { display: inline-block; max-width: 100%; .Select-input { padding-right: 34px; } .Select-caret { right: 4px; } }
+            .Select--block, .Form-group .Select { display: block; }
+        }
+
+        /* ── Bütün mesajlar (/posts) ── */
+        .Yp-posts {
+            > main { max-width: 860px; margin-left: ~"max(calc((100vw - var(--sc-width)) / 2), 20px)"; padding-top: 30px; }
+            .PostList-discussions { margin: 0; padding: 0; list-style: none; > li { margin: 0; padding: 0 0 8px; + li { margin-top: 26px; padding-top: 26px; border-top: 1px solid var(--st-rule); } } }
+            .Post-header .PostUser .Avatar { display: none; }
+            .PostListItem-discussion { margin: 0 0 14px; font-size: 16px; font-style: normal; font-weight: 400; color: var(--st-text-muted); a { font-style: normal; font-weight: 700; color: var(--st-text-strong); &:hover { color: var(--st-accent); } } }
+        }
+
+        /* ── Hareketler ── */
+        @media (prefers-reduced-motion: no-preference) {
+            --ease: cubic-bezier(0.22, 0.8, 0.3, 1);
+
+            /* Sayfa açılışı: karşılama yazısı sırayla yerleşir, fotoğraf yavaşça durulur */
+            .Welcome-text > *, .Tp-band h1, .Tp-band nav { animation: Mo-rise 0.6s var(--ease) backwards; }
+            .Welcome-text > :nth-child(2) { animation-delay: 0.07s; }
+            .Welcome-text > :nth-child(3) { animation-delay: 0.14s; }
+            .Welcome-text > :nth-child(n + 4) { animation-delay: 0.21s; }
+            .Tp-band nav { animation-delay: 0.08s; }
+            .Welcome-slide.is-active .Welcome-photo img { animation: Mo-settle 1.4s var(--ease) backwards; }
+            .Welcome-cover { animation: Mo-fade 0.9s ease backwards; }
+
+            /* Kategori kartları ve satırlar arka arkaya gelir */
+            .Framio-Carousel-Track > *, .Messages-row, .Yp-side, .DiscussionList-discussions > li, .Bd-list > *, .Tp-member, .Yp-note, .Is-totals > p, .FramioHub-body li { animation: Mo-rise 0.5s var(--ease) backwards; }
+            .stagger(@i) when (@i > 0) {
+                .Framio-Carousel-Track > :nth-child(@{i}), .Messages-row:nth-child(@{i}), .Yp-side:nth-child(@{i}), .DiscussionList-discussions > li:nth-child(@{i}), .Bd-list > :nth-child(@{i}), .Tp-member:nth-child(@{i}), .Yp-note:nth-child(@{i}), .Is-totals > p:nth-child(@{i}) { animation-delay: (@i * 0.045s); }
+                .stagger(@i - 1);
+            }
+            .stagger(9);
+
+            /* Fotoğraf duvarı: kareler ekrana girdikçe belirir */
+            @supports (animation-timeline: view()) {
+                .Showcase-Grid > * { animation: Mo-in linear backwards; animation-timeline: view(); animation-range: entry 0% entry 55%; }
+            }
+
+            /* Grafikler tabandan yükselir */
+            .Is-bars > button i { transform-origin: bottom; animation: Mo-grow 0.7s var(--ease) backwards; }
+            .Is-row i > u { transform-origin: left; animation: Mo-wide 0.8s var(--ease) backwards; }
+
+            /* Açılanlar: menü, pencere, uyarı */
+            .open > .Dropdown-menu, .Tp-pick > div, .React-picker, .UserCard-popover { animation: Mo-drop 0.18s var(--ease) backwards; }
+            .Modal-content { animation: Mo-pop 0.28s var(--ease) backwards; }
+            .AlertManager-alert { animation: Mo-toast 0.35s var(--ease) backwards; }
+
+            /* Dokunuşa yanıt */
+            .Welcome-new, .Welcome-search, .Home-more, .Button, .PostBar-button, .React-main, .Welcome-nav button { transition: background-color 0.18s ease, color 0.18s ease, filter 0.18s ease, scale 0.12s ease; }
+            .Welcome-new:active, .Home-more:active, .Button:active, .PostBar-button:active, .React-main:active, .Welcome-nav button:active { scale: 0.96; }
+            .React-main.is-mine > img, .React-main.is-mine > .icon { animation: Mo-like 0.42s var(--ease); }
+            .PostBar-button .icon { transition: translate 0.2s var(--ease); }
+            .PostBar-button:hover .icon { translate: 0 -2px; }
+            .TopicRow-photo img, .Messages-photo img, .Is-topics img { transition: filter 0.25s ease; }
+            .DiscussionListItem:hover .TopicRow-photo img, .Messages-row:hover .Messages-photo img, .Is-topics a:hover img { filter: brightness(1.1); }
+
+            /* Sekmenin çizgisi ortadan açılır */
+            .Tp-band nav > .is-on, .Home-asideHead .is-active { box-shadow: none; border-bottom-color: transparent; background-image: linear-gradient(var(--st-accent-fill), var(--st-accent-fill)); background-repeat: no-repeat; background-position: 50% 100%; background-size: 100% 4px; background-origin: border-box; animation: Mo-line 0.35s var(--ease) backwards; }
+            .Tp-band nav > .is-on { background-image: linear-gradient(#d01c1f, #d01c1f); }
+        }
+    }
+}
+
+@media (max-width: 1099px) {
+    .St-New.St-New .IndexPage.St-Wide .Yp-column {
+        grid-template-columns: ~"repeat(2, minmax(0, 1fr))";
+        row-gap: 34px;
+        .Yp-side:nth-child(odd) { padding-left: 0; border-left: 0; }
+    }
+}
+
+@keyframes Mo-rise { from { opacity: 0; transform: translateY(14px); } }
+@keyframes Mo-fade { from { opacity: 0; } }
+@keyframes Mo-settle { from { transform: scale(1.025); } }
+@keyframes Mo-in { from { opacity: 0; transform: translateY(26px); } }
+@keyframes Mo-grow { from { transform: scaleY(0); } }
+@keyframes Mo-wide { from { transform: scaleX(0); } }
+@keyframes Mo-drop { from { opacity: 0; transform: translateY(-6px); } }
+@keyframes Mo-pop { from { opacity: 0; transform: translateY(16px); } }
+@keyframes Mo-toast { from { opacity: 0; transform: translateY(24px); } }
+@keyframes Mo-like { 40% { transform: scale(1.35) rotate(-8deg); } }
+@keyframes Mo-line { from { background-size: 0 4px; } }

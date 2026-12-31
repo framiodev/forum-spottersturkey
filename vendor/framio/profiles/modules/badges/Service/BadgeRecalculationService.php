@@ -124,6 +124,10 @@ class BadgeRecalculationService
         // Evaluate trigger conditions for automatic badges
         $qualifies = $this->evaluator->evaluate($user, $badge);
 
+        if ($qualifies && $userBadge) {
+            $this->awarder->refreshDate($user, $badge, $userBadge);
+        }
+
         if ($qualifies && ! $hasBadge) {
             // Award returns [userBadge, wasCreated] to handle race conditions
             [$awardedBadge, $wasCreated] = $this->awarder->award($user, $badge, UserBadge::GRANTED_BY_SYSTEM);

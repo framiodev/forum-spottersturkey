@@ -4,6 +4,8 @@ import Page from 'flarum/common/components/Page';
 import IndexSidebar from 'flarum/forum/components/IndexSidebar';
 import Link from 'flarum/common/components/Link';
 import CustomHomepage from './CustomHomepage';
+import ExploreArchive from './ExploreArchive';
+import { isShowcase } from '../utils/newDesign';
 
 const icon = (name) => <i className={'icon ' + name} aria-hidden="true"></i>;
 
@@ -25,6 +27,7 @@ const PERIODS = [
  * Keşfet (Jetphotos / Buslife tarzı fotoğraf vitrini).
  * Bölümler ve sıraları admin'den: Günün Fotoğrafı, En Popüler, Son Eklenenler,
  * Koleksiyonlar, Fotoğrafçılar, Ekipman.
+ * Yeni tasarımda (768px ve üstü) yerini ExploreArchive alır; bu görünüm telefonda ve eski tasarımda kalır.
  */
 export default class ExplorePage extends Page {
   oninit(vnode) {
@@ -43,8 +46,6 @@ export default class ExplorePage extends Page {
     this.recentOffset = 0;
     this.recentDone = false;
     this.busy = null;
-
-    this.load();
   }
 
   oncreate(vnode) {
@@ -91,6 +92,7 @@ export default class ExplorePage extends Page {
   }
 
   load() {
+    this.requested = true;
     this.request()
       .then((doc) => {
         this.meta = this.absorb(doc);
@@ -339,7 +341,7 @@ export default class ExplorePage extends Page {
                 <a className="Explore-Coll" href={base + it.path} key={it.slug}>
                   {it.image ? <img src={it.image} alt={it.name} loading="lazy" decoding="async" /> : <span className="Explore-Coll-Blank">{icon('fas fa-bus')}</span>}
                   <span className="Explore-Coll-Name">{it.name}</span>
-                  <span className="Explore-Coll-Count">{it.count} fotoğraf</span>
+                  <span className="Explore-Coll-Count">{it.count} paylaşım</span>
                 </a>
               ))}
             </div>
@@ -367,7 +369,7 @@ export default class ExplorePage extends Page {
                   {p.avatarUrl ? <img className="Avatar" src={p.avatarUrl} alt="" loading="lazy" /> : <span className="Avatar">{(p.displayName || '?').charAt(0)}</span>}
                   <span className="Explore-Person-Name">{p.displayName}</span>
                   <span className="Explore-Person-Stats">
-                    {p.photos} fotoğraf{p.likes ? ' · ' + p.likes + ' beğeni' : ''}
+                    {p.photos} paylaşım{p.likes ? ' · ' + p.likes + ' beğeni' : ''}
                   </span>
                 </Link>
                 <div className="Explore-Person-Thumbs">{thumbs.map((g, i) => this.card(g, thumbs, i, 320))}</div>
@@ -441,6 +443,15 @@ export default class ExplorePage extends Page {
   }
 
   view() {
+    if (isShowcase()) {
+      return (
+        <div className="IndexPage ExplorePage">
+          <ExploreArchive />
+        </div>
+      );
+    }
+    if (!this.requested) this.load();
+
     const order = String(app.forum.attribute('framioExploreOrder') || 'potd,popular,recent,collections,photographers,equipment').split(',');
     const render = {
       potd: () => this.sectionPotd(),

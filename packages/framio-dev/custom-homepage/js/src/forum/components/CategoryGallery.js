@@ -1,5 +1,6 @@
 import { siteLabel, loadingText, emptyText, shareText, photoFallbackTitle } from '../texts';
 import app from 'flarum/forum/app';
+import rememberShownUrl from '../utils/shownUrl';
 import Component from 'flarum/common/Component';
 import Button from 'flarum/common/components/Button';
 import LoadingIndicator from 'flarum/common/components/LoadingIndicator';
@@ -486,6 +487,7 @@ export default class CategoryGallery extends Component {
                 discussionUrl += '/' + postNumber;
             }
             window.history.replaceState(null, '', discussionUrl);
+            rememberShownUrl(discussionUrl);
         }
     }
 

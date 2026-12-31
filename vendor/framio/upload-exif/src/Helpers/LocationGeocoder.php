@@ -263,7 +263,7 @@ class LocationGeocoder
             $ctx = stream_context_create([
                 'http' => [
                     'method' => 'GET',
-                    'timeout' => 5,
+                    'timeout' => 2,
                     'header' => "User-Agent: UlasimArsivForum/1.0 (https://forum.ulasimarsiv.com)\r\nAccept-Language: tr\r\n",
                 ],
             ]);

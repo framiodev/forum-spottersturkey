@@ -33,6 +33,7 @@ export default class HubLightbox extends Component {
 
   onkey(e) {
     if (e.key === 'Escape') this.attrs.onclose();
+    else if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && window.FramioShowcase && window.FramioShowcase.isShowcase()) this.step(e.key === 'ArrowLeft' ? -1 : 1);
     else if (e.key === 'ArrowLeft') this.go(-1, e);
     else if (e.key === 'ArrowRight') this.go(1, e);
     else if (e.key === 'i' || e.key === 'I') this.toggleInfo(e);
@@ -54,6 +55,17 @@ export default class HubLightbox extends Component {
     this.imageIndex = (this.imageIndex + dir + n) % n;
   }
 
+  /** Önce kartın kendi fotoğrafları, sonra sıradaki kart */
+  step(dir) {
+    const next = this.imageIndex + dir;
+    if (next >= 0 && next < this.photos().length) {
+      this.imageIndex = next;
+      return;
+    }
+    this.go(dir);
+    if (dir < 0) this.imageIndex = this.photos().length - 1;
+  }
+
   toggleInfo(e) {
     if (e) e.stopPropagation();
     this.infoOpen = !this.infoOpen;
@@ -73,7 +85,8 @@ export default class HubLightbox extends Component {
     app.store
       .find('posts', it.postId)
       .then((post) => {
-        it.kunyeHtml = this.cleanHtml(post.contentHtml() || '', it);
+        it.html = post.contentHtml() || '';
+        it.kunyeHtml = this.cleanHtml(it.html, it);
       })
       .catch(() => {
         it.kunyeHtml = '';
@@ -145,6 +158,26 @@ export default class HubLightbox extends Component {
     const exif = this.exif(photo.exif);
     const kunye = this.kunyeHtml(it);
     const close = () => this.attrs.onclose();
+
+    // Yeni tasarım: sitenin ortak büyük görünümü (custom-homepage PhotoViewer)
+    const shared = window.FramioShowcase;
+    if (shared && shared.Viewer && shared.isShowcase()) {
+      const n = this.attrs.items.length;
+      return m(shared.Viewer, {
+        title: it.title,
+        author: it.author ? { name: it.author, href: app.route('user', { username: it.authorSlug || it.author }), avatar: it.avatar } : null,
+        topic: { title: it.discussion, href: it.url },
+        html: it.html,
+        postId: it.postId,
+        exif,
+        photos: photos.map((p) => ({ id: p.id, src: p.url, original: p.original })),
+        index: Math.min(this.imageIndex, photos.length - 1),
+        onphoto: (i) => (this.imageIndex = i),
+        onstep: n > 1 || photos.length > 1 ? (dir) => this.step(dir) : null,
+        onclose: close,
+        shareUrl: new URL(it.url, window.location.origin).href,
+      });
+    }
 
     return (
       <div className="SpottersGallery-Lightbox FramioHubLightbox" onclick={close}>

@@ -1,7 +1,9 @@
 import app from 'flarum/forum/app';
 import Page from 'flarum/common/components/Page';
 import LoadingIndicator from 'flarum/common/components/LoadingIndicator';
+import Link from 'flarum/common/components/Link';
 import { loadLeaflet } from '../utils/loadLeaflet';
+import { isModern } from '../../modern/util';
 
 export default class StandaloneMapPage extends Page {
   oninit(vnode) {
@@ -28,6 +30,21 @@ export default class StandaloneMapPage extends Page {
   }
 
   view() {
+    // Yeni tasarım: Üyeler'in "Harita" sekmesi
+    if (isModern()) {
+      const { Band } = window.FramioShowcase;
+      return (
+        <div className="Tp-page Yp-map">
+          <Band
+            title="Üyeler"
+            tabs={[<Link href={app.route('fof_user_directory')}>Liste</Link>, <span className="is-on" aria-current="page">Harita</span>]}
+            end={this.loading ? null : <span>{this.users.length} üye konumunu paylaştı</span>}
+          />
+          {this.loading ? <main><p className="Tp-none">Harita geliyor</p></main> : <div id="osm-map-standalone"></div>}
+        </div>
+      );
+    }
+
     const fullWidth = app.forum.attribute('framioProfilesMap.fullWidth') === true;
     const mapHeight = app.forum.attribute('framioProfilesMap.mapHeight') || 500;
     const count = this.users.length;

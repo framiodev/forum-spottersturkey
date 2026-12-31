@@ -7,6 +7,32 @@ use Carbon\Carbon;
 
 class ResponseFormatter
 {
+    /** Sesli odada mikrofonunu kapatanlar; bağlantı sürdükçe tazelenir, ayrılınca kendiliğinden silinir */
+    public static function rememberMuted(int $userId, bool $muted): void
+    {
+        $cache = resolve('cache.store');
+        $muted ? $cache->put('dm-muted-' . $userId, 1, 30) : $cache->forget('dm-muted-' . $userId);
+    }
+
+    private static function voiceUser(User $user): array
+    {
+        return [
+            'id' => (string) $user->id,
+            'username' => $user->username,
+            'displayName' => $user->display_name,
+            'avatarUrl' => $user->avatar_url,
+            'muted' => (bool) resolve('cache.store')->get('dm-muted-' . $user->id),
+        ];
+    }
+
+    /** Üyenin görünen ilk unvanı (gizli gruplar hariç) */
+    public static function role(?User $user): ?array
+    {
+        $group = $user ? $user->groups->first(fn ($g) => !$g->is_hidden) : null;
+
+        return $group ? ['name' => $group->name_singular, 'color' => $group->color] : null;
+    }
+
     public static function formatConversation(Conversation $conversation, User $actor, array $included = []): array
     {
         $conversation->loadMissing(['users']);
@@ -110,6 +136,8 @@ class ResponseFormatter
                 $lastMessageSnippet = '🎤 Sesli Mesaj';
             } elseif ($lastMsg->type === 'post_share') {
                 $lastMessageSnippet = '📌 Paylaşılan Gönderi';
+            } elseif ($lastMsg->type === 'meeting_invite') {
+                $lastMessageSnippet = 'Görüntülü görüşme';
             } else {
                 $lastMessageSnippet = $lastMsg->content;
             }
@@ -135,6 +163,9 @@ class ResponseFormatter
                 'unreadCount' => $unreadCount,
                 'lastMessageSnippet' => $lastMessageSnippet,
                 'lastMessageCreatedAt' => $lastMessageCreatedAt,
+                'lastMessageType' => $conversation->lastMessage ? $conversation->lastMessage->type : null,
+                'lastMessageUserId' => $conversation->lastMessage ? (string) $conversation->lastMessage->user_id : null,
+                'lastMessageUserName' => $isGroup && $conversation->lastMessage && $conversation->lastMessage->user ? $conversation->lastMessage->user->display_name : null,
                 'createdAt' => $conversation->created_at ? $conversation->created_at->toIso8601String() : null,
                 'updatedAt' => $conversation->updated_at ? $conversation->updated_at->toIso8601String() : null,
             ],
@@ -207,12 +238,7 @@ class ResponseFormatter
                 'tagId' => $room->tag_id,
                 'discussionId' => $room->discussion_id,
                 'channelId' => $room->channel_id,
-                'users' => $room->users->map(fn($u) => [
-                    'id' => (string) $u->id,
-                    'username' => $u->username,
-                    'displayName' => $u->display_name,
-                    'avatarUrl' => $u->avatar_url,
-                ])->values()->toArray(),
+                'users' => $room->users->map(fn($u) => self::voiceUser($u))->values()->toArray(),
             ],
             'relationships' => [
                 'users' => [
@@ -250,12 +276,7 @@ class ResponseFormatter
                 'id' => (string) $voiceRoom->id,
                 'name' => $voiceRoom->name,
                 'icon' => $voiceRoom->icon,
-                'users' => $voiceRoom->users->map(fn($u) => [
-                    'id' => (string) $u->id,
-                    'username' => $u->username,
-                    'displayName' => $u->display_name,
-                    'avatarUrl' => $u->avatar_url,
-                ])->values()->toArray(),
+                'users' => $voiceRoom->users->map(fn($u) => self::voiceUser($u))->values()->toArray(),
             ];
         }
 
@@ -330,6 +351,7 @@ class ResponseFormatter
                 'id' => $sender ? (string) $sender->id : null,
                 'username' => $sender ? $sender->username : 'user',
                 'display_name' => $sender ? $sender->display_name : 'Bilinmeyen',
+                'role' => self::role($sender),
                 'avatar_url' => $sender ? $sender->avatar_url : null,
             ],
             'attributes' => [

@@ -86,7 +86,7 @@ export function injectShadowStyles(picker) {
       margin-bottom: 4px;
     }
     .search input[type="search"] {
-      font-size: 14px;
+      border-radius: var(--flamoji-search-radius, 10px); font-size: 14px;
       border: 1px solid var(--em-color-border);
       padding-top: 9px;
       padding-bottom: 9px;

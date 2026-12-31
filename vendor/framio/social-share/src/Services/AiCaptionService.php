@@ -2,7 +2,7 @@
 
 namespace Framio\SocialShare\Services;
 
-use GuzzleHttp\Client;
+use Framio\SocialShare\Services\SafeClient as Client;
 use Psr\Log\LoggerInterface;
 use Flarum\Settings\SettingsRepositoryInterface;
 use Illuminate\Database\ConnectionInterface;

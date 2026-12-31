@@ -12,6 +12,28 @@ export default class NotificationsHelpPage extends Page {
   }
 
   view(vnode: Vnode<IPageAttrs, this>): Children {
+    // Yeni tasarım (ortak başlık custom-homepage'dedir)
+    const kit = (window as any).FramioShowcase;
+    if (kit && kit.isShowcase()) {
+      const Band = kit.Band;
+      return (
+        <div className="Tp-page Yp-text">
+          <Band title="Telefon bildirimlerini açma" tabs={null} />
+          <main className="is-single">
+            <article className="Post-body">
+              <p>{app.translator.trans('fof-pwa.forum.notifications_help.description')}</p>
+              {['chromium', 'firefox', 'safari_mac', 'safari_ios'].map((name) => (
+                <section>
+                  <h2>{app.translator.trans(`fof-pwa.forum.notifications_help.${name}_title`)}</h2>
+                  <p>{app.translator.trans(`fof-pwa.forum.notifications_help.${name}_instructions`)}</p>
+                </section>
+              ))}
+            </article>
+          </main>
+        </div>
+      );
+    }
+
     return (
       <PageStructure className="PWANotificationsHelpPage" hero={this.hero}>
         <section>

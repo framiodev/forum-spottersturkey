@@ -80,7 +80,7 @@ export default class TextChannelsSettingsModal extends Modal {
   saveChannel(e) {
     e.preventDefault();
     if (!this.name() || !this.name().trim()) {
-      alert('Lütfen bir kanal adı girin.');
+      alert('Bir kanal adı girin.');
       return;
     }
 

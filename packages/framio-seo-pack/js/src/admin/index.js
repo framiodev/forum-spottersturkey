@@ -292,7 +292,7 @@ export default class SeoAdminPage extends ExtensionPage {
     pingSelectedAudit() {
         const postsToPing = this.data.audit.posts.filter(p => this.selectedAuditPosts.has(p.post_id));
         if (postsToPing.length === 0) {
-            app.alerts.show(Alert, {type: 'warning'}, 'Lütfen önce pinglenecek gönderileri seçin.');
+            app.alerts.show(Alert, {type: 'warning'}, 'Önce pinglenecek gönderileri seçin.');
             return;
         }
         this.startAuditQueue(postsToPing);
@@ -461,6 +461,7 @@ export default class SeoAdminPage extends ExtensionPage {
             .then(() => {
                 this.isSaving = false;
                 app.alerts.show({ type: 'success' }, 'SEO ayarları başarıyla kaydedildi.');
+                if (this.activeTab === 'appearance') loadAppearance(this);
                 m.redraw();
             })
             .catch(() => {
@@ -541,9 +542,9 @@ export default class SeoAdminPage extends ExtensionPage {
             // Sosyal Medya Hesapları Yönetimi
             m('div.SeoCard', { style: 'background:#fff; padding:20px; border-radius:10px; border:1px solid #e0e4e8; margin-bottom:20px;' }, [
                 m('h3', { style: 'margin-top:0; color:#8e44ad; display:flex; align-items:center; gap:8px;' }, [
-                    m('i.fas.fa-share-alt'), ' 📱 Bağlı Sosyal Medya Hesapları (GSC & Schema sameAs)'
+                    m('i.fas.fa-share-alt'), ' Sosyal medya hesapları'
                 ]),
-                m('p', { style: 'color:#7f8fa6; font-size:13px; margin-bottom:20px;' }, 'Sosyal medya bağlantılarınızı buraya girdiğinizde, sitenizin Schema.org Organization `sameAs` etiketleri otomatik güncellenir ve Google Knowledge Panel üzerinde eşleşir.'),
+                m('p', { style: 'color:#7f8fa6; font-size:13px; margin-bottom:20px;' }, 'Sosyal medya bağlantılarını buraya girdiğinizde, sitenin Schema.org Organization `sameAs` etiketleri otomatik güncellenir ve Google Knowledge Panel üzerinde eşleşir.'),
                 
                 m('div', { style: 'display:grid; grid-template-columns:repeat(auto-fit, minmax(280px, 1fr)); gap:15px;' }, [
                     m('div.Form-group', [
@@ -595,7 +596,7 @@ export default class SeoAdminPage extends ExtensionPage {
                         })
                     ])
                 ]),
-                m('button.Button.Button--primary', {
+                m('button.Button.Button--primary.Pn-own', {
                     style: 'margin-top:15px;',
                     onclick: e => this.save(e)
                 }, 'Sosyal Medya Bağlantılarını Kaydet')
@@ -606,7 +607,7 @@ export default class SeoAdminPage extends ExtensionPage {
                 // Prime Time Saatleri
                 m('div.SeoCard', { style: 'flex:1; min-width:320px; background:#fff; padding:20px; border-radius:10px; border:1px solid #e0e4e8;' }, [
                     m('h4', { style: 'margin-top:0; color:#e67e22; display:flex; align-items:center; gap:8px;' }, [
-                        m('i.fas.fa-clock'), ' ⏰ En İdeal Paylaşım Saatleri (Prime-Time Analizi)'
+                        m('i.fas.fa-clock'), ' En iyi paylaşım saatleri'
                     ]),
                     m('p', { style: 'color:#7f8fa6; font-size:12px; margin-bottom:15px;' }, 'Forum kullanıcı aktivitesi ve GA4 etkileşim verilerine göre haftalık en yüksek etkileşim potansiyeli gösteren zaman dilimleri:'),
                     
@@ -631,7 +632,7 @@ export default class SeoAdminPage extends ExtensionPage {
                 // Viral İçerik Önerileri
                 m('div.SeoCard', { style: 'flex:1; min-width:320px; background:#fff; padding:20px; border-radius:10px; border:1px solid #e0e4e8;' }, [
                     m('h4', { style: 'margin-top:0; color:#27ae60; display:flex; align-items:center; gap:8px;' }, [
-                        m('i.fas.fa-fire'), ' 🔥 Sosyal Medyada Paylaşmaya Uygun Viral Başlıklar'
+                        m('i.fas.fa-fire'), ' Paylaşmaya uygun konular'
                     ]),
                     m('p', { style: 'color:#7f8fa6; font-size:12px; margin-bottom:15px;' }, 'Forumdaki yüksek etkileşimli ve görselli konulardan sosyal medya için üretilmiş hazır paylaşım şablonları:'),
                     
@@ -642,9 +643,9 @@ export default class SeoAdminPage extends ExtensionPage {
                         }, [
                             m('div', { style: 'display:flex; justify-content:space-between; align-items:center;' }, [
                                 m('span', { style: 'font-weight:bold; font-size:13px; color:#2c3e50;' }, post.title),
-                                m('span', { style: 'background:#ff7675; color:#fff; font-size:10px; font-weight:bold; padding:2px 6px; border-radius:4px;' }, `⚡ Skor: ${post.viral_score}`)
+                                m('span', { style: 'background:#ff7675; color:#fff; font-size:10px; font-weight:bold; padding:2px 6px; border-radius:4px;' }, `Skor: ${post.viral_score}`)
                             ]),
-                            m('div', { style: 'font-size:11px; color:#636e72;' }, `💬 ${post.comment_count} Yorum • 👁️ ${post.view_count} Görüntülenme`),
+                            m('div', { style: 'font-size:11px; color:#636e72;' }, `${post.comment_count} Yorum • ${post.view_count} Görüntülenme`),
                             m('div', { style: 'background:#fff; border:1px dashed #cbd5e1; border-radius:6px; padding:8px; font-size:11px; color:#334155; line-height:1.4;' }, post.suggested_social_post),
                             m('div', { style: 'display:flex; gap:8px; margin-top:4px;' }, [
                                 m('button.Button.Button--small', {
@@ -693,7 +694,7 @@ export default class SeoAdminPage extends ExtensionPage {
                 // En Çok Aranan Kelimeler
                 m('div.SeoCard', { style: 'flex:1; min-width:320px; background:#fff; padding:20px; border-radius:10px; border:1px solid #e0e4e8;' }, [
                     m('h4', { style: 'margin-top:0; color:#2980b9; display:flex; align-items:center; gap:8px;' }, [
-                        m('i.fas.fa-list-ol'), ' 🏆 Forumda En Çok Aranan Terimler'
+                        m('i.fas.fa-list-ol'), ' En çok arananlar'
                     ]),
                     m('table', { style: 'width:100%; border-collapse:collapse;' }, [
                         m('thead', m('tr', [
@@ -716,7 +717,7 @@ export default class SeoAdminPage extends ExtensionPage {
                 // Niş Sektörel Terim Yoğunluğu
                 m('div.SeoCard', { style: 'flex:1; min-width:320px; background:#fff; padding:20px; border-radius:10px; border:1px solid #e0e4e8;' }, [
                     m('h4', { style: 'margin-top:0; color:#27ae60; display:flex; align-items:center; gap:8px;' }, [
-                        m('i.fas.fa-tags'), ' 🏷️ Niş & Sektörel Anahtar Kelime Yoğunluğu'
+                        m('i.fas.fa-tags'), ' Kelime yoğunluğu'
                     ]),
                     m('p', { style: 'color:#7f8fa6; font-size:12px; margin-bottom:15px;' }, 'Ulaşım, otobüs, raylı sistem ve araç kategorilerindeki kullanıcı ilgi yoğunluğu:'),
                     
@@ -735,7 +736,7 @@ export default class SeoAdminPage extends ExtensionPage {
             // Künye & Hub Anahtar Kelime Fırsatları
             entityKeywords.length > 0 ? m('div.SeoCard', { style: 'background:#fff; padding:20px; border-radius:10px; border:1px solid #e0e4e8; margin-bottom:20px;' }, [
                 m('h4', { style: 'margin-top:0; color:#8e44ad; display:flex; align-items:center; gap:8px;' }, [
-                    m('i.fas.fa-bullseye'), ' 🎯 Künye Anahtar Kelimeleri & İndeksleme Fırsatları (Marka / Model / Firma / Şehir)'
+                    m('i.fas.fa-bullseye'), ' Künyelerdeki kelimeler (marka, model, firma, şehir)'
                 ]),
                 m('table', { style: 'width:100%; border-collapse:collapse;' }, [
                     m('thead', m('tr', [
@@ -759,7 +760,7 @@ export default class SeoAdminPage extends ExtensionPage {
 
             // Son Yapılan Aramalar Tablosu
             m('div.SeoCard', { style: 'background:#fff; padding:20px; border-radius:10px; border:1px solid #e0e4e8;' }, [
-                m('h4', { style: 'margin-top:0; color:#2c3e50;' }, '⏱️ Canlı Forum İçi Arama Kayıtları (Son 100 Arama)'),
+                m('h4', { style: 'margin-top:0; color:#2c3e50;' }, 'Son 100 arama'),
                 m('table', { style: 'width:100%; border-collapse:collapse;' }, [
                     m('thead', { style: 'background:#f8f9fa; border-bottom:2px solid #e9ecef;' }, m('tr', [
                         m('th', { style: 'padding:10px; text-align:left; font-size:12px;' }, 'Arama Terimi'),
@@ -796,8 +797,8 @@ export default class SeoAdminPage extends ExtensionPage {
                 })
                 : m('div.SeoCard', { style: 'text-align: center; padding: 40px;' }, [
                     m('i.fas.fa-chart-area', { style: 'font-size: 48px; color: #ccc; margin-bottom: 20px;' }),
-                    m('h3', 'Looker Studio Raporu Bekleniyor'),
-                    m('p', 'Kapsamlı Analytics arayüzünü görmek için Ayarlar sekmesinden Looker Studio (Embed) URL adresinizi girmeniz gerekmektedir.')
+                    m('h3', 'Rapor bağlı değil'),
+                    m('p', 'Raporu burada görmek için Google bağlantısı bölümüne Looker Studio yerleştirme adresini yazın.')
                 ])
         ]);
     }
@@ -806,7 +807,7 @@ export default class SeoAdminPage extends ExtensionPage {
     renderIndexingTab() {
         return m('div.SeoCard', [
             m('div', { style: 'display:flex; justify-content:space-between; align-items:center; margin-bottom:15px;' }, [
-                m('h3', { style: 'margin:0;' }, 'Detaylı İçerik İndeks Takibi'),
+                m('h3', { style: 'margin:0;' }, 'İndeks takibi'),
                 m('div', { style: 'display:flex; gap:10px;' }, [
                     m('button.Button.Button--primary', { onclick: () => this.pingAllWaiting(), disabled: this.loading }, [m('i.fas.fa-sync'), ' Tümünü Senkronize Et (Toplu Ping)']),
                     m('button.Button.Button--danger', { onclick: () => this.pingUnindexedOnly(), disabled: this.loading }, [m('i.fas.fa-exclamation-triangle'), ' İndekslenmeyenleri Yeniden Gönder'])
@@ -829,10 +830,10 @@ export default class SeoAdminPage extends ExtensionPage {
                     const gscCheckedAt = sessionCheck ? 'az önce' : (item.gsc_checked_at || null);
                     const gscDetails = sessionCheck ? sessionCheck.details : item.gsc_inspection_details;
 
-                    let label = '🔴 Bekliyor', color = '#e74c3c';
+                    let label = 'Bekliyor', color = '#e74c3c';
                     if (item.seo_last_sent_at) {
-                        if (item.last_posted_at && item.last_posted_at > item.seo_last_sent_at) { label = '🟡 Yeni Yorum Var'; color = '#f39c12'; }
-                        else { label = '📤 ' + item.seo_last_sent_at; color = '#27ae60'; }
+                        if (item.last_posted_at && item.last_posted_at > item.seo_last_sent_at) { label = 'Yeni Yorum Var'; color = '#f39c12'; }
+                        else { label = '' + item.seo_last_sent_at; color = '#27ae60'; }
                     }
 
                     const rows = [
@@ -847,10 +848,10 @@ export default class SeoAdminPage extends ExtensionPage {
                                 m('a', { href: item.url, target: '_blank', style: 'color:#868e96; font-size:11px;' }, item.url)
                             ]),
                             m('td', { style: 'padding:14px 15px; vertical-align:middle; font-size:12px; color:#555;' }, [
-                                m('div', { style: 'margin-bottom:2px;' }, '💬 ' + item.comment_count + ' Yorum'),
-                                m('div', { style: 'margin-bottom:2px;' }, '⏱️ ' + (item.last_posted_at || '-')),
-                                m('div', { style: 'color:#0984e3;' }, '🌐 Bildirim: ' + (item.seo_last_sent_at || '-')),
-                                gscKnown ? m('div', { style: 'color:#7f8fa6; margin-top:2px;' }, '🔎 GSC kontrolü: ' + (gscCheckedAt || '-')) : null
+                                m('div', { style: 'margin-bottom:2px;' }, '' + item.comment_count + ' Yorum'),
+                                m('div', { style: 'margin-bottom:2px;' }, '' + (item.last_posted_at || '-')),
+                                m('div', { style: 'color:#0984e3;' }, 'Bildirim: ' + (item.seo_last_sent_at || '-')),
+                                gscKnown ? m('div', { style: 'color:#7f8fa6; margin-top:2px;' }, 'GSC kontrolü: ' + (gscCheckedAt || '-')) : null
                             ]),
                             m('td', { style: 'padding:14px 15px; vertical-align:middle;' },
                                 m('span', { style: 'background:' + color + '15; color:' + color + '; padding:5px 12px; border-radius:20px; font-size:11px; font-weight:bold; border:1px solid ' + color + '40;' }, label)
@@ -883,7 +884,7 @@ export default class SeoAdminPage extends ExtensionPage {
                                              m.redraw();
                                          });
                                     }
-                                }, item._inspecting ? '⏳' : '🔍 Kontrol Et'),
+                                }, item._inspecting ? '⏳' : 'Kontrol Et'),
                                 m('button.Button.Button--small', { style: 'margin-right:5px; background-color:#27ae60; color:#fff;', onclick: e => {
                                     const btn = e.target; btn.disabled = true;
                                     m.request({ method: 'POST', url: app.forum.attribute('apiUrl') + '/seo/manual-ping', body: { urls: [item.url], ids: [item.id] }, headers: { 'X-CSRF-Token': app.session.csrfToken } })
@@ -1006,10 +1007,10 @@ export default class SeoAdminPage extends ExtensionPage {
                             ? [
                                 m('div', { style: 'display:flex; align-items:center; justify-content:space-between; padding:14px 18px; background:linear-gradient(90deg,#1e3c72,#2a5298); flex-wrap:wrap; gap:8px;' }, [
                                     m('div', { style: 'display:flex; align-items:center; gap:12px; flex-wrap:wrap;' }, [
-                                        m('span', { style: 'background:rgba(255,255,255,0.2); color:#fff; font-size:12px; font-weight:bold; border-radius:6px; padding:3px 10px;' }, `💬 Mesaj #${post.post_id}`),
-                                        post.brand ? m('span', { style: 'background:#0984e3; color:#fff; font-size:11px; font-weight:600; border-radius:12px; padding:2px 10px;' }, `🚌 ${post.brand}${post.model ? ' ' + post.model : ''}`) : null,
-                                        m('a', { href: post.discussion_url, target: '_blank', style: 'color:rgba(255,255,255,0.9); font-size:12px; text-decoration:none; font-weight:500;' }, `📂 ${post.discussion_title}`),
-                                        m('span', { style: 'color:rgba(255,255,255,0.7); font-size:11px;' }, `👤 ${post.user_display_name}`)
+                                        m('span', { style: 'background:rgba(255,255,255,0.2); color:#fff; font-size:12px; font-weight:bold; border-radius:6px; padding:3px 10px;' }, `Mesaj #${post.post_id}`),
+                                        post.brand ? m('span', { style: 'background:#0984e3; color:#fff; font-size:11px; font-weight:600; border-radius:12px; padding:2px 10px;' }, `${post.brand}${post.model ? ' ' + post.model : ''}`) : null,
+                                        m('a', { href: post.discussion_url, target: '_blank', style: 'color:rgba(255,255,255,0.9); font-size:12px; text-decoration:none; font-weight:500;' }, `${post.discussion_title}`),
+                                        m('span', { style: 'color:rgba(255,255,255,0.7); font-size:11px;' }, `${post.user_display_name}`)
                                     ]),
                                     m('div', { style: 'display:flex; gap:8px;' }, [
                                         m('button.Button', {
@@ -1035,7 +1036,7 @@ export default class SeoAdminPage extends ExtensionPage {
                                             m('span', { style: 'position:absolute; top:5px; right:5px; background:rgba(42,82,152,0.85); color:#fff; font-size:9px; font-weight:bold; border-radius:4px; padding:2px 5px;' }, '#' + img.image_id)
                                         ]),
                                         m('div', { style: 'padding:8px 10px; flex:1;' }, [
-                                            m('div', { title: img.alt, style: 'font-size:10.5px; font-weight:600; color:' + (altMissing(img.alt) ? '#dc2626' : '#2d3436') + '; margin-bottom:5px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;' }, altMissing(img.alt) ? '⚠ Alt metni eksik' : img.alt),
+                                            m('div', { title: img.alt, style: 'font-size:10.5px; font-weight:600; color:' + (altMissing(img.alt) ? '#dc2626' : '#2d3436') + '; margin-bottom:5px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;' }, altMissing(img.alt) ? 'Alt metni eksik' : img.alt),
                                             m('div', { style: 'display:flex; gap:10px; flex-wrap:wrap;' }, [
                                                 m('a', { href: img.url, target: '_blank', style: 'font-size:10px; color:#0984e3; text-decoration:none;' }, [m('i.fas.fa-external-link-alt'), ' Görseli Aç']),
                                                 !altMissing(img.alt) ? m('a', { href: 'https://www.google.com/search?tbm=isch&q=' + encodeURIComponent(img.alt), target: '_blank', rel: 'noopener', style: 'font-size:10px; color:#0984e3; text-decoration:none;' }, [m('i.fas.fa-images'), ' Google Görseller']) : null
@@ -1048,13 +1049,13 @@ export default class SeoAdminPage extends ExtensionPage {
                                 m('div', { style: 'position:relative; height:180px; overflow:hidden; border-radius:14px 14px 0 0;' }, [
                                     m('img', { src: sized(firstImg.url, 250), loading: 'lazy', style: 'position:absolute; inset:0; width:100%; height:100%; object-fit:cover; filter:blur(10px) brightness(0.45); transform:scale(1.08);' }),
                                     m('img', { src: sized(firstImg.url, 480), loading: 'lazy', style: 'position:relative; width:100%; height:100%; object-fit:contain; z-index:1; display:block;' }),
-                                    imgCount > 1 ? m('div', { style: 'position:absolute; top:8px; right:8px; background:rgba(0,0,0,0.65); color:#fff; font-size:11px; font-weight:bold; border-radius:20px; padding:3px 9px; backdrop-filter:blur(4px); z-index:2;' }, `📸 ${imgCount}`) : null,
+                                    imgCount > 1 ? m('div', { style: 'position:absolute; top:8px; right:8px; background:rgba(0,0,0,0.65); color:#fff; font-size:11px; font-weight:bold; border-radius:20px; padding:3px 9px; backdrop-filter:blur(4px); z-index:2;' }, `${imgCount}`) : null,
                                     m('div', { style: 'position:absolute; top:8px; left:8px; background:rgba(42,82,152,0.85); color:#fff; font-size:10px; font-weight:bold; border-radius:6px; padding:2px 8px; z-index:2;' }, `#${post.post_id}`)
                                 ]),
                                 m('div', { style: 'padding:12px 14px; flex:1; display:flex; flex-direction:column; gap:6px;' }, [
                                     m('div', { style: 'font-size:12px; font-weight:700; color:#2c3e50; line-height:1.35; overflow:hidden; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical;' }, post.discussion_title),
                                     post.brand ? m('div', { style: 'display:flex; align-items:center; gap:5px; flex-wrap:wrap;' }, [
-                                        m('span', { style: 'background:#0984e315; color:#0984e3; font-size:10px; font-weight:700; border-radius:12px; padding:2px 9px;' }, `🚌 ${post.brand}`),
+                                        m('span', { style: 'background:#0984e315; color:#0984e3; font-size:10px; font-weight:700; border-radius:12px; padding:2px 9px;' }, `${post.brand}`),
                                         post.model ? m('span', { style: 'background:#00b89415; color:#00b894; font-size:10px; font-weight:700; border-radius:12px; padding:2px 9px;' }, post.model) : null
                                     ]) : null,
                                     m('div', { style: 'display:flex; align-items:center; gap:5px; margin-top:auto; padding-top:6px; border-top:1px solid #f1f2f6;' }, [
@@ -1140,10 +1141,10 @@ export default class SeoAdminPage extends ExtensionPage {
                         onchange: e => { this.data.audit.filterPriority = e.target.value; this.data.audit.page = 1; }
                     }, [
                         m('option', { value: 'all' }, 'Tüm Öncelikler'),
-                        m('option', { value: 'critical' }, '🔴 Kritik'),
-                        m('option', { value: 'pending' }, '🟡 Bekliyor'),
-                        m('option', { value: 'done' }, '🟢 Tamam'),
-                        m('option', { value: 'skip' }, '⚪ Atla')
+                        m('option', { value: 'critical' }, 'Kritik'),
+                        m('option', { value: 'pending' }, 'Bekliyor'),
+                        m('option', { value: 'done' }, 'Tamam'),
+                        m('option', { value: 'skip' }, 'Atla')
                     ]),
                     m('select.FormControl', {
                         style: 'width:auto; display:inline-block;',
@@ -1273,11 +1274,11 @@ export default class SeoAdminPage extends ExtensionPage {
     renderOrphansTab() {
         return m('div.SeoCard', [
             m('div', { style: 'display:flex; justify-content:space-between; align-items:center; margin-bottom:15px;' }, [
-                m('h3', { style: 'margin:0;' }, 'Yetim Görsel Temizliği'),
+                m('h3', { style: 'margin:0;' }, 'Sahipsiz görseller'),
                 m('div', { style: 'font-weight:bold; color:#e74c3c;' }, `Bulunan: ${this.data.orphans.items.length} / Toplam: ${this.data.orphans.stats.total_images || 0}`)
             ]),
             m('p', { style: 'color:#7f8fa6; font-size:13px; margin-bottom:20px;' }, `Veritabanında kaydı olup hiçbir mesajda kullanılmayan görselleri listeler. Eşleşme dosya adına göre yapılır (WebP, ?w= boyutları, eski thumb_/mini_ kopyaları aynı görsel sayılır); son ${this.data.orphans.stats.grace_hours || 24} saatte yüklenenler gösterilmez. Silme yalnızca veritabanı kaydını kaldırır, silmeden hemen önce yeniden kontrol eder; bulut dosyalarına dokunmaz.`),
-            this.data.orphans.loading ? m('p', 'Tarama yapılıyor, lütfen bekleyin...') : m('div', [
+            this.data.orphans.loading ? m('p', 'Tarama yapılıyor, bekleyin...') : m('div', [
                 this.data.orphans.items.length > 0 ? m('button.Button.Button--danger', {
                     style: 'margin-bottom:15px;',
                     onclick: () => this.deleteOrphans(this.data.orphans.items.map(i => i.id))
@@ -1298,7 +1299,7 @@ export default class SeoAdminPage extends ExtensionPage {
                         ])
                     )
                 ),
-                this.data.orphans.items.length === 0 ? m('div', { style: 'text-align:center; padding:30px; color:#2ecc71; font-weight:bold;' }, '✅ Hiç yetim görsel bulunamadı!') : null
+                this.data.orphans.items.length === 0 ? m('div', { style: 'text-align:center; padding:30px; color:#2ecc71; font-weight:bold;' }, 'Hiç yetim görsel bulunamadı!') : null
             ])
         ]);
     }
@@ -1307,7 +1308,7 @@ export default class SeoAdminPage extends ExtensionPage {
     renderLogsTab() {
         return m('div.SeoCard', [
             m('div', { style: 'display:flex; justify-content:space-between; align-items:center; margin-bottom:15px;' }, [
-                m('h3', { style: 'margin:0;' }, 'Sistem ve API Hata Logları'),
+                m('h3', { style: 'margin:0;' }, 'Hata kayıtları'),
                 m('button.Button.Button--danger', { onclick: () => this.clearLogs() }, [m('i.fas.fa-trash'), ' Logları Temizle'])
             ]),
             m('p', { style: 'color:#7f8fa6; font-size:13px; margin-bottom:20px;' }, 'Google Indexing API ve diğer servislerde karşılaşılan son 100 hatayı listeler.'),
@@ -1330,11 +1331,11 @@ export default class SeoAdminPage extends ExtensionPage {
         const forumUrl = app.forum.attribute('baseUrl') || window.location.origin;
 
         return m('div.SeoCard', [
-            m('h3', { style: 'margin-top:0; color:#1e88e5;' }, 'Framio Enterprise SEO & Google Entegrasyonu'),
+            m('h3', { style: 'margin-top:0; color:#1e88e5;' }, 'Google bağlantısı'),
 
             // 1. Google Servisleri & OAuth
             m('div', { style: 'background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:16px; margin-bottom:20px;' }, [
-                m('h4', { style: 'margin:0 0 12px 0; color:#334155;' }, '1. Google Servisleri & OAuth API Girişi'),
+                m('h4', { style: 'margin:0 0 12px 0; color:#334155;' }, 'Google hesabı ve ölçüm'),
                 m('div.Form-group', [
                     m('label', 'Google Analytics 4 Ölçüm Kimliği (G-XXXXXXXX)'),
                     m('input.FormControl', {
@@ -1384,7 +1385,7 @@ export default class SeoAdminPage extends ExtensionPage {
                             style: 'background-color: #e74c3c; color: white;',
                             onclick: (e) => {
                                 e.preventDefault();
-                                if (confirm('Google hesabınızın bağlantısını kesmek istediğinize emin misiniz?')) {
+                                if (confirm('Google hesabının bağlantısını kesmek istediğinize emin misiniz?')) {
                                     m.request({
                                         method: 'POST',
                                         url: app.forum.attribute('apiUrl') + '/seo/google-logout',
@@ -1425,7 +1426,7 @@ export default class SeoAdminPage extends ExtensionPage {
 
             // 2. Looker Studio Entegrasyonu
             m('div', { style: 'background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:16px; margin-bottom:20px;' }, [
-                m('h4', { style: 'margin:0 0 12px 0; color:#334155;' }, '2. Looker Studio Gelişmiş Analytics'),
+                m('h4', { style: 'margin:0 0 12px 0; color:#334155;' }, 'Looker Studio'),
                 m('div.Form-group', [
                     m('label', 'Looker Studio Embed URL Adresi'),
                     m('input.FormControl', {
@@ -1439,7 +1440,7 @@ export default class SeoAdminPage extends ExtensionPage {
 
             // 3. Meta & Başlık Şablonları
             m('div', { style: 'background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:16px; margin-bottom:20px;' }, [
-                m('h4', { style: 'margin:0 0 12px 0; color:#334155;' }, '3. Meta & İçerik Şablonları'),
+                m('h4', { style: 'margin:0 0 12px 0; color:#334155;' }, 'Sayfa açıklamaları'),
                 m('div.Form-group', [
                     m('label', 'Varsayılan Site Açıklaması (Meta Description)'),
                     m('textarea.FormControl', {
@@ -1458,7 +1459,7 @@ export default class SeoAdminPage extends ExtensionPage {
 
             // 4. Schema.org & Lisans Yönetimi
             m('div', { style: 'background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:16px; margin-bottom:20px;' }, [
-                m('h4', { style: 'margin:0 0 12px 0; color:#334155;' }, '4. Schema.org, Telif & Lisans Yönetimi'),
+                m('h4', { style: 'margin:0 0 12px 0; color:#334155;' }, 'Telif ve lisans'),
                 m('div.Form-group', [
                     m('label', 'Organizasyon / Telif Sahibi Adı'),
                     m('input.FormControl', {
@@ -1485,9 +1486,9 @@ export default class SeoAdminPage extends ExtensionPage {
                 ])
             ]),
 
-            // 5. Görsel Sitemap, IndexNow & Web-Trigger
+            // Site haritası ve IndexNow
             m('div', { style: 'background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:16px; margin-bottom:20px;' }, [
-                m('h4', { style: 'margin:0 0 12px 0; color:#334155;' }, '5. Görsel Sitemap, IndexNow & Web-Trigger'),
+                m('h4', { style: 'margin:0 0 12px 0; color:#334155;' }, 'Site haritası ve IndexNow'),
                 m('div.Form-group', [
                     m('label', 'IndexNow API Anahtarı (Bing & Yandex Anlık Bildirim)'),
                     m('input.FormControl', {
@@ -1519,7 +1520,7 @@ export default class SeoAdminPage extends ExtensionPage {
 
             // Kaydet Butonu
             m('div.Form-group', { style: 'margin-top:20px;' }, [
-                m('button.Button.Button--primary', {
+                m('button.Button.Button--primary.Pn-own', {
                     disabled: this.isSaving,
                     onclick: (e) => this.save(e)
                 }, this.isSaving ? 'Kaydediliyor...' : 'Değişiklikleri Kaydet')
@@ -1570,7 +1571,7 @@ export default class SeoAdminPage extends ExtensionPage {
         const forumUrl = (app.forum.attribute('baseUrl') || window.location.origin).replace(/\/$/, '');
 
         return m('div.SeoCard', [
-            m('h3', { style: 'margin-top:0; color:#1e88e5;' }, 'Site Kimliği, Medya & Tarama'),
+            m('h3', { style: 'margin-top:0; color:#1e88e5;' }, 'Site kimliği'),
             m('p', { style: 'color:#64748b; font-size:13px;' }, 'Eklenti hiçbir siteye özel değeri kodunda tutmaz. Boş bırakılan alanlar forumun kendi ayarlarından (forum adı, logo, adres) türetilir.'),
 
             this.seoBox('1. Marka & Kimlik', [
@@ -1642,7 +1643,7 @@ export default class SeoAdminPage extends ExtensionPage {
             ]),
 
             m('div.Form-group', { style: 'margin-top:20px;' }, [
-                m('button.Button.Button--primary', { disabled: this.isSaving, onclick: (e) => this.save(e) }, this.isSaving ? 'Kaydediliyor...' : 'Değişiklikleri Kaydet')
+                m('button.Button.Button--primary.Pn-own', { disabled: this.isSaving, onclick: (e) => this.save(e) }, this.isSaving ? 'Kaydediliyor...' : 'Değişiklikleri Kaydet')
             ])
         ]);
     }
@@ -1673,7 +1674,7 @@ export default class SeoAdminPage extends ExtensionPage {
         const cell = 'padding:6px 8px; border-bottom:1px solid #eef2f7; font-size:12px; vertical-align:middle;';
 
         return m('div.SeoCard', [
-            m('h3', { style: 'margin-top:0; color:#1e88e5;' }, 'Eski Adres Yönlendirmeleri & 404 Kaydı'),
+            m('h3', { style: 'margin-top:0; color:#1e88e5;' }, 'Eski adresler ve 404'),
             m('p', { style: 'color:#64748b; font-size:13px;' }, 'Forum bir adres için 404 döndürdüğünde önce aşağıdaki yönlendirmelere, sonra kalıplara bakılır. Çözülemeyen adresler 404 kaydına düşer; Googlebot\'un hâlâ aradığı eski adresler burada birikir ve tek tıkla yönlendirilebilir.'),
 
             m('div', { style: 'display:flex; gap:12px; flex-wrap:wrap; margin-bottom:16px;' }, [
@@ -1699,7 +1700,7 @@ export default class SeoAdminPage extends ExtensionPage {
                         }
                     }, '+ ' + name + ' hazır kalıpları')
                 )),
-                m('div', { style: 'margin-top:12px;' }, m('button.Button.Button--primary', { disabled: this.isSaving, onclick: (e) => this.save(e) }, this.isSaving ? 'Kaydediliyor...' : 'Kaydet'))
+                m('div', { style: 'margin-top:12px;' }, m('button.Button.Button--primary.Pn-own', { disabled: this.isSaving, onclick: (e) => this.save(e) }, this.isSaving ? 'Kaydediliyor...' : 'Kaydet'))
             ]),
 
             this.seoBox('2. Yeni Yönlendirme', [
@@ -1798,28 +1799,28 @@ export default class SeoAdminPage extends ExtensionPage {
             // Üst Açıklama
             m('div.SeoCard', { style: 'background:linear-gradient(135deg, #1e3c72 0%, #2a5298 100%); color:#fff; padding:22px; border-radius:12px; margin-bottom:20px; box-shadow:0 4px 15px rgba(30,60,114,0.15);' }, [
                 m('h3', { style: 'margin:0 0 8px 0; color:#fff; display:flex; align-items:center; gap:10px;' }, [
-                    m('i.fas.fa-bullseye'), '🎯 Sektörel Niş & Akıllı Sosyal Paylaşım Motoru'
+                    m('i.fas.fa-bullseye'), 'Paylaşım kartları'
                 ]),
                 m('p', { style: 'margin:0; opacity:0.9; font-size:13px; line-height:1.5;' }, 
-                    'Rakipleri 100 gömlek geride bırakacak Google Rich Snippet araç pasaportu, dinamik WhatsApp/Twitter 1200x630 önizleme görseli (Social Card) ve arama motoru tıklama oranını artıran akıllı SERP şablonlarını buradan yönetebilirsiniz.'
+                    'Araçların Google sonuçlarında ve paylaşılan bağlantılarda hangi başlık ve açıklamayla görüneceğini buradan ayarlarsınız.'
                 )
             ]),
 
             // 1. Sektörel Odak & Şema Seçimi
             m('div.SeoCard', { style: 'background:#fff; padding:20px; border-radius:10px; border:1px solid #e0e4e8; margin-bottom:20px;' }, [
                 m('h4', { style: 'margin-top:0; color:#2c3e50; display:flex; align-items:center; gap:8px;' }, [
-                    m('i.fas.fa-industry'), ' 1. Sektörel Odak Modu & Schema.org Yapısı'
+                    m('i.fas.fa-industry'), ' Sitenin konusu'
                 ]),
                 m('p', { style: 'color:#7f8fa6; font-size:13px; margin-bottom:15px;' }, 'Bu sitenin ana uzmanlık alanını seçin. Arama motorları (Google/Bing) sayfa içeriğini bu sektörel mikroformata göre indeksleyecektir:'),
                 
                 m('div', { style: 'display:grid; grid-template-columns:repeat(auto-fit, minmax(240px, 1fr)); gap:12px; margin-bottom:15px;' }, [
-                    { id: 'bus', title: '🚌 Otobüs & Yolcu Taşımacılığı', desc: 'Görseller BusOrCoach varlığına bağlanır: marka, model, plaka, işletmeci.' },
-                    { id: 'truck', title: '🚛 Kamyon, Çekici & Ağır Vasıta', desc: 'Vehicle + kamyon sınıfı: marka, model, plaka, işletmeci.' },
-                    { id: 'urban', title: '🚇 Şehir İçi Toplu Taşıma', desc: 'Vehicle + toplu taşıma sınıfı: filo no / plaka, marka, model.' },
-                    { id: 'rail', title: '🚆 Demiryolu & Raylı Sistemler', desc: 'Vehicle + tren sınıfı: araç numarası, üretici, model.' },
-                    { id: 'aviation', title: '✈️ Havacılık & Uçak Spotting', desc: 'Vehicle + uçak sınıfı: TC-xxx tescil, üretici, tip, havayolu.' },
-                    { id: 'maritime', title: '🚢 Denizcilik', desc: 'Vehicle + gemi sınıfı: IMO / tescil, tersane, model.' },
-                    { id: 'general', title: '🌐 Genel Ulaşım & Karma', desc: 'Sınıf belirtmeden genel Vehicle varlığı.' }
+                    { id: 'bus', title: 'Otobüs & Yolcu Taşımacılığı', desc: 'Görseller BusOrCoach varlığına bağlanır: marka, model, plaka, işletmeci.' },
+                    { id: 'truck', title: 'Kamyon, Çekici & Ağır Vasıta', desc: 'Vehicle + kamyon sınıfı: marka, model, plaka, işletmeci.' },
+                    { id: 'urban', title: 'Şehir İçi Toplu Taşıma', desc: 'Vehicle + toplu taşıma sınıfı: filo no / plaka, marka, model.' },
+                    { id: 'rail', title: 'Demiryolu & Raylı Sistemler', desc: 'Vehicle + tren sınıfı: araç numarası, üretici, model.' },
+                    { id: 'aviation', title: 'Havacılık & Uçak Spotting', desc: 'Vehicle + uçak sınıfı: TC-xxx tescil, üretici, tip, havayolu.' },
+                    { id: 'maritime', title: 'Denizcilik', desc: 'Vehicle + gemi sınıfı: IMO / tescil, tersane, model.' },
+                    { id: 'general', title: 'Genel Ulaşım & Karma', desc: 'Sınıf belirtmeden genel Vehicle varlığı.' }
                 ].map(opt => {
                     const isSel = currentNiche === opt.id;
                     return m('div', {
@@ -1835,7 +1836,7 @@ export default class SeoAdminPage extends ExtensionPage {
             // 2. Akıllı Başlık & SERP Şablonu
             m('div.SeoCard', { style: 'background:#fff; padding:20px; border-radius:10px; border:1px solid #e0e4e8; margin-bottom:20px;' }, [
                 m('h4', { style: 'margin-top:0; color:#2c3e50; display:flex; align-items:center; gap:8px;' }, [
-                    m('i.fas.fa-heading'), ' 2. Akıllı Google Arama Başlık Şablonu (SERP Title Engine)'
+                    m('i.fas.fa-heading'), ' Google başlık şablonu'
                 ]),
                 m('p', { style: 'color:#7f8fa6; font-size:13px; margin-bottom:12px;' }, 'Konulardaki araç künye verilerini yakalayarak Google arama sonuçlarında en yüksek tıklama alan başlık formatını oluşturun:'),
                 
@@ -1873,7 +1874,7 @@ export default class SeoAdminPage extends ExtensionPage {
             // 3. Akıllı Meta Açıklama Şablonu
             m('div.SeoCard', { style: 'background:#fff; padding:20px; border-radius:10px; border:1px solid #e0e4e8; margin-bottom:20px;' }, [
                 m('h4', { style: 'margin-top:0; color:#2c3e50; display:flex; align-items:center; gap:8px;' }, [
-                    m('i.fas.fa-align-left'), ' 3. Akıllı Meta Açıklama Şablonu (Meta Description Engine)'
+                    m('i.fas.fa-align-left'), ' Google açıklama şablonu'
                 ]),
                 m('p', { style: 'color:#7f8fa6; font-size:13px; margin-bottom:12px;' }, 'Araç künyesi içeren mesajlarda Google için otomatik üretilecek zengin meta açıklama formülü:'),
                 
@@ -1887,45 +1888,9 @@ export default class SeoAdminPage extends ExtensionPage {
                 ])
             ]),
 
-            // 4. Dinamik Sosyal Paylaşım Görseli (OG 1200x630 Social Banner)
-            m('div.SeoCard', { style: 'background:#fff; padding:20px; border-radius:10px; border:1px solid #e0e4e8; margin-bottom:20px;' }, [
-                m('h4', { style: 'margin-top:0; color:#2c3e50; display:flex; align-items:center; gap:8px;' }, [
-                    m('i.fas.fa-image'), ' 4. Dinamik Sosyal Paylaşım Görseli Motoru (1200x630 Social Card)'
-                ]),
-                m('p', { style: 'color:#7f8fa6; font-size:13px; margin-bottom:15px;' }, 'WhatsApp, Telegram, Twitter/X, Facebook vb. platformlarda paylaşılan her link için araç fotoğrafını, plakasını ve spotter adını otomatik harmanlayan dinamik Social Banner üretimi:'),
-                
-                m('div.Form-group', [
-                    m('label', { style: 'display:flex; align-items:center; gap:10px; cursor:pointer;' }, [
-                        m('input', {
-                            type: 'checkbox',
-                            checked: this.setting('framio-seo.enable_dynamic_og', '1')() === '1',
-                            onchange: e => this.setting('framio-seo.enable_dynamic_og')(e.target.checked ? '1' : '0')
-                        }),
-                        m('span', { style: 'font-weight:600; color:#1e293b;' }, 'Dinamik Sosyal Önizleme Görseli (1200x630 Social Card) Aktif Olsun')
-                    ])
-                ]),
-
-                // Sosyal Kart Görsel Simülasyonu
-                m('div', { style: 'background:#121826; border-radius:12px; padding:20px; color:#fff; display:flex; gap:20px; max-width:680px; margin-top:15px; box-shadow:0 8px 25px rgba(0,0,0,0.3);' }, [
-                    m('div', { style: 'width:240px; height:150px; background:#1e2538; border-radius:8px; border:1px solid #2d3748; display:flex; align-items:center; justify-content:center; position:relative; overflow:hidden;' }, [
-                        m('i.fas.fa-bus', { style: 'font-size:48px; color:#3b82f6; opacity:0.4;' }),
-                        m('span', { style: 'position:absolute; bottom:6px; left:6px; background:rgba(0,0,0,0.7); font-size:9px; padding:2px 6px; border-radius:4px;' }, '1200x630 HD')
-                    ]),
-                    m('div', { style: 'flex:1; display:flex; flex-direction:column; justify-content:center; gap:6px;' }, [
-                        m('div', { style: 'font-size:11px; color:#38bdf8; font-weight:bold; letter-spacing:0.5px;' }, (forumTitle || '').toUpperCase()),
-                        m('div', { style: 'display:inline-flex; align-items:center; background:#f8fafc; color:#0f172a; border-radius:4px; padding:2px 8px; width:fit-content; border:1px solid #334155; font-weight:bold; font-size:12px; font-family:monospace;' }, [
-                            m('span', { style: 'background:#1d4ed8; color:#fff; font-size:8px; padding:1px 3px; border-radius:2px; margin-right:5px;' }, 'TR'),
-                            '34 VRN 01'
-                        ]),
-                        m('div', { style: 'font-size:13px; font-weight:bold; color:#f8fafc; line-height:1.3;' }, 'Varan Turizm Yeni Travego 16 SHD'),
-                        m('div', { style: 'font-size:11px; color:#94a3b8; margin-top:auto;' }, '📷 Fotoğrafçı: Kullanıcı • © ' + forumTitle)
-                    ])
-                ])
-            ]),
-
             // Kaydet Butonu
             m('div.Form-group', { style: 'margin-top:20px;' }, [
-                m('button.Button.Button--primary', {
+                m('button.Button.Button--primary.Pn-own', {
                     disabled: this.isSaving,
                     onclick: (e) => this.save(e)
                 }, this.isSaving ? 'Kaydediliyor...' : 'Değişiklikleri Kaydet')
@@ -2021,21 +1986,21 @@ export default class SeoAdminPage extends ExtensionPage {
                         m.redraw();
                     }
                 }, [
-                    m('option', { value: 'dashboard' }, '📊 Dashboard & Canlı Metrikler'),
-                    m('option', { value: 'niche' }, '🎯 Sektörel Niş & Sosyal Kart Motoru'),
-                    m('option', { value: 'ads' }, '📢 Reklam Yönetimi & Gelir Takibi'),
-                    m('option', { value: 'social' }, '📱 Sosyal Medya Hub & Zamanlama'),
-                    m('option', { value: 'keywords' }, '🔍 Arama Trendleri & Anahtar Kelimeler'),
-                    m('option', { value: 'looker' }, '📈 Kapsamlı Analytics (Looker Studio)'),
-                    m('option', { value: 'indexing' }, '📋 İndeks Yönetimi (GSC Canlı Takip)'),
-                    m('option', { value: 'images' }, '🖼️ Görsel SEO & JSON-LD'),
-                    m('option', { value: 'audit' }, '✅ Gönderi Denetimi & İndeks Kuyruğu'),
-                    m('option', { value: 'orphans' }, '🗑️ Yetim Görsel Temizliği'),
-                    m('option', { value: 'logs' }, '📝 API & Sistem Hata Logları'),
-                    m('option', { value: 'appearance' }, '🌐 Arama Görünümü & Site Bağlantıları'),
-                    m('option', { value: 'site' }, '🏷️ Site Kimliği, Medya & Tarama'),
-                    m('option', { value: 'redirects' }, '↪️ Eski Adres Yönlendirmeleri & 404'),
-                    m('option', { value: 'settings' }, '⚙️ SEO & Google Ayarları')
+                    m('option', { value: 'dashboard' }, 'Dashboard & Canlı Metrikler'),
+                    m('option', { value: 'niche' }, 'Sektörel Niş & Sosyal Kart Motoru'),
+                    m('option', { value: 'ads' }, 'Reklam Yönetimi & Gelir Takibi'),
+                    m('option', { value: 'social' }, 'Sosyal Medya Hub & Zamanlama'),
+                    m('option', { value: 'keywords' }, 'Arama Trendleri & Anahtar Kelimeler'),
+                    m('option', { value: 'looker' }, 'Kapsamlı Analytics (Looker Studio)'),
+                    m('option', { value: 'indexing' }, 'İndeks Yönetimi (GSC Canlı Takip)'),
+                    m('option', { value: 'images' }, 'Görsel SEO & JSON-LD'),
+                    m('option', { value: 'audit' }, 'Gönderi Denetimi & İndeks Kuyruğu'),
+                    m('option', { value: 'orphans' }, 'Sahipsiz görseller'),
+                    m('option', { value: 'logs' }, 'API & Sistem Hata Logları'),
+                    m('option', { value: 'appearance' }, 'Arama Görünümü & Site Bağlantıları'),
+                    m('option', { value: 'site' }, 'Site kimliği'),
+                    m('option', { value: 'redirects' }, 'Eski Adres Yönlendirmeleri & 404'),
+                    m('option', { value: 'settings' }, 'SEO & Google Ayarları')
                 ])
             ]),
 

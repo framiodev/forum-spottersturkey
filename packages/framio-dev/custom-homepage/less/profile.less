@@ -1,0 +1,171 @@
+/* ==========================================================================
+   ÜYE PROFİLİ (yeni tasarım, 768px ve üstü). js/src/forum/profile.js
+   Karşılama alanında üyenin kartı, altında sekmeler, tam genişlikte fotoğraf duvarı.
+   ========================================================================== */
+.Welcome-cover {
+    position: absolute;
+    inset: 0;
+    background-size: cover;
+}
+
+@media all {
+    .Welcome.is-profile {
+        --band: ~"clamp(380px, min(46vh, 25vw), 460px)";
+        /* "Seçenekler" ve profil fotoğrafı menüleri alanın dışına taşabilsin */
+        z-index: 2;
+        overflow: visible;
+
+        .Welcome-slides {
+            overflow: hidden;
+        }
+
+        /* Kapakta yazının altı daha koyu */
+        &:has(.Welcome-cover) .Welcome-slides::after {
+            background:
+                linear-gradient(rgba(10, 12, 16, 0.76), rgba(10, 12, 16, 0.4) 70px, rgba(10, 12, 16, 0) 140px),
+                linear-gradient(90deg, rgba(10, 12, 16, 0.78), rgba(10, 12, 16, 0.62) 42%, rgba(10, 12, 16, 0.12) 78%);
+        }
+    }
+
+    /* Kapağı olan üyede fotoğraf sütunu yok: kart rahat yayılır */
+    .Welcome.is-profile:has(.Welcome-cover) .Welcome-text {
+        width: ~"min(820px, 100%)";
+    }
+
+    .St-New.W-any.W-profile .UserPage {
+        font-family: var(--st-font);
+        background: var(--st-canvas);
+
+        .Page-container {
+            display: block;
+            width: var(--sc-width);
+            max-width: none;
+            padding-top: 22px;
+        }
+
+        .Page-sidebar,
+        .Page-content {
+            float: none;
+            width: auto;
+            max-width: none;
+            margin: 0;
+            padding: 0;
+        }
+
+        /* Yazı ve form ağırlıklı sekmeler okunur genişlikte kalır */
+        .Page-content > *:not(.ProfilePhotos):not(.UploadsWall):not(.UserPhotoMapPage):not(.Pf-about):not(.Tp-friends) {
+            max-width: 960px;
+        }
+
+        .PostList-discussions > li {
+            padding: 26px 0;
+            border-bottom: 1px solid var(--st-rule);
+
+            &:first-child {
+                padding-top: 6px;
+            }
+        }
+
+        .PostListItem-discussion {
+            /* Yalnız konu adı; "… tartışmasında" kalıbının kalanı gizli */
+            margin: 0 0 14px;
+            font-size: 0;
+
+            a {
+                font-size: 20px;
+                font-style: normal;
+                font-weight: 800;
+                color: var(--st-text-strong);
+
+                &:hover {
+                    color: var(--st-accent);
+                }
+            }
+        }
+    }
+
+    .ProfileTabs {
+        margin-bottom: 24px;
+
+        > ul {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 4px 34px;
+            margin: 0;
+            padding: 0;
+            list-style: none;
+            border-bottom: 1px solid var(--st-rule);
+        }
+
+        > ul > li > a {
+            display: block;
+            padding: 0;
+            padding-bottom: 12px !important;
+            font-size: 20px;
+            font-weight: 700;
+            line-height: 30px;
+            letter-spacing: -0.02em;
+            color: var(--st-text-muted);
+            text-decoration: none;
+            background: none;
+            border-bottom: 3px solid transparent;
+
+            &:hover {
+                color: var(--st-text-strong);
+            }
+
+
+            > .icon,
+            .Button-icon {
+                display: none;
+            }
+        }
+
+        > ul > li > a.active,
+        > ul > li.active > a {
+            color: var(--st-text-strong);
+            border-bottom-color: var(--st-accent-fill);
+        }
+
+        > ul > li > a .Button-badge {
+            margin: 0 0 0 7px;
+            padding: 0;
+            font-size: 15px;
+            font-weight: 600;
+            letter-spacing: 0;
+            color: var(--st-text-muted);
+            background: none;
+        }
+
+        .ProfileTabs-more {
+            margin-left: auto;
+
+            .Dropdown-toggle {
+                padding: 0;
+                font-size: 15px;
+                font-weight: 700;
+                color: var(--st-text-strong);
+                background: none;
+            }
+        }
+    }
+}
+
+@media (max-width: 1099px) {
+    .Welcome.is-profile {
+        --band: 360px;
+
+        .Welcome-credit {
+            display: none;
+        }
+    }
+
+    .ProfileTabs > ul {
+        gap: 4px 18px;
+
+        > li > a {
+            font-size: 19px;
+        }
+    }
+}

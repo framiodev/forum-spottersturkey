@@ -1,3 +1,14 @@
+import { GearList } from './components/Gear';
+import { canEditAbout } from './components/AboutEditor';
+import Band from './components/Band';
+import Thumb from './components/Thumb';
+import installPages from './pages';
+import installTopicRows from './topicRows';
+import installTopicPane from './topicPane';
+import AboutSide from './components/AboutSide';
+import { editProfile } from './components/ProfileEditor';
+import latestPhotos from './utils/latestPhotos';
+import * as people from './utils/people';
 import app from 'flarum/forum/app';
 import { extend, override } from 'flarum/common/extend';
 import IndexPage from 'flarum/forum/components/IndexPage';
@@ -13,6 +24,25 @@ import LatestActivity from './components/LatestActivity';
 import TagCarousel from './components/TagCarousel'; 
 import CategoryGallery from './components/CategoryGallery';
 import CategoryFeed from './components/CategoryFeed';
+import CategorySubTags from './components/CategorySubTags';
+import PortfolioCategoryMenu from './components/PortfolioCategoryMenu';
+import HomeShowcase from './components/HomeShowcase';
+import HomeWelcome from './components/HomeWelcome';
+import PhotoViewer from './components/PhotoViewer';
+import ExifCard from './components/ExifCard';
+import decoratePost, { splitPost } from './utils/kunye';
+import installProfile from './profile';
+import installTopic, { registerTopicSidebar } from './topic';
+import installMemberCard from './memberCard';
+import registerPostBar from './postBar';
+import installDialogs from './dialogs';
+import installComposer from './composerShowcase';
+import CategoryHead, { categorySort } from './components/CategoryHead';
+import PhotoWall from './components/PhotoWall';
+import GalleryHead from './components/GalleryHead';
+import { isNewDesign, isShowcase, isWidePage, shortTagName } from './utils/newDesign';
+import { pageHero, galleryView, galleryFilter, gallerySource, VIEWED } from './utils/photoFeed';
+import watchTopicPhotos from './utils/topicPhotos';
 import registerNavMenu from './navMenu';
 import ExplorePage from './components/ExplorePage';
 import Component from 'flarum/common/Component';
@@ -26,6 +56,16 @@ import MobileTagHeader from './components/MobileTagHeader';
 import MobileProfileGrid from './components/MobileProfileGrid';
 import { applyDiscussionThumbs } from './utils/mobileThumbs';
 import installMobileViewer from './components/MobileViewer';
+import imageFallback from '../common/imageFallback';
+
+const COMPOSER_TEXTS = {
+    'core.forum.composer_discussion.submit_button': 'Yayınla',
+    'core.forum.composer_discussion.title_placeholder': 'Başlık',
+    'core.forum.composer_discussion.body_placeholder': 'Bir şeyler yazın',
+    'core.forum.composer_reply.submit_button': 'Gönder',
+    'core.forum.composer_reply.body_placeholder': 'Yanıtınızı yazın',
+    'core.forum.composer_edit.submit_button': 'Kaydet',
+};
 
 /** /gallery → galeri görünümü (yönlendirme) */
 class GalleryRedirect extends Component {
@@ -41,8 +81,15 @@ class GalleryRedirect extends Component {
 
 // Menü yöneticisi (en son çalışan başlatıcı olarak kaydolur)
 registerNavMenu();
+registerTopicSidebar();
+registerPostBar();
 
 app.initializers.add('framio-custom-homepage', () => {
+  imageFallback();
+
+    // Diğer Framio eklentilerinin sayfaları (ör. SEO paketinin /arac sayfaları) aynı karşılama alanını kullanabilsin
+    window.FramioShowcase = { Welcome: HomeWelcome, Viewer: PhotoViewer, ExifCard, isShowcase, splitPost, AboutSide, latestPhotos, people, editProfile, GearList, canEditAbout, Band, Thumb };
+
     // Keşfet sayfası (/kesfet). Ana sayfa yapmak için Yönetim → Temel → Varsayılan Rota = /kesfet
     app.routes['framio.explore'] = { path: '/kesfet', component: ExplorePage };
 
@@ -73,7 +120,7 @@ app.initializers.add('framio-custom-homepage', () => {
 
     // Telefon profil sayfası (onaylı maket 4): Fotoğraflar / Mesajlar sekmesi; Fotoğraflar = 3 sütunlu ızgara
     override('flarum/forum/components/PostsUserPage', 'content', function (original, ...args) {
-        if (!window.matchMedia('(max-width: 767px)').matches) return original(...args);
+        if (isShowcase() || !window.matchMedia('(max-width: 767px)').matches) return original(...args);
         if (this.mobileTab === undefined) this.mobileTab = 'photos';
         const tab = (key, ic, label) => (
             <button type="button" className={this.mobileTab === key ? 'on' : ''} onclick={() => { this.mobileTab = key; }}>
@@ -93,6 +140,19 @@ app.initializers.add('framio-custom-homepage', () => {
 
     installMobileViewer();
 
+    // Telefonda sekmeler tek satırda yana kayar: etkin olan ekranın dışında kalmasın
+    const SCROLLERS = '.CategoryHead, .Tp-band nav, .ProfileTabs > ul, .Ay > nav';
+    const showActiveTab = () => {
+        if (!isShowcase() || !window.matchMedia('(max-width: 767px)').matches) return;
+        document.querySelectorAll(SCROLLERS).forEach((row) => {
+            const on = row.querySelector('.is-active, .is-on, .active');
+            if (on && row.scrollWidth > row.clientWidth) row.scrollLeft += on.getBoundingClientRect().left - row.getBoundingClientRect().left - (row.clientWidth - on.offsetWidth) / 2;
+        });
+    };
+    extend('flarum/common/components/Page', 'oncreate', () => [60, 600].forEach((wait) => setTimeout(showActiveTab, wait)));
+    window.addEventListener('popstate', () => setTimeout(showActiveTab, 200));
+    document.addEventListener('click', (e) => e.target.closest && e.target.closest(SCROLLERS) && setTimeout(showActiveTab, 200));
+
 
     // Lightbox açıkken konan yenileme çerezi, yeni sekmede açılan bağlantılarla
     // (Konuya Git vb.) sunucuya gidip o sekmeyi ana sayfaya yönlendiriyordu.
@@ -102,7 +162,7 @@ app.initializers.add('framio-custom-homepage', () => {
         if (!a || !/(^|; )framio_lightbox_open=1/.test(document.cookie)) return;
         document.cookie = 'framio_lightbox_open=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT';
         setTimeout(() => {
-            if (document.querySelector('.SpottersGallery-Lightbox')) document.cookie = 'framio_lightbox_open=1; path=/';
+            if (document.querySelector('.SpottersGallery-Lightbox, .Viewer')) document.cookie = 'framio_lightbox_open=1; path=/';
         }, 2000);
     };
     document.addEventListener('click', releaseLightboxCookie, true);
@@ -167,11 +227,13 @@ app.initializers.add('framio-custom-homepage', () => {
     };
 
     const originalTrans = app.translator.trans.bind(app.translator);
-    app.translator.trans = function(id, parameters) {
+    app.translator.trans = function(id, parameters, extract) {
         // Yazma ekranında kategori seçimi: "Etiketleri Seçin" yerine daha anlaşılır bir ifade
         if (id === 'flarum-tags.forum.composer_discussion.choose_tags_link') {
-            return 'Kategori seçin';
+            return app.forum && isShowcase() ? 'Kategori seç' : 'Kategori seçin';
         }
+        // Yazma penceresi (yeni tasarım): kısa düğme ve kutu yazıları
+        if (COMPOSER_TEXTS[id] && app.forum && isShowcase()) return COMPOSER_TEXTS[id];
         if (id === 'core.forum.index_sort.gallery_button') {
             return 'Fotoğraflar';
         }
@@ -187,7 +249,8 @@ app.initializers.add('framio-custom-homepage', () => {
                 if (m.route.param('sort') === 'gallery') return 'Galeri';
             }
         }
-        return originalTrans(id, parameters);
+        // Üçüncü parametre düşerse arama seçenekleri (durum:okunmamış gibi) metin yerine dizi alır ve çalışmaz
+        return originalTrans(id, parameters, extract);
     };
 
     const isHomePage = () => {
@@ -205,7 +268,9 @@ app.initializers.add('framio-custom-homepage', () => {
         const route = app.current.get('routeName');
         const tag = route === 'tag' ? m.route.param('tags') : null;
         const sort = m.route.param('sort');
-        if (tag && lastTag !== tag && (sort === 'gallery' || sort === 'feed')) {
+        // Adres doğrudan açıldıysa (yenileme, paylaşılan bağlantı) görünüm bilerek seçilmiştir: korunur
+        const arrived = app.previous && app.previous.type;
+        if (arrived && tag && lastTag !== tag && (sort === 'gallery' || sort === 'feed')) {
             const params = Object.assign({}, m.route.param());
             delete params.sort;
             lastTag = tag;
@@ -218,7 +283,7 @@ app.initializers.add('framio-custom-homepage', () => {
     extend(IndexPage.prototype, 'oncreate', function () {
         if (app.forum.attribute('framioCategoryGalleryActive') !== '0') {
             const isCarouselMode = app.forum.attribute('framioTagLayoutMode') === 'carousel';
-            if (isHomePage() && isCarouselMode) {
+            if (isHomePage() && isCarouselMode && !isShowcase()) {
                 document.body.classList.add('Framio-CarouselMode-Active');
             }
             if (isHomePage()) {
@@ -307,8 +372,16 @@ app.initializers.add('framio-custom-homepage', () => {
             vdom.attrs.className = (vdom.attrs.className || '')
                 .replace(/\bFramio-Feed-Active\b/g, '')
                 .replace(/\bFramio-Gallery-Active\b/g, '')
+                .replace(/\bSt-(Wide|Feed|All)\b/g, '')
                 .trim();
             
+            if (isWidePage()) vdom.attrs.className += ' St-Wide';
+            // Paylaşımlar solda, forum bilgisi sağda
+            // Bütün konular ve arama sonuçları: aynı düzen, solda konu listesi
+            const isAll = isShowcase() && isIndex && !isHomePage() && sortParam !== 'gallery' && sortParam !== 'feed';
+            if (isAll) vdom.attrs.className += ' St-Feed St-All';
+            else if (isShowcase() && (isIndex ? sortParam === 'feed' : isWidePage() && categorySort() === 'feed')) vdom.attrs.className += ' St-Feed';
+
             if (isIndex && sortParam === 'feed') {
                 vdom.attrs.className += ' Framio-Feed-Active';
             } else if (isIndex && sortParam === 'gallery') {
@@ -329,7 +402,7 @@ app.initializers.add('framio-custom-homepage', () => {
             // Flarum 2'de IndexPage.currentTag yok: kategori adresteki kısa addan bulunur
             const slug = app.current.get('routeName') === 'tag' ? String(m.route.param('tags') || '').toLowerCase() : '';
             const tag = slug && app.store.all('tags').find((t) => t.slug().toLowerCase() === slug);
-            if (tag && window.matchMedia('(max-width: 767px)').matches) {
+            if (tag && !isShowcase() && window.matchMedia('(max-width: 767px)').matches) {
                 document.documentElement.classList.add('MobileTagPage');
                 return <MobileTagHeader category={tag} />;
             }
@@ -376,6 +449,90 @@ app.initializers.add('framio-custom-homepage', () => {
         );
     });
 
+    // Dosyası silinmiş profil fotoğrafı kırık resim yerine boş yuvarlak olarak kalır (yeni tasarım)
+    document.addEventListener('error', (e) => {
+        const img = e.target;
+        if (!img || img.tagName !== 'IMG' || !/avatar/i.test(img.className) || img.dataset.stBroken || !isShowcase()) return;
+        img.dataset.stBroken = '1';
+        img.src = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' fill='%23596172'/%3E%3Ccircle cx='20' cy='15' r='7' fill='%23fff'/%3E%3Cpath d='M6 38a14 14 0 0 1 28 0z' fill='%23fff'/%3E%3C/svg%3E";
+    }, true);
+
+    // Yeni tasarım: mesajlardaki künye alanlara ayrılır, Trivia başlıklı ve açılır olur
+    const dressPost = function () {
+        const body = isShowcase() && this.element && this.element.querySelector('.Post-body');
+        if (!body) return;
+        decoratePost(body);
+        // Künyenin simgesi: çekici, TIR ve kamyon kategorilerinde kamyon, diğerlerinde otobüs
+        body.classList.toggle('is-truck', !!(this.attrs.post && this.attrs.post.attribute('isTruck')));
+    };
+    extend('flarum/forum/components/CommentPost', 'oncreate', dressPost);
+    extend('flarum/forum/components/CommentPost', 'onupdate', dressPost);
+
+    installProfile();
+    installPages();
+    installTopicRows();
+    installTopicPane();
+    installDialogs();
+    installComposer();
+    installTopic();
+    installMemberCard();
+
+    // Yeni tasarım: konu sayfasında dik fotoğraflar kesilmeden gösterilir
+    extend('flarum/forum/components/DiscussionPage', 'oncreate', function () {
+        if (isShowcase()) this.stopTopicPhotos = watchTopicPhotos(this.element);
+    });
+    extend('flarum/forum/components/DiscussionPage', 'onremove', function () {
+        if (this.stopTopicPhotos) this.stopTopicPhotos();
+    });
+
+    // Yeni tasarım: Akış, Galeri ve kategoriler ana sayfanın karşılama alanıyla açılır. Akış ve Galeri'nin yazısı
+    // Yönetim → Akış & Galeri Sayfaları'ndan, kategorininki etiketin adı ve açıklamasından gelir.
+    const pages = {
+        feed: { title: 'Akış', text: 'Foruma gönderilen son paylaşımlar, en yenisi en üstte.', start: 8 },
+        gallery: { title: 'Galeri', text: 'Forumda paylaşılan bütün araç fotoğrafları.', start: 4 },
+    };
+    override(IndexPage.prototype, 'hero', function (original) {
+        const sort = m.route.param('sort');
+        if (isShowcase() && app.current.get('routeName') === 'index' && pages[sort]) {
+            const saved = pageHero(sort);
+            if (saved.active === false) return null;
+            return <HomeWelcome key={sort} page={{ ...pages[sort], title: saved.title || pages[sort].title, text: saved.subtitle || pages[sort].text }} />;
+        }
+        if (isShowcase() && app.current.get('routeName') === 'index' && !isHomePage()) {
+            const q = m.route.param('q');
+            const filter = q ? app.search.gambits.apply('discussions', { q }) : {};
+            const unread = filter.unread && !filter.q;
+            return <HomeWelcome key={'all-' + (q || '')} page={unread ? { title: 'Okunmamış konular', text: 'Son okuduğunuzdan beri yeni mesaj gelen konular.', start: 6 } : q ? { title: 'Arama sonuçları', text: '“' + q + '” için bulunan konular.', start: 6 } : { title: 'Bütün konular', text: 'Forumdaki konular, son mesajı en yeni olan en üstte.', start: 6 }} />;
+        }
+        if (!isWidePage()) return original();
+
+        const slug = String(m.route.param('tags') || '').toLowerCase();
+        const tag = app.store.all('tags').find((t) => t.slug().toLowerCase() === slug);
+        if (!tag) return original();
+        const parent = tag.parent();
+        return (
+            <HomeWelcome
+                key={slug}
+                page={{
+                    slug: tag.slug(),
+                    category: true,
+                    title: tag.name(),
+                    text: tag.description(),
+                    parent: parent ? { title: shortTagName(parent), href: app.route('tag', { tags: parent.slug() }) } : null,
+                }}
+            />
+        );
+    });
+
+    // Site içinden olmayan (silinmiş, adı değişmiş) bir kategoriye gelindi: sunucunun 404 sayfası gösterilsin, boş liste değil
+    extend(IndexPage.prototype, 'oninit', () => {
+        const slug = app.current.get('routeName') === 'tag' && m.route.param('tags');
+        if (!slug || app.store.all('tags').some((t) => t.slug().toLowerCase() === slug.toLowerCase())) return;
+        app.store.find('tags', slug, {}, { errorHandler: () => {} }).catch((e) => {
+            if (e && e.status === 404 && m.route.param('tags') === slug) window.location.reload();
+        });
+    });
+
     extend(IndexPage.prototype, 'onremove', function () {
         document.body.classList.remove('Framio-HomePage-Active');
         document.body.classList.remove('Framio-CarouselMode-Active');
@@ -383,6 +540,14 @@ app.initializers.add('framio-custom-homepage', () => {
     });
 
     extend(PageStructure.prototype, 'mainItems', function (items) {
+        if (isHomePage() && isShowcase()) {
+            items.add('framioHomeWelcome', <HomeWelcome />, 50);
+            if (window.FramioAds) {
+                items.add('framioAdAfterHero', <div className="container">{window.FramioAds.renderSlot('homepage_after_hero')}</div>, 35);
+            }
+            return;
+        }
+
         if (isHomePage() && app.forum.attribute('framioSliderActive') !== '0') {
             // priority 50 is below 'hero' (100) and above 'container' (10)
             items.add('framioSlider', <HeroSlider />, 50);
@@ -400,6 +565,12 @@ app.initializers.add('framio-custom-homepage', () => {
 
     const injectToContentItems = function (items) {
         if (isHomePage()) {
+            // Yeni tasarım: kategori şeridi, galeri, popülerler ve son mesajlar tek bileşende
+            if (isShowcase()) {
+                items.add('framioShowcase', <HomeShowcase />, 50);
+                return;
+            }
+
             // Priority reference for TagsPage:
             // tagTiles: 100
             
@@ -437,7 +608,7 @@ app.initializers.add('framio-custom-homepage', () => {
             
             const isCarouselMode = app.forum.attribute('framioTagLayoutMode') === 'carousel';
 
-            if (isHomePage() && isCarouselMode) {
+            if (isHomePage() && isCarouselMode && !isShowcase()) {
                 items.add('framioTagCarousel', <TagCarousel />, 125);
             }
         });
@@ -520,7 +691,7 @@ app.initializers.add('framio-custom-homepage', () => {
                 return (
                     <div className={"DiscussionList" + (state.isSearchResults() ? " DiscussionList--searchResults" : "")}>
                         <div className="DiscussionList-GalleryView">
-                            <CategoryGallery isMainGallery={true} sort={sortParam} />
+                            {isShowcase() ? <PhotoWall key={gallerySource() || 'recent'} feed={gallerySource()} empty={Object.keys(galleryFilter()).length ? 'Bu seçime uyan fotoğraf yok. Filtrelerden birini kaldırın.' : undefined} /> : <CategoryGallery isMainGallery={true} sort={sortParam} />}
                         </div>
                     </div>
                 );
@@ -546,9 +717,11 @@ app.initializers.add('framio-custom-homepage', () => {
                 ? tagOverride.other_tabs_active !== '0' 
                 : (isSecondary ? app.forum.attribute('framioSecondaryOtherTabsActive') !== '0' : app.forum.attribute('framioPrimaryOtherTabsActive') !== '0');
                 
-            const galleryPosition = isCustom 
-                ? tagOverride.position || 'top' 
-                : (isSecondary ? app.forum.attribute('framioSecondaryGalleryPosition') || 'top' : app.forum.attribute('framioPrimaryGalleryPosition') || 'top');
+            // Panelde seçilmemişse yeni tasarımda fotoğraflar altta: "Konular" sekmesi konularla başlasın
+            const fallbackPosition = isShowcase() ? 'bottom' : 'top';
+            const galleryPosition = (isCustom 
+                ? tagOverride.position 
+                : app.forum.attribute(isSecondary ? 'framioSecondaryGalleryPosition' : 'framioPrimaryGalleryPosition')) || fallbackPosition;
 
             if (!isGalleryActive) {
                 return original();
@@ -560,7 +733,7 @@ app.initializers.add('framio-custom-homepage', () => {
                 return (
                     <div className={"DiscussionList" + (state.isSearchResults() ? " DiscussionList--searchResults" : "")}>
                         <div className="DiscussionList-GalleryView">
-                            <CategoryGallery tagSlug={tagSlug} isMainGallery={true} sort={sortParam} />
+                            {isShowcase() ? (galleryView.of(tagSlug) === 'viewed' ? <PhotoWall key={VIEWED + tagSlug} feed={VIEWED + tagSlug} /> : <PhotoWall key={tagSlug} tagSlug={tagSlug} />) : <CategoryGallery tagSlug={tagSlug} isMainGallery={true} sort={sortParam} />}
                         </div>
                     </div>
                 );
@@ -582,7 +755,7 @@ app.initializers.add('framio-custom-homepage', () => {
                     <div className="Framio-DiscussionList-WithGallery">
                         {galleryPosition === 'top' && (
                             <div className="DiscussionList-GalleryView" style={{ marginBottom: '30px' }}>
-                                <CategoryGallery tagSlug={tagSlug} isMainGallery={false} sort={sortParam} />
+                                {isShowcase() ? <PhotoWall key={tagSlug} tagSlug={tagSlug} compact={true} /> : <CategoryGallery tagSlug={tagSlug} isMainGallery={false} sort={sortParam} />}
                             </div>
                         )}
                         
@@ -590,7 +763,7 @@ app.initializers.add('framio-custom-homepage', () => {
                         
                         {galleryPosition === 'bottom' && (
                             <div className="DiscussionList-GalleryView" style={{ marginTop: '30px' }}>
-                                <CategoryGallery tagSlug={tagSlug} isMainGallery={false} sort={sortParam} />
+                                {isShowcase() ? <PhotoWall key={tagSlug} tagSlug={tagSlug} compact={true} /> : <CategoryGallery tagSlug={tagSlug} isMainGallery={false} sort={sortParam} />}
                             </div>
                         )}
                     </div>
@@ -603,10 +776,21 @@ app.initializers.add('framio-custom-homepage', () => {
         return original();
     });
 
-    // Aşama 4: kategori sayfasının üstüne alt kategori kartları (telefonda görünür)
+    // Kategori içi & Galeri: sol menü yerine portfolyo tarzı 2 sütunlu açılır kategori menüsü + alt kategori şeridi
     extend(IndexPage.prototype, 'contentItems', function (items) {
-        if (m.route.param('tags')) {
-            items.add('uaMobileCatTiles', <MobileCategoryTiles />, 150);
+        const routeName = app.current.get('routeName');
+        const sortParam = m.route.param('sort');
+        if (isWidePage()) {
+            // Sekmeler araç çubuğunun (100) altında, galerinin (90) üstünde
+            if (routeName === 'index') items.add('stHead', <GalleryHead />, 95);
+            else items.add('stHead', <CategoryHead slug={String(m.route.param('tags') || '')} />, 96);
+        } else if (routeName === 'tag' && isNewDesign()) {
+            items.add('spottersCatMenu', <div className="Spotters-FeedTopBar"><PortfolioCategoryMenu tagSlug={m.route.param('tags')} /></div>, 170);
+            items.add('spottersSubTags', <CategorySubTags />, 160);
+        } else if (routeName === 'index' && sortParam === 'gallery' && isNewDesign()) {
+            items.add('spottersCatMenu', <div className="Spotters-FeedTopBar"><PortfolioCategoryMenu label="Galeri" /></div>, 170);
         }
+        // Aşama 4: alt kategori kartları (telefonda görünür)
+        if (m.route.param('tags') && !isShowcase()) items.add('uaMobileCatTiles', <MobileCategoryTiles />, 150);
     });
 });

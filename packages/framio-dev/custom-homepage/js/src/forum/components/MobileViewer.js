@@ -1,4 +1,5 @@
 import app from 'flarum/forum/app';
+import { isNewDesign } from '../utils/newDesign';
 
 /**
  * Telefon tam ekran görüntüleyici (onaylı maket 5).
@@ -8,7 +9,7 @@ import app from 'flarum/forum/app';
  * Flarum bileşeni değildir: kendi katmanını body'ye ekler, kapanınca kaldırır.
  */
 export default function installMobileViewer() {
-  const isPhone = () => window.matchMedia('(max-width: 767px)').matches;
+  const isPhone = () => !isNewDesign() && window.matchMedia('(max-width: 767px)').matches;
 
   // Orijinal dosya (indir düğmesi): ?w= küçültmesi kaldırılır
   const originalSrc = (src) => String(src || '').replace(/([?&])w=\d+&?/, '$1').replace(/[?&]$/, '');

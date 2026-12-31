@@ -4,6 +4,9 @@ import Button from 'flarum/common/components/Button';
 import LoadingIndicator from 'flarum/common/components/LoadingIndicator';
 import CommentPost from 'flarum/forum/components/CommentPost';
 import Link from 'flarum/common/components/Link';
+import PortfolioCategoryMenu from './PortfolioCategoryMenu';
+import rememberShownUrl from '../utils/shownUrl';
+import { isNewDesign, isShowcase, isWidePage } from '../utils/newDesign';
 
 export default class CategoryFeed extends Component {
     oninit(vnode) {
@@ -58,6 +61,7 @@ export default class CategoryFeed extends Component {
                     const url = entry.target.getAttribute('data-url');
                     if (url && window.location.href !== url) {
                         window.history.replaceState(null, '', url);
+                        rememberShownUrl(url);
                     }
                 }
             });
@@ -150,6 +154,21 @@ export default class CategoryFeed extends Component {
             postUrl = app.route('discussion', { id: routeId }) + (post.number() ? '/' + post.number() : '');
         }
         
+        // Yeni tasarım: ana sayfadaki bölüm başlığı gibi, solda konu adı sağda bağlantı
+        if (isShowcase()) {
+            return (
+                <div className="PostStream-item" key={post.id()} data-url={postUrl}>
+                    {discussion && (
+                        <header className="Home-head Feed-title">
+                            <h3><Link href={app.route.post(post)}>{discussion.title()}</Link></h3>
+                            <Link href={app.route.post(post)}>Konuya git</Link>
+                        </header>
+                    )}
+                    <CommentPost post={post} />
+                </div>
+            );
+        }
+
         return (
             <div className="PostStream-item" key={post.id()} data-url={postUrl}>
                 <div className="PostListItem">
@@ -184,14 +203,24 @@ export default class CategoryFeed extends Component {
 
         return (
             <div className="CategoryFeed-Container">
+                {isShowcase() ? isWidePage() ? null : (
+                    <header className="Home-head Feed-head">
+                        <h2>Son paylaşımlar</h2>
+                        <PortfolioCategoryMenu tagSlug={this.currentTag} fixedLabel="Kategoriler" />
+                    </header>
+                ) : isNewDesign() && !isWidePage() ? (
+                    <div className="Spotters-FeedTopBar">
+                        <PortfolioCategoryMenu tagSlug={this.currentTag} label="Akış" />
+                    </div>
+                ) : null}
                 {this.posts.length > 0 ? (
                     <div className="PostStream">
                         {this.posts.slice(0, this.visibleLimit).map(post => this.renderPost(post))}
                         
                         {this.visibleLimit < this.posts.length && (
                             <div style={{ textAlign: 'center', padding: '20px 0' }}>
-                                <Button className="Button Button--primary" onclick={() => this.loadMore()}>
-                                    Daha Fazla Göster
+                                <Button className={isShowcase() ? 'Home-more' : 'Button Button--primary'} onclick={() => this.loadMore()}>
+                                    {isShowcase() ? 'Daha fazla paylaşım' : 'Daha Fazla Göster'}
                                 </Button>
                             </div>
                         )}

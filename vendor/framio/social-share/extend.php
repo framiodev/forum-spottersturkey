@@ -103,6 +103,7 @@ $extenders = [
         ->registerPreference('canva_token_data')
         ->registerPreference('canva_user_profile'),
 
+    // Saatler Türkiye saatidir (Flarum UTC çalışır). withoutOverlapping süresi: yarıda kesilen görev en çok bu kadar dakika bekletir
     // CLI Komutu ve Otomatik Zamanlayıcı (Her Dakika + Günlük Threads Token Yenileme)
     (new Extend\Console())
         ->command(Command\ProcessQueueCommand::class)
@@ -111,47 +112,47 @@ $extenders = [
         ->command(Command\ImportPublishedHistoryCommand::class)
         ->command(Command\AgencyCommand::class)
         ->schedule(Command\ScanCandidatesCommand::class, function (\Illuminate\Console\Scheduling\Event $event) {
-            $event->dailyAt('03:30');
+            $event->dailyAt('03:30')->timezone('Europe/Istanbul')->withoutOverlapping(120);
         })
         ->schedule(Command\ImportPublishedHistoryCommand::class, function (\Illuminate\Console\Scheduling\Event $event) {
-            $event->hourly();
+            $event->hourly()->withoutOverlapping(120);
         })
         ->schedule(Command\AgencyCommand::class, function (\Illuminate\Console\Scheduling\Event $event) {
-            $event->everyTwoHours();
+            $event->everyTwoHours()->withoutOverlapping(120);
         }, ['insights'])
         ->schedule(Command\AgencyCommand::class, function (\Illuminate\Console\Scheduling\Event $event) {
-            $event->everyFifteenMinutes();
+            $event->everyFifteenMinutes()->withoutOverlapping(60);
         }, ['inbox'])
         ->schedule(Command\AgencyCommand::class, function (\Illuminate\Console\Scheduling\Event $event) {
-            $event->everyFifteenMinutes();
+            $event->everyFifteenMinutes()->withoutOverlapping(60);
         }, ['vision', '--limit=25'])
         ->schedule(Command\AgencyCommand::class, function (\Illuminate\Console\Scheduling\Event $event) {
-            $event->dailyAt('06:30');
+            $event->dailyAt('06:30')->timezone('Europe/Istanbul')->withoutOverlapping(120);
         }, ['actions'])
         ->schedule(Command\AgencyCommand::class, function (\Illuminate\Console\Scheduling\Event $event) {
-            $event->dailyAt('05:00');
+            $event->dailyAt('05:00')->timezone('Europe/Istanbul')->withoutOverlapping(120);
         }, ['references'])
         ->command(Console\Planner\LearnStyleCommand::class)
         ->schedule(Console\Planner\LearnStyleCommand::class, function (\Illuminate\Console\Scheduling\Event $event) {
-            $event->dailyAt('05:30');
+            $event->dailyAt('05:30')->timezone('Europe/Istanbul')->withoutOverlapping(120);
         })
         ->schedule(Command\AgencyCommand::class, function (\Illuminate\Console\Scheduling\Event $event) {
-            $event->weeklyOn(1, '08:00');
+            $event->weeklyOn(1, '08:00')->timezone('Europe/Istanbul')->withoutOverlapping(120);
         }, ['report', '--email'])
         ->schedule(Command\AgencyCommand::class, function (\Illuminate\Console\Scheduling\Event $event) {
-            $event->dailyAt('08:30');
+            $event->dailyAt('08:30')->timezone('Europe/Istanbul')->withoutOverlapping(120);
         }, ['digest', '--period=daily'])
         ->schedule(Command\AgencyCommand::class, function (\Illuminate\Console\Scheduling\Event $event) {
-            $event->weeklyOn(1, '08:30');
+            $event->weeklyOn(1, '08:30')->timezone('Europe/Istanbul')->withoutOverlapping(120);
         }, ['digest', '--period=weekly'])
         ->schedule(Command\AgencyCommand::class, function (\Illuminate\Console\Scheduling\Event $event) {
-            $event->monthlyOn(1, '09:00');
+            $event->monthlyOn(1, '09:00')->timezone('Europe/Istanbul')->withoutOverlapping(120);
         }, ['digest', '--period=monthly'])
         ->schedule(Command\AgencyCommand::class, function (\Illuminate\Console\Scheduling\Event $event) {
-            $event->monthlyOn(1, '04:00');
+            $event->monthlyOn(1, '04:00')->timezone('Europe/Istanbul')->withoutOverlapping(120);
         }, ['learn'])
         ->schedule(Command\ProcessQueueCommand::class, function (\Illuminate\Console\Scheduling\Event $event) {
-            $event->everyMinute();
+            $event->everyMinute()->withoutOverlapping(15);
         })
         ->schedule(Command\RefreshThreadsTokensCommand::class, function (\Illuminate\Console\Scheduling\Event $event) {
             $event->daily();

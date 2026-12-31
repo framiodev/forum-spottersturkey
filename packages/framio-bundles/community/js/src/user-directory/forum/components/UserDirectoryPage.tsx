@@ -18,6 +18,8 @@ import CheckableButton from './CheckableButton';
 import SearchField from './SearchField';
 import UserDirectoryHero from './UserDirectoryHero';
 import { extractGroupIds, gambitFor } from '../utils/groupGambit';
+import { directoryPage, initDirectory } from '../../../modern/Directory';
+import { isModern } from '../../../modern/util';
 
 export interface IUserDirectoryPageAttrs extends IPageAttrs {}
 
@@ -39,6 +41,9 @@ export default class UserDirectoryPage<CustomAttrs extends IUserDirectoryPageAtt
    * Gambits contributed by other extensions, keyed by extension id.
    */
   enabledSpecialGroupFilters: Record<string, string> = {};
+
+  /** Yeni tasarım (modern/Directory.js) */
+  modern: boolean = false;
 
   oninit(vnode: Mithril.Vnode<CustomAttrs, this>) {
     super.oninit(vnode);
@@ -69,13 +74,16 @@ export default class UserDirectoryPage<CustomAttrs extends IUserDirectoryPageAtt
 
     this.state = new UserDirectoryListState({}, 1);
 
-    this.state.refreshParams(
-      {
-        q,
-        sort: preloaded ? preloaded.sort : m.route.param('sort'),
-      },
-      1
-    );
+    this.modern = isModern();
+    if (this.modern) initDirectory(this);
+    else
+      this.state.refreshParams(
+        {
+          q,
+          sort: preloaded ? preloaded.sort : m.route.param('sort'),
+        },
+        1
+      );
 
     this.bodyClass = 'User--directory';
 
@@ -89,11 +97,13 @@ export default class UserDirectoryPage<CustomAttrs extends IUserDirectoryPageAtt
   }
 
   setTitle(): void {
-    app.setTitle(extractText(app.translator.trans('fof-user-directory.forum.page.nav')));
+    app.setTitle(this.modern ? 'Üyeler' : extractText(app.translator.trans('fof-user-directory.forum.page.nav')));
     app.setTitleCount(0);
   }
 
   view(): Mithril.Children {
+    if (this.modern) return directoryPage(this);
+
     // `loading` is deliberately not passed to PageStructure: it replaces the
     // whole main area, hiding the hero and toolbar with it. UserDirectoryList
     // renders its own spinner in place of the list instead, so the controls

@@ -2,6 +2,7 @@ import app from 'flarum/forum/app';
 import Component from 'flarum/common/Component';
 import Icon from 'flarum/common/components/Icon';
 import messengerState from '../states/messengerState';
+import { isModern, onMessagesPage } from '../modern/util';
 
 export default class MessagesDropdown extends Component {
   oninit(vnode) {
@@ -31,6 +32,8 @@ export default class MessagesDropdown extends Component {
     const isConnected = Boolean(widget && widget.activeRoomId);
     const activeRoom = widget && widget.activeRoomData;
     const roomName = activeRoom && activeRoom.attributes ? activeRoom.attributes.name : '';
+    const modern = isModern();
+    const talking = widget ? widget.rooms.reduce((n, r) => n + ((r.attributes && r.attributes.users) || []).length, 0) : 0;
 
     return (
       <div className={`DirectMessenger-dropdown DirectMessenger-hub ${this.isOpen ? 'open' : ''}`} style="display: inline-block; position: relative;">
@@ -66,7 +69,8 @@ export default class MessagesDropdown extends Component {
               className="DirectMessenger-hubItem"
               onclick={() => {
                 this.isOpen = false;
-                messengerState.toggleDock();
+                if (modern && onMessagesPage()) m.route.set(app.route('messages'));
+                else messengerState.toggleDock();
                 m.redraw();
               }}
             >
@@ -74,7 +78,7 @@ export default class MessagesDropdown extends Component {
                 <Icon name="fas fa-paper-plane" />
               </span>
               <span className="DirectMessenger-hubText">
-                <span className="DirectMessenger-hubTitle">Sohbetler</span>
+                <span className="DirectMessenger-hubTitle">{modern ? 'Mesajlar' : 'Sohbetler'}</span>
                 <span className="DirectMessenger-hubDesc">Özel mesajlar ve gruplar</span>
               </span>
               {unread > 0 && (
@@ -87,7 +91,9 @@ export default class MessagesDropdown extends Component {
               className={`DirectMessenger-hubItem ${isConnected ? 'is-active' : ''}`}
               onclick={() => {
                 this.isOpen = false;
-                if (app.voiceRoomsWidget) {
+                if (modern) {
+                  m.route.set(app.route('messages', { topluluk: 1 }));
+                } else if (app.voiceRoomsWidget) {
                   app.voiceRoomsWidget.togglePanel();
                 }
                 m.redraw();
@@ -97,9 +103,9 @@ export default class MessagesDropdown extends Component {
                 <Icon name={isConnected ? 'fas fa-volume-up' : 'fas fa-headset'} />
               </span>
               <span className="DirectMessenger-hubText">
-                <span className="DirectMessenger-hubTitle">Topluluk Odaları</span>
+                <span className="DirectMessenger-hubTitle">{modern ? 'Topluluk' : 'Topluluk Odaları'}</span>
                 <span className="DirectMessenger-hubDesc">
-                  {isConnected ? `Bağlı: ${roomName || 'Ses Kanalı'}` : 'Sesli topluluk kanalları'}
+                  {isConnected ? `Bağlı: ${roomName || 'Ses Kanalı'}` : modern ? (talking ? `${talking} kişi sesli odalarda` : 'Kanallar ve sesli odalar') : 'Sesli topluluk kanalları'}
                 </span>
               </span>
               {isConnected && <span className="DirectMessenger-hubDot"></span>}

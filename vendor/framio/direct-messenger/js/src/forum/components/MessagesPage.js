@@ -6,11 +6,18 @@ import Dropdown from 'flarum/common/components/Dropdown';
 import ItemList from 'flarum/common/utils/ItemList';
 import NewConversationModal from './NewConversationModal';
 import Peer from 'peerjs';
+import messengerState from '../states/messengerState';
+import messagesView, { refresh } from '../modern/MessagesView';
+import { leaveCommunity } from '../modern/CommunityView';
+import { isModern } from '../modern/util';
 
 export default class MessagesPage extends Page {
   oninit(vnode) {
     super.oninit(vnode);
 
+    this.area = m.route.param('topluluk') ? 'community' : 'dm'; // yeni tasarım: Mesajlar | Topluluk
+    // Topluluk istenmişken açılır pencerede kalan sohbet sayfayı ele geçirmesin
+    if (this.area === 'community' && isModern()) messengerState.activeConversationId = null;
     this.conversations = [];
     this.loadingConversations = true;
     this.activeConversationId = null;
@@ -52,16 +59,28 @@ export default class MessagesPage extends Page {
     this.startPolling();
   }
 
-  onremove() {
+  onremove(vnode) {
+    super.onremove(vnode);
     if (this.pollInterval) {
       clearInterval(this.pollInterval);
       this.pollInterval = null;
     }
+    this.endCall();
+    // Bağlantı açık kalırsa sayfaya ikinci girişte arama kimliği "kullanımda" sayılır
+    if (this.peer) this.peer.destroy();
+    if (isModern() && this.area === 'community') leaveCommunity();
   }
 
   startPolling() {
     if (this.pollInterval) clearInterval(this.pollInterval);
+    let turn = 0;
     this.pollInterval = setInterval(() => {
+      if (isModern()) {
+        // Açık yazışma kendini tazeler; burada yalnız liste
+        turn += 1;
+        if (turn % 3 === 0 && !document.hidden && this.area === 'dm' && !this.loadingConversations) refresh(this);
+        return;
+      }
       if (this.activeConversationId && !this.loadingMessages) {
         this.pollNewMessages();
       }
@@ -98,9 +117,9 @@ export default class MessagesPage extends Page {
   }
 
   startCall(isVideo) {
-    const activeConv = this.conversations.find(c => c.id === this.activeConversationId);
+    const activeConv = this.conversations.find(c => c.id === this.activeConversationId) || this.openConversation;
     if (!activeConv || activeConv.attributes.isGroup) {
-      alert("Grup aramaları yakında eklenecek.");
+      app.alerts.show({ type: 'error' }, "Grup aramaları yakında eklenecek.");
       return;
     }
     
@@ -111,7 +130,7 @@ export default class MessagesPage extends Page {
     this.isVideoCall = isVideo;
 
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-      alert("Güvenlik engeli: Tarayıcınız HTTPS olmadığı için kamera ve mikrofon kullanımına izin vermiyor. Lütfen siteyi localhost üzerinden veya SSL (HTTPS) ile açarak tekrar deneyin.");
+      app.alerts.show({ type: 'error' }, "Bağlantı güvenli (HTTPS) olmadığı için tarayıcınız kamera ve mikrofona izin vermiyor.");
       return;
     }
 
@@ -124,7 +143,7 @@ export default class MessagesPage extends Page {
         m.redraw();
       })
       .catch(err => {
-        alert("Kamera/Mikrofon erişimi reddedildi veya bulunamadı.");
+        app.alerts.show({ type: 'error' }, "Kamera/Mikrofon erişimi reddedildi veya bulunamadı.");
       });
   }
 
@@ -132,7 +151,7 @@ export default class MessagesPage extends Page {
     if (!this.incomingCall) return;
     
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-      alert("Güvenlik engeli: Tarayıcınız HTTPS olmadığı için kamera ve mikrofon kullanımına izin vermiyor.");
+      app.alerts.show({ type: 'error' }, "Bağlantı güvenli (HTTPS) olmadığı için tarayıcınız kamera ve mikrofona izin vermiyor.");
       return;
     }
 
@@ -156,7 +175,7 @@ export default class MessagesPage extends Page {
            this.isVideoCall = false;
            this.setupCallEvents(this.activeCall);
            m.redraw();
-        }).catch(e => alert("Mikrofon erişimi reddedildi."));
+        }).catch(e => app.alerts.show({ type: 'error' }, "Mikrofon erişimi reddedildi."));
       });
   }
 
@@ -271,7 +290,7 @@ export default class MessagesPage extends Page {
 
   startRecording() {
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-      alert('Güvenlik nedeniyle (HTTPS eksikliği) tarayıcınız mikrofon erişimini engelliyor. Lütfen siteye http://localhost/... adresinden girin veya SSL sertifikası kurun.');
+      app.alerts.show({ type: 'error' }, 'Bağlantı güvenli (HTTPS) olmadığı için tarayıcınız mikrofona izin vermiyor.');
       return;
     }
     navigator.mediaDevices.getUserMedia({ audio: true })
@@ -291,7 +310,7 @@ export default class MessagesPage extends Page {
         m.redraw();
       })
       .catch(err => {
-        alert('Mikrofon erişimi reddedildi: ' + err);
+        app.alerts.show({ type: 'error' }, 'Mikrofon erişimi reddedildi: ' + err);
       });
   }
 
@@ -332,7 +351,7 @@ export default class MessagesPage extends Page {
       m.redraw();
       this.scrollToBottom();
     }).catch(err => {
-      alert("Dosya yüklenirken bir hata oluştu.");
+      app.alerts.show({ type: 'error' }, "Dosya yüklenirken bir hata oluştu.");
     });
   }
 
@@ -453,6 +472,7 @@ export default class MessagesPage extends Page {
   }
 
   view() {
+    if (isModern()) return messagesView(this);
     const hasActiveChat = Boolean(this.activeConversationId || this.showingStarred);
     const filteredConversations = this.conversations.filter(conv => {
       if (!this.searchQuery.trim()) return true;

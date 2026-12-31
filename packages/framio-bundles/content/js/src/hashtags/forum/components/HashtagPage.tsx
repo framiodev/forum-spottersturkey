@@ -8,6 +8,7 @@ import DiscussionListState from 'flarum/forum/states/DiscussionListState';
 import LoadingIndicator from 'flarum/common/components/LoadingIndicator';
 import Link from 'flarum/common/components/Link';
 import type Mithril from 'mithril';
+import { isModern, hashtagPage } from '../../../modern/Pages';
 import type Hashtag from '../models/Hashtag';
 
 /**
@@ -64,6 +65,8 @@ export default class HashtagPage<CustomAttrs extends IPageAttrs = IPageAttrs> ex
   }
 
   view() {
+    if (isModern()) return hashtagPage(this);
+
     return (
       <PageStructure className="HashtagPage Page--vertical" hero={this.hero.bind(this)} sidebar={this.sidebar.bind(this)}>
         {this.content()}

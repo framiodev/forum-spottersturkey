@@ -12,7 +12,7 @@ fof-ignore-users:
       user_label: 'Engellenen kullanıcı'
     profile_link: 'Engellenmiş Kullanıcılar'
     profile_page:
-      no_ignored: 'Görünüşe göre kimseyi görmezden gelmiyorsun.'
+      no_ignored: 'Görünüşe göre kimseyi görmezden gelmiyorsunuz.'
     user_controls:
       ignore_button: Engelle
       ignore_confirmation: 'Bu kullanıcıyı engellemek istediğinize emin misiniz?'

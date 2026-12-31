@@ -7,7 +7,7 @@
 // ============================================================================
 
 // ---------------------------------------------------------------- ORTAK YAPI (telefon + masaüstü)
-.Composer:not(.minimized):not(.fullScreen) {
+.Composer:not(.Compose):not(.minimized):not(.fullScreen) {
   --ua-cmp-left: 56px; // avatar sütunu genişliği
 
   .ComposerBody {
@@ -327,17 +327,17 @@
   }
 }
 
-.Composer[data-ua-kind='reply']:not(.minimized) .TextEditor-controls li.item-submit .Button:not(.spotter-upload-progress-btn) .Button-label::after {
+.Composer:not(.Compose)[data-ua-kind='reply']:not(.minimized) .TextEditor-controls li.item-submit .Button:not(.spotter-upload-progress-btn) .Button-label::after {
   content: 'G\00f6nder';
 }
 
-.Composer[data-ua-kind='edit']:not(.minimized) .TextEditor-controls li.item-submit .Button:not(.spotter-upload-progress-btn) .Button-label::after {
+.Composer:not(.Compose)[data-ua-kind='edit']:not(.minimized) .TextEditor-controls li.item-submit .Button:not(.spotter-upload-progress-btn) .Button-label::after {
   content: 'Kaydet';
 }
 
 // ---------------------------------------------------------------- MASAÜSTÜ: ortada pencere
 @media (min-width: 768px) {
-  .Composer:not(.minimized):not(.fullScreen):not([style*='display: none']) {
+  .Composer:not(.Compose):not(.minimized):not(.fullScreen):not([style*='display: none']) {
     // Alt panel yerine ortada, yuvarlak köşeli pencere (açılış animasyonu satır içi bottom/height ile
     // çalışır; burada konum !important ile sabitlenir, gizlenme/gösterilme satır içi display ile aynen çalışır)
     position: fixed !important;
@@ -357,7 +357,7 @@
     overflow: hidden;
   }
 
-  .Composer:not(.minimized):not(.fullScreen) {
+  .Composer:not(.Compose):not(.minimized):not(.fullScreen) {
     .Composer-handle {
       display: none;
     }
@@ -448,8 +448,8 @@
     }
   }
 
-  .Composer.minimized > .UA-ComposerTitle,
-  .Composer.fullScreen > .UA-ComposerTitle {
+  .Composer:not(.Compose).minimized > .UA-ComposerTitle,
+  .Composer:not(.Compose).fullScreen > .UA-ComposerTitle {
     display: none;
   }
 }

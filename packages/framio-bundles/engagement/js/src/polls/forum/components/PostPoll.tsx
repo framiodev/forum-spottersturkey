@@ -13,6 +13,8 @@ import PollOptions from './Poll/PollOptions';
 import PollState from '../states/PollState';
 import PollSubmitButton from './Poll/PollSubmitButton';
 import { slug } from 'flarum/common/utils/string';
+import PollBlock from '../../../modern/PollBlock';
+import { isModern } from '../../../modern/util';
 
 export interface PostPollAttrs extends ComponentAttrs {
   poll: Poll;
@@ -46,6 +48,14 @@ export default class PostPoll extends Component<PostPollAttrs, PollState> {
     const state = this.state;
     const questionSlug = slug(poll.question());
     const infoItems = this.infoItems(state.getMaxVotes());
+
+    if (isModern()) {
+      const tools = [
+        poll.canEdit() && { icon: 'pen', label: 'Anketi düzenle', onclick: () => app.modal.show(() => import('./EditPollModal'), { poll }) },
+        poll.canDelete() && { icon: 'trash-can', label: 'Anketi sil', onclick: () => this.deletePoll() },
+      ].filter(Boolean);
+      return <PollBlock poll={poll} state={state} tools={tools} />;
+    }
 
     return (
       <div className="Post-poll" data-id={poll.id()}>

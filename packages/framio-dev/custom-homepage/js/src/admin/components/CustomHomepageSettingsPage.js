@@ -12,6 +12,7 @@ import PageHeroes from './PageHeroes';
 import ExploreSettings from './ExploreSettings';
 
 import { initializeApp, getApps, getApp } from 'firebase/app';
+import coverUrl from '../../common/coverUrl';
 import { getStorage, ref, uploadBytes, getDownloadURL } from 'firebase/storage';
 
 // sekme anahtarı → [ikon, ad, kısa açıklama]
@@ -342,7 +343,7 @@ export default class CustomHomepageSettingsPage extends ExtensionPage {
         e.target.value = '';
 
         if (file.size > 5 * 1024 * 1024) { 
-            app.alerts.show({ type: 'error' }, 'Görsel boyutu çok büyük! Lütfen 5MB altı bir görsel seçin.');
+            app.alerts.show({ type: 'error' }, 'Görsel boyutu çok büyük! 5MB altı bir görsel seçin.');
             return;
         }
 
@@ -436,17 +437,48 @@ export default class CustomHomepageSettingsPage extends ExtensionPage {
 
     renderGeneralSettings() {
         const title = app.forum.attribute('title');
-        return this.card('fas fa-sliders-h', 'Genel & Metinler', 'Boş bırakılan alanlarda forum başlığı ve varsayılan metinler kullanılır; eklenti her sitede ayarsız da çalışır.', [
+        return [this.renderInstagramSettings(), this.card('fas fa-sliders-h', 'Genel ve metinler', 'Boş bıraktığınız alanda soluk yazılan metin kullanılır.', [
+            this.row('Yeni tasarım', 'Fotoğraf vitrini ana sayfa ve sade görünüm. Kapatınca site eski görünümüne döner.', this.toggle('new_design', '0')),
             this.row('Site adı', 'Galeri, paylaşım ve yükleniyor metinlerinde kullanılır.', this.input('site_label', title)),
             this.row('Yükleniyor metni', 'Galeri verisi gelirken gösterilir.', this.input('loading_text', title + ' ekibinden en güncel içerikler yükleniyor...')),
             this.row('Boş galeri metni', 'Kategoride fotoğraf yokken gösterilir.', this.input('empty_text', 'Bu kategoride henüz yüklenmiş bir fotoğraf bulunmuyor.')),
-            this.row('Telefonda açılış sayfası', 'Telefondan ilk girişte ana sayfa yerine Akış açılsın mı?', this.select('mobile_home_feed', { '1': 'Akış', '0': 'Ana sayfa' }, '1')),
             this.row('Mobil kategori çipleri', 'Telefonda üstteki kategori çiplerinde gösterilecek kısa adlar. Her satıra bir tane: kategori-kisa-adresi = Kısa ad. Boş kalanlarda adın " - " sonrası kullanılır.', (
                 <textarea className="FormControl" rows="4" placeholder={'genel = Genel\nsehirlerarasi-otobus-fotograflari-arsivi = Otobüs'}
                     value={this.setting('framio-custom-homepage.chip_names')() || ''}
                     oninput={(e) => this.setting('framio-custom-homepage.chip_names')(e.target.value)} />
             )),
             this.row('Paylaşım metni', '{site} yazısı site adıyla değiştirilir.', this.input('share_text', "{site}'daki bu harika fotoğrafa bak!")),
+        ])].reverse();
+    }
+
+    /** Bağlı Instagram hesapları (Sosyal Paylaşım eklentisinden); sync: gönderileri hemen yenile */
+    loadInstagram(sync) {
+        this.instagramBusy = true;
+        app.request({ method: sync ? 'POST' : 'GET', url: app.forum.attribute('apiUrl') + '/framio/instagram/accounts' })
+            .then((res) => {
+                this.instagram = res.accounts;
+                if (sync) app.alerts.show({ type: 'success' }, 'Instagram gönderileri yenilendi.');
+            })
+            .catch(() => (this.instagram = this.instagram || []))
+            .finally(() => { this.instagramBusy = false; m.redraw(); });
+    }
+
+    /** Ana sayfadaki kaydırmalı alanın Instagram paneli */
+    renderInstagramSettings() {
+        if (!this.instagram && !this.instagramBusy) this.loadInstagram();
+        const s = this.setting('framio-custom-homepage.instagram_accounts');
+        const list = this.instagram || [];
+        const chosen = s() ? JSON.parse(s()) : list.filter((a) => a.on).map((a) => a.id);
+        const set = (id, on) => s(JSON.stringify(list.map((a) => a.id).filter((x) => (x === id ? on : chosen.includes(x)))));
+
+        return this.card('fab fa-instagram', 'Instagram akışı', 'Ana sayfada "Geçmişte bugün" alanının yanında, açık hesaplar arasında gidip gelir. Hesaplar Sosyal Paylaşım eklentisindeki bağlantılardan alınır; gönderiler saatte bir yenilenir.', [
+            list.map((a) => this.row('@' + a.name, a.updated ? 'Son yenileme: ' + new Date(a.updated).toLocaleString('tr-TR', { dateStyle: 'medium', timeStyle: 'short' }) : 'Henüz gösterilmedi.', (
+                <Switch state={chosen.includes(a.id)} onchange={(v) => set(a.id, v)}></Switch>
+            ))),
+            this.instagram && !list.length ? <p className="helpText">Bağlı Instagram hesabı yok. Önce Sosyal Paylaşım eklentisinden hesap bağlayın.</p> : null,
+            list.length ? this.row('Gönderileri yenile', 'Yeni gönderinin hemen görünmesini istiyorsanız.', (
+                <Button className="Button" icon="fas fa-sync" loading={this.instagramBusy} onclick={() => this.loadInstagram(true)}>Şimdi yenile</Button>
+            )) : null,
         ]);
     }
 
@@ -556,7 +588,7 @@ export default class CustomHomepageSettingsPage extends ExtensionPage {
 
         return (
             <div style={{ marginTop: '30px', background: 'var(--body-bg)', padding: '20px', borderRadius: '8px', border: '1px solid var(--border-color)' }}>
-                <h4 style={{ margin: '0 0 10px 0', color: 'var(--heading-color)' }}>🎯 Spesifik Kategori Ayarları (İstisnalar)</h4>
+                <h4 style={{ margin: '0 0 10px 0', color: 'var(--heading-color)' }}>Spesifik Kategori Ayarları (İstisnalar)</h4>
                 <p className="helpText" style={{marginBottom: '20px'}}>Aşağıdaki listeden istediğiniz bir kategoriyi seçerek, yukarıdaki genel kuralları ezip o kategoriye özel kurallar tanımlayabilirsiniz.</p>
                 
                 {primaryTags.map(pTag => (
@@ -675,7 +707,9 @@ export default class CustomHomepageSettingsPage extends ExtensionPage {
 
     renderCategorySettings() {
         const isCarouselMode = this.setting('framio-custom-homepage.tag_layout_mode')() === 'carousel';
-        const isImageStyle = this.setting('framio-custom-homepage.tag_card_style')() === 'image';
+        // Yeni tasarımda kartlar hep kapaklıdır: kapak seçimi düzenden bağımsız görünür
+        const isNewDesign = this.setting('framio-custom-homepage.new_design', '0')() === '1';
+        const isImageStyle = isNewDesign || this.setting('framio-custom-homepage.tag_card_style')() === 'image';
         
         const mainTags = app.store.all('tags').filter(tag => !tag.parent() && tag.position() !== null).sort((a, b) => a.position() - b.position());
         const tagCovers = this.getTagCovers();
@@ -693,15 +727,15 @@ export default class CustomHomepageSettingsPage extends ExtensionPage {
                 {this.card("fas fa-tags", "Kategori Kartları", "Ana sayfadaki kategori kartlarının düzeni; kaydırmalı modda kapak görselleri seçilebilir.", [
                     this.row("Kategori düzeni", null, this.select("tag_layout_mode", { default: "Klasik Flarum (kutu ızgara)", carousel: "Kaydırmalı şerit (carousel)" }, "default")),
                     isCarouselMode ? this.row("Kart tasarımı", null, this.select("tag_card_style", { color: "Sadece renk + yazı", image: "Kapak görselli, degradeli" }, "image")) : null,
-                    isCarouselMode ? this.row("Yan yana görünen kart", "Ekranda aynı anda kaç kategori kartı görünsün; fazlası kaydırılarak görülür.", this.cardCountControl()) : null,
-                    isCarouselMode ? this.row("Kart yüksekliği", "Piksel cinsinden, örn. 250px", <input className="FormControl" bidi={this.setting("framio-custom-homepage.tag_carousel_height", "250px")} />) : null,
+                    isCarouselMode && !isNewDesign ? this.row("Yan yana görünen kart", "Ekranda aynı anda kaç kategori kartı görünsün; fazlası kaydırılarak görülür.", this.cardCountControl()) : null,
+                    isCarouselMode && !isNewDesign ? this.row("Kart yüksekliği", "Piksel cinsinden, örn. 250px", <input className="FormControl" bidi={this.setting("framio-custom-homepage.tag_carousel_height", "250px")} />) : null,
                 ])}
-                {isCarouselMode && (
+                {(isCarouselMode || isNewDesign) && (
                     <div className="CHS-Card CHS-Card--covers">
 
                         {isImageStyle && (
                             <div className="Framio-TagCovers-Section">
-                                <header className="CHS-Card-Head"><div className="CHS-Card-Icon"><i className="fas fa-image"></i></div><div className="CHS-Card-Titles"><h3>Kategori kapak görselleri</h3><p>Her kategoriye arka plan seçin: forumdan seç, cihazdan yükle veya adres yapıştır. Önizleme anında değişir.</p></div></header>
+                                <header className="CHS-Card-Head"><div className="CHS-Card-Icon"><i className="fas fa-image"></i></div><div className="CHS-Card-Titles"><h3>Kategori kapak görselleri</h3><p>Her kategoriye arka plan seçin: forumdan seçin, cihazdan yükleyin veya adres yapıştırın. Önizleme anında değişir.</p></div></header>
                                 <div className="CHS-Card-Body">
                                 
                                 <div className="Framio-TagCovers-Grid">
@@ -743,7 +777,7 @@ export default class CustomHomepageSettingsPage extends ExtensionPage {
                                                         </>
                                                     )}
 
-                                                    {currentCover && this.uploadingTagId !== tagId && <div className="Framio-MiniPreview" style={{ backgroundImage: `url(${currentCover})` }}></div>}
+                                                    {currentCover && this.uploadingTagId !== tagId && <div className="Framio-MiniPreview" style={{ backgroundImage: `url("${coverUrl(currentCover, 320)}")` }}></div>}
                                                 </div>
 
                                                 {this.pickingTagId === tagId && (
@@ -776,7 +810,7 @@ export default class CustomHomepageSettingsPage extends ExtensionPage {
                                     })}
                                 </div>
 
-                                {this.renderTagCarouselPreview(mainTags, tagCovers)}
+                                {this.renderTagCarouselPreview(mainTags, Object.fromEntries(Object.entries(tagCovers).map(([id, url]) => [id, coverUrl(url, 640)])))}
                                 </div>
 
                             </div>
@@ -833,15 +867,14 @@ export default class CustomHomepageSettingsPage extends ExtensionPage {
     }
 
     renderGallerySettings() {
-        return this.card("fas fa-images", "Ana Galeri & Lightbox", "Ana sayfadaki \"Son Eklenenler\" galerisi.", [
+        return this.card("fas fa-images", "Son eklenenler", "Telefondaki ana sayfanın altındaki fotoğraf galerisi. Bilgisayarda ana sayfa kendi fotoğraf duvarını kullanır.", [
             this.row("Tıklama davranışı", "Fotoğrafa tıklanınca lightbox mı açılsın, konuya mı gidilsin?", this.select("click_behavior", { lightbox: "Lightbox aç (önerilen)", link: "Doğrudan konuya git" }, "lightbox")),
-            this.row("Galeri modu", null, this.select("gallery_mode", { recent: "Son yüklenenler (mesaj başına 1 kart)" }, "recent")),
         ], this.toggle("gallery_active"));
     }
 
     renderCoverSettings() {
         return (
-            this.card("fas fa-crown", "Kapak Görselleri", "Birden fazla fotoğraflı mesajlar listelenir; bir mesaja tıklayıp galeride görünecek kapağı seçin.", this.expandedPostId ? this.renderDetailView() : this.renderGridView(), this.toggle("covers_active"))
+            this.card("fas fa-crown", "Kapaklar", "Telefondaki galerilerde, çok fotoğraflı mesajın hangi fotoğrafla görüneceği. Bir mesaja tıklayıp kapağı seçin; seçim hemen kaydedilir.", this.expandedPostId ? this.renderDetailView() : this.renderGridView())
         );
     }
 

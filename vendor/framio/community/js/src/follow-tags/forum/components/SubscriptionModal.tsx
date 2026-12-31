@@ -9,6 +9,9 @@ import type Tag from 'ext:flarum/tags/common/models/Tag';
 import Stream from 'flarum/common/utils/Stream';
 import Tooltip from 'flarum/common/components/Tooltip';
 
+import { levelList } from '../../../modern/Following';
+import { isModern } from '../../../modern/util';
+
 interface ISubscriptionModalAttrs extends IInternalModalAttrs {
   model: Tag;
 }
@@ -35,16 +38,20 @@ export default class SubscriptionModal extends Modal<ISubscriptionModalAttrs> {
   }
 
   className() {
-    return 'SubscriptionModal Modal--medium';
+    return isModern() ? 'Tp-levelModal Modal--small' : 'SubscriptionModal Modal--medium';
   }
 
   title() {
+    if (isModern()) return this.attrs.model.name();
+
     return app.translator.trans('fof-follow-tags.forum.sub_controls.header', {
       tagName: this.attrs.model.name(),
     });
   }
 
   content() {
+    if (isModern()) return levelList(this);
+
     const preferences = app.session.user?.preferences();
     const notifyEmail = preferences?.['notify_newPostInTag_email'];
     const notifyAlert = preferences?.['notify_newPostInTag_alert'];

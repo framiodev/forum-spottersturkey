@@ -16,6 +16,9 @@ import ItemList from 'flarum/common/utils/ItemList';
 import Icon from 'flarum/common/components/Icon';
 import Tooltip from 'flarum/common/components/Tooltip';
 
+import { mergeDesk } from '../../../modern/MergeDesk';
+import { isModern } from '../../../modern/util';
+
 export interface DiscussionMergeModalAttrs {
   discussion: Discussion;
   preselect?: Discussion;
@@ -60,6 +63,10 @@ export default class DiscussionMergeModal extends FormModal<any> {
 
   onready(): void {
     this.$('.Search-input .FormControl').focus();
+  }
+
+  view() {
+    return isModern() ? mergeDesk(this) : super.view();
   }
 
   title() {

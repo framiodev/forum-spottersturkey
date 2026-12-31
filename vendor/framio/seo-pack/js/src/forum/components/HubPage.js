@@ -4,6 +4,10 @@ import Link from 'flarum/common/components/Link';
 import LoadingIndicator from 'flarum/common/components/LoadingIndicator';
 import Button from 'flarum/common/components/Button';
 import HubLightbox from './HubLightbox';
+import showcaseWelcome, { localPath } from '../utils/showcase';
+
+// Galeri'de aynı adla filtresi olan türler
+const GALLERY_FILTER = { brand: 'marka', city: 'sehir', year: 'yil' };
 
 /**
  * /arac/:type/:slug — marka / model / firma / plaka / şehir / yıl derleme sayfası.
@@ -60,7 +64,93 @@ export default class HubPage extends Page {
     return url.indexOf(base) === 0 ? url.substr(base.length) || '/' : url;
   }
 
+  loadMore() {
+    const d = this.data;
+    this.load(d.path || ({ brand: 'marka', company: 'firma', plate: 'plaka', city: 'sehir', year: 'yil', place: 'yer', route: 'hat' }[d.type] || 'model'), d.slug, d.page + 1);
+  }
+
+  /** Yeni tasarım: Galeri'nin karşılama alanı ve fotoğraf duvarı */
+  showcase(Welcome) {
+    const d = this.data;
+    const number = (n) => Number(n).toLocaleString('tr-TR');
+    if (!d) {
+      return <div className="FramioHub IndexPage">{this.notFound ? <h2 className="FramioHub-body">Sayfa bulunamadı</h2> : <LoadingIndicator />}</div>;
+    }
+
+    return (
+      <div className="FramioHub IndexPage">
+        <Welcome
+          page={{
+            slug: '@' + d.type + '/' + d.slug,
+            title: d.name,
+            text: number(d.photos || d.total) + ' fotoğraf, ' + number(d.total) + ' paylaşım',
+            parent: { title: d.typeLabel, href: app.route('framio-seo.hubs') + '#' + d.path },
+          }}
+        />
+        <div className="Showcase FramioHub-body">
+          <header className="Home-head">
+            <h2>Fotoğraflar</h2>
+            {GALLERY_FILTER[d.type] ? <Link href={app.route('index', { sort: 'gallery', [GALLERY_FILTER[d.type]]: d.slug })}>Galeri'de filtrele</Link> : null}
+          </header>
+          <div className="Showcase-Grid">
+            {this.items.map((it, i) => (
+              <a
+                className="Showcase-Card"
+                key={it.postId}
+                href={it.url}
+                title={it.title}
+                onclick={(e) => {
+                  if (e.ctrlKey || e.metaKey || e.shiftKey) return;
+                  e.preventDefault();
+                  this.lightbox = i;
+                }}
+              >
+                {it.image ? <img src={it.image.replace(/([?&]w=)\d+/, '$1640')} alt={it.alt || it.title} loading="lazy" decoding="async" /> : null}
+                {it.count > 1 ? (
+                  <span className="Showcase-Count" title={it.count + ' fotoğraf'}>
+                    <i className="icon fas fa-clone" aria-hidden="true"></i> {it.count}
+                  </span>
+                ) : null}
+                <span className="Showcase-Caption">
+                  <strong>{it.title}</strong>
+                  <span>{it.author}</span>
+                </span>
+              </a>
+            ))}
+          </div>
+          {d.page < d.pages ? (
+            <button type="button" className="Home-more" disabled={this.loading} onclick={() => this.loadMore()}>
+              {this.loading ? 'Yükleniyor…' : 'Daha fazla fotoğraf'}
+            </button>
+          ) : null}
+          {d.related && d.related.length ? (
+            <section>
+              <header className="Home-head">
+                <h2>{d.name} ile birlikte</h2>
+              </header>
+              <ul className="FramioHub-list">
+                {d.related.map((r) => (
+                  <li>
+                    <Link href={localPath(r.url)}>
+                      <span>{r.name}</span> <small>{number(r.posts)}</small>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ) : null}
+        </div>
+        {this.lightbox !== undefined && this.lightbox !== null ? (
+          <HubLightbox items={this.items} index={this.lightbox} onclose={() => { this.lightbox = null; }} />
+        ) : null}
+      </div>
+    );
+  }
+
   view() {
+    const Welcome = showcaseWelcome();
+    if (Welcome) return this.showcase(Welcome);
+
     const d = this.data;
 
     if (this.notFound) {
@@ -105,7 +195,7 @@ export default class HubPage extends Page {
 
             {d.page < d.pages ? (
               <div className="FramioHubPage-more">
-                <Button className="Button" loading={this.loading} onclick={() => this.load(d.path || ({ brand: 'marka', company: 'firma', plate: 'plaka', city: 'sehir', year: 'yil', place: 'yer', route: 'hat' }[d.type] || 'model'), d.slug, d.page + 1)}>
+                <Button className="Button" loading={this.loading} onclick={() => this.loadMore()}>
                   Daha fazla göster
                 </Button>
               </div>

@@ -1,6 +1,7 @@
 import Modal from 'flarum/common/components/Modal';
 import Button from 'flarum/common/components/Button';
 import app from 'flarum/forum/app';
+import { isModernView } from '../utils/modernView';
 
 /**
  * Güncel bir başlığa arşiv yılına ait EXIF tarihli fotoğraf seçildiğinde açılan yönlendirme penceresi.
@@ -36,6 +37,7 @@ export default class EraRedirectModal extends Modal {
   }
 
   title() {
+    if (isModernView()) return `Bu fotoğraf ${this.data.photo_year || this.archiveInfo.oldestYear} yılından`;
     return (
       <span>
         <i className="fas fa-archive" style={{ marginRight: '8px' }} aria-hidden="true"></i>
@@ -123,6 +125,14 @@ export default class EraRedirectModal extends Modal {
 
     return (
       <div className="Modal-body FramioEraModal-body">
+        {isModernView() ? (
+          <div className="FramioEraModal-notice">
+            <p className="FramioEraModal-noticeText">
+              “{currentTitle}” yalnız {minCurrentYear}-{currentYear} fotoğrafları için{totalCount > 1 ? `; seçtiğiniz ${totalCount} fotoğrafın ${archiveCount} tanesi daha eski` : ''}.
+              Uygun arşiv konusunu seçin, fotoğrafı eklemeye orada devam edersiniz.
+            </p>
+          </div>
+        ) : (
         <div className="FramioEraModal-notice">
           <div className="FramioEraModal-noticeIcon">
             <i className="fas fa-calendar-alt" aria-hidden="true"></i>
@@ -140,13 +150,14 @@ export default class EraRedirectModal extends Modal {
             </p>
           </div>
         </div>
+        )}
 
         <div className="FramioEraModal-searchWrap">
           <i className="fas fa-search FramioEraModal-searchIcon" aria-hidden="true"></i>
           <input
             type="text"
             className="FormControl FramioEraModal-search"
-            placeholder="Başka bir arşiv başlığı ara..."
+            placeholder={isModernView() ? 'Başka bir arşiv konusu ara' : 'Başka bir arşiv başlığı arayın...'}
             value={this.searchQuery}
             oninput={(e) => this.onSearchInput(e.target.value)}
           />
@@ -209,14 +220,14 @@ export default class EraRedirectModal extends Modal {
             loading={this.switching}
             onclick={() => this.handleConfirmArchive()}
           >
-            Seçili Arşiv Başlığına Geç ve Devam Et
+            {isModernView() ? 'Seçtiğim arşiv konusunda paylaş' : 'Seçili Arşiv Başlığına Geç ve Devam Et'}
           </Button>
           <Button
             className="Button"
             disabled={this.switching}
             onclick={() => this.handleContinueCurrent()}
           >
-            Yine de Bu Başlıkta Devam Et
+            {isModernView() ? 'Bu konuda devam et' : 'Yine de Bu Başlıkta Devam Et'}
           </Button>
         </div>
       </div>

@@ -72,7 +72,7 @@ fof-reactions:
     notification: '{username}, gönderinize {reaction} ifadesi bıraktı'
     react_button_label: Tepki
     reacted_with_label: '{count, plural, one {{reaction} (# tepki)} other {{reaction} (# tepki)}}'
-    reacting-own-post: 'Kendi gönderine ifade bırakamazsın'
+    reacting-own-post: 'Kendi gönderinize ifade bırakamazsınız'
     reaction_button_label: '{reaction} ile tepki verin'
     settings:
       notify_post_reacted_label: 'Birisi gönderime ifade bıraktığında'

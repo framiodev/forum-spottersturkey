@@ -441,6 +441,7 @@ export default class AttributeModal extends Modal {
           discussion,
           isReply: !!discussion,
           previewImages,
+          previewKunye: this.crosspostKunye(),
           initialPayload: this.crosspostActive() ? this.crosspost.payload : null,
           onconfirm: (payload) => {
               this.crosspost = payload ? { mode: 'payload', payload } : { mode: 'off', payload: null };
@@ -448,6 +449,14 @@ export default class AttributeModal extends Modal {
               m.redraw();
           },
       }, true); // üst üste: künye formu açık kalır
+  }
+
+  /** Her fotoğrafın o anki künyesi (aktarma ekranındaki önizleme ve siteye özel künye için) */
+  crosspostKunye() {
+      try {
+          const text = this.isMulti() ? this.buildPerPhotoTexts(false) : this.wrapKunye(this.prepareData(), false);
+          return Array.isArray(text) ? text.map((t) => String(t || '')) : this.files.map(() => String(text || ''));
+      } catch (e) { return []; }
   }
 
   clearCrosspost(e) {
@@ -591,7 +600,8 @@ export default class AttributeModal extends Modal {
       m.redraw();
 
       // Analiz genelde imza ekranında başlamış olur (prefetchAi); burada hazır sonuç alınır
-      (prefetchAi(this.files[0]) || Promise.reject()).then(res => {
+      const aiFile = this.files[0];
+      (prefetchAi(aiFile) || Promise.reject()).then(res => {
           this.isAnalyzingAi = false;
           if (res && res.success === false) {
               // Yapılandırılmamış / kapalı: kullanıcıya hiçbir şey gösterme
@@ -602,6 +612,9 @@ export default class AttributeModal extends Modal {
               return;
           }
           if (res && res.data) {
+              // Tek ekranlı pencerede bu sırada başka fotoğrafın künyesi açık olabilir: sonuç kendi fotoğrafına yazılır
+              const back = this.aiTarget ? this.aiTarget(aiFile) : null;
+              if (back === false) { this.aiStatus('idle'); m.redraw(); return; }
               const ai = res.data;
               // AI'nın ham marka/modeli: kullanıcı onayda değiştirirse yazım eşlemesi öğrenilir
               this.aiRaw = { brand: ai.brand || '', model: ai.model || '' };
@@ -626,6 +639,12 @@ export default class AttributeModal extends Modal {
                   const brands = this.getSortedBrands ? this.getSortedBrands() : [];
                   const brand = brands.length ? bestMatch(ai.brand, brands) : ai.brand;
                   if (brand) {
+                      // Kendiliğinden gelen ilk markanın tek modeli de kendiliğinden dolmuş olabilir: marka değişince o model kalmasın
+                      if (this.isDefaultBrand && brand !== this.brand()) {
+                          this.model('');
+                          if (this.dynamicFields) this.dynamicFields.model = '';
+                      }
+                      this.isDefaultBrand = false;
                       this.brand(brand);
                       this.updateModels(brand);
                       filledCount++;
@@ -686,6 +705,7 @@ export default class AttributeModal extends Modal {
               const source = (locLabel ? ' · ' + locLabel : '') + (hist.includes('plate') ? ' (plaka forumda kayıtlı, bilgiler o künyeden)' : '');
               const adminErr = (res.ai_error && app.session && app.session.user && app.session.user.isAdmin && app.session.user.isAdmin()) ? ' · AI hatası: ' + res.ai_error : '';
               this.aiMessage((filledCount ? `${filledCount} alan dolduruldu${source}, kontrol etmeyi unutmayın.` : '') + adminErr);
+              if (back) back();
           } else {
               this.aiStatus('idle');
           }

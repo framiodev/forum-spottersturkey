@@ -7,13 +7,23 @@ use Framio\CustomHomepage\Api\Controller\ExploreController;
 use Framio\CustomHomepage\Api\Controller\ExplorePotdController;
 use Framio\CustomHomepage\Support\Explore;
 use Framio\CustomHomepage\Support\GalleryPosts;
+use Framio\CustomHomepage\Support\InstagramFeed;
+use Framio\CustomHomepage\Support\PostReactions;
+use Framio\CustomHomepage\Api\Controller\InstagramController;
+use Framio\CustomHomepage\Console\InstagramCommand;
 
 $flushGallery = function () {
     resolve(GalleryPosts::class)->flush();
     resolve(Explore::class)->flush();
 };
 
+// Aynı istekte değişen mesajın yanıtı eski sayıyı göstermesin
+$forgetReactions = fn ($event) => PostReactions::forget((int) $event->post->id);
+
 return [
+    // Dil paketindeki "sen" ifadeleri "siz" olur
+    (new Extend\ServiceProvider())->register(\Framio\CustomHomepage\Provider\TextOverrides::class),
+
     (new Extend\Frontend('forum'))
         ->js(__DIR__.'/js/dist/forum.js')
         ->css(__DIR__.'/less/forum.less')
@@ -27,6 +37,8 @@ return [
         ->css(__DIR__.'/less/mobile-modals.less')
         ->css(__DIR__.'/less/mobile-composer.less')
         ->css(__DIR__.'/less/composer.less')
+        // Yeni tasarım açıkken <html class="St-New">: spotters-theme.less yalnızca o zaman uygulanır
+        ->extraDocumentClasses(fn () => ['St-New' => resolve(\Flarum\Settings\SettingsRepositoryInterface::class)->get('framio-custom-homepage.new_design') === '1'])
         ->route('/gallery', 'spotters.gallery')
         // Keşfet (Jetphotos tarzı fotoğraf vitrini). Ana sayfa yapmak için:
         // Yönetim → Temel → Varsayılan Rota = /kesfet
@@ -48,11 +60,30 @@ return [
         ->get('/framio/latest-activity', 'framio.latest-activity', \Framio\CustomHomepage\Api\Controller\LatestActivityController::class)
         ->get('/framio/category-posts', 'framio.category-posts', GalleryPostsController::class)
         ->post('/framio/homepage-cache/flush', 'framio.homepage-cache.flush', FlushCacheController::class)
+        ->get('/framio/instagram', 'framio.instagram', InstagramController::class)
+        ->get('/framio/instagram/accounts', 'framio.instagram.accounts', InstagramController::class)
+        ->post('/framio/instagram/accounts', 'framio.instagram.sync', InstagramController::class)
+        ->get('/framio/post-reactions/{id}', 'framio.post-reactions', \Framio\CustomHomepage\Api\Controller\PostReactionsController::class)
+        ->get('/framio/search', 'framio.search', \Framio\CustomHomepage\Api\Controller\ArchiveSearchController::class)
+        ->get('/framio/topic-months/{id}', 'framio.topic-months', \Framio\CustomHomepage\Api\Controller\TopicMonthsController::class)
+        ->get('/framio/photographers', 'framio.photographers', \Framio\CustomHomepage\Api\Controller\PhotographersController::class)
+        ->get('/framio/latest-photos', 'framio.latest-photos', \Framio\CustomHomepage\Api\Controller\LatestPhotosController::class)
+        ->get('/framio/gear/{id:[0-9]+}', 'framio.gear', \Framio\CustomHomepage\Api\Controller\GearSuggestionsController::class)
         ->get('/framio/explore', 'framio.explore.data', ExploreController::class)
         ->get('/framio/explore/potd', 'framio.explore.potd', ExplorePotdController::class)
         ->post('/framio/explore/potd', 'framio.explore.potd.set', ExplorePotdController::class),
 
+    (new Extend\Console())
+        ->command(InstagramCommand::class)
+        ->schedule(InstagramCommand::class, fn ($event) => $event->hourly()->withoutOverlapping()),
+
     (new Extend\Settings())
+        // Fotoğraf odaklı yeni tasarım: 0 = eski görünüm, 1 = yeni
+        // Eski mobil stil yalnız kapalıyken derlenir (less/mobile*.less)
+        ->registerLessConfigVar('framio-new-design', 'framio-custom-homepage.new_design', fn ($value) => $value === '1' ? 1 : 0)
+        ->serializeToForum('framioNewDesign', 'framio-custom-homepage.new_design', 'strval', '0')
+        // Ana sayfadaki Instagram paneli: gösterilecek bağlı hesap var mı (hesaplar Sosyal Paylaşım eklentisinden)
+        ->serializeToForum('framioInstagram', InstagramFeed::ACCOUNTS, fn () => resolve(InstagramFeed::class)->available())
         // Genel & Metinler (boşsa forum başlığı / varsayılan metin kullanılır)
         // Menü yöneticisi: öğe sırası, adları, ikonları, görünürlüğü (yatay / dikey)
         ->serializeToForum('framioNavMenu', 'framio-custom-homepage.nav_menu', 'strval', '[]')
@@ -122,4 +153,46 @@ return [
         ->listen(\Flarum\Post\Event\Revised::class, $flushGallery)
         ->listen(\Flarum\Discussion\Event\Hidden::class, $flushGallery)
         ->listen(\Flarum\Discussion\Event\Deleted::class, $flushGallery),
+
+    // Üyeler sayfası: "En çok fotoğraf"
+    (new Extend\ApiResource(\Flarum\Api\Resource\UserResource::class))
+        ->sorts(fn () => [\Flarum\Api\Sort\SortColumn::make('photoCount')->descendingAlias('most_photos')])
+        // Profilin "Hakkında" sekmesindeki ekipman
+        ->fields(fn () => [
+            \Flarum\Api\Schema\Arr::make('gear')
+                ->nullable()
+                ->get(fn (\Flarum\User\User $user) => \Framio\CustomHomepage\Support\Gear::clean(json_decode((string) $user->framio_gear, true)))
+                ->writable(fn (\Flarum\User\User $user, \Flarum\Api\Context $context) => \Framio\CustomHomepage\Support\Gear::canEdit($context->getActor(), $user))
+                ->set(function (\Flarum\User\User $user, ?array $value) {
+                    $gear = \Framio\CustomHomepage\Support\Gear::clean($value);
+                    $user->framio_gear = $gear ? json_encode($gear, JSON_UNESCAPED_UNICODE) : null;
+                }),
+        ]),
+    (new Extend\SearchDriver(\Flarum\Search\Database\DatabaseSearchDriver::class))
+        ->addMutator(\Flarum\User\Search\UserSearcher::class, \Framio\CustomHomepage\Support\PhotoCountSort::class),
+
+    // Künyenin simgesi: çekici, TIR ve kamyon kategorilerindeki mesajlar
+    (new Extend\ApiResource(\Flarum\Api\Resource\PostResource::class))
+        ->fields(fn () => [
+            \Flarum\Api\Schema\Boolean::make('isTruck')
+                ->get(fn ($post) => $post->type === 'comment'
+                    && isset(resolve(\Framio\CustomHomepage\Support\GalleryPosts::class)->truckDiscussions([(int) $post->discussion_id])[(int) $post->discussion_id])),
+            // Tek "Beğen" düğmesi: beğeniler ve ifadeler birlikte
+            \Flarum\Api\Schema\Arr::make('framioReactions')
+                ->visible(fn ($post) => $post->type === 'comment' && !$post->hidden_at)
+                ->get(fn ($post, \Flarum\Api\Context $context) => resolve(PostReactions::class)->summary($post, $context->getActor())),
+        ])
+        ->endpoint(\Flarum\Api\Endpoint\Index::class, fn ($endpoint) => $endpoint->beforeSerialization(
+            function (\Flarum\Api\Context $context, array $results) {
+                $ids = [];
+                foreach ($results['models'] as $post) $ids[] = $post->id;
+                resolve(PostReactions::class)->load($ids);
+            }
+        )),
+
+    (new Extend\Event())
+        ->listen(\Flarum\Likes\Event\PostWasLiked::class, $forgetReactions)
+        ->listen(\Flarum\Likes\Event\PostWasUnliked::class, $forgetReactions)
+        ->listen('Framio\Engagement\Reactions\Event\PostWasReacted', $forgetReactions)
+        ->listen('Framio\Engagement\Reactions\Event\PostWasUnreacted', $forgetReactions),
 ];

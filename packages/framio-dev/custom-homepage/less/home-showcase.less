@@ -1,0 +1,426 @@
+/* ==========================================================================
+   FOTOĞRAF VİTRİNİ: ana sayfa, kategori ve Galeri (yeni tasarım, 768px ve üstü)
+   Bileşenler: HomeShowcase, PhotoWall, CategoryHead (js/src/forum/components)
+   Fotoğraflar 3:2 çekildiği için kareler de 3:2: araçlar kırpılmaz.
+   ========================================================================== */
+
+@media all {
+    .St-New {
+        --sc-gap: 6px;
+        --sc-width: ~"min(1360px, 94vw)";
+
+        /* Üst menü, altındaki sayfanın içeriğiyle aynı hizada: sitenin ortak genişliği */
+        &:has(.IndexPage, .TagsPage, .ExplorePage, .UserPage, .DiscussionPage) #header .container {
+            width: var(--sc-width);
+            max-width: none;
+        }
+    }
+
+    .St-New body.Framio-HomePage-Active {
+        .Hero.WelcomeHero,
+        .TagTiles,
+        .TagsPage-content > .TagCloud,
+        .IndexPage-nav.sideNav {
+            display: none !important;
+        }
+
+        .App-content .container {
+            width: var(--sc-width);
+            max-width: none;
+        }
+
+        .sideNavOffset {
+            margin-left: 0;
+        }
+
+        /* Boş kenar çubuğu satırı hero ile kategori şeridi arasında boşluk bırakıyor */
+        .Page-container {
+            row-gap: 0;
+        }
+    }
+}
+
+.Showcase {
+    font-family: var(--st-font);
+    color: var(--st-text-strong);
+
+    a {
+        color: inherit;
+        text-decoration: none;
+    }
+
+    a:focus-visible,
+    button:focus-visible {
+        outline: 3px solid var(--st-accent);
+        outline-offset: 2px;
+    }
+}
+
+.Showcase-SrOnly {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
+
+/* ── Bölümler ────────────────────────────────────────────────────────────── */
+.Showcase section {
+    margin-top: 40px;
+}
+
+.Showcase-Head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 16px;
+    margin-bottom: 14px;
+
+    h2 {
+        margin: 0;
+        font-size: 24px;
+        font-weight: 800;
+        letter-spacing: -0.015em;
+    }
+
+    a {
+        flex-shrink: 0;
+        font-size: 14px;
+        font-weight: 600;
+        color: var(--st-text-muted);
+
+        &:hover {
+            color: var(--st-accent);
+        }
+    }
+}
+
+.Showcase-Empty {
+    color: var(--st-text-muted);
+}
+
+/* ── Fotoğraf duvarı ─────────────────────────────────────────────────────── */
+.Showcase-Grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-auto-flow: dense;
+    gap: var(--sc-gap);
+
+    > .is-lead {
+        grid-column: ~"1 / span 2";
+        grid-row: span 2;
+        aspect-ratio: auto;
+    }
+
+    > .is-lead.is-right {
+        grid-column: ~"3 / span 2";
+    }
+}
+
+.Showcase-Card {
+    position: relative;
+    display: block;
+    aspect-ratio: ~"3 / 2";
+    overflow: hidden;
+    background: var(--st-surface-hover);
+
+    img {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        transition: transform 0.7s ease-out;
+
+        &.is-fit {
+            object-fit: contain;
+        }
+    }
+
+    &:hover img,
+    &:focus-visible img {
+        transform: scale(1.035);
+    }
+
+    &:focus-visible {
+        outline-offset: -3px !important;
+    }
+
+    &:hover .Showcase-Caption,
+    &:focus-visible .Showcase-Caption {
+        opacity: 1;
+        transform: none;
+    }
+}
+
+.Showcase-Caption {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    display: flex;
+    flex-direction: column;
+    padding: 40px 14px 10px;
+    color: #fff;
+    background: linear-gradient(transparent, rgba(0, 0, 0, 0.78));
+    font-size: 13px;
+    line-height: 1.45;
+    opacity: 0;
+    transform: translateY(6px);
+    transition: opacity 0.25s ease, transform 0.25s ease;
+
+    strong {
+        font-size: 15px;
+        font-weight: 700;
+    }
+
+    .is-lead & {
+        padding: 60px 20px 16px;
+
+        strong {
+            font-size: 19px;
+        }
+    }
+}
+
+/* Dokunmatik ekranda üzerine gelme yok: künye hep görünür */
+@media (hover: none) {
+    .Showcase-Caption {
+        opacity: 1;
+        transform: none;
+    }
+}
+
+.Showcase-Count {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    z-index: 1;
+    padding: 2px 8px;
+    font-size: 12px;
+    font-weight: 700;
+    color: #fff;
+    background: rgba(0, 0, 0, 0.6);
+}
+
+.Showcase-More {
+    margin-top: 20px;
+    text-align: center;
+
+    .Button {
+        padding: 10px 28px;
+        border-radius: 0;
+        font-weight: 700;
+        color: var(--st-canvas);
+        background: var(--st-text-strong);
+
+        &:hover {
+            color: #fff;
+            background: var(--st-accent-fill);
+        }
+    }
+}
+
+/* ── Yükleniyor ──────────────────────────────────────────────────────────── */
+.Showcase-Skel {
+    aspect-ratio: ~"3 / 2";
+    background: var(--st-surface-hover);
+
+}
+
+@media (max-width: 1099px) {
+    .Showcase-Grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+
+        > .is-lead.is-right {
+            grid-column: ~"2 / span 2";
+        }
+    }
+
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .Showcase-Card img,
+    .Showcase-Caption {
+        transition: none;
+    }
+
+    .Showcase-Card:hover img {
+        transform: none;
+    }
+}
+
+/* Dar ekranda satırın dördüncü fotoğrafı tek başına alt satıra düşmesin */
+@media (max-width: 1099px) {
+    .Showcase-Grid.is-row > :nth-child(4) {
+        display: none;
+    }
+}
+
+/* ==========================================================================
+   KATEGORİ VE GALERİ (.IndexPage.St-Wide): sekmeler, tam genişlik duvar
+   ========================================================================== */
+.St-New .IndexPage.St-Wide {
+    background: var(--st-canvas);
+    font-family: var(--st-font);
+
+    .Page-container {
+        display: grid;
+        grid-template-columns: ~"minmax(0, 1fr)";
+        gap: 0;
+        width: var(--sc-width);
+        max-width: none;
+        padding-top: 14px;
+    }
+
+    .Page-content {
+        grid-area: ~"1 / 1";
+        width: 100%;
+        max-width: none;
+        margin: 0;
+        padding: 0;
+    }
+
+    /* Sol menü gider; yalnızca işlem düğmeleri araç satırının sağında kalır */
+    .Page-sidebar {
+        grid-area: ~"1 / 1";
+        justify-self: end;
+        align-self: start;
+        z-index: 2;
+        width: max-content !important; /* çekirdek 190px sabitliyor */
+        margin: 0;
+        padding: 0;
+    }
+
+    .IndexPage-nav.sideNav {
+        display: block !important;
+        width: auto !important;
+        margin: 0;
+        padding: 0;
+
+        > ul {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            width: auto;
+            margin: 0;
+            padding: 0;
+            position: static;
+        }
+
+        > ul > li {
+            display: none;
+            margin: 0;
+        }
+
+        > ul > .App-primaryControl {
+            display: block;
+            position: static;
+        }
+
+        .item-newDiscussion {
+            order: 9;
+        }
+
+        .Button {
+            width: auto;
+            max-width: 220px;
+            height: 38px;
+            margin: 0;
+            padding: 0 14px;
+            font-weight: 700;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+    }
+
+    .IndexPage-toolbar {
+        display: flex;
+        justify-content: flex-start;
+        align-items: center;
+        gap: 8px;
+        min-height: 38px;
+        margin: 0 0 8px;
+        padding: 0;
+
+        > ul {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin: 0;
+            float: none;
+        }
+
+        > ul > li {
+            margin: 0;
+        }
+
+        .Dropdown-toggle,
+        .IndexPage-toolbar-action .Button {
+            height: 38px;
+        }
+    }
+
+    .Spotters-CatMenu-Trigger {
+        height: 38px;
+        padding: 0 14px;
+        font-size: 14px;
+        letter-spacing: 0;
+        color: var(--st-text-strong);
+        border: 1px solid var(--st-rule);
+    }
+
+    /* Sekmeler: sığmazsa alt satıra geçer, hiçbiri gizli kalmaz */
+    .Spotters-SubTagBar {
+        margin-bottom: 14px;
+        overflow: visible;
+    }
+
+    .Spotters-SubTagBar-Track {
+        flex-wrap: wrap;
+        gap: 0 26px;
+        overflow: visible;
+    }
+
+    .Spotters-SubTagItem {
+        padding: 8px 0;
+        font-size: 16px;
+    }
+
+    /* İstatistik, çevrimiçi ve yeni üyeler sayfanın altında yan yana */
+    .FofWidgets-sideNavAlt {
+        display: grid;
+        grid-template-columns: ~"repeat(auto-fit, minmax(260px, 1fr))";
+        align-items: start;
+        gap: 24px;
+        width: auto;
+        margin: 48px 0 40px;
+        padding: 24px 0 0;
+        border-top: 1px solid var(--st-rule);
+    }
+
+    .CategoryFeed-Container {
+        margin-top: 24px;
+    }
+
+    .FramioStoriesBar-container {
+        width: var(--sc-width);
+        max-width: none;
+    }
+
+    @media (max-width: 1000px) {
+        .item-tag-voice-room .Button {
+            max-width: 110px;
+        }
+    }
+}
+
+.Showcase.PhotoWall.is-compact {
+    margin-bottom: 24px;
+
+    .Home-head {
+        margin-bottom: 14px;
+    }
+}

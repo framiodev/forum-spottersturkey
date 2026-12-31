@@ -96,7 +96,7 @@ class InboxService
                     . "- spam: Reklam, bot veya alakasız bağlantı.\n"
                     . "- diger: Diğer spotter hesaplarının etiketleri, takipçi övgüleri, selamlar, emojiler.\n"
                     . "Sadece tek kelime döndür: marka, bilgi, soru, spam veya diger";
-                $client = new \GuzzleHttp\Client(['timeout' => 10]);
+                $client = new \Framio\SocialShare\Services\SafeClient(['timeout' => 10]);
                 $res = $client->post("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key={$apiKey}", [
                     'json' => ['contents' => [['parts' => [['text' => $prompt]]]]],
                 ]);

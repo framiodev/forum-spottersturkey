@@ -4,7 +4,7 @@ namespace Framio\SocialShare\Services\Planner;
 
 use Carbon\Carbon;
 use Flarum\Settings\SettingsRepositoryInterface;
-use GuzzleHttp\Client;
+use Framio\SocialShare\Services\SafeClient as Client;
 use Illuminate\Contracts\Mail\Mailer;
 use Illuminate\Database\ConnectionInterface;
 use Illuminate\Mail\Message;

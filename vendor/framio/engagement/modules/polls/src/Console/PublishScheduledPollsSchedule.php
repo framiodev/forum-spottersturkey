@@ -23,7 +23,7 @@ class PublishScheduledPollsSchedule
             // overlapping the next minute's run). Relies on the Laravel
             // cache; no-ops on single-server file cache, which is fine —
             // the command's own DB-level lockForUpdate is the real guard.
-            ->withoutOverlapping()
+            ->withoutOverlapping(15)
             // Best-effort guard against multi-node dispatch (e.g. 2-4 ECS
             // tasks each firing cron). Only effective when the cache driver
             // is shared across nodes (Redis/Valkey, DynamoDB, database).

@@ -174,7 +174,7 @@ export default class ManualAwardPanel extends Component {
       this.lastResult = res?.data || res;
       app.alerts.show({ type: 'success' }, app.translator.trans('ramon-point-system.admin.manual.success'));
     } catch (e: any) {
-      app.alerts.show({ type: 'error' }, e?.response?.errors?.[0]?.detail || 'Failed');
+      app.alerts.show({ type: 'error' }, e?.response?.errors?.[0]?.detail || 'İşlem tamamlanamadı.');
     } finally {
       this.busy = false;
       m.redraw();
@@ -200,7 +200,7 @@ export default class ManualAwardPanel extends Component {
           : app.translator.trans('ramon-point-system.admin.manual.bulk_success')
       );
     } catch (e: any) {
-      app.alerts.show({ type: 'error' }, e?.response?.errors?.[0]?.detail || 'Failed');
+      app.alerts.show({ type: 'error' }, e?.response?.errors?.[0]?.detail || 'İşlem tamamlanamadı.');
     } finally {
       this.bulkBusy = false;
       m.redraw();

@@ -1,0 +1,515 @@
+/* ==========================================================================
+   GÖNDERİ ALTI (yeni tasarım, 768px ve üstü): js/src/forum/postBar.js
+   Beğen, Yorum, Yanıtla, Gönder; sağda görenler ve üç nokta. Üye listesi pencereleri: PeopleModal
+   ========================================================================== */
+@media all {
+    .St-New {
+        .CommentPost:not(.Post--hidden) .Post-actions {
+            float: none;
+            margin: 6px 0 0;
+            font-family: var(--st-font);
+            opacity: 1 !important;
+
+            > ul {
+                display: flex;
+                flex-wrap: wrap;
+                align-items: center;
+                column-gap: 26px;
+
+                > li {
+                    display: block;
+                    margin: 0;
+                }
+
+                > .item-framio-reacted {
+                    flex: 1 0 100%;
+                }
+
+                /* Görenler, okunmadı işareti ve üç nokta sağda */
+                > .item-framio-unread,
+                > .item-framio-viewers,
+                > li:not([class^='item-']) {
+                    margin-left: auto;
+                }
+
+                > .item-framio-unread ~ li,
+                > .item-framio-viewers ~ li {
+                    margin-left: 0 !important;
+                }
+            }
+        }
+
+        .CommentPost:not(.Post--hidden) .Post-footer {
+            display: block;
+            height: auto;
+            margin: 0 0 18px;
+
+            > ul > li {
+                margin: 8px 0 0;
+            }
+        }
+
+        .React-main,
+        .PostBar-button,
+        .PostBar-viewers {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            height: 40px;
+            padding: 0;
+            font-family: inherit;
+            font-size: 14px;
+            font-weight: 600;
+            white-space: nowrap;
+            color: var(--st-text-strong);
+            background: none;
+            border: 0;
+            cursor: pointer;
+
+            .icon {
+                width: 17px;
+                margin: 0;
+                font-size: 16px;
+                text-align: center;
+                color: var(--st-text-muted);
+            }
+
+            small {
+                font-size: 14px;
+                font-weight: 400;
+                color: var(--st-text-muted);
+            }
+
+            &:hover:not(:disabled),
+            &:hover:not(:disabled) .icon {
+                color: var(--st-accent);
+            }
+
+            &:focus-visible {
+                outline: 3px solid var(--st-accent);
+                outline-offset: 2px;
+            }
+        }
+
+        .PostBar-viewers {
+            gap: 9px;
+            font-weight: 400;
+            color: var(--st-text-muted);
+
+            &:disabled {
+                cursor: default;
+            }
+        }
+
+        .PostBar-avatars {
+            display: flex;
+
+            .Avatar {
+                width: 24px;
+                height: 24px;
+                font-size: 12px;
+                line-height: 24px;
+                box-shadow: 0 0 0 2px var(--st-canvas);
+
+                + .Avatar {
+                    margin-left: -7px;
+                }
+            }
+        }
+
+        .item-framio-unread .Button {
+            height: 40px;
+            padding: 0;
+            font-size: 14px;
+            color: var(--st-text-muted);
+            background: none;
+
+            &:hover {
+                color: var(--st-accent);
+            }
+        }
+
+        .PostBar-reacted {
+            display: flex;
+            align-items: center;
+            gap: 9px;
+            margin-top: 8px;
+            font-size: 14px;
+            line-height: 24px;
+            color: var(--st-text-muted);
+
+            a,
+            strong,
+            span > button {
+                padding: 0;
+                font: inherit;
+                font-weight: 600;
+                color: var(--st-text-strong);
+                background: none;
+                border: 0;
+            }
+
+            a:hover,
+            span > button:hover {
+                color: var(--st-accent);
+            }
+        }
+
+        .PostBar-faces {
+            display: flex;
+            gap: 4px;
+            padding: 0;
+            background: none;
+            border: 0;
+
+            img {
+                display: block;
+                width: 18px;
+                height: 18px;
+            }
+        }
+
+        /* ── Tek "Beğen" düğmesi ── */
+        .React {
+            position: relative;
+        }
+
+        .React-main {
+            user-select: none;
+            -webkit-touch-callout: none;
+
+            img {
+                width: 19px;
+                height: 19px;
+            }
+        }
+
+        .React-picker {
+            position: absolute;
+            bottom: 100%;
+            left: 0;
+            z-index: 20;
+            display: flex;
+            visibility: hidden;
+            background: var(--st-canvas);
+            border: 1px solid var(--st-rule);
+            box-shadow: 0 14px 40px rgba(0, 0, 0, 0.24);
+            opacity: 0;
+            /* Düğmeye giderken arada kapanmasın; üstünden geçerken de açılmasın */
+            transition: opacity 0.12s ease 0.18s, visibility 0s linear 0.3s;
+
+            button {
+                position: relative;
+                display: grid;
+                place-items: center;
+                width: 54px;
+                height: 52px;
+                padding: 0;
+                background: none;
+                border: 0;
+                cursor: pointer;
+
+                + button {
+                    border-left: 1px solid var(--st-rule);
+                }
+
+                img {
+                    width: 26px;
+                    height: 26px;
+                    transition: transform 0.12s ease;
+                }
+
+                &.is-mine {
+                    box-shadow: inset 0 -3px 0 var(--st-accent-fill);
+                }
+
+                span {
+                    position: absolute;
+                    bottom: ~"calc(100% + 6px)";
+                    left: 50%;
+                    padding: 3px 9px;
+                    font-size: 13px;
+                    font-weight: 600;
+                    line-height: 1.4;
+                    white-space: nowrap;
+                    color: var(--st-canvas);
+                    background: var(--st-text-strong);
+                    opacity: 0;
+                    transform: translateX(-50%);
+                    pointer-events: none;
+                }
+
+                &:hover,
+                &:focus-visible {
+                    background: var(--st-surface-hover);
+                    outline: none;
+
+                    img {
+                        transform: scale(1.18);
+                    }
+
+                    span {
+                        opacity: 1;
+                    }
+                }
+            }
+        }
+
+        .React:not(.is-done):hover .React-picker,
+        .React:not(.is-done):focus-within .React-picker,
+        .React.is-open .React-picker {
+            visibility: visible;
+            opacity: 1;
+            transition: opacity 0.12s ease 0.18s, visibility 0s linear 0.18s;
+        }
+
+        /* ── Üç nokta menüsü ── */
+        .CommentPost .Post-controls {
+            .Dropdown-toggle {
+                width: 28px;
+                height: 40px;
+                padding: 0;
+                color: var(--st-text-muted);
+                background: none;
+                border-radius: 0;
+                box-shadow: none;
+                justify-content: flex-end;
+
+                .icon {
+                    margin: 0;
+                    font-size: 16px;
+                }
+            }
+
+            .Dropdown-toggle:hover,
+            &.open .Dropdown-toggle {
+                color: var(--st-accent);
+            }
+
+            .Dropdown-menu:has(.PostMenu) {
+                min-width: 0;
+                max-width: none;
+                max-height: none;
+                margin: 0;
+                padding: 0;
+                overflow: visible;
+                font-family: var(--st-font);
+                background: var(--st-canvas);
+                border: 1px solid var(--st-rule);
+                border-radius: 0;
+                box-shadow: 0 14px 40px rgba(0, 0, 0, 0.24);
+            }
+        }
+
+        .PostMenu {
+            ul {
+                margin: 0;
+                padding: 0;
+                list-style: none;
+            }
+
+            h6 {
+                margin: 0 0 5px;
+                padding: 0 18px;
+                font-size: 13px;
+                font-weight: 400;
+                line-height: 1.4;
+                color: var(--st-text-muted);
+            }
+
+            li > button,
+            li > a {
+                display: flex;
+                align-items: center;
+                gap: 11px;
+                width: 100%;
+                height: 34px;
+                margin: 0;
+                padding: 0 18px;
+                font-size: 14px;
+                font-weight: 500;
+                white-space: nowrap;
+                color: var(--st-text-strong);
+                background: none;
+                border: 0;
+                border-radius: 0;
+
+                .icon,
+                > i {
+                    float: none;
+                    flex: none;
+                    width: 16px;
+                    margin: 0;
+                    font-size: 14px;
+                    text-align: center;
+                    color: var(--st-text-muted);
+                }
+
+                &:hover,
+                &:focus-visible {
+                    background: var(--st-surface-hover);
+                    outline: none;
+
+                    .icon,
+                    > i {
+                        color: var(--st-accent);
+                    }
+                }
+            }
+        }
+
+        .PostMenu-groups {
+            display: flex;
+
+            > section {
+                min-width: 200px;
+                padding: 14px 0 10px;
+
+                + section {
+                    border-left: 1px solid var(--st-rule);
+                }
+            }
+        }
+
+        .PostMenu .PostMenu-danger {
+            border-top: 1px solid var(--st-rule);
+
+            li > button {
+                height: 44px;
+                font-weight: 600;
+                color: var(--st-accent);
+
+                .icon {
+                    color: inherit;
+                }
+            }
+        }
+
+        /* ── Üye listesi penceresi ── */
+        .PeopleModal {
+            max-width: 460px;
+            font-family: var(--st-font);
+
+            .Modal-content {
+                overflow: hidden;
+                background: var(--st-canvas);
+                border: 1px solid var(--st-rule);
+                border-radius: 0;
+            }
+
+            .Modal-header {
+                padding: 18px 56px 16px 20px;
+                text-align: left;
+                background: none;
+                border-bottom: 1px solid var(--st-rule);
+
+                h3 {
+                    margin: 0;
+                    font-size: 20px;
+                    font-weight: 800;
+                    letter-spacing: -0.01em;
+                    text-align: left;
+                    color: var(--st-text-strong);
+                }
+
+                small {
+                    margin-left: 6px;
+                    font-size: 14px;
+                    font-weight: 400;
+                    letter-spacing: 0;
+                    color: var(--st-text-muted);
+                }
+            }
+
+            .Modal-close {
+                top: 13px;
+                right: 12px;
+            }
+        }
+
+        .PeopleModal-list {
+            max-height: ~"min(60vh, 520px)";
+            overflow-y: auto;
+
+            > p {
+                margin: 0;
+                padding: 14px 20px;
+                font-size: 14px;
+                color: var(--st-text-muted);
+                border-top: 1px solid var(--st-rule);
+            }
+        }
+
+        .PeopleModal-row {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            padding: 12px 20px;
+            color: var(--st-text-strong);
+
+            + .PeopleModal-row {
+                border-top: 1px solid var(--st-rule);
+            }
+
+            &:hover {
+                text-decoration: none;
+                background: var(--st-surface-hover);
+            }
+
+            .Avatar {
+                flex: none;
+                width: 44px;
+                height: 44px;
+                font-size: 20px;
+                line-height: 44px;
+            }
+
+            strong {
+                display: block;
+                font-size: 16px;
+                font-weight: 700;
+                line-height: 1.35;
+            }
+
+            small {
+                font-size: 14px;
+                color: var(--st-text-muted);
+            }
+        }
+
+        .PeopleModal-side {
+            margin-left: auto;
+            font-size: 14px;
+            color: var(--st-text-muted);
+
+            img {
+                display: block;
+                width: 22px;
+                height: 22px;
+            }
+        }
+    }
+}
+
+/* Tablet sütunu: düğmelerin yalnız simgesi */
+@media (max-width: 991px) {
+    .St-New {
+        .CommentPost:not(.Post--hidden) .Post-actions > ul {
+            column-gap: 20px;
+        }
+
+        .PostBar-button > span,
+        .item-framio-unread .Button-label {
+            display: none;
+        }
+
+        .PostMenu-groups {
+            flex-direction: column;
+
+            > section + section {
+                border-top: 1px solid var(--st-rule);
+                border-left: 0;
+            }
+        }
+    }
+}

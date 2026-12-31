@@ -1,3 +1,5 @@
+// Yalnız "Yeni tasarım" kapalıyken derlenir; açıkken telefon görünümü phone.less ile ortak dosyalardan gelir
+& when (@framio-new-design = 0) {
 // ============================================================================
 // Ulaşım Arşiv — Mobil tasarım, AŞAMA 4: kategori, galeri, keşfet, profil
 // Yalnızca telefon; mobile-discussion.less'ten sonra yüklenir.
@@ -457,4 +459,5 @@
 @media (max-width: 767px) {
   body .Framio-MobileLogo { display: flex !important; }
   body .App-titleControl { display: none !important; }
+}
 }

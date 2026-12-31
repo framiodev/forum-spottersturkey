@@ -208,10 +208,8 @@ export default function buildPickerConfig(emojiMartModule, dataModule, response)
     custom: customEmojis,
     categories: specifiedCategories,
     i18n: buildEmojiTranslations(),
-    // 'auto' tracks the user's OS color-scheme preference. Better than
-    // hardcoding 'light' on forums with dark themes — the picker would
-    // otherwise pop up bright-white against dark chrome.
-    theme: 'auto',
+    // Follow the forum's own theme: the OS preference may differ from the one chosen here.
+    theme: /^dark/.test(document.documentElement.dataset.theme) ? 'dark' : 'light',
     autoFocus: false,
     // In sticker mode `data` is a lightweight skeleton with no unicode emoji
     // beyond emoji-mart's built-in preview defaults (seeded as native glyphs).

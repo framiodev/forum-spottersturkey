@@ -49,6 +49,20 @@ function apply(record, type) {
       payload.excluded_image_ids = payload.excluded_image_indexes.map((i) => byIndex[i]).filter(Boolean).map(Number);
       delete payload.excluded_image_indexes;
     }
+    if (payload.ordered_image_indexes) {
+      payload.ordered_image_ids = payload.ordered_image_indexes.map((i) => (intent.imageIdsByIndex || [])[i]).filter(Boolean).map(Number);
+      payload.reorder_content = true;
+      delete payload.ordered_image_indexes;
+    }
+    // Siteye özel künye/imza/müzik yükleme sırasıyla ("i0") saklandı; görsel kimliğine çevrilir
+    if (payload.node_overrides) {
+      const ids = intent.imageIdsByIndex || [];
+      payload.node_overrides = Object.fromEntries(Object.entries(payload.node_overrides).map(([node, o]) => [node, {
+        ...o,
+        images: Object.fromEntries(Object.entries(o.images || {}).map(([key, v]) => [/^i\d+$/.test(key) ? ids[Number(key.slice(1))] : key, v]).filter(([id]) => id)),
+      }]));
+    }
+    delete payload._desk;
 
     sendOutbound({ ...payload, ...target }, false);
     return;

@@ -1,0 +1,436 @@
+/* Fotoğraf haritası, yeni tasarım (js/src/forum/utils/modernMap.js) */
+.PhotoMap,
+.PhotoMapCard {
+  --pm-bg: #fff;
+  --pm-text: #111827;
+  --pm-muted: #6b7280;
+  --pm-hover: #f3f4f6;
+  --pm-line: #e5e7eb;
+  --pm-active: #1d2128;
+  --pm-accent: #a50000;
+
+  html[data-theme^=dark] & {
+    --pm-bg: #171a20;
+    --pm-text: #f3f4f6;
+    --pm-muted: #a3a9b5;
+    --pm-hover: #262b34;
+    --pm-line: #2c323c;
+    --pm-active: #f3f4f6;
+    --pm-accent: #ff6b6b;
+  }
+}
+
+.PhotoMap {
+  font-size: 14px;
+  color: var(--pm-text);
+
+  button {
+    font: inherit;
+    color: inherit;
+    background: none;
+    border: 0;
+    cursor: pointer;
+
+    &:focus-visible {
+      outline: 3px solid var(--pm-accent);
+      outline-offset: -3px;
+    }
+  }
+
+  .icon {
+    margin: 0;
+  }
+
+  .maplibregl-ctrl-group {
+    background: var(--pm-bg);
+    border-radius: 8px;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.16);
+
+    button + button {
+      border-top-color: var(--pm-line);
+    }
+
+    html[data-theme^=dark] & .maplibregl-ctrl-icon {
+      filter: invert(1);
+    }
+  }
+
+  .maplibregl-ctrl-attrib {
+    font-size: 11px;
+  }
+}
+
+.PhotoMap-frame {
+  position: relative;
+  overflow: hidden;
+  background: var(--pm-hover);
+
+  .is-fullscreen > & {
+    position: fixed;
+    inset: 0;
+    z-index: 9999;
+  }
+}
+
+.PhotoMap-canvas {
+  width: 100%;
+  height: 100%;
+}
+
+/* Üst satır: arama, araç türü, araçlar. Hepsi aynı boyda ve aynı renkte. */
+.PhotoMap-top {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  right: 12px;
+  z-index: 5;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  pointer-events: none;
+
+  > * {
+    height: 40px;
+    pointer-events: auto;
+    background: var(--pm-bg);
+    border-radius: 8px;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.16);
+  }
+}
+
+.PhotoMap-search {
+  display: flex;
+  align-items: center;
+  flex: 0 1 300px;
+  min-width: 200px;
+  padding-left: 14px;
+
+  > .icon {
+    color: var(--pm-muted);
+  }
+
+  input {
+    flex: 1;
+    min-width: 0;
+    height: 100%;
+    padding: 0 10px;
+    font: inherit;
+    color: inherit;
+    background: none;
+    border: 0;
+    outline: 0;
+
+    &::placeholder {
+      color: var(--pm-muted);
+      opacity: 1;
+    }
+  }
+
+  &:focus-within {
+    box-shadow: 0 0 0 2px var(--pm-active);
+  }
+
+  button {
+    width: 40px;
+    height: 100%;
+    color: var(--pm-muted);
+  }
+}
+
+.PhotoMap-segments {
+  display: flex;
+  padding: 4px;
+
+  button {
+    padding: 0 12px;
+    font-weight: 600;
+    white-space: nowrap;
+    border-radius: 5px;
+
+    &:hover {
+      background: var(--pm-hover);
+    }
+
+    &.is-active {
+      color: var(--pm-bg);
+      background: var(--pm-active);
+    }
+  }
+
+  small {
+    margin-left: 6px;
+    font-size: 12px;
+    font-weight: 400;
+    opacity: 0.75;
+  }
+}
+
+.PhotoMap-tools {
+  display: flex;
+  margin-left: auto;
+
+  button {
+    position: relative;
+    height: 40px;
+  }
+
+  > button,
+  .PhotoMap-menu > button {
+    width: 42px;
+    border-radius: 8px;
+
+    &:hover,
+    &[aria-expanded='true'] {
+      background: var(--pm-hover);
+    }
+
+    /* Varsayılandan farklı bir seçim var */
+    &.is-active::after {
+      content: '';
+      position: absolute;
+      top: 8px;
+      right: 8px;
+      width: 7px;
+      height: 7px;
+      background: var(--pm-accent);
+      border-radius: 50%;
+    }
+  }
+}
+
+.PhotoMap-menu {
+  position: relative;
+
+  ul {
+    position: absolute;
+    top: ~"calc(100% + 8px)";
+    right: 0;
+    width: 250px;
+    margin: 0;
+    padding: 6px;
+    list-style: none;
+    background: var(--pm-bg);
+    border-radius: 12px;
+    box-shadow: 0 16px 36px -10px rgba(0, 0, 0, 0.35);
+  }
+
+  li[role='separator'] {
+    height: 1px;
+    margin: 6px;
+    background: var(--pm-line);
+  }
+
+  li button {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    padding: 0 12px;
+    text-align: left;
+    border-radius: 8px;
+
+    &:hover {
+      background: var(--pm-hover);
+    }
+
+    &[aria-checked='true'] {
+      font-weight: 700;
+    }
+
+    .icon {
+      font-size: 12px;
+      color: var(--pm-accent);
+    }
+  }
+}
+
+.PhotoMap-move {
+  position: absolute;
+  top: 62px;
+  left: 12px;
+  right: 12px;
+  z-index: 4;
+}
+
+.PhotoMap-bottom {
+  position: absolute;
+  left: 12px;
+  right: 60px;
+  bottom: 12px;
+  z-index: 4;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  pointer-events: none;
+
+  > * {
+    pointer-events: auto;
+  }
+}
+
+.PhotoMap .PhotoMap-count {
+  padding: 0 14px;
+  font-weight: 600;
+  line-height: 38px;
+  background: var(--pm-bg);
+  border-radius: 8px;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.16);
+}
+
+button.PhotoMap-count:hover {
+  color: var(--pm-accent);
+}
+
+.PhotoMap-strip {
+  display: flex;
+  gap: 10px;
+  max-width: 100%;
+  padding: 10px;
+  overflow-x: auto;
+  scrollbar-width: thin;
+  background: var(--pm-bg);
+  border-radius: 8px;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.16);
+
+  button {
+    flex: 0 0 150px;
+    min-width: 0;
+    padding: 0;
+    text-align: left;
+  }
+
+  img {
+    display: block;
+    width: 100%;
+    aspect-ratio: ~"3 / 2";
+    margin-bottom: 6px;
+    object-fit: cover;
+    background: var(--pm-hover);
+  }
+
+  strong,
+  small {
+    display: block;
+    overflow: hidden;
+    font-size: 13px;
+    line-height: 1.35;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  small {
+    font-size: 12px;
+    color: var(--pm-muted);
+  }
+}
+
+.PhotoMap-error {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  text-align: center;
+  background: var(--pm-hover);
+}
+
+/* Noktaya tıklayınca açılan kart */
+.PhotoMapCard {
+  .maplibregl-popup-content {
+    width: 280px;
+    padding: 0;
+    overflow: hidden;
+    font-family: var(--st-font, inherit);
+    color: var(--pm-text);
+    background: var(--pm-bg);
+    border-radius: 8px;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+  }
+
+  &.maplibregl-popup-anchor-bottom .maplibregl-popup-tip {
+    border-top-color: var(--pm-bg);
+  }
+
+  &.maplibregl-popup-anchor-top .maplibregl-popup-tip {
+    border-bottom-color: var(--pm-bg);
+  }
+
+  .maplibregl-popup-close-button {
+    top: 8px;
+    right: 8px;
+    width: 28px;
+    height: 28px;
+    font-size: 18px;
+    line-height: 26px;
+    color: #fff;
+    background: rgba(0, 0, 0, 0.55);
+    border-radius: 50%;
+  }
+}
+
+.PhotoMapCard-photo {
+  position: relative;
+  display: block;
+
+  img {
+    display: block;
+    width: 100%;
+    aspect-ratio: ~"3 / 2";
+    object-fit: cover;
+  }
+
+  span {
+    position: absolute;
+    top: 8px;
+    left: 8px;
+    padding: 2px 8px;
+    font-size: 12px;
+    font-weight: 700;
+    color: #fff;
+    background: rgba(0, 0, 0, 0.6);
+  }
+}
+
+.PhotoMapCard-text {
+  padding: 12px 14px 14px;
+  font-size: 13px;
+  line-height: 1.5;
+
+  a {
+    color: inherit;
+  }
+
+  strong {
+    display: block;
+    font-size: 15px;
+    line-height: 1.35;
+  }
+
+  p {
+    margin: 4px 0 10px;
+    color: var(--pm-muted);
+  }
+
+  div {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 16px;
+  }
+
+  div a,
+  div button {
+    padding: 0;
+    font: inherit;
+    font-weight: 700;
+    color: var(--pm-accent);
+    background: none;
+    border: 0;
+    cursor: pointer;
+
+    &:hover {
+      text-decoration: underline;
+    }
+  }
+}

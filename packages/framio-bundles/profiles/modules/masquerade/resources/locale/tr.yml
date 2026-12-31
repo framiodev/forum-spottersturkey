@@ -36,12 +36,12 @@ fof-masquerade:
       title: Alanlar
       type: Tip
       validation: Doğrulama
-      validation-help: "Desteklenen <a>Laravel doğrulama kurallarını</a> kontrol edin. Çrn: \"string|min:5\" ya da \"url\".\n"
+      validation-help: "Desteklenen <a>Laravel doğrulama kurallarını</a> kontrol edin. Örn: \"string|min:5\" ya da \"url\".\n"
     general-options: 'Genel ayarlar'
     permissions:
       edit-others-profile: 'Diğer kullanıcıların profilini düzenle'
-      have-profile: 'Masquerade profili var'
-      view-profile: 'Masquerade profilini görüntüle'
+      have-profile: 'Profil sorularını yanıtla'
+      view-profile: 'Profil sorularının yanıtlarını gör'
     types:
       advanced: Gelişmiş
       boolean: 'Seçim listesi'
@@ -67,6 +67,7 @@ fof-masquerade:
     gambits:
       answer:
         key: cevap
+        hint: profil sorusuna verilen yanıt
 
 flarum-audit:
   lib:

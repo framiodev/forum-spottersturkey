@@ -17,7 +17,8 @@ class ReferenceAnalyzer
     public function __construct(
         protected ConnectionInterface $db,
         protected GraphClient $graph,
-        protected RecommendationRepository $recs
+        protected RecommendationRepository $recs,
+        protected ReferenceImages $images
     ) {
     }
 
@@ -42,19 +43,13 @@ class ReferenceAnalyzer
             $out[$ref->username] = $this->fetch($acc, $ref->username);
             $this->profile($ref->username);
         }
+        $this->images->collect();
         $this->agendaAlerts();
         return $out;
     }
 
     protected function fetch(array $acc, string $username): int
     {
-        // thumbnail sütunu yoksa sessizce ekle
-        try {
-            $prefix = $this->db->getTablePrefix();
-            $this->db->statement("ALTER TABLE `{$prefix}framio_social_reference_media` ADD COLUMN `thumbnail` TEXT NULL AFTER `permalink`");
-        } catch (\Throwable $e) {
-        }
-
         // Business Discovery API'de media_url ve children{media_url} desteklenir
         $fields = "business_discovery.username({$username}){followers_count,media.limit(50){id,caption,like_count,comments_count,media_type,media_product_type,timestamp,permalink,media_url,children{media_url}}}";
         $data = $this->graph->get($acc['ig_id'], ['fields' => $fields], $acc['token']);

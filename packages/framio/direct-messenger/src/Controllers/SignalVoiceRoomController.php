@@ -47,6 +47,9 @@ class SignalVoiceRoomController implements RequestHandlerInterface
             if ($method === 'POST') {
                 $parsedBody = (array) $request->getParsedBody();
                 $signals = Arr::get($parsedBody, 'signals', []);
+                if (Arr::has($parsedBody, 'muted')) {
+                    ResponseFormatter::rememberMuted($actor->id, (bool) Arr::get($parsedBody, 'muted'));
+                }
 
                 if (!empty($signals) && is_array($signals)) {
                     foreach ($signals as $sig) {

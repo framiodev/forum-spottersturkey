@@ -15,6 +15,8 @@ import UploadPollImageButton from '../UploadPollImageButton';
 import Poll from '../../models/Poll';
 import Tooltip from 'flarum/common/components/Tooltip';
 import SchedulePollModal from '../SchedulePollModal';
+import pollEditor from '../../../../modern/PollEditor';
+import { isModern } from '../../../../modern/util';
 
 interface PollFormAttrs extends ComponentAttrs {
   poll: PollModel;
@@ -26,6 +28,8 @@ interface PollFormAttrs extends ComponentAttrs {
    * opts in explicitly.
    */
   allowDrafts?: boolean;
+  /** Yeni tasarımda pencerenin kapatma düğmesi formun içindedir */
+  onclose?: () => void;
 }
 
 export default class PollForm extends Component<PollFormAttrs, PollFormState> {
@@ -131,6 +135,8 @@ export default class PollForm extends Component<PollFormAttrs, PollFormState> {
     // Recompute dirty before each render so disabled state stays accurate
     // without wrapping every `bidi` input in an oninput hook.
     this.refreshDirty();
+
+    if (isModern()) return pollEditor(this, this.attrs.onclose);
 
     return (
       <form onsubmit={this.onsubmit.bind(this)}>
@@ -399,29 +405,39 @@ export default class PollForm extends Component<PollFormAttrs, PollFormState> {
         <Button
           className="Button Button--icon Button--primary PollModal-ScheduleButton"
           icon="fas fa-clock"
-          onclick={() => {
-            // Pre-validate so we never open the schedule modal over an
-            // invalid form. Without this, the modal would persist a draft
-            // (failing silently), then schedule against stale DB state.
-            try {
-              this.data();
-            } catch (error) {
-              if (error instanceof FormError) {
-                app.alerts.show({ type: 'error' }, error.message);
-                return;
-              }
-              throw error;
-            }
-            app.modal.show(SchedulePollModal, {
-              poll: this.state.poll,
-              form: this,
-              onSuccess: () => m.route.set(app.route('fof.polls.list')),
-            });
-          }}
+          onclick={() => this.schedule()}
           title={extractText(app.translator.trans('fof-polls.forum.compose.schedule'))}
         />
       </div>
     );
+  }
+
+  schedule(): void {
+    // Pre-validate so we never open the schedule modal over an
+    // invalid form. Without this, the modal would persist a draft
+    // (failing silently), then schedule against stale DB state.
+    try {
+      this.data();
+    } catch (error) {
+      if (error instanceof FormError) {
+        app.alerts.show({ type: 'error' }, error.message);
+        return;
+      }
+      throw error;
+    }
+    app.modal.show(SchedulePollModal, {
+      poll: this.state.poll,
+      form: this,
+      onSuccess: () => m.route.set(app.route('fof.polls.list')),
+    });
+  }
+
+  /** Yeni tasarım: yazılmamış seçenek satırları kaydetmeye engel olmaz */
+  saveModern(): Promise<void> {
+    for (let i = this.options.length - 1; i >= 0 && this.options.length > 2; i--) {
+      if (!(this.optionAnswers[i]() || '').trim() && !this.optionImageUrls[i]()) this.removeOption(i);
+    }
+    return this.onSaveChanges();
   }
 
   displayOptions(): ItemList<Mithril.Children> {

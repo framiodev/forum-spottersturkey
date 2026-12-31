@@ -9,6 +9,7 @@ import Placeholder from 'flarum/common/components/Placeholder';
 import LoadingIndicator from 'flarum/common/components/LoadingIndicator';
 import extractText from 'flarum/common/utils/extractText';
 import type Mithril from 'mithril';
+import { isModern } from '../../../modern/util';
 import type User from 'flarum/common/models/User';
 
 export default class ProfilePage extends UserPage {
@@ -17,6 +18,9 @@ export default class ProfilePage extends UserPage {
 
   oninit(vnode: Mithril.Vnode) {
     super.oninit(vnode);
+
+    // Yeni tasarımda Ayarlar'ın bölümü
+    if (isModern()) m.route.set(app.route('settings') + '?bolum=engellenenler', null, { replace: true });
 
     this.loading = true;
 

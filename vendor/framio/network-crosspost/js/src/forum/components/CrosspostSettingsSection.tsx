@@ -4,6 +4,7 @@ import Switch from 'flarum/common/components/Switch';
 import Select from 'flarum/common/components/Select';
 import Button from 'flarum/common/components/Button';
 import LoadingIndicator from 'flarum/common/components/LoadingIndicator';
+import { DELAYS, delayLabel, isModern } from '../modern/util';
 import type Mithril from 'mithril';
 
 interface NodeItem {
@@ -72,6 +73,71 @@ export default class CrosspostSettingsSection extends Component {
       });
   }
 
+  /** Yeni tasarım: kaydet düğmesi yok, her değişiklik hemen kaydedilir */
+  set(change: Partial<CrosspostSettingsSection>) {
+    const user = app.session.user;
+    if (!user) return;
+    const before: any = {};
+    Object.keys(change).forEach((k) => { before[k] = (this as any)[k]; });
+    Object.assign(this, change);
+    user
+      .savePreferences({
+        crosspostAutoEnabled: this.autoEnabled,
+        crosspostAutoNodes: this.selectedNodes,
+        crosspostAutoDelayHours: this.delayHours,
+        crosspostAutoDraftIfUnmatched: this.draftIfUnmatched,
+        crosspostPromptTargetWm: this.promptTargetWm,
+      })
+      .catch(() => {
+        Object.assign(this, before);
+        app.alerts.show({ type: 'error' }, 'Ayar kaydedilemedi. Yeniden deneyin.');
+        m.redraw();
+      });
+  }
+
+  whenOpen: boolean = false;
+
+  modernView(): Mithril.Children {
+    const toggle = (name: string, on: boolean, change: any, note?: string) => (
+      <button type="button" className="Ag-set" role="switch" aria-checked={String(on)} onclick={() => this.set(change)}>
+        <span><b>{name}</b>{note ? <small>{note}</small> : null}</span>
+        <i className={'Ag-switch' + (on ? ' is-on' : '')}></i>
+      </button>
+    );
+    const pick = (id: string) => (this.selectedNodes.includes(id) ? this.selectedNodes.filter((x) => x !== id) : [...this.selectedNodes, id]);
+    return (
+      <div className="Ag-settings">
+        <h3>Ortak paylaşım</h3>
+        <p>Burada paylaştığınız fotoğraflar, aynı kullanıcı adıyla üye olduğunuz sitelere de gider.</p>
+        {toggle('Kendiliğinden aktar', this.autoEnabled, { autoEnabled: !this.autoEnabled })}
+        {this.autoEnabled ? [
+          <div className="Ag-set">
+            <span><b>Siteler</b>{this.selectedNodes.length ? null : <small>En az birini seçin, yoksa aktarma yapılmaz.</small>}</span>
+            <div className="Ag-picks">
+              {this.nodes.map((n) => <button type="button" className={this.selectedNodes.includes(n.id) ? 'is-on' : ''} aria-pressed={String(this.selectedNodes.includes(n.id))} onclick={() => this.set({ selectedNodes: pick(n.id) })}>{n.name}</button>)}
+            </div>
+          </div>,
+          <div className={'Ag-setWhen' + (this.whenOpen ? ' is-open' : '')}>
+            <button type="button" className="Ag-set" aria-expanded={String(this.whenOpen)} onclick={() => { this.whenOpen = !this.whenOpen; }}>
+              <span><b>Ne zaman</b><small>O zamana kadar diğer sitenin Taslaklar’ında bekler, düzenleyip vazgeçebilirsiniz.</small></span>
+              <em>{delayLabel(this.delayHours)}<i className={'fas fa-chevron-' + (this.whenOpen ? 'up' : 'down')}></i></em>
+            </button>
+            {this.whenOpen ? (
+              <div className="Ag-picks">
+                {DELAYS.map(([h, name]: any) => <button type="button" className={this.delayHours === h ? 'is-on' : ''} onclick={() => this.set({ delayHours: h })}>{name}</button>)}
+                <label><input type="number" min="0" max="168" aria-label="Özel süre (saat)" value={this.delayHours} onchange={(e: any) => this.set({ delayHours: Math.max(0, Math.min(168, Math.round(Number(e.target.value) || 0))) })} /> saat</label>
+              </div>
+            ) : null}
+          </div>,
+          toggle('Konusu yoksa taslak bırak', this.draftIfUnmatched, { draftIfUnmatched: !this.draftIfUnmatched }, 'Diğer sitede eşi olmayan konu, yayınlanmak yerine taslak olur.'),
+          app.forum.attribute('framioCrosspostPromptTargetWmModal') !== false
+            ? toggle('İmzayı yüklerken sor', this.promptTargetWm, { promptTargetWm: !this.promptTargetWm }, 'Diğer sitenin birden çok imzası varsa hangisi olacağını seçersiniz.')
+            : null,
+        ] : null}
+      </div>
+    );
+  }
+
   toggleNode(nodeId: string) {
     if (this.selectedNodes.includes(nodeId)) {
       this.selectedNodes = this.selectedNodes.filter((id) => id !== nodeId);
@@ -118,6 +184,8 @@ export default class CrosspostSettingsSection extends Component {
     if (!this.canCrosspost || !this.nodes.length) {
       return null;
     }
+
+    if (isModern()) return this.modernView();
 
     const presetValue = Object.prototype.hasOwnProperty.call(DELAY_OPTIONS, String(this.delayHours))
       ? String(this.delayHours)

@@ -1,0 +1,308 @@
+/* ==========================================================================
+   YÖNETİM PANELİ DÜZENİ (768px ve üstü; sol menü 992px ve üstü)
+   Pn-: js/src/admin/panel (sol menü grupları, sayfa başlığı, bölüm listesi, Kaydet çubuğu)
+   ========================================================================== */
+:root {
+    --pn-page: #eceef1; --pn-card: #fff; --pn-soft: #f1f3f5; --pn-line: #d9dde3; --pn-field: #d9dde3; --pn-active: #23272e; --pn-core: #5b6472;
+    --pn-ink: #111827; --pn-mute: #6b7280; --pn-red: #a50000; --pn-fill: #a50000; --pn-off: #b9bec7; --pn-knob: white; --pn-on: white;
+}
+:root[data-theme^='dark'] {
+    --pn-page: #0b0c0f; --pn-card: #16191f; --pn-soft: #20242c; --pn-line: #2b303a; --pn-field: #343a46; --pn-active: #a50000; --pn-core: #4b5260;
+    --pn-ink: #f3f4f6; --pn-mute: #9ca3af; --pn-red: #ee4b4b; --pn-fill: #a50000; --pn-off: #4b5260; --pn-knob: white; --pn-on: white;
+}
+
+/* Eklenti simgesi: renkli kare */
+.Pn-tile { display: inline-grid; flex: none; place-items: center; width: 25px; height: 25px; font-size: 12px; line-height: 1; color: var(--pn-on); background-color: var(--pn-core); background-repeat: no-repeat; background-position: center; background-size: 70%; }
+
+@media (min-width: 992px) {
+    .App { --admin-pane-width: 250px; }
+    .App .App-nav { background: var(--pn-card); box-shadow: none; border-right: 1px solid var(--pn-line); overflow-y: auto; scrollbar-width: thin; }
+    .App .App-nav .AdminNav .Dropdown-menu {
+        padding: 0;
+        background: none;
+
+        > .item-search { margin: 12px 14px 12px; }
+        > li .Input, > li .SearchBar { width: 100%; max-width: none; margin: 0; }
+        > li .Input .FormControl { height: 36px; padding: 0 32px 0 12px; font-size: 13px; color: var(--pn-ink); background: var(--pn-soft); border: 1px solid var(--pn-line); border-radius: 0; box-shadow: none; }
+        .ExtensionListTitle { margin: 0 0 4px; padding: 6px 14px; font-size: 12.5px; line-height: 1.45; font-weight: 700; letter-spacing: 0; text-transform: none; color: var(--pn-ink); background: var(--pn-soft); border: solid var(--pn-line); border-width: 1px 0; }
+        > li:not(:nth-child(2)) > .ExtensionListTitle { margin-top: 12px; }
+        > li > a { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 36px; padding: 5px 14px; font-size: 13.5px; line-height: 1.35; font-weight: 600; color: var(--pn-ink); background: none; border: 0; border-radius: 0; box-shadow: none; text-align: left; }
+        > li > a .Button-icon { display: inline-grid; flex: none; place-items: center; width: 25px !important; min-width: 25px; height: 25px; margin: 0; font-size: 12px !important; line-height: 1; color: var(--pn-on); background: var(--pn-core); }
+        > li > a .Button-label, > li > a .Button-labelText { display: flex; flex: 1; align-items: center; gap: 10px; width: 100%; min-width: 0; max-width: none; font-size: inherit; font-weight: inherit; white-space: normal; overflow: visible; }
+        > li > a:hover { color: var(--pn-red); background: var(--pn-soft); }
+        > li > a:focus-visible { outline: 2px solid var(--pn-red); outline-offset: -2px; }
+        > li.active > a, > li.active > a:hover { font-weight: 700; color: var(--pn-on); background: var(--pn-active); .Button-label { font-weight: 700; } }
+        .is-off { color: var(--pn-mute); }
+        .is-section { min-height: 30px; padding-left: 49px; font-weight: 400; }
+        .Pn-name { flex: 1; min-width: 0; }
+        .Pn-dot { flex: none; width: 9px; height: 9px; background: #2ea44f; border-radius: 50%; }
+        .is-off .Pn-dot { background: none; border: 2px solid #c0392b; }
+    }
+}
+
+@media (min-width: 768px) {
+    .ExtensionPage:has(> .Pn-head), .AdminPage.Pn-page { min-height: ~"calc(100vh - var(--header-height))"; margin: 0; padding: 0; font-size: 14px; line-height: 1.45; color: var(--pn-ink); background: var(--pn-page); }
+    .App-content:has(.Pn-head) { background: var(--pn-page); }
+
+    .Pn-head {
+        display: flex; align-items: center; gap: 14px; margin: 0; padding: 16px 24px; background: var(--pn-card); border-bottom: 1px solid var(--pn-line);
+        > .Pn-tile { width: 42px; height: 42px; font-size: 19px; }
+        .Pn-headText { flex: 1; min-width: 0; }
+        h1 { margin: 0; font-size: 21px; line-height: 1.2; font-weight: 800; letter-spacing: -0.02em; color: var(--pn-ink); }
+        p { margin: 2px 0 0; font-size: 13px; color: var(--pn-mute); }
+    }
+    .Pn-button { display: inline-flex; flex: none; align-items: center; gap: 8px; height: 36px; padding: 0 12px; font: inherit; font-size: 13.5px; font-weight: 600; color: var(--pn-ink); background: var(--pn-soft); border: 1px solid var(--pn-line); cursor: pointer; &:hover { color: var(--pn-red); } &:focus-visible { outline: 2px solid var(--pn-red); outline-offset: 2px; } }
+    .Pn-more { flex: none; > .Button { width: 40px; height: 40px; padding: 0; color: var(--pn-ink); background: none; border-radius: 0; &:hover { color: var(--pn-red); background: var(--pn-soft); } } .Dropdown-menu { min-width: 250px; padding: 10px 0; border-radius: 0; } .Dropdown-menu > li > .Button { padding: 8px 20px; } }
+    .Pn-info { padding: 6px 20px; font-size: 14.5px; color: var(--pn-mute); &:empty { display: none; } .Button, a { width: auto; padding: 0; font-size: inherit; color: var(--pn-mute); background: none; &:hover { color: var(--pn-red); } } .icon { margin-right: 8px; } }
+
+    /* Anahtar: solda yazı, sağda düğme */
+    .Pn-head, .Pn-module, .Pn-content {
+        .Checkbox--switch { --switch: 42px; .Checkbox-display { background: var(--pn-off); border: 0; &::before, &::after { background: var(--pn-knob) !important; } } &.on .Checkbox-display { background: var(--pn-fill); } }
+    }
+    .Pn-head > .Checkbox { height: 36px; padding: 0 12px !important; font-size: 13.5px; background: var(--pn-soft); border: 1px solid var(--pn-line); }
+    .Pn-head > .Checkbox, .Pn-module > .Checkbox { display: flex; flex-direction: row-reverse; align-items: center; gap: 12px; flex: none; margin: 0; padding: 0; font-weight: 600; .Checkbox-display { position: relative; float: none; margin: 0; } }
+
+    .Pn-body { position: relative; display: grid; grid-template-columns: ~"220px minmax(0, 1fr)"; align-items: start; gap: 0 18px; padding: 18px 24px 0; &.is-single { grid-template-columns: ~"minmax(0, 1fr)"; } }
+    .Pn-sections {
+        margin-bottom: 40px; background: var(--pn-card); border: 1px solid var(--pn-line);
+        h2 { margin: 0; padding: 6px 13px; font-size: 12.5px; line-height: 1.45; font-weight: 700; color: var(--pn-ink); background: var(--pn-soft); border: solid var(--pn-line); border-width: 1px 0; }
+        > div:first-child h2 { border-top: 0; }
+        button { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 35px; padding: 5px 13px; font: inherit; font-size: 13.5px; line-height: 1.35; font-weight: 600; text-align: left; color: var(--pn-ink); background: none; border: 0; cursor: pointer; }
+        button i { flex: none; width: 16px; font-size: 13px; text-align: center; color: var(--pn-mute); }
+        button:hover { color: var(--pn-red); background: var(--pn-soft); }
+        button:focus-visible { outline: 2px solid var(--pn-red); outline-offset: -2px; }
+        button.is-off { color: var(--pn-mute); }
+        button.is-on { color: var(--pn-on); background: var(--pn-fill); i { color: inherit; } }
+    }
+    /* Kart: dolgulu başlık şeridi ve içerik */
+    .Pn-card, .Pn-body.is-single .ExtensionPage-body > *, .Pn-body.is-core .container > .Form { background: var(--pn-card); border: 1px solid var(--pn-line); }
+    .Pn-cardBody { padding: 4px 18px 18px; }
+    .Pn-same { display: none !important; }
+
+    .Pn-content {
+        min-width: 0; padding-bottom: 40px;
+        .container { width: 100%; max-width: none !important; margin: 0; padding: 0 !important; }
+        .ExtensionPage, .ExtensionPage-settings, .CustomHomepageSettingsPage, .FramioMediaSettingsPage { margin: 0; padding: 0; background: none; }
+
+        /* Bölüm seçicileri ve sayfa içi başlık bandı artık çerçevede */
+        .CHS-TabBar, .FramioSettings-tabs, .Framio-Tab-Buttons, .CrosspostAdmin-tabs, .DirectMessengerSettingsPage-tabs, .FramioSettings-header, .FramioGroupPage-toolbar, .CHS-Save { display: none !important; }
+        .Framio-Tabs-Container { margin: 0 !important; }
+
+        h2, h3, h4 { color: var(--pn-ink); }
+        h3 { font-size: 17px; line-height: 1.3; font-weight: 800; }
+        .helpText, .ExtensionPage-subHeader { max-width: 72ch; font-size: 13px; line-height: 1.45; color: var(--pn-mute); }
+
+        .Form-group:empty, .Form-controls:empty { display: none; }
+        .FormSection { max-width: none; border-color: var(--pn-line); border-radius: 0; > label { font-size: 15px; font-weight: 800; color: var(--pn-ink); } }
+        .Form, .Form-body { max-width: none; gap: 0; }
+        .Form-group { max-width: none; margin: 0; }
+        /* Tek satır ayar: ad ve açıklama solda, değer sağda */
+        .Form-body > .Form-group { padding: 11px 0; border-top: 1px solid var(--pn-line); &:first-child { border-top: 0; } }
+        .Form-body > .Form-group:has(> label):has(> .FormControl, > .Select, > .ColorInput, > .StackedFormControl, > .ProfileCover-size-input) {
+            display: grid; grid-template-columns: ~"minmax(0, 1fr) minmax(0, 380px)"; gap: 2px 44px; align-items: start;
+            > * { grid-column: 1; }
+            > .FormControl, > .Select, > .ColorInput, > .StackedFormControl, > .ProfileCover-size-input { grid-column: 2; grid-row: ~"1 / span 3"; align-self: center; width: 100%; max-width: none; margin: 0; }
+        }
+        .Form-body > .Form-group:has(> .Checkbox--switch) { display: grid; grid-template-columns: ~"minmax(0, 1fr)"; gap: 2px; > .Checkbox { margin: 0; } > .helpText { margin: 0; } }
+        .Form-body > .Form-group > .Checkbox--switch { display: flex; flex-direction: row; justify-content: flex-start; gap: 14px; padding: 0; font-size: 14px; font-weight: 700; .Checkbox-display { position: relative; order: 2; float: none; margin: 0 0 0 auto; } }
+        .Form-body > .Form-group:has(> .Checkbox--switch) > .Checkbox { width: ~"calc(100% - 336px)"; }
+        .Form-group > label:not(.Checkbox) { display: block; margin: 0; font-size: 14px; font-weight: 700; color: var(--pn-ink); }
+
+        .FormControl { font-size: 13.5px; font-weight: 600; color: var(--pn-ink); background-color: var(--pn-soft); border: 1px solid var(--pn-field); border-radius: 0; box-shadow: none; &:focus { background-color: var(--pn-card); border-color: var(--pn-red); box-shadow: none; } &::placeholder { font-weight: 400; color: var(--pn-mute); opacity: 0.85; } }
+        input.FormControl:not([type=color]), select.FormControl { height: 36px; padding: 0 12px; }
+        textarea.FormControl { padding: 8px 12px; }
+        select.FormControl option { color: #111827; }
+        .Form-group > .Select, .CHS-Row .Select { display: block; > .FormControl { width: 100%; max-width: none; } }
+        .Button { border-radius: 0; &:not(.Button--primary):not(.Button--link):not(.Button--text):not(.Button--danger):not(.Button--ua-reset):not([style*='background']) { color: var(--pn-ink); background: var(--pn-soft); border: 1px solid var(--pn-line); } }
+        .PermissionGrid .Button.Button { background: none; border: 0; }
+        .Button--primary { color: #fff; background: var(--pn-fill); }
+        /* "Ayarları sıfırla": sayfanın asıl düğmesi gibi durmasın */
+        .Form-controls { padding: 18px 0 !important; .Button--danger { padding: 0; font-weight: 400; color: var(--pn-mute); background: none; &:hover { color: var(--pn-red); text-decoration: underline; } } }
+        /* Sayfaların kendi kutuları: çerçevesiz ve köşeli */
+        .Form-section { padding: 0 !important; background: none !important; border: 0 !important; border-radius: 0 !important; box-shadow: none !important; > h3 { font-size: 17px !important; } }
+        &.Pn-content.Pn-content .Form-section.Form-section { background: none !important; background-color: transparent !important; border: 0 !important; box-shadow: none !important; }
+        /* Ortak çubukta kaydedilenler ve bölüm adının tekrarı */
+        .Pn-own, .Pn-dup { display: none !important; }
+
+        /* Başlıklar: simgesiz, tek renk */
+        h2, h3:not(.Framio-Carousel-Card-Title), h4 { color: var(--pn-ink) !important; border-bottom: 0 !important; > i:first-child, > .icon:first-child { display: none; } }
+        .FramioMediaSettingsPage h3, .FramioSettings-tabBody h3, .DM-tab-content h3, .Framio-Tab-Content h3, .CrosspostAdminPage h3, .Framio-Tab-Content > div > h2 { margin: 30px 0 6px; padding: 0 !important; font-size: 17px !important; line-height: 1.3; font-weight: 800; }
+        .FramioSettings-tabBody > *:first-child h3:first-child, .DM-tab-content h3:first-child, .Framio-Tab-Content > *:first-child h3:first-child, .CrosspostAdminPage .container > *:not(.CrosspostAdmin-tabs):first-of-type h3:first-child { margin-top: 0 !important; }
+        .FramioSettings-tabBody h4, .DM-tab-content h4, .CrosspostAdminPage h4 { font-size: 15px !important; line-height: 1.35; font-weight: 800; }
+
+        /* Satır içi biçimle çizilmiş kutular: çerçeve ve zemin yok, yalnız üst çizgi. Izgaradaki küçük kartlar ince çerçevesini korur */
+        [style*='border: 1px'][style*='padding'], [style*='border:1px'][style*='padding'], [style*='background: rgb(248, 250, 252)'][style*='padding'] {
+            &:not(button):not(a):not(input):not(select):not(textarea):not(label):not(span):not(code):not(.Button):not(td):not(th) { box-shadow: none !important; border-color: var(--pn-line) !important; &[style*='background: rgb(2'], &[style*='background:#f'], &[style*='background: #f'] { background: none !important; } }
+        }
+        .FramioSettings-tabBody > div > div[style*='border'][style*='padding'], .FramioSettings-tabBody > div[style*='border'][style*='padding'], .Form-section > div[style*='border'][style*='padding'], .DM-tab-content[style], .Framio-Tab-Content > div[style*='border'][style*='padding'], .Framio-Tab-Content > div > div[style*='border'][style*='padding'] {
+            &:not([style*='display: grid']):not([style*='position']) { max-width: none !important; margin: 0 0 6px !important; padding: 22px 0 !important; border: 0 !important; border-top: 1px solid var(--pn-line) !important; }
+            &:first-child { padding-top: 0 !important; border-top: 0 !important; }
+        }
+
+        /* Okunur yazı boyu */
+        [style*='font-size: 10px'], [style*='font-size: 10.5px'], [style*='font-size: 11px'], [style*='font-size: 12px'], [style*='font-size: 13px'], [style*='font-size:10px'], [style*='font-size:11px'], [style*='font-size:12px'], [style*='font-size:13px'] { font-size: 13px !important; }
+
+        /* Sayfaların kendi form satırları da aynı düzende: ad ve açıklama solda, değer sağda */
+        .Form-group:not([style*='display']):has(> label:not(.checkbox):not(.Checkbox)):has(> input.FormControl:only-of-type, > select.FormControl:only-of-type, > .Select, > textarea.FormControl:only-of-type) {
+            display: grid; grid-template-columns: ~"minmax(0, 1fr) minmax(0, 380px)"; grid-template-rows: ~"auto 1fr"; gap: 2px 44px; max-width: none !important; margin: 0 !important; padding: 11px 0; border-top: 1px solid var(--pn-line);
+            > * { grid-column: 1; margin: 0 !important; }
+            > .FormControl, > .Select { grid-column: 2; grid-row: ~"1 / span 2"; align-self: start; width: 100% !important; max-width: none !important; }
+        }
+        /* Yan yana dizilen alanlar kendi düzeninde kalır */
+        [style*='grid'] > .Form-group.Form-group, [style*='display: flex'] > .Form-group.Form-group { display: block !important; padding: 0; border-top: 0; > .FormControl { width: 100%; } > .helpText { margin-top: 6px !important; } }
+        .Form-group > .Checkbox--switch { font-size: 14px; }
+        /* Kartlı ızgaralardaki dar formlar: etiket üstte, alan altta */
+        [style*='grid-template-columns'] .Form-group.Form-group, .Flamoji--settingsContainer .Form-group.Form-group { display: block !important; padding: 6px 0; border-top: 0; > label { margin-bottom: 5px !important; } > .FormControl { width: 100% !important; } > .helpText { margin-top: 5px !important; } }
+
+        .FramioPackageManager-nav button.active.active { color: var(--pn-on); background: var(--primary-color); border-radius: 0; }
+        /* Kesilen yazı kalmasın */
+        .CHS-Menu-Title.CHS-Menu-Title strong, .CHS-Menu-Title.CHS-Menu-Title small { white-space: normal; }
+        .BadgesList-group { overflow-x: auto; }
+        .BadgesList-group .CardList { min-width: 640px; }
+        .BadgesList-group .CardList-item-cell--primary { min-width: 120px; }
+        .TagList > li, .TagList ol > li { max-height: none; }
+        .CHS-Menu-Title strong, .CHS-Menu-Title small { line-height: 1.5; }
+        .CHS-Menu-Note { margin-top: 12px; }
+        select.FormControl { padding-right: 28px; text-overflow: ellipsis; }
+        .Select-caret { right: 9px; }
+        .CHS-HS-Grid { grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); }
+        .CHS-Menu-PreviewItem { height: auto; }
+        .FramioWebCron-url { display: flex; gap: 8px; .FormControl { flex: 1; width: auto; max-width: none; } }
+        .CrosspostAdminPage .Form-group input.FormControl { max-width: none; }
+        .FoF-ForumWidgets-Widget-title { height: auto; white-space: normal; overflow: visible; text-overflow: clip; font-size: 11.5px; line-height: 1.25; text-transform: none; }
+        .Framio-PostCard-Title { height: auto; white-space: normal; overflow: visible; }
+        .TagListItem-info, .TagListItem-name { white-space: normal; overflow: visible; text-overflow: clip; }
+        /* Önizlemedeki fotoğraf üstü yazılar kendi renginde kalır */
+        .Framio-Carousel-Card-Title.Framio-Carousel-Card-Title { color: var(--pn-on) !important; }
+        /* İstatistik ayarlarının kendi kartları: kart içinde kart olmasın */
+        .FSA-Card { border: 0; border-radius: 0; box-shadow: none; background: none; }
+
+
+        /* Durum kartları (SEO, hız paneli) */
+        .StatGrid > *, .SpeedStats-grid > *, .FramioHealth, .FramioHealth-card, .FramioHealth-item { border-radius: 0 !important; box-shadow: none !important; }
+        .DirectMessengerSettingsPage-panel, .DM-tab-content { margin: 0 !important; padding: 0 !important; background: none !important; border: 0 !important; box-shadow: none !important; }
+        table { font-size: 13.5px; }
+
+        [style*='border-radius']:not([style*='50%']):not([style*='999']) { border-radius: 0 !important; }
+        .Pn-bare { margin: 0; padding: 8px 0; color: var(--pn-mute); }
+
+        /* Site Tasarımı: kart yerine satırlar */
+        .Framio-Tab-Content { padding: 0; background: none; border: 0; border-radius: 0; }
+        .CHS-Card { margin: 0 0 18px; background: var(--pn-card); border: 1px solid var(--pn-line); border-radius: 0; box-shadow: none; overflow: visible; }
+        .CHS-Card-Head { padding: 10px 18px; background: var(--pn-soft); }
+        .CHS-Card-Icon { display: none; }
+        .CHS-Card-Titles { h3 { font-size: 17px; color: var(--pn-ink); } p { margin-top: 2px; max-width: 90ch; font-size: 13px; color: var(--pn-mute); } }
+        .CHS-Card-Body { padding: 0 18px 6px; border-top: 1px solid var(--pn-line); }
+        .CHS-Row { grid-template-columns: ~"minmax(0, 1fr) minmax(0, 380px)"; gap: 44px; padding: 11px 0; & + .CHS-Row { border-top: 1px solid var(--pn-line); } }
+        .CHS-Row-Label { strong { font-size: 14px; color: var(--pn-ink); } small { max-width: 52ch; font-size: 13px; line-height: 1.45; color: var(--pn-mute); } }
+        .CHS-Row-Control .Select { width: 100%; }
+
+        /* İzinler */
+        .ExtensionPage-permissions-header { margin: 34px 0 6px; padding: 0; background: none; h2 { margin: 0; font-size: 16px; font-weight: 800; color: var(--pn-ink); } }
+        .ExtensionPage-permissions > .container { padding-bottom: 0; }
+        .FramioGroupPage-permissions { margin-top: 34px; .ExtensionTitle { margin: 0 0 6px; font-size: 16px; font-weight: 800; } }
+        .FramioGroupPage-disabledNotice { margin: 0; padding: 14px 0; text-align: left; background: none; border: 0; border-radius: 0; i, h4 { display: none; } p { max-width: 70ch; margin: 0; font-size: 14px; } }
+    }
+
+    .Pn-body:not(.is-single):not(.is-bundle):not(.is-perm) .ExtensionPage-permissions, .Pn-body.no-perm .ExtensionPage-permissions { display: none; }
+    .Pn-body.only-perm .Pn-content .ExtensionPage-body > *:not(.ExtensionPage-permissions) { display: none; }
+    .Pn-body.only-perm .ExtensionPage-permissions-header { margin-top: 0; }
+    .Pn-body.is-bundle .Pn-content .ExtensionPage-body > .ExtensionPage-permissions { display: none; }
+    .Pn-module { display: flex; align-items: center; justify-content: space-between; gap: 24px; min-height: 46px; padding: 7px 18px; background: var(--pn-soft); border-bottom: 1px solid var(--pn-line); h2 { margin: 0; font-size: 17px; line-height: 1.3; font-weight: 800; } }
+
+    /* Tek kartlı eklenti sayfaları (Flarum eklentileri de) */
+    .Pn-body.is-single .ExtensionPage-body > * { margin: 0 0 18px; padding: 4px 18px 16px; }
+    .Pn-body.is-single .ExtensionPage-permissions { padding-top: 0; }
+    .Pn-body.is-single .ExtensionPage-permissions-header { margin: 0 -18px 8px; padding: 10px 18px; background: var(--pn-soft); border-bottom: 1px solid var(--pn-line); }
+
+    /* ── Flarum'un kendi sayfaları ── */
+    .Pn-body.is-core {
+        .container > .Form { margin: 0 0 18px; padding: 4px 18px 16px; }
+        .FieldSet { margin: 0; padding: 16px 0; border-top: 1px solid var(--pn-line); }
+        .Form-body > :first-child { border-top: 0; }
+        .FieldSet-label, .FormSection > label { margin: 0 0 4px; font-size: 15px; font-weight: 800; color: var(--pn-ink); }
+        .FieldSet-items > .Form-group, .FieldSet .Form-group { padding: 10px 0; }
+        .FormSectionGroup.FormSectionGroup { display: block; max-width: none; columns: auto; > * { width: 100%; max-width: none; margin: 0; padding: 18px 0; background: none; border: 0; border-top: 1px solid var(--pn-line); border-radius: 0; } > :first-child { border-top: 0; } }
+        .FieldSet-items { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 12px; max-width: none; > .Form-group { flex: 1 1 100%; } }
+        .FieldSet .Button { width: auto; justify-self: start; }
+        .DbVersionWarningWidget, .DbDriverMismatchWarningWidget, .DebugWarningWidget, .AlertWidget { padding: 0; background: none; border: 0; }
+
+        /* Gösterge paneli */
+        .Widget { margin: 0 0 18px; padding: 16px 18px; color: var(--pn-ink); background: var(--pn-card); border: 1px solid var(--pn-line); border-radius: 0; }
+        .AlertWidget, .Alert { border-radius: 0; }
+        .AnnouncementsWidget, .StatisticsWidget, .ExtensionsWidget { padding: 0; }
+        .AnnouncementsWidget-header { min-height: 44px; padding: 0 12px 0 0; background: var(--pn-soft); border-bottom: 1px solid var(--pn-line); }
+        .AnnouncementsWidget-title, .StatisticsWidget-title, .ExtensionsWidget-title { margin: 0; padding: 10px 18px; font-size: 15px; line-height: 1.4; font-weight: 800; color: var(--pn-ink); }
+        .StatisticsWidget-title, .ExtensionsWidget-title { background: var(--pn-soft); border-bottom: 1px solid var(--pn-line) !important; }
+        .AnnouncementList { gap: 12px; padding: 16px 18px 18px; > * { background: var(--pn-soft); border: 1px solid var(--pn-line); border-radius: 0; font-size: 13px; } h2, h3, h4 { font-size: 14px; line-height: 1.35; font-weight: 700; } }
+        .StatisticsWidget-entities { margin: 10px 18px 16px; }
+        .StatisticsWidget-label, .StatisticsWidget-labels, .StatisticsWidget-heading { font-size: 14px; }
+        .ExtensionsWidget-list { padding: 14px 18px 18px; }
+        .StatusWidget {
+            padding: 0; color: var(--pn-mute);
+            > ul { display: flex; flex-wrap: wrap; align-items: stretch; }
+            > ul > li { display: flex; flex: ~"1 1 150px"; align-items: center; max-width: none !important; margin: 0; padding: 11px 15px; border-right: 1px solid var(--pn-line); &:last-child { border-right: 0; } }
+            > ul > li.item-tools { flex: ~"0 0 auto"; float: none; }
+            .StatusWidgetItem-label { font-size: 12.5px; }
+            .StatusWidgetItem-value { font-size: 14px; font-weight: 700; color: var(--pn-ink); }
+        }
+
+        /* İzinler */
+        .GroupBar .Group { width: auto; min-width: 84px; } .Group-name { overflow: visible; white-space: nowrap; }
+        .GroupBar { padding: 11px 14px; background: var(--pn-card); border: 1px solid var(--pn-line); border-radius: 0; }
+        .PermissionsPage-permissions { margin: 18px 0; padding: 0 18px 12px; background: var(--pn-card); border: 1px solid var(--pn-line); }
+        .PermissionGrid { width: 100%; font-size: 13.5px; td, th { padding: 6px 5px; } thead th, thead th:first-child { padding: 10px 5px; font-size: 13px; text-transform: none; color: var(--pn-ink); background: var(--pn-card); } .PermissionGrid-child { background: var(--pn-card); td, th { border-top: 1px solid var(--pn-line); } &:hover { background: var(--pn-soft); } } .PermissionGrid-section { background: var(--pn-card); th { padding-top: 16px; font-size: 14px; } } }
+
+        /* Kullanıcılar */
+        .UserListPage-header { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin: 0; padding: 10px 14px; background: var(--pn-soft); border: solid var(--pn-line); border-width: 1px 1px 0; .FormControl { width: 280px; background-color: var(--pn-card); } }
+        .UserListPage-totalUsers { flex: 1; font-size: 13px; color: var(--pn-mute); }
+        .UserListPage-grid { grid-template-columns: ~"repeat(var(--columns), auto)"; padding: 0; background: var(--pn-card); border: 1px solid var(--pn-line); border-radius: 0; }
+        .UserListPage-grid-header { padding: 9px 14px; font-size: 13px; color: var(--pn-mute); background: none; border-bottom: 1px solid var(--pn-line); }
+        .UserListPage-grid-rowItem { min-height: 42px; padding: 4px 14px; background: none; border-bottom: 1px solid var(--pn-line); &--shaded { background: none; } .UserList-userActions .Button.Button.Button { width: 100%; background: none; border: 0; &:hover { background: var(--pn-soft); } } }
+        .Pn-user { display: inline-flex; align-items: center; gap: 12px; font-weight: 700; color: var(--pn-ink); .Avatar { flex: none; width: 28px; height: 28px; font-size: 13px; line-height: 28px; border-radius: 50%; } }
+        .UserListPage-gridPagination { margin: 16px 0 0; }
+    }
+
+    /* Panelin pencereleri (kullanıcı düzenleme, yeni üye, grup…) */
+    .App:has(.App-nav #admin-navigation) ~ #modal .Modal-content, body:has(#admin-navigation) .Modal .Modal-content {
+        color: var(--pn-ink); background: var(--pn-card); border: 0; border-radius: 0;
+        .Modal-header { padding: 12px 18px; background: var(--pn-soft); border-bottom: 1px solid var(--pn-line); h3 { font-size: 17px; font-weight: 800; color: var(--pn-ink); text-align: left; } }
+        .Modal-body { padding: 16px 18px 18px; background: none; }
+        .Form-group > label { font-size: 13.5px; font-weight: 700; color: var(--pn-ink); }
+        .FormControl { height: auto; min-height: 36px; padding: 6px 12px; font-weight: 600; color: var(--pn-ink); background-color: var(--pn-soft); border: 1px solid var(--pn-field); border-radius: 0; box-shadow: none; &:focus { background-color: var(--pn-card); border-color: var(--pn-red); } }
+        .Button { border-radius: 0; }
+        .Button--primary { min-height: 36px; color: #fff; background: var(--pn-fill); }
+    }
+
+    .Pn-save {
+        position: sticky; z-index: 40; bottom: 0; grid-column: ~"1 / -1"; display: flex; align-items: center; gap: 26px; margin: 0 -24px; padding: 9px 24px; color: #fff; background: #111418;
+        b { flex: 1; font-weight: 600; }
+        button { height: 36px; font: inherit; border: 0; cursor: pointer; &:disabled { opacity: 0.6; cursor: default; } &:focus-visible { outline: 2px solid #fff; outline-offset: 2px; } }
+        .Pn-drop { padding: 0; color: #c9cdd4; background: none; &:hover { color: #fff; } }
+        .Pn-go { padding: 0 24px; font-weight: 700; color: #fff; background: #a50000; &:hover { background: #bd0000; } }
+    }
+}
+
+/* Karanlık temanın genel düzeltmeleri bunları ezmesin */
+@media (min-width: 768px) {
+    #app .Pn-head, #app .Pn-content {
+        .Checkbox--switch .Checkbox-display::before { background: var(--pn-knob) !important; }
+        h2, h3:not(.Framio-Carousel-Card-Title), h4 { color: var(--pn-ink) !important; }
+        .DirectMessengerSettingsPage-panel { margin: 0; padding: 0; background: none; border: 0; box-shadow: none; }
+        .DM-tab-content [style*='background: rgba(0, 0, 0, 0.25)'], .DM-tab-content [style*='background: rgba(255, 255, 255, 0.03)'] { margin: 26px 0 0 !important; padding: 22px 0 0 !important; background: none !important; border: 0 !important; border-top: 1px solid var(--pn-line) !important; }
+        /* Renkli tanıtım bandı: öbür bölümler gibi düz başlık */
+        div[style*='linear-gradient']:has(> h3) { margin: 0 0 22px !important; padding: 0 !important; background: none !important; box-shadow: none !important; > * { color: var(--pn-mute) !important; opacity: 1 !important; } > h3 { color: var(--pn-ink) !important; } }
+    }
+}
+
+@media (min-width: 768px) and (max-width: 1099px) {
+    .Pn-head { gap: 12px; padding: 18px 20px; }
+    .Pn-body { grid-template-columns: ~"200px minmax(0, 1fr)"; gap: 0 18px; padding: 18px 20px 0; }
+    .Pn-button { padding: 0 12px; }
+    .Pn-save { margin: 0 -20px; padding: 12px 20px; }
+    .Pn-content .Form-body > .Form-group:has(> label):has(> .FormControl, > .Select, > .ColorInput, > .StackedFormControl, > .ProfileCover-size-input), .Pn-content .CHS-Row { grid-template-columns: ~"minmax(0, 1fr) minmax(0, 1fr)"; gap: 2px 24px; }
+    .Pn-content .Form-body > .Form-group:has(> .Checkbox--switch) > .Checkbox { width: ~"calc(50% + 34px)"; }
+    .Pn-content .Form-group:not([style*='display']):has(> label:not(.checkbox):not(.Checkbox)):has(> input.FormControl:only-of-type, > select.FormControl:only-of-type, > .Select, > textarea.FormControl:only-of-type) { grid-template-columns: ~"minmax(0, 1fr) minmax(0, 1fr)"; gap: 2px 24px; }
+    .Pn-body.is-core .UserListPage-grid { overflow-x: auto; white-space: nowrap; }
+    .Pn-body.is-core .UserListPage-grid-header, .Pn-body.is-core .UserListPage-grid-rowItem { padding-left: 10px; padding-right: 10px; }
+}

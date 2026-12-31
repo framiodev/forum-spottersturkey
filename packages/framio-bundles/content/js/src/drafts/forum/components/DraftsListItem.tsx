@@ -14,6 +14,7 @@ import type Mithril from 'mithril';
 import Draft from '../models/Draft';
 import DraftsListState from '../states/DraftsListState';
 import DraftPreviewModal from './DraftPreviewModal';
+import { isNewDesign, shortWhen } from '../utils/newDesign';
 
 export interface IAttrs {
   draft: Draft;
@@ -49,7 +50,7 @@ export default class DraftsListItem extends Component<IAttrs> {
       return extra.spotter_thumbnail;
     }
     // UlasimArsiv image BBCode regex
-    const bbMatch = content.match(/\[ulasimarsiv-image[^\]]*url="([^"]+)"/i);
+    const bbMatch = content.match(/\[(?:spotter|ulasimarsiv|framio|upl)-image[^\]]*url="([^"]+)"/i);
     if (bbMatch && bbMatch[1]) {
       return bbMatch[1];
     }
@@ -59,6 +60,43 @@ export default class DraftsListItem extends Component<IAttrs> {
       return mdMatch[1];
     }
     return null;
+  }
+
+  /** Yeni tasarım: fotoğraf, başlık ve tek satır bilgi; düğmeler satırın üstüne gelince */
+  row(photo: string | null, text: string, actions: Mithril.Children) {
+    const { draft, state } = this.attrs;
+    const isReply = draft.type() === 'reply';
+    const title = isReply ? (draft.loadRelationships().discussion?.title() ?? draft.title()) : draft.title();
+    const error = draft.scheduledValidationError();
+    const scheduled = draft.scheduledFor();
+    const small = photo && /^https?:\/\/img\./.test(photo) ? photo.split('?')[0] + '?w=480' : photo;
+
+    return (
+      <li>
+        <div className="DraftRow" onclick={() => state.showComposer(draft)}>
+          <span className="DraftRow-photo">{small ? <img src={small} alt="" loading="lazy" /> : <Icon name={isReply ? 'fas fa-comment-alt' : 'fas fa-pen'} />}</span>
+          <div>
+            <strong>{title || truncate(text, 60) || 'Başlıksız konu'}</strong>
+            {error ? (
+              <small className="is-error">Yayınlanamadı: {error}</small>
+            ) : scheduled ? (
+              <small>
+                <Icon name="far fa-clock" />
+                Yayın: {shortWhen(scheduled)}
+              </small>
+            ) : (
+              <small>
+                {isReply ? 'Yanıt' : 'Yeni konu'}
+                {draft.updatedAt() ? ', ' + shortWhen(draft.updatedAt()!) : ''}
+              </small>
+            )}
+          </div>
+          <div className="DraftRow-actions" onclick={(e: MouseEvent) => e.stopPropagation()}>
+            {actions}
+          </div>
+        </div>
+      </li>
+    );
   }
 
   view() {
@@ -100,7 +138,7 @@ export default class DraftsListItem extends Component<IAttrs> {
 
     // Clean out image tags, alt text and brackets so only natural text remains in excerpt
     const cleanedContent = rawContent
-      .replace(/\[ulasimarsiv-image[^\]]*\]/gi, '')
+      .replace(/\[(?:spotter|ulasimarsiv|framio)-image[^\]]*\]/gi, '')
       .replace(/!\[.*?\]\([^\s)]+\)/gi, '')
       .replace(/\[upl-image-preview[^\]]*\]/gi, '')
       .replace(/\s+/g, ' ')
@@ -155,6 +193,8 @@ export default class DraftsListItem extends Component<IAttrs> {
         )}
       </>
     );
+
+    if (isNewDesign()) return this.row(thumbUrl, cleanedContent, actions);
 
     return (
       <li className="DraftListItem-wrapper">

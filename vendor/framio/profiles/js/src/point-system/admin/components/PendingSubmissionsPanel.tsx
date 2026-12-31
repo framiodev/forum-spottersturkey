@@ -50,7 +50,7 @@ export default class PendingSubmissionsPanel extends Component {
         if (this.priceDrafts[key] === undefined) this.priceDrafts[key] = String(it.price || 0);
       }
     } catch (e: any) {
-      app.alerts.show({ type: 'error' }, e?.response?.errors?.[0]?.detail || 'Failed to load submissions');
+      app.alerts.show({ type: 'error' }, e?.response?.errors?.[0]?.detail || 'Gönderilen tasarımlar yüklenemedi.');
     } finally {
       this.loading = false;
       m.redraw();

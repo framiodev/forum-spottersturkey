@@ -525,7 +525,7 @@ ramon-point-system:
       field_is_auto_help: 'Üyeler toplam kazanılan puan eşiğine ulaştıkları anda otomatik olarak bu gruba eklenir (satın alma gerekmez).'
       field_is_purchasable: 'Puanla satın alınabilir'
       field_is_purchasable_help: 'Üyeler toplam puana bakılmaksızın bakiyelerindeki puanla bu grubu hemen satın alabilir.'
-      choose_group: '— bir grup seçin —'
+      choose_group: '— bir grup seç —'
       add: Ekle
       existing: 'Yapılandırılmış Grup Teklifleri'
       none: 'Henüz grup teklifi yapılandırılmamış.'

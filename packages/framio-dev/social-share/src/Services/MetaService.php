@@ -2,7 +2,7 @@
 
 namespace Framio\SocialShare\Services;
 
-use GuzzleHttp\Client;
+use Framio\SocialShare\Services\SafeClient as Client;
 use Carbon\Carbon;
 use Illuminate\Database\ConnectionInterface;
 use Psr\Log\LoggerInterface;
@@ -21,6 +21,9 @@ class MetaService
         $this->db = $db;
         $this->logger = $logger;
     }
+
+    /** Son publish() çağrısında bazı ağlar paylaşıldıysa, paylaşılamayanların hataları */
+    public array $lastErrors = [];
 
     public function publish($messageFb, $messageIg, $images, $pageId, $igId, $userToken, $scheduleTime = null, $userId = 1, $isCronJob = false, $messageThreads = '', $threadsId = null, $threadsToken = null, array $igOptions = [])
     {
@@ -51,6 +54,7 @@ class MetaService
         $this->log("--- ANLIK PAYLAŞIM BAŞLADI ---");
         
         $errors = [];
+        $this->lastErrors = [];
         $successData = [];
 
         $pageToken = $this->getPageAccessToken($pageId, $userToken);
@@ -63,7 +67,9 @@ class MetaService
                 $successData['facebook'] = $fbResult;
                 $this->log("FB Başarılı ID: " . ($fbResult['id'] ?? 'Yok'));
             } catch (\Exception $e) {
-                $this->log("FB Hatası: " . $e->getMessage());
+                $err = "FB Hatası: " . $e->getMessage();
+                $errors[] = $err;
+                $this->log($err);
             }
         }
 
@@ -99,6 +105,8 @@ class MetaService
         if (empty($successData) && !empty($errors)) {
             throw new \Exception(implode(', ', $errors));
         }
+
+        $this->lastErrors = $errors;
 
         return $successData;
     }

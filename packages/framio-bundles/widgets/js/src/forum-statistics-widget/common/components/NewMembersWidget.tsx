@@ -4,6 +4,8 @@ import Link from 'flarum/common/components/Link';
 import humanTime from 'flarum/common/utils/humanTime';
 import Widget, { WidgetAttrs } from '../../../forum-widgets-core/common/components/Widget';
 
+import { isModern, membersSide } from '../../../modern/Side';
+
 /** Kartta gösterilecek üye sayısı */
 const LIMIT = 5;
 
@@ -38,6 +40,10 @@ export function memberRows(members: any[], limit: number, onClick?: () => void):
  * Veri forum istatistikleriyle birlikte gelir (izin: framio-stats.view.latestMember).
  */
 export default class NewMembersWidget extends Widget<WidgetAttrs> {
+  view(): Mithril.Children {
+    return isModern() ? membersSide() : super.view();
+  }
+
   className(): string {
     return 'Framio-NewMembersWidget';
   }

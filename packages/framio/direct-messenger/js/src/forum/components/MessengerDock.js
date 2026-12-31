@@ -8,6 +8,8 @@ import Link from 'flarum/common/components/Link';
 import NewConversationModal from './NewConversationModal';
 import MeetingModal from './MeetingModal';
 import messengerState from '../states/messengerState';
+import dockView from '../modern/DockView';
+import { isModern } from '../modern/util';
 
 export default class MessengerDock extends Component {
   oninit(vnode) {
@@ -32,7 +34,7 @@ export default class MessengerDock extends Component {
 
     // Periodic check for chat messages
     this.pollInterval = setInterval(() => {
-      if (messengerState.activeConversationId && !this.loadingMessages) {
+      if (!isModern() && messengerState.activeConversationId && !this.loadingMessages) {
         this.pollMessages();
       }
     }, 3500);
@@ -232,7 +234,7 @@ export default class MessengerDock extends Component {
       }).catch(() => {
         this.isUploadingMedia = false;
         m.redraw();
-        alert('Fotoğraf gönderilirken bir sorun oluştu.');
+        app.alerts.show({ type: 'error' }, 'Fotoğraf gönderilirken bir sorun oluştu.');
       });
       return;
     }
@@ -285,6 +287,7 @@ export default class MessengerDock extends Component {
   }
 
   playNotificationSound() {
+    if (app.forum.attribute('framioMessageSound') === false) return;
     try {
       const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
       const osc = audioCtx.createOscillator();
@@ -382,13 +385,13 @@ export default class MessengerDock extends Component {
       this.scrollToBottom();
       messengerState.fetchConversations(false);
     }).catch(() => {
-      alert('Medya gönderilirken bir sorun oluştu.');
+      app.alerts.show({ type: 'error' }, 'Medya gönderilirken bir sorun oluştu.');
     });
   }
 
   startRecording() {
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-      alert('Tarayıcınız mikrofon kaydını desteklemiyor veya HTTPS gerektiriyor.');
+      app.alerts.show({ type: 'error' }, 'Tarayıcınız ses kaydını desteklemiyor ya da güvenli bağlantı (HTTPS) gerekiyor.');
       return;
     }
     navigator.mediaDevices.getUserMedia({ audio: true })
@@ -408,7 +411,7 @@ export default class MessengerDock extends Component {
         m.redraw();
       })
       .catch(err => {
-        alert('Mikrofon erişimi reddedildi: ' + err);
+        app.alerts.show({ type: 'error' }, 'Mikrofon erişimi reddedildi: ' + err);
       });
   }
 
@@ -422,6 +425,7 @@ export default class MessengerDock extends Component {
 
   view() {
     if (!app.session || !app.session.user) return null;
+    if (isModern()) return dockView(this);
 
     // Check if activeConversation changed
     if (messengerState.activeConversationId && String(this.currentChatId) !== String(messengerState.activeConversationId)) {
@@ -453,7 +457,7 @@ export default class MessengerDock extends Component {
                   className="Button Button--icon Button--link" 
                   onclick={() => {
                     messengerState.closeDock();
-                    m.route.set(app.route('direct-messages') + '?starred=1');
+                    m.route.set(app.route('messages', { starred: 1 }));
                   }}
                   title="Yıldızlı Mesajlar"
                   style="color: #fadb14;"

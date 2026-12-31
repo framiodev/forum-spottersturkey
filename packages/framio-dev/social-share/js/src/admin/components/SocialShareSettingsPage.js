@@ -223,7 +223,7 @@ export default class SocialShareSettingsPage extends ExtensionPage {
                           <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flex: '1', minWidth: '260px' }}>
                               <label style={{ fontWeight: 600, fontSize: '13px', margin: 0, whiteSpace: 'nowrap', color: '#334155' }}>
                                   <i className="fas fa-layer-group" style={{ marginRight: '6px', color: '#4f46e5' }}></i>
-                                  Bölüm Seçin:
+                                  Bölüm Seç:
                               </label>
                               <select
                                   className="FormControl"
@@ -260,7 +260,7 @@ export default class SocialShareSettingsPage extends ExtensionPage {
               </div>
           </div>
           <div className="Form-group">
-            <Button className="Button Button--primary" loading={this.loading} onclick={this.saveCustomSettings.bind(this)}>
+            <Button className="Button Button--primary Pn-own" loading={this.loading} onclick={this.saveCustomSettings.bind(this)}>
               Ayarları Kaydet
             </Button>
           </div>
@@ -363,7 +363,7 @@ export default class SocialShareSettingsPage extends ExtensionPage {
           <div className="Framio-Queue-Settings">
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
                 <div>
-                    <h2 style={{ margin: 0, color: '#1f2937', fontSize: '20px', fontWeight: 'bold' }}><i className="fas fa-calendar-alt" style={{ color: '#6366f1', marginRight: '8px' }}></i> Planlanmış Gönderiler (Kuyruk)</h2>
+                    <h2 style={{ margin: 0, color: '#1f2937', fontSize: '20px', fontWeight: 'bold' }}><i className="fas fa-calendar-alt" style={{ color: '#6366f1', marginRight: '8px' }}></i> Paylaşım kuyruğu</h2>
                     <p className="helpText" style={{ margin: '5px 0 0 0', color: '#6b7280' }}>İleri bir tarihe planlanmış veya kuyrukta bekleyen gönderiler.</p>
                 </div>
                 <Button className="Button Button--primary" icon="fas fa-sync-alt" loading={this.queueLoading} onclick={() => this.loadQueue()} style={{ borderRadius: '8px', padding: '8px 16px', background: '#3b82f6', border: 'none', boxShadow: '0 4px 6px rgba(59, 130, 246, 0.2)' }}>
@@ -477,7 +477,7 @@ export default class SocialShareSettingsPage extends ExtensionPage {
   checkTokenStatus(index) {
       const acc = this.accounts[index];
       if (!acc || !acc.token) {
-          app.alerts.show({ type: 'warning' }, 'Lütfen önce bu hesaba ait Access Token girin.');
+          app.alerts.show({ type: 'warning' }, 'Önce bu hesaba ait Access Token girin.');
           return;
       }
 
@@ -714,18 +714,18 @@ export default class SocialShareSettingsPage extends ExtensionPage {
   renderFormatAndAi() {
       return (
           <div className="Framio-Format-Ai-Settings">
-            {/* Marka ve Gönderi Metni */}
+            {/* Marka ve gönderi metni */}
             <div style={{ background: '#ffffff', border: '1.5px solid #e2e8f0', borderRadius: '12px', padding: '20px', marginBottom: '25px', boxShadow: '0 2px 4px rgba(0,0,0,0.02)' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '12px' }}>
                     <div style={{ width: '36px', height: '36px', borderRadius: '8px', background: '#e0e7ff', color: '#4338ca', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '18px' }}>
                         <i className="fas fa-palette"></i>
                     </div>
                     <div>
-                        <h2 style={{ margin: 0, fontSize: '16px', color: '#0f172a', fontWeight: 'bold' }}>Marka ve Gönderi Metni</h2>
+                        <h2 style={{ margin: 0, fontSize: '16px', color: '#0f172a', fontWeight: 'bold' }}>Marka ve gönderi metni</h2>
                         <p style={{ margin: '2px 0 0 0', fontSize: '12px', color: '#64748b' }}>Bu foruma özel ad, kullanıcı adı ve paylaşım metni. Boş bırakılan alanlar forumun başlığı ve adresinden alınır (şu an: <strong>{brand().name}</strong> · @{brand().handle} · {brand().site}).</p>
                     </div>
                 </div>
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '10px', marginBottom: '12px' }}>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '10px', marginBottom: '12px' }}>
                     <input className="FormControl" placeholder={'Marka adı (' + brand().name + ')'} value={this.brandName} oninput={e => { this.brandName = e.target.value; }} />
                     <input className="FormControl" placeholder={'Instagram kullanıcı adı (' + brand().handle + ')'} value={this.brandHandle} oninput={e => { this.brandHandle = e.target.value; }} />
                     <input className="FormControl" placeholder={'Site adresi (' + brand().site + ')'} value={this.brandSite} oninput={e => { this.brandSite = e.target.value; }} />
@@ -754,7 +754,7 @@ export default class SocialShareSettingsPage extends ExtensionPage {
                         <i className="fas fa-robot"></i>
                     </div>
                     <div>
-                        <h2 style={{ margin: 0, fontSize: '18px', color: '#1e293b', fontWeight: 'bold' }}>Çoklu Yapay Zeka (AI) & Canlı Araştırma Motoru</h2>
+                        <h2 style={{ margin: 0, fontSize: '18px', color: '#1e293b', fontWeight: 'bold' }}>Yapay zekâ ve araştırma</h2>
                         <p style={{ margin: '3px 0 0 0', fontSize: '13px', color: '#64748b' }}>Yüksek limitli sağlayıcılar, otomatik anahtar rotasyonu ve canlı web araştırması ile kesintisiz metin üretir.</p>
                     </div>
                 </div>
@@ -816,7 +816,7 @@ export default class SocialShareSettingsPage extends ExtensionPage {
                 </div>
 
                 <div style={{ background: '#f0fdf4', border: '1px solid #bbf7d0', borderRadius: '8px', padding: '12px 16px', color: '#166534', fontSize: '12px', lineHeight: '1.5' }}>
-                    <strong><i className="fas fa-globe"></i> Canlı Web Araştırması (Web Grounding):</strong> Paylaşım modalında <em>"🌐 Web / Filo Araştır"</em> butonuna tıkladığınızda sistem hem Google Arama hem de canlı web tarama motoru ile plaka ve firma teslimat haberlerini tarar, ardından aktif olan AI sağlayıcısına ileterek metni zenginleştirir.
+                    <strong><i className="fas fa-globe"></i> Canlı Web Araştırması (Web Grounding):</strong> Paylaşım modalında <em>"Web / Filo Araştır"</em> butonuna tıkladığında sistem hem Google Arama hem de canlı web tarama motoru ile plaka ve firma teslimat haberlerini tarar, ardından aktif olan AI sağlayıcısına ileterek metni zenginleştirir.
                 </div>
             </div>
           </div>
@@ -829,7 +829,7 @@ export default class SocialShareSettingsPage extends ExtensionPage {
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px', flexWrap: 'wrap', gap: '15px' }}>
                 <div>
                     <h2 style={{ margin: 0, color: '#1f2937', fontSize: '20px', fontWeight: 'bold' }}>
-                        <i className="fas fa-layer-group" style={{ color: '#0b5c4e', marginRight: '8px' }}></i> Hikaye Şablonları & Arka Plan Yönetimi
+                        <i className="fas fa-layer-group" style={{ color: '#0b5c4e', marginRight: '8px' }}></i> Hikâye arka planları
                     </h2>
                     <p className="helpText" style={{ margin: '5px 0 0 0', color: '#6b7280' }}>
                         Hikaye tasarımcısında kullanılacak şablonları doğrudan bilgisayarınızdan yükleyebilir veya bağlantısını girebilirsiniz. Sıralama butonlarıyla şablonların çıkış sırasını belirleyebilirsiniz.
@@ -848,7 +848,7 @@ export default class SocialShareSettingsPage extends ExtensionPage {
 
             {this.uploadingBg && (
                 <div style={{ background: '#eff6ff', border: '1px solid #bfdbfe', padding: '12px 20px', borderRadius: '8px', marginBottom: '20px', display: 'flex', alignItems: 'center', gap: '10px', color: '#1e40af' }}>
-                    <i className="fas fa-spinner fa-spin"></i> Dosya sunucuya yükleniyor, lütfen bekleyin...
+                    <i className="fas fa-spinner fa-spin"></i> Dosya sunucuya yükleniyor, bekle...
                 </div>
             )}
 
@@ -886,15 +886,15 @@ export default class SocialShareSettingsPage extends ExtensionPage {
                             <div className="Form-group" style={{ flex: 1, margin: 0 }}>
                                 <label style={{ fontSize: '12px', fontWeight: '600', color: '#4b5563', marginBottom: '4px', display: 'block' }}>Format Türü</label>
                                 <select className="FormControl" value={bg.type || 'image'} onchange={e => { bg.type = e.target.value; m.redraw(); }}>
-                                    <option value="image">Görsel (JPG / PNG)</option>
-                                    <option value="video">Video (MP4 / WebM)</option>
+                                    <option value="image">Görsel</option>
+                                    <option value="video">Video</option>
                                 </select>
                             </div>
                             <div className="Form-group" style={{ flex: 1, margin: 0 }}>
                                 <label style={{ fontSize: '12px', fontWeight: '600', color: '#4b5563', marginBottom: '4px', display: 'block' }}>Varsayılan Metin Rengi</label>
                                 <select className="FormControl" value={bg.textColor || '#ffffff'} onchange={e => { bg.textColor = e.target.value; m.redraw(); }}>
-                                    <option value="#ffffff">Açık / Beyaz Metin (#ffffff)</option>
-                                    <option value="#111111">Koyu / Siyah Metin (#111111)</option>
+                                    <option value="#ffffff">Beyaz</option>
+                                    <option value="#111111">Siyah</option>
                                 </select>
                             </div>
                         </div>
@@ -912,7 +912,7 @@ export default class SocialShareSettingsPage extends ExtensionPage {
 
                         <div style={{ marginTop: 'auto', paddingTop: '10px', borderTop: '1px solid #f9fafb', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                             <span style={{ fontSize: '11px', color: '#9ca3af' }}>
-                                {bg.url ? (bg.url.length > 28 ? bg.url.substring(0, 28) + '...' : bg.url) : 'Henüz dosya atanmadı'}
+                                {bg.url ? '' : 'Henüz dosya atanmadı'}
                             </span>
                             <Button className="Button Button--danger" icon="fas fa-trash-alt" onclick={() => this.removeStoryBackground(idx)} style={{ fontSize: '12px', padding: '4px 10px' }}>
                                 Sil
@@ -927,7 +927,7 @@ export default class SocialShareSettingsPage extends ExtensionPage {
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '18px', flexWrap: 'wrap', gap: '15px' }}>
                     <div>
                         <h3 style={{ margin: 0, color: '#0f172a', fontSize: '18px', fontWeight: 'bold' }}>
-                            <i className="fas fa-archive" style={{ color: '#6366f1', marginRight: '8px' }}></i> Oluşturulan & İndirilen Hikayeler Arşivi
+                            <i className="fas fa-archive" style={{ color: '#6366f1', marginRight: '8px' }}></i> Hikâye arşivi
                         </h3>
                         <p className="helpText" style={{ margin: '4px 0 0 0', color: '#64748b' }}>
                             Kullanıcıların veya yöneticilerin tasarlayıp indirdiği tüm dikey hikayeler otomatik olarak burada arşivlenir. Doğrudan Instagram'da paylaşabilir veya bilgisayarınızdan yeni dikey hikaye yükleyebilirsiniz.
@@ -1116,7 +1116,7 @@ export default class SocialShareSettingsPage extends ExtensionPage {
                       textColor: '#ffffff'
                   });
               }
-              app.alerts.show({ type: 'success' }, 'Dosya başarıyla yüklendi! Ayarları Kaydet butonuna basmayı unutmayın.');
+              app.alerts.show({ type: 'success' }, 'Dosya başarıyla yüklendi! Kaydet’e basmayı unutmayın.');
           }
           m.redraw();
       }).catch(err => {
@@ -1196,7 +1196,7 @@ export default class SocialShareSettingsPage extends ExtensionPage {
                         </label>
                         <input className="FormControl" value={this.allowedShareUsers} oninput={e => { this.allowedShareUsers = e.target.value; m.redraw(); }} placeholder="Örn: alikaankaya, mert, editor1" />
                         <small style={{ color: '#9ca3af', fontSize: '11px', marginTop: '5px', display: 'block' }}>
-                            Kullanıcı adlarını (veya ID'lerini) aralarına virgül koyarak yazın. Yöneticiler (Admin) her zaman tam yetkilidir.
+                            Kullanıcı adlarını (veya ID'lerini) aralarına virgül koyarak yaz. Yöneticiler (Admin) her zaman tam yetkilidir.
                         </small>
                     </div>
                 </div>
@@ -1218,7 +1218,7 @@ export default class SocialShareSettingsPage extends ExtensionPage {
                         </label>
                         <input className="FormControl" value={this.allowedStoryUsers} oninput={e => { this.allowedStoryUsers = e.target.value; m.redraw(); }} placeholder="Örn: alikaankaya, mert, editor1" />
                         <small style={{ color: '#9ca3af', fontSize: '11px', marginTop: '5px', display: 'block' }}>
-                            Kullanıcı adlarını (veya ID'lerini) aralarına virgül koyarak yazın. Yöneticiler (Admin) her zaman tam yetkilidir.
+                            Kullanıcı adlarını (veya ID'lerini) aralarına virgül koyarak yaz. Yöneticiler (Admin) her zaman tam yetkilidir.
                         </small>
                     </div>
                 </div>
@@ -1263,7 +1263,7 @@ export default class SocialShareSettingsPage extends ExtensionPage {
                     </label>
                     <textarea className="FormControl" rows="3" value={this.userInstagramMap} oninput={e => { this.userInstagramMap = e.target.value; m.redraw(); }} placeholder="alikaankaya: @spottersturkeycom&#10;emircandadas: @emircandadas" style={{ fontFamily: 'monospace', fontSize: '13px' }}></textarea>
                     <small style={{ color: '#6b7280', fontSize: '12px', marginTop: '6px', display: 'block' }}>
-                        * Format: <code>kullaniciadi: @instagramhesabi</code> (Her satıra bir üye yazınız).
+                        * Format: <code>kullaniciadi: @instagramhesabi</code> (Her satıra bir üye yaz).
                     </small>
                 </div>
             </div>
@@ -1285,7 +1285,7 @@ export default class SocialShareSettingsPage extends ExtensionPage {
                     </label>
                     <textarea className="FormControl" rows="3" value={this.userNameMap} oninput={e => { this.userNameMap = e.target.value; m.redraw(); }} placeholder="emircandadas: Emircan DADAŞ&#10;alikaankaya: Ali Kaan KAYA" style={{ fontFamily: 'monospace', fontSize: '13px' }}></textarea>
                     <small style={{ color: '#6b7280', fontSize: '12px', marginTop: '6px', display: 'block' }}>
-                        * Format: <code>kullaniciadi: Ad SOYAD</code> (Otomatik ayrıştırılamayan özel üyeleri buraya ekleyebilirsiniz).
+                        * Format: <code>kullaniciadi: Ad SOYAD</code> (Otomatik ayrıştırılamayan özel üyeleri buraya ekleyebilirsin).
                     </small>
                 </div>
             </div>
@@ -1323,7 +1323,7 @@ export default class SocialShareSettingsPage extends ExtensionPage {
                       <li><strong>1. Özel Ekip Hesabı:</strong> Sizin ve eklediğiniz özel kullanıcıların (siz ve listedeki kullanıcılar) şahsi Canva Pro hesaplarına bağlanır.</li>
                       <li><strong>2. Markanın Ortak Hesabı {brand().email ? '(' + brand().email + ')' : ''}:</strong> Kalan tüm forum üyelerinin paylaşımları için arka planda çalışan ortak kurumsal Canva Pro hesabıdır.</li>
                   </ul>
-                  <strong>📌 Ortak Redirect URI (Her iki Canva App için de bunu girin):</strong><br />
+                  <strong>Ortak Redirect URI (Her iki Canva App için de bunu gir):</strong><br />
                   <code style={{ background: '#ffffff', padding: '4px 10px', borderRadius: '6px', border: '1px solid #c4b5fd', display: 'inline-block', marginTop: '5px', fontWeight: '700', color: '#6d28d9' }}>{redirectUri}</code>
               </div>
 
@@ -1385,7 +1385,7 @@ export default class SocialShareSettingsPage extends ExtensionPage {
                           style={{ fontSize: '13px', borderRadius: '8px', fontWeight: '600' }}
                       />
                       <small style={{ color: '#6b7280', fontSize: '12px', marginTop: '4px', display: 'block' }}>
-                          Kullanıcı adlarını aralarına virgül koyarak yazın (Örn: <code>kullaniciadi1, kullaniciadi2</code>). Bu kullanıcılar kendi şahsi Canva Pro hesaplarına bağlanır.
+                          Kullanıcı adlarını aralarına virgül koyarak yaz (Örn: <code>kullaniciadi1, kullaniciadi2</code>). Bu kullanıcılar kendi şahsi Canva Pro hesaplarına bağlanır.
                       </small>
                   </div>
               </div>
@@ -1435,23 +1435,6 @@ export default class SocialShareSettingsPage extends ExtensionPage {
                       />
                   </div>
 
-                  <div className="Form-group" style={{ marginBottom: '18px' }}>
-                      <label style={{ fontSize: '13px', fontWeight: '600', color: '#374151', marginBottom: '4px', display: 'block' }}>
-                          Bu Hesaba Erişecek Kullanıcılar
-                      </label>
-                      <input 
-                          type="text" 
-                          className="FormControl" 
-                          value={this.canvaBrandUsers} 
-                          oninput={e => { this.canvaBrandUsers = e.target.value; m.redraw(); }} 
-                          placeholder="*" 
-                          style={{ fontSize: '13px', borderRadius: '8px', fontWeight: '600' }}
-                      />
-                      <small style={{ color: '#6b7280', fontSize: '12px', marginTop: '4px', display: 'block' }}>
-                          <code>*</code> bırakırsanız, 1. listede olmayan <strong>kalan tüm forum üyeleri</strong> otomatik olarak bu marka hesabını kullanır.
-                      </small>
-                  </div>
-
                   {/* Marka Hesabı Bağlantı Durumu & Butonu */}
                   <div style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '8px', padding: '14px 16px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                       <div>
@@ -1459,7 +1442,7 @@ export default class SocialShareSettingsPage extends ExtensionPage {
                               Marka Hesabı Oturumu (Merkezi Token)
                           </div>
                           <div style={{ fontSize: '12px', color: '#64748b' }}>
-                              Üyelerin tek tek giriş yapmasına gerek kalmadan paylaşımları bu hesaba aktarmak için tek seferlik yetkilendirin.
+                              Üyelerin tek tek giriş yapmasına gerek kalmadan paylaşımları bu hesaba aktarmak için tek seferlik yetki verin. 1. listede olmayan bütün üyeler bu hesabı kullanır.
                           </div>
                       </div>
                       <div>
@@ -1748,7 +1731,7 @@ export default class SocialShareSettingsPage extends ExtensionPage {
       const acc = this.getSelectedBusinessAccount();
       const text = this.replyTextMap[commentId];
       if (!acc || !acc.token || !commentId || !text || !text.trim()) {
-          app.alerts.show({ type: 'error' }, 'Lütfen yanıt metni yazın.');
+          app.alerts.show({ type: 'error' }, 'Yanıt metni yazın.');
           return;
       }
 
@@ -1808,11 +1791,11 @@ export default class SocialShareSettingsPage extends ExtensionPage {
   publishDirectStory() {
       const acc = this.getSelectedBusinessAccount();
       if (!acc || !acc.ig_id || !acc.token) {
-          app.alerts.show({ type: 'error' }, 'Lütfen geçerli bir hesap seçin.');
+          app.alerts.show({ type: 'error' }, 'Geçerli bir hesap seçin.');
           return;
       }
       if (!this.storyPublishUrl || !this.storyPublishUrl.trim()) {
-          app.alerts.show({ type: 'error' }, 'Lütfen yayınlanacak hikaye görselinin URL\'ini girin.');
+          app.alerts.show({ type: 'error' }, 'Yayınlanacak hikaye görselinin URL\'ini girin.');
           return;
       }
 
@@ -1825,7 +1808,7 @@ export default class SocialShareSettingsPage extends ExtensionPage {
 
       if (this.storyScheduleEnabled) {
           if (!this.storyScheduleDate) {
-              app.alerts.show({ type: 'error' }, 'Lütfen geçerli bir zamanlama tarihi seçin.');
+              app.alerts.show({ type: 'error' }, 'Geçerli bir zamanlama tarihi seçin.');
               return;
           }
           body.scheduled_at = `${this.storyScheduleDate} ${this.storyScheduleHour || '20'}:${this.storyScheduleMinute || '00'}:00`;
@@ -1841,9 +1824,9 @@ export default class SocialShareSettingsPage extends ExtensionPage {
       }).then(res => {
           if (res && res.success) {
               if (res.scheduled) {
-                  app.alerts.show({ type: 'success' }, '⏰ Hikaye başarıyla zamanlandı ve planlanan gönderiler kuyruğuna eklendi!');
+                  app.alerts.show({ type: 'success' }, 'Hikaye başarıyla zamanlandı ve planlanan gönderiler kuyruğuna eklendi!');
               } else {
-                  app.alerts.show({ type: 'success' }, '🎉 Hikaye başarıyla Instagram hesabınızda anında yayınlandı!');
+                  app.alerts.show({ type: 'success' }, 'Hikaye başarıyla Instagram hesabında anında yayınlandı!');
               }
               this.storyPublishUrl = '';
               this.storyScheduleEnabled = false;
@@ -1887,7 +1870,7 @@ export default class SocialShareSettingsPage extends ExtensionPage {
                   <i className="fab fa-facebook" style={{ fontSize: '36px', color: '#1877f2', marginBottom: '10px' }}></i>
                   <h4 style={{ margin: '0 0 6px 0', color: '#0f172a' }}>Facebook Sayfası Bağlantısı Bulunamadı</h4>
                   <p style={{ margin: 0, fontSize: '13px', color: '#64748b' }}>
-                      Seçili hesapta Facebook Sayfa ID (page_id) veya Erişim Jetonu (token) tanımlı değil. Lütfen "Hesaplar" sekmesinden Facebook Sayfa ID bilginizi kontrol edin.
+                      Seçili hesapta Facebook Sayfa ID (page_id) veya Erişim Jetonu (token) tanımlı değil. Marka hesapları bölümünde hesabın Facebook Sayfa ID bilgisini kontrol et.
                   </p>
               </div>
           );
@@ -1982,7 +1965,7 @@ export default class SocialShareSettingsPage extends ExtensionPage {
                                       return (item && item.values && item.values[0] && item.values[0].value !== undefined) ? item.values[0].value : 'Aktif';
                                   })()}
                               </div>
-                              <span style={{ fontSize: '11px', color: '#1877f2', fontWeight: '600' }}>👁️ Toplam sayfa görüntülenmesi</span>
+                              <span style={{ fontSize: '11px', color: '#1877f2', fontWeight: '600' }}>Toplam sayfa görüntülenmesi</span>
                           </div>
 
                           <div style={{ background: '#f8fafc', padding: '20px', borderRadius: '12px', border: '1.5px solid #e2e8f0' }}>
@@ -1998,7 +1981,7 @@ export default class SocialShareSettingsPage extends ExtensionPage {
                                       return (item && item.values && item.values[0] && item.values[0].value !== undefined) ? item.values[0].value : 'Aktif';
                                   })()}
                               </div>
-                              <span style={{ fontSize: '11px', color: '#10b981', fontWeight: '600' }}>👍 Gönderi reaksiyon ve yorumları</span>
+                              <span style={{ fontSize: '11px', color: '#10b981', fontWeight: '600' }}>Gönderi reaksiyon ve yorumları</span>
                           </div>
 
                           <div style={{ background: '#f8fafc', padding: '20px', borderRadius: '12px', border: '1.5px solid #e2e8f0' }}>
@@ -2014,12 +1997,12 @@ export default class SocialShareSettingsPage extends ExtensionPage {
                                       return (item && item.values && item.values[0] && item.values[0].value !== undefined) ? item.values[0].value : 'Aktif';
                                   })()}
                               </div>
-                              <span style={{ fontSize: '11px', color: '#ec4899', fontWeight: '600' }}>👥 Sayfayı takip eden yeni kullanıcılar</span>
+                              <span style={{ fontSize: '11px', color: '#ec4899', fontWeight: '600' }}>Sayfayı takip eden yeni kullanıcılar</span>
                           </div>
                       </div>
 
                       <div style={{ padding: '16px', background: '#f8fafc', borderRadius: '10px', border: '1px solid #e2e8f0' }}>
-                          <h4 style={{ margin: '0 0 8px 0', fontSize: '14px', fontWeight: '700', color: '#0f172a' }}>ℹ️ Facebook Sayfa Bilgilendirmesi</h4>
+                          <h4 style={{ margin: '0 0 8px 0', fontSize: '14px', fontWeight: '700', color: '#0f172a' }}>Facebook Sayfa Bilgilendirmesi</h4>
                           <p style={{ margin: 0, fontSize: '12px', color: '#64748b', lineHeight: '1.5' }}>
                               Facebook Sayfa istatistikleri doğrudan Meta Graph API üzerinden çekilmektedir. Gönderi yorumlarını yanıtlayabilir, silebilir veya gizleyebilirsiniz.
                           </p>
@@ -2058,8 +2041,8 @@ export default class SocialShareSettingsPage extends ExtensionPage {
                                                   {post.message || 'Görsel / Bağlantı paylaşımı'}
                                               </p>
                                               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '11px', color: '#64748b', fontWeight: '700' }}>
-                                                  <span>👍 {post.likes && post.likes.summary ? post.likes.summary.total_count : 0} Beğeni</span>
-                                                  <span style={{ color: '#1877f2' }}>💬 {post.comments && post.comments.summary ? post.comments.summary.total_count : 0} Yorum</span>
+                                                  <span>{post.likes && post.likes.summary ? post.likes.summary.total_count : 0} Beğeni</span>
+                                                  <span style={{ color: '#1877f2' }}>{post.comments && post.comments.summary ? post.comments.summary.total_count : 0} Yorum</span>
                                               </div>
                                           </div>
                                       </div>
@@ -2362,21 +2345,21 @@ export default class SocialShareSettingsPage extends ExtensionPage {
                                           onclick={() => this.setFbStorySchedulePreset(1, null, null)}
                                           style={{ border: '1px solid #cbd5e1', background: '#f8fafc', padding: '4px 10px', borderRadius: '6px', fontSize: '11px', fontWeight: '600', color: '#475569', cursor: 'pointer' }}
                                       >
-                                          ⚡ +1 Saat Sonra
+                                          +1 Saat Sonra
                                       </button>
                                       <button 
                                           type="button" 
                                           onclick={() => this.setFbStorySchedulePreset(null, 20, 0)}
                                           style={{ border: '1px solid #cbd5e1', background: '#f8fafc', padding: '4px 10px', borderRadius: '6px', fontSize: '11px', fontWeight: '600', color: '#475569', cursor: 'pointer' }}
                                       >
-                                          🌙 Bu Akşam 20:00
+                                          Bu Akşam 20:00
                                       </button>
                                       <button 
                                           type="button" 
                                           onclick={() => this.setFbStorySchedulePreset(null, 10, 0)}
                                           style={{ border: '1px solid #cbd5e1', background: '#f8fafc', padding: '4px 10px', borderRadius: '6px', fontSize: '11px', fontWeight: '600', color: '#475569', cursor: 'pointer' }}
                                       >
-                                          ☀️ Yarın 10:00
+                                          Yarın 10:00
                                       </button>
                                   </div>
                               </div>
@@ -2404,7 +2387,7 @@ export default class SocialShareSettingsPage extends ExtensionPage {
                           <i className={this.fbStoryScheduleEnabled ? 'fas fa-calendar-check' : 'fab fa-facebook'}></i>
                           {this.fbStoryPublishing 
                               ? (this.fbStoryScheduleEnabled ? 'Hikaye Zamanlanıyor...' : 'Hikaye Paylaşılıyor...') 
-                              : (this.fbStoryScheduleEnabled ? '⏰ Facebook Hikayesini Belirlenen Saatte Planla' : "Facebook Sayfasında Hikaye Olarak Paylaş")}
+                              : (this.fbStoryScheduleEnabled ? 'Facebook Hikayesini Belirlenen Saatte Planla' : "Facebook Sayfasında Hikaye Olarak Paylaş")}
                       </Button>
                   </div>
               ) : null}
@@ -2424,7 +2407,7 @@ export default class SocialShareSettingsPage extends ExtensionPage {
                   <i className="fab fa-threads" style={{ fontSize: '36px', color: '#000000', marginBottom: '10px' }}></i>
                   <h4 style={{ margin: '0 0 6px 0', color: '#0f172a' }}>Threads Hesabı Bağlantısı Bulunamadı</h4>
                   <p style={{ margin: 0, fontSize: '13px', color: '#64748b' }}>
-                      Seçili hesapta Threads User ID (threads_id) veya Erişim Jetonu tanımlı değil. Lütfen "Hesaplar" sekmesinden Threads ID bilginizi kontrol edin.
+                      Seçili hesapta Threads User ID (threads_id) veya Erişim Jetonu tanımlı değil. Marka hesapları bölümünde hesabın Threads ID bilgisini kontrol et.
                   </p>
               </div>
           );
@@ -2482,7 +2465,7 @@ export default class SocialShareSettingsPage extends ExtensionPage {
                               return (item && item.total_value && item.total_value.value !== undefined) ? item.total_value.value : ((item && item.values && item.values[0]) ? item.values[0].value : '0');
                           })()}
                       </div>
-                      <span style={{ fontSize: '11px', color: '#64748b', fontWeight: '600' }}>👀 Threads akış görüntülenmeleri</span>
+                      <span style={{ fontSize: '11px', color: '#64748b', fontWeight: '600' }}>Threads akış görüntülenmeleri</span>
                   </div>
 
                   <div style={{ background: '#f8fafc', padding: '20px', borderRadius: '12px', border: '1.5px solid #e2e8f0' }}>
@@ -2498,7 +2481,7 @@ export default class SocialShareSettingsPage extends ExtensionPage {
                               return (item && item.total_value && item.total_value.value !== undefined) ? item.total_value.value : ((item && item.values && item.values[0]) ? item.values[0].value : '0');
                           })()}
                       </div>
-                      <span style={{ fontSize: '11px', color: '#ef4444', fontWeight: '600' }}>❤️ Toplam Threads beğenileri</span>
+                      <span style={{ fontSize: '11px', color: '#ef4444', fontWeight: '600' }}>Toplam Threads beğenileri</span>
                   </div>
 
                   <div style={{ background: '#f8fafc', padding: '20px', borderRadius: '12px', border: '1.5px solid #e2e8f0' }}>
@@ -2514,7 +2497,7 @@ export default class SocialShareSettingsPage extends ExtensionPage {
                               return (item && item.total_value && item.total_value.value !== undefined) ? item.total_value.value : ((item && item.values && item.values[0]) ? item.values[0].value : '0');
                           })()}
                       </div>
-                      <span style={{ fontSize: '11px', color: '#2563eb', fontWeight: '600' }}>💬 Threads iletilerine gelen yanıtlar</span>
+                      <span style={{ fontSize: '11px', color: '#2563eb', fontWeight: '600' }}>Threads iletilerine gelen yanıtlar</span>
                   </div>
 
                   <div style={{ background: '#f8fafc', padding: '20px', borderRadius: '12px', border: '1.5px solid #e2e8f0' }}>
@@ -2530,7 +2513,7 @@ export default class SocialShareSettingsPage extends ExtensionPage {
                               return (item && item.total_value && item.total_value.value !== undefined) ? item.total_value.value : ((item && item.values && item.values[0]) ? item.values[0].value : '0');
                           })()}
                       </div>
-                      <span style={{ fontSize: '11px', color: '#059669', fontWeight: '600' }}>🔁 Yeniden paylaşılan Threads sayısı</span>
+                      <span style={{ fontSize: '11px', color: '#059669', fontWeight: '600' }}>Yeniden paylaşılan Threads sayısı</span>
                   </div>
               </div>
 
@@ -2587,7 +2570,7 @@ export default class SocialShareSettingsPage extends ExtensionPage {
                           <i className="fab fa-facebook"></i>
                       </div>
                       <div>
-                          <h3 style={{ margin: 0, fontSize: '18px', fontWeight: '800', color: '#0f172a' }}>Meta Business Suite Paneli</h3>
+                          <h3 style={{ margin: 0, fontSize: '18px', fontWeight: '800', color: '#0f172a' }}>Meta Business Suite</h3>
                           <span style={{ fontSize: '12px', color: '#64748b' }}>Instagram & Facebook hesap istatistikleri, gelen yorumlar ve doğrudan hikaye yönetimi</span>
                       </div>
                   </div>
@@ -2687,7 +2670,7 @@ export default class SocialShareSettingsPage extends ExtensionPage {
                       <div style={{ textAlign: 'center', padding: '40px 20px', background: '#f8fafc', borderRadius: '10px', border: '1px dashed #cbd5e1' }}>
                           <i className="fas fa-exclamation-circle" style={{ fontSize: '36px', color: '#f59e0b', marginBottom: '10px' }}></i>
                           <h4 style={{ margin: '0 0 6px 0', color: '#0f172a' }}>Instagram Bağlantısı Bulunamadı</h4>
-                          <p style={{ margin: 0, fontSize: '13px', color: '#64748b' }}>Bu hesabın Instagram ID (ig_id) ve Erişim Jetonu (Token) alanları dolu olmalıdır. Lütfen "Hesaplar" sekmesinden kontrol edin.</p>
+                          <p style={{ margin: 0, fontSize: '13px', color: '#64748b' }}>Bu hesabın Instagram ID (ig_id) ve Erişim Jetonu (Token) alanları dolu olmalıdır. Marka hesapları bölümünden kontrol edin.</p>
                       </div>
                   ) : (
                   <div>
@@ -2751,7 +2734,7 @@ export default class SocialShareSettingsPage extends ExtensionPage {
                               }}
                               style={{ padding: '8px 16px', borderRadius: '8px', fontWeight: '700', fontSize: '13px', cursor: 'pointer', border: 'none', background: this.businessActiveSubTab === 'inbox' ? '#0081fb' : '#f1f5f9', color: this.businessActiveSubTab === 'inbox' ? '#fff' : '#475569', display: 'flex', alignItems: 'center', gap: '6px' }}
                           >
-                              <i className="fas fa-comments"></i> 💬 Gelen Mesajlar (DM)
+                              <i className="fas fa-comments"></i> Gelen Mesajlar (DM)
                           </button>
                           <button 
                               type="button" 
@@ -2781,7 +2764,7 @@ export default class SocialShareSettingsPage extends ExtensionPage {
                                               return item.values && item.values[0] ? item.values[0].value : '0';
                                           })()}
                                       </div>
-                                      <span style={{ fontSize: '11px', color: '#10b981', fontWeight: '600' }}>✨ Organik hesap erişimi</span>
+                                      <span style={{ fontSize: '11px', color: '#10b981', fontWeight: '600' }}>Organik hesap erişimi</span>
                                   </div>
 
                                   <div style={{ background: '#f8fafc', padding: '20px', borderRadius: '12px', border: '1.5px solid #e2e8f0' }}>
@@ -2799,7 +2782,7 @@ export default class SocialShareSettingsPage extends ExtensionPage {
                                               return item.values && item.values[0] ? item.values[0].value : '0';
                                           })()}
                                       </div>
-                                      <span style={{ fontSize: '11px', color: '#3b82f6', fontWeight: '600' }}>📈 Akış, Reels ve Keşfet</span>
+                                      <span style={{ fontSize: '11px', color: '#3b82f6', fontWeight: '600' }}>Akış, Reels ve Keşfet</span>
                                   </div>
 
                                   <div style={{ background: '#f8fafc', padding: '20px', borderRadius: '12px', border: '1.5px solid #e2e8f0' }}>
@@ -2817,7 +2800,7 @@ export default class SocialShareSettingsPage extends ExtensionPage {
                                               return item.values && item.values[0] ? item.values[0].value : '0';
                                           })()}
                                       </div>
-                                      <span style={{ fontSize: '11px', color: '#ec4899', fontWeight: '600' }}>👤 Doğrudan profil tıklamaları</span>
+                                      <span style={{ fontSize: '11px', color: '#ec4899', fontWeight: '600' }}>Doğrudan profil tıklamaları</span>
                                   </div>
 
                                   <div style={{ background: '#f8fafc', padding: '20px', borderRadius: '12px', border: '1.5px solid #e2e8f0' }}>
@@ -2835,14 +2818,14 @@ export default class SocialShareSettingsPage extends ExtensionPage {
                                               return item.values && item.values[0] ? item.values[0].value : '0';
                                           })()}
                                       </div>
-                                      <span style={{ fontSize: '11px', color: '#8b5cf6', fontWeight: '600' }}>💬 Beğeni, yorum ve paylaşım</span>
+                                      <span style={{ fontSize: '11px', color: '#8b5cf6', fontWeight: '600' }}>Beğeni, yorum ve paylaşım</span>
                                   </div>
                               </div>
 
                               <div style={{ padding: '16px', background: '#f8fafc', borderRadius: '10px', border: '1px solid #e2e8f0' }}>
-                                  <h4 style={{ margin: '0 0 8px 0', fontSize: '14px', fontWeight: '700', color: '#0f172a' }}>ℹ️ Meta Insights Bilgilendirmesi</h4>
+                                  <h4 style={{ margin: '0 0 8px 0', fontSize: '14px', fontWeight: '700', color: '#0f172a' }}>Meta Insights Bilgilendirmesi</h4>
                                   <p style={{ margin: 0, fontSize: '12px', color: '#64748b', lineHeight: '1.5' }}>
-                                      Meta Graph API gereği detaylı günlük etkileşim grafikleri sayfanız 100+ takipçiye ulaştığında ve Meta App üzerinde <code>instagram_manage_insights</code> izni aktif edildiğinde otomatik olarak grafikleşir.
+                                      Meta Graph API gereği detaylı günlük etkileşim grafikleri sayfan 100+ takipçiye ulaştığında ve Meta App üzerinde <code>instagram_manage_insights</code> izni aktif edildiğinde otomatik olarak grafikleşir.
                                   </p>
                               </div>
                           </div>
@@ -2896,8 +2879,8 @@ export default class SocialShareSettingsPage extends ExtensionPage {
                                                           {item.caption || 'Açıklama yok'}
                                                       </p>
                                                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '11px', color: '#64748b', fontWeight: '700' }}>
-                                                          <span>❤️ {item.like_count ?? 0}</span>
-                                                          <span style={{ color: '#0081fb' }}>💬 {item.comments_count ?? 0} Yorum</span>
+                                                          <span>{item.like_count ?? 0}</span>
+                                                          <span style={{ color: '#0081fb' }}>{item.comments_count ?? 0} Yorum</span>
                                                       </div>
                                                   </div>
                                               </div>
@@ -2944,8 +2927,8 @@ export default class SocialShareSettingsPage extends ExtensionPage {
                                                   {this.selectedMediaForComments.caption || 'Açıklama yok'}
                                               </p>
                                               <div style={{ display: 'flex', gap: '12px', fontSize: '11px', fontWeight: '700', color: '#475569' }}>
-                                                  <span>❤️ {this.selectedMediaForComments.like_count ?? 0} Beğeni</span>
-                                                  <span>💬 {this.selectedMediaForComments.comments_count ?? 0} Yorum</span>
+                                                  <span>{this.selectedMediaForComments.like_count ?? 0} Beğeni</span>
+                                                  <span>{this.selectedMediaForComments.comments_count ?? 0} Yorum</span>
                                               </div>
                                           </div>
                                       </div>
@@ -3219,21 +3202,21 @@ export default class SocialShareSettingsPage extends ExtensionPage {
                                                   onclick={() => this.setStorySchedulePreset(1, null, null)}
                                                   style={{ border: '1px solid #cbd5e1', background: '#f8fafc', padding: '4px 10px', borderRadius: '6px', fontSize: '11px', fontWeight: '600', color: '#475569', cursor: 'pointer' }}
                                               >
-                                                  ⚡ +1 Saat Sonra
+                                                  +1 Saat Sonra
                                               </button>
                                               <button 
                                                   type="button" 
                                                   onclick={() => this.setStorySchedulePreset(null, 20, 0)}
                                                   style={{ border: '1px solid #cbd5e1', background: '#f8fafc', padding: '4px 10px', borderRadius: '6px', fontSize: '11px', fontWeight: '600', color: '#475569', cursor: 'pointer' }}
                                               >
-                                                  🌙 Bu Akşam 20:00
+                                                  Bu Akşam 20:00
                                               </button>
                                               <button 
                                                   type="button" 
                                                   onclick={() => this.setStorySchedulePreset(null, 10, 0)}
                                                   style={{ border: '1px solid #cbd5e1', background: '#f8fafc', padding: '4px 10px', borderRadius: '6px', fontSize: '11px', fontWeight: '600', color: '#475569', cursor: 'pointer' }}
                                               >
-                                                  ☀️ Yarın 10:00
+                                                  Yarın 10:00
                                               </button>
                                           </div>
                                       </div>
@@ -3261,7 +3244,7 @@ export default class SocialShareSettingsPage extends ExtensionPage {
                                   <i className={this.storyScheduleEnabled ? 'fas fa-calendar-check' : 'fab fa-instagram'}></i>
                                   {this.storyPublishing 
                                       ? (this.storyScheduleEnabled ? 'Hikaye Zamanlanıyor...' : 'Hikaye Paylaşılıyor...') 
-                                      : (this.storyScheduleEnabled ? '⏰ Hikayeyi Belirlenen Saatte Paylaşmak Üzere Planla' : "Instagram'da Doğrudan Hikaye Olarak Paylaş")}
+                                      : (this.storyScheduleEnabled ? 'Hikayeyi Belirlenen Saatte Paylaşmak Üzere Planla' : "Instagram'da Doğrudan Hikaye Olarak Paylaş")}
                               </Button>
                           </div>
                       ) : null}
@@ -3379,7 +3362,7 @@ export default class SocialShareSettingsPage extends ExtensionPage {
       const acc = this.getSelectedBusinessAccount();
       const text = this.fbReplyTextMap[commentId];
       if (!acc || !acc.token || !commentId || !text || !text.trim()) {
-          app.alerts.show({ type: 'error' }, 'Lütfen yanıt metni yazın.');
+          app.alerts.show({ type: 'error' }, 'Yanıt metni yazın.');
           return;
       }
 
@@ -3438,11 +3421,11 @@ export default class SocialShareSettingsPage extends ExtensionPage {
       const acc = this.getSelectedBusinessAccount();
       const pageId = acc ? (acc.page_id || acc.fb_page_id) : null;
       if (!acc || !pageId || !acc.token) {
-          app.alerts.show({ type: 'error' }, 'Lütfen geçerli bir Facebook sayfası olan hesap seçin.');
+          app.alerts.show({ type: 'error' }, 'Geçerli bir Facebook sayfası olan hesap seçin.');
           return;
       }
       if (!this.fbStoryPublishUrl || !this.fbStoryPublishUrl.trim()) {
-          app.alerts.show({ type: 'error' }, 'Lütfen yayınlanacak hikaye görselinin URL\'ini girin.');
+          app.alerts.show({ type: 'error' }, 'Yayınlanacak hikaye görselinin URL\'ini girin.');
           return;
       }
 
@@ -3455,7 +3438,7 @@ export default class SocialShareSettingsPage extends ExtensionPage {
 
       if (this.fbStoryScheduleEnabled) {
           if (!this.fbStoryScheduleDate) {
-              app.alerts.show({ type: 'error' }, 'Lütfen geçerli bir zamanlama tarihi seçin.');
+              app.alerts.show({ type: 'error' }, 'Geçerli bir zamanlama tarihi seçin.');
               return;
           }
           body.scheduled_at = `${this.fbStoryScheduleDate} ${this.fbStoryScheduleHour || '20'}:${this.fbStoryScheduleMinute || '00'}:00`;
@@ -3471,9 +3454,9 @@ export default class SocialShareSettingsPage extends ExtensionPage {
       }).then(res => {
           if (res && res.success) {
               if (res.scheduled) {
-                  app.alerts.show({ type: 'success' }, '⏰ Facebook Hikayesi başarıyla zamanlandı ve kuyruğa eklendi!');
+                  app.alerts.show({ type: 'success' }, 'Facebook Hikayesi başarıyla zamanlandı ve kuyruğa eklendi!');
               } else {
-                  app.alerts.show({ type: 'success' }, '🎉 Facebook Hikayesi başarıyla sayfanızda yayınlandı!');
+                  app.alerts.show({ type: 'success' }, 'Facebook Hikayesi başarıyla sayfanızda yayınlandı!');
               }
               this.fbStoryPublishUrl = '';
               this.fbStoryScheduleEnabled = false;
@@ -3623,7 +3606,7 @@ export default class SocialShareSettingsPage extends ExtensionPage {
       return (
           <div className="Framio-MemberOAuth-Tab">
               <div style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '12px', padding: '18px', marginBottom: '20px' }}>
-                  <h3 style={{ marginTop: 0, marginBottom: '12px' }}>Resmi Meta (FB & IG) + Threads OAuth Uygulama Ayarları</h3>
+                  <h3 style={{ marginTop: 0, marginBottom: '12px' }}>Meta ve Threads uygulaması</h3>
                   <p style={{ fontSize: '13px', color: '#475569', marginBottom: '14px' }}>
                       Üyeler kendi şahsi Facebook Sayfalarını, Instagram İşletme hesaplarını ve Threads hesaplarını tek tıkla bağlayabilir. Her üye yalnızca kendi hesaplarını görür; yöneticiler tüm üye hesaplarını aşağıdan izleyebilir.
                   </p>
@@ -3821,11 +3804,9 @@ export default class SocialShareSettingsPage extends ExtensionPage {
       );
   }
 
-  saveCustomSettings(e) {
-      e.preventDefault();
-      this.loading = true;
-
-      const settings = {
+  /** Kaydedilecek ayarların o anki hâli (panel, değişiklik olup olmadığını buna bakarak anlar) */
+  customSettings() {
+      return {
           'framio-social-share.accounts_json': JSON.stringify(this.accounts),
           'framio-social-share.default_account_index': String(this.defaultAccountIndex),
           'framio-social-share.post_template': this.postTemplate,
@@ -3861,8 +3842,13 @@ export default class SocialShareSettingsPage extends ExtensionPage {
           'framio-social-share.allow_member_oauth': this.allowMemberOAuth,
           'framio-social-share.show_dev_guide': this.showDevGuide
       };
+  }
 
-      saveSettings(settings)
+  saveCustomSettings(e) {
+      e.preventDefault();
+      this.loading = true;
+
+      saveSettings(this.customSettings())
           .then(() => {
               this.loading = false;
               app.alerts.show({ type: 'success' }, 'Ayarlar başarıyla kaydedildi.');

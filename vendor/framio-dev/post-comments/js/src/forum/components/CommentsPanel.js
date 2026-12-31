@@ -22,6 +22,14 @@ function ago(iso) {
   return d.toLocaleDateString('tr-TR', { day: '2-digit', month: 'short', year: 'numeric' });
 }
 
+/** Bir haftadan eskiyse "3 Tem", geçen yıllarda "3 Tem 2025" */
+function shortDate(iso) {
+  const d = iso ? new Date(iso) : null;
+  if (!d || Date.now() - d.getTime() < 86400000 * 7) return ago(iso);
+  const year = d.getFullYear();
+  return d.toLocaleDateString('tr-TR', { day: 'numeric', month: 'short' }) + (year === new Date().getFullYear() ? '' : ' ' + year);
+}
+
 /** Düz metni güvenli vnode'lara çevirir: bağlantılar ve @kullanıcı adları tıklanabilir */
 function richText(text) {
   const out = [];
@@ -279,6 +287,7 @@ class CommentsPanel extends Component {
 
   autoGrow(el) {
     el.style.height = 'auto';
+    el.style.overflowY = el.scrollHeight > 140 ? 'auto' : '';
     el.style.height = Math.min(el.scrollHeight, 140) + 'px';
   }
 
@@ -471,7 +480,216 @@ class CommentsPanel extends Component {
     return kunyes.length === images.length ? kunyes[this.imageIndex] : kunyes[0];
   }
 
+  /** Bir yorum (yeni tasarım) */
+  showcaseComment(c, parent) {
+    const a = c.author || {};
+    const avatar = a.avatarUrl ? <img className="Avatar" src={a.avatarUrl} alt="" /> : <span className="Avatar">{(a.name || '?').charAt(0).toLocaleUpperCase('tr-TR')}</span>;
+    const replies = parent ? [] : this.comments.filter((x) => x.parentId === c.id);
+    return (
+      <div className={'Comments-item' + (this.flash === c.id ? ' is-flash' : '')} key={c.id} data-comment={c.id}>
+        {avatar}
+        <div>
+          <div className="Comments-name">
+            {a.slug ? <a href={app.route('user', { username: a.slug })} target="_blank" rel="noopener">{a.name}</a> : <strong>{a.name}</strong>}
+            {c.isPostAuthor ? <em>paylaşan</em> : a.guest ? <em className="is-guest">ziyaretçi</em> : null}
+            {!parent && this.multi && c.photoIndex !== null && c.photoIndex !== undefined ? (
+              <button type="button" title="Bu fotoğrafı göster" onclick={() => (this.imageIndex = c.photoIndex)}>{c.photoIndex + 1}. fotoğraf</button>
+            ) : null}
+            <time title={c.createdAt ? new Date(c.createdAt).toLocaleString('tr-TR') : ''}>{shortDate(c.createdAt)}</time>
+          </div>
+          {this.editing === c ? (
+            <div className="Comments-edit">
+              <textarea value={this.editText} maxlength={this.maxLength} aria-label="Yorumu düzenle" oninput={(e) => (this.editText = e.target.value)} />
+              <button type="button" className="is-main" onclick={() => this.saveEdit(c)}>Kaydet</button>
+              <button type="button" onclick={() => (this.editing = null)}>Vazgeç</button>
+            </div>
+          ) : (
+            <div className="Comments-text">{richText(c.content)}</div>
+          )}
+          <div className="Comments-actions">
+            <button type="button" className={c.liked ? 'is-on' : ''} onclick={() => this.toggleLike(c)}>{c.liked ? 'Beğendiniz' : 'Beğen'}</button>
+            {this.canComment ? <button type="button" onclick={() => this.reply(c, parent)}>Yanıtla</button> : null}
+            {c.canEdit && this.editing !== c ? <button type="button" onclick={() => { this.editing = c; this.editText = c.content; }}>Düzenle</button> : null}
+            {c.canDelete ? <button type="button" onclick={() => this.remove(c)}>Sil</button> : null}
+            {c.edited ? <span>düzenlendi</span> : null}
+            {c.likes ? <span className={'Comments-likes' + (c.liked ? ' is-on' : '')}><i className="fas fa-heart" aria-hidden="true"></i> {c.likes}</span> : null}
+          </div>
+          {replies.length ? <div className="Comments-replies">{replies.map((r) => this.showcaseComment(r, c))}</div> : null}
+        </div>
+      </div>
+    );
+  }
+
+  /** Künye: solda firma | plaka ve model, sağda çekim yeri ve yıl (büyük fotoğraf penceresindekiyle aynı ayrıştırma) */
+  showcaseKunye() {
+    const { fields } = window.FramioShowcase.splitPost(this.post.contentHtml() || '', [this.info.images[this.imageIndex]]);
+    if (!fields.length) return null;
+    const of = (key) => fields.find((f) => f.key === key);
+    const [company, plate, place] = [of('company'), of('plate'), of('place')];
+    const others = fields.filter((f) => f !== company && f !== plate && f !== place);
+    const first = company || plate || others.shift();
+    const dated = place && /^(.*?)\s*[/|]\s*(['’‘`]?\s?\d{2,4})$/.exec(place.value);
+    return (
+      <div className="Comments-kunye">
+        <div>
+          <p>
+            <strong>{first ? first.value : ''}</strong>
+            {company && plate ? <span>{plate.value}</span> : null}
+          </p>
+          {others.map((f) => <p>{f.value}</p>)}
+        </div>
+        {place ? (
+          <div>
+            <p>{dated ? dated[1] : place.value}</p>
+            {dated ? <p>{dated[2]}</p> : null}
+          </div>
+        ) : null}
+      </div>
+    );
+  }
+
+  showcaseForm() {
+    if (!this.canComment) {
+      return (
+        <div className="Comments-form is-closed">
+          <button type="button" onclick={() => { this.attrs.onclose(); app.modal.show(() => import('flarum/forum/components/LogInModal')); }}>Yorum yapmak için giriş yapın</button>
+        </div>
+      );
+    }
+    const me = app.session.user;
+    const left = this.maxLength - this.content.length;
+    return (
+      <form className="Comments-form" onsubmit={(e) => this.submit(e)}>
+        {this.replyTo ? (
+          <div className="Comments-replying">
+            <span><strong>{this.replyTo.author.name}</strong> kişisine yanıt</span>
+            <button type="button" onclick={() => (this.replyTo = null)}>Vazgeç</button>
+          </div>
+        ) : null}
+        {!me ? <input className="Comments-guest" placeholder="Adınızız" aria-label="Adınızız" maxlength="40" value={this.guestName} oninput={(e) => (this.guestName = e.target.value)} /> : null}
+        {/* Bot tuzağı: insanlar görmez */}
+        <input className="PostComments-Trap" tabindex="-1" autocomplete="off" name="website" value={this.website} oninput={(e) => (this.website = e.target.value)} aria-hidden="true" />
+        <div className="Comments-write PostComments-Compose">
+          {me ? (me.avatarUrl() ? <img className="Avatar" src={me.avatarUrl()} alt="" /> : <span className="Avatar">{me.displayName().charAt(0).toLocaleUpperCase('tr-TR')}</span>) : null}
+          <textarea
+            rows="1"
+            placeholder={this.replyTo ? 'Yanıt yaz…' : 'Yorum yaz…'}
+            aria-label={this.replyTo ? 'Yanıt yazın' : 'Yorum yazın'}
+            maxlength={this.maxLength}
+            value={this.content}
+            oninput={(e) => {
+              this.content = e.target.value;
+              this.autoGrow(e.target);
+            }}
+            onupdate={(vnode) => !this.content && (vnode.dom.style.height = '')}
+            onkeydown={(e) => {
+              if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
+                e.preventDefault();
+                this.submit();
+              }
+            }}
+          />
+          <button type="submit" disabled={!this.content.trim() || this.sending} title="Gönder (Enter)" aria-label="Gönder">
+            <i className={this.sending ? 'fas fa-spinner fa-spin' : 'fas fa-paper-plane'} aria-hidden="true"></i>
+          </button>
+        </div>
+        {(this.multi && !this.replyTo) || left < 150 ? (
+          <div className="Comments-options">
+            {this.multi && !this.replyTo ? (
+              <label>
+                <input type="checkbox" checked={this.attachPhoto} onchange={(e) => (this.attachPhoto = e.target.checked)} /> Yorumu bu fotoğrafa bağla
+              </label>
+            ) : null}
+            {left < 150 ? <span>{left} karakter kaldı</span> : null}
+          </div>
+        ) : null}
+      </form>
+    );
+  }
+
+  /** Yeni tasarım: büyük fotoğraf penceresinin düzeni (Viewer), sağdaki panelde yorumlar */
+  showcaseView() {
+    const close = () => this.attrs.onclose();
+    const user = this.post.user();
+    const discussion = this.post.discussion();
+    const { images } = this.info;
+    const top = this.comments.filter((c) => !c.parentId && (this.filter === 'all' || c.photoIndex === this.imageIndex));
+    const date = this.post.createdAt();
+    const when = date ? date.toLocaleDateString('tr-TR', { day: 'numeric', month: 'long' }) + ' ' + date.getFullYear() : '';
+    const arrow = (dir, name, label) => (
+      <button type="button" className={'Viewer-arrow is-' + name} aria-label={label} onclick={(e) => { e.stopPropagation(); this.goImage(dir); }}>
+        <i className={'icon fas fa-chevron-' + (dir < 0 ? 'left' : 'right')} aria-hidden="true"></i>
+      </button>
+    );
+    const tab = (key, label) => <button type="button" className={this.filter === key ? 'is-active' : ''} onclick={() => (this.filter = key)}>{label}</button>;
+
+    return (
+      <div className="Viewer Comments" role="dialog" aria-modal="true" aria-label="Yorumlar" onclick={(e) => {
+        // Değer dönmez: Mithril'de false, içerideki düğme ve bağlantıların tıklamasını iptal eder
+        if (e.target === e.currentTarget) close();
+      }}>
+        {this.multi ? arrow(-1, 'prev', 'Önceki fotoğraf') : null}
+        <button type="button" className="Viewer-close" title="Kapat" aria-label="Kapat" onclick={close}>
+          <i className="icon fas fa-times" aria-hidden="true"></i>
+        </button>
+        <div className={'Viewer-box' + (images.length ? '' : ' is-text')}>
+          {images.length ? (
+            <div className="Viewer-stage">
+              <div className="Viewer-blur" style={{ backgroundImage: 'url("' + images[this.imageIndex] + '")' }}></div>
+              <div className="Viewer-photo"><img src={images[this.imageIndex]} alt={(this.currentKunye() || []).join(', ')} /></div>
+              {this.multi ? (
+                <div className="Viewer-thumbs">
+                  {images.map((src, i) => {
+                    const n = this.comments.filter((c) => !c.parentId && c.photoIndex === i).length;
+                    return (
+                      <button type="button" className={i === this.imageIndex ? 'is-active' : ''} aria-label={i + 1 + '. fotoğraf' + (n ? ', ' + n + ' yorum' : '')} onclick={() => (this.imageIndex = i)}>
+                        <img src={src} alt="" />
+                        {n ? <em>{n}</em> : null}
+                      </button>
+                    );
+                  })}
+                </div>
+              ) : null}
+            </div>
+          ) : null}
+
+          <aside className="Comments-side">
+            <header className="Comments-head">
+              {user && user.avatarUrl() ? <img className="Avatar" src={user.avatarUrl()} alt="" /> : <span className="Avatar">{user ? user.displayName().charAt(0).toLocaleUpperCase('tr-TR') : '?'}</span>}
+              <div>
+                {user ? <a href={app.route.user(user)}>{user.displayName()}</a> : <strong>Silinmiş üye</strong>}
+                <p>{discussion ? <a href={app.route.post(this.post)}>{discussion.title()}</a> : null}{when ? (discussion ? ', ' : '') + when : ''}</p>
+              </div>
+            </header>
+            {this.showcaseKunye()}
+            <div className="Comments-title">
+              <h2>Yorumlar {this.comments.length ? <small>{this.comments.length}</small> : null}</h2>
+              {this.multi ? tab('all', 'Tümü') : null}
+              {this.multi ? tab('photo', 'Bu fotoğraf') : null}
+            </div>
+            <div className="Comments-list PostComments-List">
+              {this.loading ? (
+                <p className="Comments-empty"><i className="fas fa-spinner fa-spin" aria-label="Yükleniyor"></i></p>
+              ) : top.length ? (
+                top.map((c) => this.showcaseComment(c))
+              ) : (
+                <p className="Comments-empty">{this.filter === 'photo' ? 'Bu fotoğrafa henüz yorum yok.' : 'Henüz yorum yok, ilk yorumu siz yazın.'}</p>
+              )}
+            </div>
+            {this.error ? <div className="Comments-error" role="alert" onclick={() => (this.error = '')}>{this.error}</div> : null}
+            {this.showcaseForm()}
+          </aside>
+        </div>
+        {this.multi ? arrow(1, 'next', 'Sonraki fotoğraf') : null}
+      </div>
+    );
+  }
+
   view() {
+    // Yeni tasarım (custom-homepage) açıksa onun penceresi; telefonda ve kapalıyken eski görünüm
+    const showcase = window.FramioShowcase;
+    if (showcase && showcase.splitPost && showcase.isShowcase()) return this.showcaseView();
+
     const close = () => this.attrs.onclose();
     const user = this.post.user();
     const discussion = this.post.discussion();

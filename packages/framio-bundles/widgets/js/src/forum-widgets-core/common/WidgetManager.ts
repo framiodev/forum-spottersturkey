@@ -1,7 +1,7 @@
 import { Widget } from '../common/extend/Widgets';
 
 /** Framio widgets paketindeki modüllerin widget kimlikleri */
-const BUNDLED = ['fof-forum-statistics-widget', 'fof-online-users-widget', 'fof-top-posters-widget', 'fof-news-widget', 'justoverclock-socialcards'];
+export const BUNDLED = ['fof-forum-statistics-widget', 'fof-online-users-widget', 'fof-top-posters-widget', 'fof-news-widget', 'justoverclock-socialcards'];
 
 export default class WidgetManager {
   public widgets: Widget[] = [];

@@ -133,11 +133,11 @@ export default class MenuManager {
       p.card(
         'fas fa-bars',
         'Menü Öğeleri',
-        'Ana sayfadaki yatay menü ile diğer sayfalardaki sol menü aynı listedir. "Bir Tartışma Başlat" düğmesi en başta, kategoriler en sonda sabittir; aradaki öğeleri sürükleyerek veya oklarla sıralayın.',
+        'Ana sayfadaki yatay menü ile diğer sayfalardaki sol menü aynı listedir. "Bir Tartışma Başlat" düğmesi en başta, kategoriler en sonda sabittir; aradaki öğeleri sürükleyerek veya oklarla sırala.',
         <div className="CHS-Menu">
           {this.appended && !this.prefilled ? (
             <div className="CHS-Menu-Note">
-              <i className="fas fa-info-circle"></i> Forumda bulunan yeni menü öğeleri listenin sonuna eklendi. Sıralayıp kaydedin.
+              <i className="fas fa-info-circle"></i> Forumda bulunan yeni menü öğeleri listenin sonuna eklendi. Sıralayıp kaydet.
             </div>
           ) : null}
           {this.prefilled ? (
@@ -239,7 +239,7 @@ export default class MenuManager {
           {opt('page', 'fas fa-grip-lines', 'Sayfada', 'Mevcut hâli: içerik alanının üstünde ortalı menü')}
           {opt('header', 'fas fa-heading', 'Header içinde', 'Logonun yanında düzenli bir menü çubuğu')}
           {opt('subheader', 'fas fa-window-minimize', 'Header altında şerit', 'Header\'ın hemen altında tam genişlik navbar')}
-          {opt('hamburger', 'fas fa-bars', '☰ Açılır menü', 'Logonun yanında üç çizgi; tıklayınca menü açılır')}
+          {opt('hamburger', 'fas fa-bars', 'Açılır menü', 'Logonun yanında üç çizgi; tıklayınca menü açılır')}
         </div>
 
         {inHeader ? (
@@ -269,7 +269,7 @@ export default class MenuManager {
                     if (!c.items || !c.items.length) c.items = this.items.filter((i) => i.top !== false && !i.hidden).map((i) => JSON.parse(JSON.stringify(i)));
                     set('source', 'custom');
                   }} />
-                  <span><strong>Ayrı liste</strong><small>Header menüsünü sayfadaki menüden bağımsız düzenleyin</small></span>
+                  <span><strong>Ayrı liste</strong><small>Header menüsünü sayfadaki menüden bağımsız düzenle</small></span>
                 </label>
               </div>
             </div>
@@ -489,7 +489,7 @@ export default class MenuManager {
         ondragend={() => (this.dragIndex = null)}
       >
         <div className="CHS-Menu-Head">
-          <span className="CHS-Menu-Grip" title="Sürükleyin"><i className="fas fa-grip-vertical"></i></span>
+          <span className="CHS-Menu-Grip" title="Sürükle"><i className="fas fa-grip-vertical"></i></span>
           <span className="CHS-Menu-Icon"><i className={iconName}></i></span>
           <div className="CHS-Menu-Title">
             <strong>{label}</strong>

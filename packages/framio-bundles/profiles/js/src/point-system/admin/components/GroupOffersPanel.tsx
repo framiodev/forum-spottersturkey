@@ -302,7 +302,7 @@ export default class GroupOffersPanel extends Component {
       delete this.edits[id];
       m.redraw();
     } catch (e: any) {
-      app.alerts.show({ type: 'error' }, e?.response?.errors?.[0]?.detail || 'Failed');
+      app.alerts.show({ type: 'error' }, e?.response?.errors?.[0]?.detail || 'İşlem tamamlanamadı.');
     }
   }
 
@@ -334,7 +334,7 @@ export default class GroupOffersPanel extends Component {
       };
       await this.load();
     } catch (e: any) {
-      app.alerts.show({ type: 'error' }, e?.response?.errors?.[0]?.detail || 'Failed');
+      app.alerts.show({ type: 'error' }, e?.response?.errors?.[0]?.detail || 'İşlem tamamlanamadı.');
     }
   }
 
@@ -345,7 +345,7 @@ export default class GroupOffersPanel extends Component {
       this.items = this.items.filter((i) => i !== offer);
       m.redraw();
     } catch {
-      app.alerts.show({ type: 'error' }, 'Failed');
+      app.alerts.show({ type: 'error' }, 'İşlem tamamlanamadı.');
     }
   }
 }

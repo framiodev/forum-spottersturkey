@@ -26,8 +26,9 @@ gate('rank-badges', () => require('../rank-badges/forum/index'));
 gate('signature', () => require('../signature/forum/index'));
 const e3 = gateExtenders('signature', require('../signature/forum/extend').default);
 gate('profile-cover', () => require('../profile-cover/forum/index'));
-gate('custom-profile-page', () => require('../custom-profile-page/forum/index'));
 gate('profile-stories', () => require('../profile-stories/forum/index'));
+// /u/:username/:slug yakalayıcısı: üyenin öbür sayfalarından sonra kaydolmalı
+gate('custom-profile-page', () => require('../custom-profile-page/forum/index'));
 gate('badges', () => require('../badges/forum/index'));
 const e4 = gateExtenders('badges', require('../badges/forum/extend').default);
 import { initUserMapForum } from '../user-map/forum';

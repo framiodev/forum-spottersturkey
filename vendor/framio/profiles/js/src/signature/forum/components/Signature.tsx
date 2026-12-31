@@ -85,7 +85,7 @@ export default class Signature extends Component<SignatureAttrs> {
         this.loading = false;
         // Provide specific feedback to the user
         console.error(error);
-        alert('Error saving signature'); // Replace with a more user-friendly error handling
+        app.alerts.show({ type: 'error' }, 'İmza kaydedilemedi. Tekrar deneyin.');
         m.redraw();
       });
   }

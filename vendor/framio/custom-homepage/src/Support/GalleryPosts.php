@@ -40,9 +40,10 @@ class GalleryPosts
         return max(0, (int) $this->settings->get('framio-custom-homepage.cache_minutes', 5));
     }
 
-    public function document(User $actor, ServerRequestInterface $request, ?string $tag, bool $popular): array
+    /** @param $withPhotos Akış: çekim bilgileri mesajla birlikte (kartlar ayrıca istek yapmaz) */
+    public function document(User $actor, ServerRequestInterface $request, ?string $tag, bool $popular, int $offset = 0, bool $withPhotos = false): array
     {
-        $build = fn () => $this->build($actor, $request, $tag, $popular);
+        $build = fn () => $this->build($actor, $request, $tag, $popular, $offset, $withPhotos);
 
         if ($this->cacheMinutes() === 0) {
             return $build();
@@ -51,7 +52,7 @@ class GalleryPosts
         // Oturum açmış kullanıcılar da önbellekten: aynı gruplardaki herkes aynı mesajları görür
         // (görünürlük grup izinlerine bağlıdır), bu yüzden anahtar grup kümesine göre ayrılır.
         $audience = $actor->isGuest() ? 'guest' : ($actor->isAdmin() ? 'admin' : 'g' . implode('.', $actor->groups->pluck('id')->sort()->values()->all()));
-        $key = self::CACHE_PREFIX . md5(json_encode([$tag, $popular, $this->limit(), $audience]));
+        $key = self::CACHE_PREFIX . md5(json_encode([$tag, $popular, $this->limit(), $audience, $offset, $withPhotos]));
         $keys = (array) $this->cache->get(self::CACHE_INDEX, []);
         if (!in_array($key, $keys, true)) {
             $keys[] = $key;
@@ -105,6 +106,7 @@ class GalleryPosts
                         'post' => ['id' => (string) $post->id, 'number' => (int) $post->number],
                         'snippet' => $this->snippet((string) $post->content),
                         'kind' => $this->kind((string) $post->content),
+                        'at' => $post->created_at->toIso8601String(),
                         'users' => [],
                     ];
                 }
@@ -165,7 +167,7 @@ class GalleryPosts
         $this->cache->forget('framio_spotters_exif_map');
     }
 
-    private function build(User $actor, ServerRequestInterface $request, ?string $tag, bool $popular): array
+    private function build(User $actor, ServerRequestInterface $request, ?string $tag, bool $popular, int $offset = 0, bool $withPhotos = false): array
     {
         $query = Post::whereVisibleTo($actor)
             ->where('posts.type', 'comment')
@@ -193,10 +195,24 @@ class GalleryPosts
 
         $posts = $query->orderByDesc('posts.created_at')
             ->with(['user', 'discussion'])
+            ->offset($offset)
             ->limit($this->limit())
             ->get();
 
-        return $this->toDocument($posts, $request);
+        $document = $this->toDocument($posts, $request, ['hasMore' => $posts->count() === $this->limit()]);
+
+        $photos = '\\Framio\\UploadExif\\Helpers\\ImageData';
+        if ($withPhotos && class_exists($photos)) {
+            // Yanıt aynı gruptaki herkese önbellekten gider: kişiye bağlı özgün dosya adresi konmaz (misafir gibi)
+            $data = $photos::forPosts($posts, null);
+            foreach ($document['data'] as &$row) {
+                $images = $data[(int) $row['id']] ?? [];
+                if ($images) $row['attributes']['photoData'] = array_map(fn ($i) => $i + ['partial' => true], $images);
+            }
+            unset($row);
+        }
+
+        return $document;
     }
 
     /**
@@ -220,6 +236,7 @@ class GalleryPosts
                 ->selectRaw('post_id, COUNT(*) as n')->groupBy('post_id')->pluck('n', 'post_id')->all();
         }
 
+        $trucks = $this->truckDiscussions(array_map(fn ($p) => (int) $p->discussion_id, $posts));
         foreach ($posts as $post) {
             $this->collectImageRefs((string) $post->content, $refs);
             $html = '';
@@ -270,6 +287,7 @@ class GalleryPosts
                     'renderFailed' => false,
                     'isApproved' => (bool) ($post->is_approved ?? true),
                     'autoCollections' => $collectionsBySource[(int) $post->id] ?? [],
+                    'isTruck' => isset($trucks[(int) $post->discussion_id]),
                     'likesCount' => (int) ($likeCounts[$post->id] ?? 0),
                 ],
                 'relationships' => $rel,
@@ -389,8 +407,33 @@ class GalleryPosts
         return $map;
     }
 
+    /** @var array<int, bool> */
+    private static array $trucks = [];
+
+    /**
+     * Verilen konulardan çekici, TIR ve kamyon kategorilerinde olanlar (künyenin simgesi).
+     *
+     * @param int[] $discussionIds
+     * @return array<int, true>
+     */
+    public function truckDiscussions(array $discussionIds): array
+    {
+        $missing = array_diff(array_unique($discussionIds), array_keys(self::$trucks));
+        if ($missing) {
+            $found = $this->db->getSchemaBuilder()->hasTable('discussion_tag')
+                ? $this->db->table('discussion_tag')->join('tags', 'tags.id', '=', 'discussion_tag.tag_id')
+                    ->whereIn('discussion_tag.discussion_id', $missing)
+                    ->where(fn ($q) => $q->where('tags.name', 'like', '%kamyon%')->orWhere('tags.name', 'like', '%çekici%'))
+                    ->pluck('discussion_tag.discussion_id')->map(fn ($id) => (int) $id)->all()
+                : [];
+            foreach ($missing as $id) self::$trucks[$id] = in_array($id, $found, true);
+        }
+
+        return array_filter(array_intersect_key(self::$trucks, array_flip($discussionIds)));
+    }
+
     /** Otomatik koleksiyonla oluşturulan kopya mesaj ID'leri (listelerde çift görünmemesi için) */
-    private function autoCollectTargetIds(): array
+    public function autoCollectTargetIds(): array
     {
         if (!$this->db->getSchemaBuilder()->hasTable('framio_auto_collect')) {
             return [];

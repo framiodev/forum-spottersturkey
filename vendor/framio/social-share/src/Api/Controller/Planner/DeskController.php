@@ -12,6 +12,7 @@ use Framio\SocialShare\Services\Planner\HeatmapService;
 use Framio\SocialShare\Services\Planner\InboxService;
 use Framio\SocialShare\Services\Planner\InsightsCollector;
 use Framio\SocialShare\Services\Planner\ReferenceAnalyzer;
+use Framio\SocialShare\Services\Planner\ReferenceImages;
 use Framio\SocialShare\Services\Planner\ReportService;
 use Framio\SocialShare\Services\Planner\CandidateScanner;
 use Framio\SocialShare\Services\Planner\VehicleIntelService;
@@ -57,7 +58,7 @@ class DeskController implements RequestHandlerInterface
                 'recommendations' => $post ? $this->updateRecommendation($body) : $this->recommendations($q),
                 'insights' => $this->insights($q),
                 'post-comments' => $this->postComments($q, $body),
-                'calendar' => $this->calendar(),
+                'calendar' => $this->calendar($q),
                 'inbox' => $post ? $this->inboxAction($body, (int) $actor->id) : $this->inbox($q),
                 'references' => $post ? $this->referenceAction($body) : $this->references(),
                 'reports' => $post ? resolve(ReportService::class)->build() : $this->reports(),
@@ -102,6 +103,7 @@ class DeskController implements RequestHandlerInterface
         }
         return [
             'accounts' => $accounts,
+            'weights' => resolve(\Framio\SocialShare\Services\Planner\PotentialScorer::class)->weights(),
             'counts' => [
                 'candidates_showcase' => $this->db->table('framio_social_candidates')->where('status', 'new')->where('target', 'showcase')->count(),
                 'candidates_feed' => $this->db->table('framio_social_candidates')->where('status', 'new')->where('target', 'feed')->count(),
@@ -146,6 +148,8 @@ class DeskController implements RequestHandlerInterface
         }
         $media = $mediaQ->get();
 
+        $photos = $this->forumPhotos($media);
+
         $byType = $media->groupBy('content_type')->map(fn ($g, $k) => [
             'type' => $k, 'label' => ContentTypeClassifier::label((string) $k), 'count' => count($g),
             'avg_reach' => (int) $g->avg('reach'), 'avg_saves' => round($g->avg('saves'), 1),
@@ -163,12 +167,14 @@ class DeskController implements RequestHandlerInterface
 
         return [
             'account' => $acc,
+            'denied' => InsightsCollector::isDenied($this->settings, $acc),
             'totals' => [
                 'posts' => count($media), 'views' => (int) $media->sum('views'), 'reach' => (int) $media->sum('reach'), 'saves' => (int) $media->sum('saves'),
                 'comments' => (int) $media->sum('comments'), 'shares' => (int) $media->sum('shares'), 'follows' => (int) $media->sum('follows'),
                 'profile_visits' => (int) $media->sum('profile_visits'),
             ],
             'media' => $media->map(fn ($m) => [
+                'photo' => $photos[$m->media_id] ?? null,
                 'media_id' => $m->media_id, 'permalink' => $m->permalink, 'thumbnail' => $m->thumbnail, 'type' => $m->media_type,
                 'content_type' => ContentTypeClassifier::label((string) $m->content_type),
                 'title' => mb_substr(trim((string) strtok((string) $m->caption, "\n")), 0, 90),
@@ -220,11 +226,55 @@ class DeskController implements RequestHandlerInterface
             ->map(fn ($r) => ['username' => $r->username, 'text' => $r->text, 'likes' => 0, 'posted_at' => $r->posted_at])->all();
     }
 
-    protected function calendar(): array
+    /**
+     * Instagram'ın küçük görsel adresleri bir süre sonra geçersiz olur. Yedek olarak aynı aracın forumdaki fotoğrafı
+     * döner: önce gönderinin hazırlandığı aday, yoksa metindeki plaka.
+     *
+     * @param iterable<object> $media media_id, candidate_id ve caption alanları olan satırlar
+     * @return array<string, string> media_id → fotoğraf adresi
+     */
+    protected function forumPhotos(iterable $media): array
     {
+        $byId = [];
+        $byPlate = [];
+        foreach ($media as $m) {
+            if (!empty($m->candidate_id)) {
+                $byId[$m->media_id] = (int) $m->candidate_id;
+            } elseif ($plates = \Framio\SocialShare\Services\Planner\PlateExtractor::plates((string) $m->caption)) {
+                $byPlate[$m->media_id] = $plates[0];
+            }
+        }
+        if (!$byId && !$byPlate) return [];
+
+        $ids = [];
+        $plates = [];
+        $rows = $this->db->table('framio_social_candidates')
+            ->where(fn ($w) => $w->whereIn('id', array_values(array_unique($byId)))->orWhereIn('plate', array_values(array_unique($byPlate))))
+            ->orderBy('score')->get(['id', 'plate', 'images']);
+        foreach ($rows as $r) {
+            $first = (json_decode((string) $r->images, true) ?: [])[0] ?? null;
+            if (!is_string($first) || $first === '') continue;
+            $ids[$r->id] = $first;
+            if ($r->plate) $plates[$r->plate] = $first;
+        }
+
+        $out = [];
+        foreach ($byId as $k => $id) if (isset($ids[$id])) $out[$k] = $ids[$id];
+        foreach ($byPlate as $k => $plate) if (isset($plates[$plate])) $out[$k] = $plates[$plate];
+
+        return $out;
+    }
+
+    /** `from` verilmezse son 7 gün ve sonrası; taslaklar her zaman gelir */
+    protected function calendar(array $q = []): array
+    {
+        $from = Carbon::now()->subDays(7);
+        if (preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) ($q['from'] ?? ''))) {
+            $from = Carbon::parse($q['from'])->startOfDay();
+        }
         $rows = $this->db->table('framio_social_queue')->whereIn('status', ['draft', 'pending', 'success', 'failed', ''])
-            ->where(function ($w) {
-                $w->whereIn('status', ['draft', ''])->orWhereNull('scheduled_at')->orWhere('scheduled_at', '>=', Carbon::now()->subDays(7));
+            ->where(function ($w) use ($from) {
+                $w->whereIn('status', ['draft', ''])->orWhereNull('scheduled_at')->orWhere('scheduled_at', '>=', $from);
             })->orderBy('scheduled_at')->limit(200)->get();
         return [
             'accounts' => $this->roleAccounts(),
@@ -252,9 +302,16 @@ class DeskController implements RequestHandlerInterface
         if (!empty($q['category'])) $b->where('category', $q['category']);
         $rows = $b->orderBy('posted_at', 'desc')->limit(150)->get();
         $ids = $rows->pluck('media_id')->filter()->unique()->values()->all();
-        $thumbs = $ids ? $this->db->table('framio_social_media_insights')->whereIn('media_id', $ids)->pluck('thumbnail', 'media_id')->all() : [];
-        return $rows->map(function ($r) use ($thumbs) {
-            $r->thumbnail = $thumbs[$r->media_id] ?? null;
+        $own = $ids ? $this->db->table('framio_social_media_insights')->whereIn('media_id', $ids)
+            ->get(['media_id', 'candidate_id', 'caption', 'thumbnail', 'views', 'likes'])->keyBy('media_id') : collect();
+        $photos = $this->forumPhotos($own);
+        return $rows->map(function ($r) use ($own, $photos) {
+            $m = $own[$r->media_id] ?? null;
+            $r->thumbnail = $m->thumbnail ?? null;
+            $r->photo = $photos[$r->media_id] ?? null;
+            $r->media_title = $m ? mb_substr(trim((string) strtok((string) $m->caption, "\n")), 0, 90) : null;
+            $r->media_views = $m ? (int) $m->views : null;
+            $r->media_likes = $m ? (int) $m->likes : null;
             return $r;
         })->all();
     }
@@ -297,7 +354,7 @@ class DeskController implements RequestHandlerInterface
 
         $prompt = "Sen Spotters Turkey Instagram hesabının yöneticisisin. Bir takipçimiz (@{$row->username}) şu yorumu yazdı:\n\"{$row->text}\"\n\n"
             . "Samimi, bilgili, kısa (1-2 cümle), abartılı emoji kullanmayan doğal bir Türkçe Instagram yanıtı yaz. Sadece yanıt metnini döndür.";
-        $client = new \GuzzleHttp\Client(['timeout' => 20]);
+        $client = new \Framio\SocialShare\Services\SafeClient(['timeout' => 20]);
         $res = $client->post("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key={$apiKey}", [
             'json' => ['contents' => [['parts' => [['text' => $prompt]]]]],
         ]);
@@ -350,6 +407,7 @@ class DeskController implements RequestHandlerInterface
     protected function references(): array
     {
         resolve(ReferenceAnalyzer::class)->ensureDefaults();
+        $images = resolve(ReferenceImages::class);
         // Kendi diğer markamız olan ulasimarsiv'i referanslardan otomatik temizle
         $this->db->table('framio_social_reference_accounts')->where('username', 'ulasimarsiv')->delete();
         $this->db->table('framio_social_reference_media')->where('username', 'ulasimarsiv')->delete();
@@ -373,17 +431,17 @@ class DeskController implements RequestHandlerInterface
 
         $accounts = $this->db->table('framio_social_reference_accounts')
             ->orderByRaw("CASE WHEN label = 'priority' THEN 0 ELSE 1 END")
-            ->orderBy('followers', 'desc')->get()->map(function ($r) use ($vehicleKind) {
+            ->orderBy('followers', 'desc')->get()->map(function ($r) use ($vehicleKind, $images) {
             $r->is_priority = ($r->label === 'priority');
             $r->style_profile = json_decode((string) $r->style_profile, true);
             $r->top_media = $this->db->table('framio_social_reference_media')->where('username', $r->username)
                 ->orderBy('er', 'desc')->limit(6)->get()
-                ->map(function ($m) use ($vehicleKind) {
+                ->map(function ($m) use ($vehicleKind, $images) {
                     return [
                         'username' => $m->username,
                         'vehicle' => $vehicleKind((string) $m->username, (string) $m->caption),
                         'permalink' => $m->permalink,
-                        'thumbnail' => $m->thumbnail ?? null,
+                        'thumbnail' => $images->url($m),
                         'likes' => (int) $m->likes,
                         'comments' => (int) $m->comments,
                         'er' => (float) $m->er,
@@ -402,13 +460,13 @@ class DeskController implements RequestHandlerInterface
             ->filter(fn ($m) => $isRelevant((string) $m->caption))
             ->take(60)
             ->values()
-            ->map(function ($m) use ($prioSet, $vehicleKind) {
+            ->map(function ($m) use ($prioSet, $vehicleKind, $images) {
                 return [
                     'username' => $m->username,
                     'vehicle' => $vehicleKind((string) $m->username, (string) $m->caption),
                     'is_priority' => isset($prioSet[$m->username]),
                     'permalink' => $m->permalink,
-                    'thumbnail' => $m->thumbnail ?? null,
+                    'thumbnail' => $images->url($m),
                     'likes' => (int) $m->likes,
                     'comments' => (int) $m->comments,
                     'er' => (float) $m->er,

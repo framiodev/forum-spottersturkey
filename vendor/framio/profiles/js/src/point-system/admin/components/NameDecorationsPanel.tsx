@@ -110,7 +110,7 @@ export default class NameDecorationsPanel extends Component {
       await deco.save({ [attr]: value });
       m.redraw();
     } catch {
-      app.alerts.show({ type: 'error' }, 'Failed');
+      app.alerts.show({ type: 'error' }, 'İşlem tamamlanamadı.');
     }
   }
 

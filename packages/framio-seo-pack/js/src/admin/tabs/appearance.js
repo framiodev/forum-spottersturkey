@@ -3,7 +3,7 @@ import app from 'flarum/admin/app';
 const m = window.m;
 
 /**
- * "Arama Görünümü & Site Bağlantıları" sekmesi.
+ * "Google’daki görünüm" sekmesi.
  * Google sonuç önizlemesi, site adı / alternatif adlar, iç sayfa başlık soneki, bölüm (etiket) bazında
  * başlık-açıklama ve öne çıkan bölümler. Tüm değerler framio-seo.* ayarlarında tutulur.
  */
@@ -122,7 +122,7 @@ export function renderAppearanceTab(page) {
     const alt = page.setting('framio-seo.site_alternate_names')() || '';
 
     return m('div.SeoCard.FramioAppearance', [
-        m('h3', { style: 'margin-top:0; color:#1e88e5;' }, 'Arama Görünümü & Site Bağlantıları'),
+        m('h3', { style: 'margin-top:0; color:#1e88e5;' }, 'Google’daki görünüm'),
         m('p.FramioAppearance-lead', 'Sitenin Google sonuçlarında nasıl göründüğünü yönetin. Alt bağlantıları (sitelinks) Google kendisi seçer; ama her bölümün benzersiz başlığı ve açıklaması olması, ana sayfadan taranabilir bağlantı alması ve marka aramasında sitenin ilk sırada çıkması onları tetikleyen etkenlerdir.'),
 
         m('div.FramioAppearance-stats', [
@@ -244,7 +244,7 @@ export function renderAppearanceTab(page) {
         ]),
 
         m('div.Form-group', { style: 'margin-top:20px;' }, [
-            m('button.Button.Button--primary', { disabled: page.isSaving, onclick: e => page.save(e).then(() => loadAppearance(page)) }, page.isSaving ? 'Kaydediliyor...' : 'Değişiklikleri Kaydet')
+            m('button.Button.Button--primary.Pn-own', { disabled: page.isSaving, onclick: e => page.save(e).then(() => loadAppearance(page)) }, page.isSaving ? 'Kaydediliyor...' : 'Değişiklikleri Kaydet')
         ])
     ]);
 }

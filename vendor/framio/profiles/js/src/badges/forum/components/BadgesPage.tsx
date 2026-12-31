@@ -8,11 +8,18 @@ import type Mithril from 'mithril';
 import type { Badge, BadgeCategory } from '../../common';
 import BadgeCard from './BadgeCard';
 import BadgeModal from './BadgeModal';
+import { badgesPage, selectBadge } from '../../../modern/Badges';
+import { isModern } from '../../../modern/util';
 
 export default class BadgesPage extends Page {
   loading: boolean = true;
   badges: Badge[] = [];
   categories: BadgeCategory[] = [];
+
+  /** Yeni tasarım (modern/Badges.js): sağda ayrıntısı duran rozet ve sekme */
+  selected: Badge | null = null;
+  owners: any[] | null = null;
+  mine: boolean = false;
 
   oninit(vnode: Mithril.Vnode) {
     super.oninit(vnode);
@@ -40,7 +47,10 @@ export default class BadgesPage extends Page {
       // Check if specific badge is requested via URL query param
       const params = new URLSearchParams(window.location.search);
       const badgeId = params.get('badge');
-      if (badgeId) {
+      if (isModern()) {
+        const first = this.badges.find((b) => b.id() === badgeId) || this.badges[0];
+        if (first) selectBadge(this, first);
+      } else if (badgeId) {
         this.openBadgeById(badgeId);
       }
     } catch (error) {
@@ -59,6 +69,8 @@ export default class BadgesPage extends Page {
   }
 
   view(): Mithril.Children {
+    if (isModern()) return badgesPage(this);
+
     return (
       <PageStructure
         className="BadgesPage"

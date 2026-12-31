@@ -1,7 +1,11 @@
+import imageFallback from '../common/imageFallback';
 import app from 'flarum/admin/app';
 import CustomHomepageSettingsPage from './components/CustomHomepageSettingsPage';
+import installPanel from './panel';
 
 app.initializers.add('framio-custom-homepage', () => {
+    installPanel();
+    imageFallback();
     (app.registry || app.registry)
         .for('framio-custom-homepage')
         .registerPage(CustomHomepageSettingsPage)

@@ -23,7 +23,7 @@ class PublishSchedule
 
         $event
             ->everyMinute()
-            ->withoutOverlapping();
+            ->withoutOverlapping(15);
 
         if ((bool) $settings->get('fof-drafts.schedule_on_one_server')) {
             $event->onOneServer();

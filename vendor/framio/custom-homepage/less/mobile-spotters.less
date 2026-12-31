@@ -1,3 +1,5 @@
+// Yalnız "Yeni tasarım" kapalıyken derlenir; açıkken telefon görünümü phone.less ile ortak dosyalardan gelir
+& when (@framio-new-design = 0) {
 // Spotters Turkey mobil görünümünden: kategori başlığı, 3 sütun ızgara, profil sekmesi, tam ekran görüntüleyici
 @media (max-width: 767px) {
   // Tam ekran fotoğraf görüntüleyici
@@ -439,4 +441,5 @@
 }
 @media (max-width: 767px) {
   .MobileViewer .MobileViewer-slide:has(.MobileViewer-thumbs) > img:first-child { max-height: calc(100vh - 235px) !important; }
+}
 }

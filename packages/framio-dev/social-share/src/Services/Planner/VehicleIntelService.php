@@ -3,7 +3,7 @@
 namespace Framio\SocialShare\Services\Planner;
 
 use Flarum\Settings\SettingsRepositoryInterface;
-use GuzzleHttp\Client;
+use Framio\SocialShare\Services\SafeClient as Client;
 use Illuminate\Database\ConnectionInterface;
 
 /**

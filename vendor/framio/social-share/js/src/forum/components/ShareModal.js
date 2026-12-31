@@ -7,6 +7,8 @@ import ForumFeedPickerModal from './ForumFeedPickerModal';
 import { brand, renderCaption } from '../brand';
 import SocialActionChooserModal from './SocialActionChooserModal';
 import { groupUserAccounts } from './GroupedAccountCards';
+import { isModern, say } from '../modern/util';
+import shareView, { initShare, syncCommon } from '../modern/ShareView';
 
 const icon = (iconName, attrs = {}) => {
   attrs.className = (attrs.className || '') + ' icon ' + iconName;
@@ -158,6 +160,10 @@ const resolveUserInstagram = (user) => {
 };
 
 export default class ShareModal extends Modal {
+  // Yeni tasarımda Esc'yi pencere kendi işler (önce açık menü ya da önizleme kapanır)
+  static get isDismissibleViaEscKey() { return !isModern(); }
+  static get isDismissibleViaBackdropClick() { return !isModern(); }
+
   oninit(vnode) {
     super.oninit(vnode);
     
@@ -459,6 +465,9 @@ export default class ShareModal extends Modal {
             if (s.scheduleTime !== undefined) this.scheduleTime(s.scheduleTime);
             if (s.captionMode) this.captionMode(s.captionMode);
             if (s.photoKunye) this.photoKunye = { ...s.photoKunye };
+            if (s.igUserTags !== undefined) this.igUserTags(s.igUserTags);
+            if (s.igCollaborators !== undefined) this.igCollaborators(s.igCollaborators);
+            if (s.igPinnedTags) this.igPinnedTags = [...s.igPinnedTags];
         }
 
         // Eğer bekleyen dosya filigran yüklemesi varsa hemen başlat
@@ -497,6 +506,12 @@ export default class ShareModal extends Modal {
     this.aiCustomPrompt = Stream('');
     this.aiLastSource = Stream('');
     this.aiSources = Stream([]);
+    if (isModern()) {
+      initShare(this);
+      const back = this.attrs.initialState || {};
+      this.startText = back.startText || this.textState();
+      this.startImages = back.startImages || [...(this.attrs.images || [])];
+    }
   }
 
   generateAiCaption(length = 'medium') {
@@ -522,9 +537,7 @@ export default class ShareModal extends Modal {
       }, 2000);
     }
 
-    const selectedImgUrls = (this.images || [])
-      .filter((img) => img && img.selected && img.url)
-      .map((img) => img.url);
+    const selectedImgUrls = (this.images || []).filter((img, i) => this.selectedImages[i] && this.selectedImages[i]());
     const metaPayload = Object.assign({}, this.postMeta || {}, {
       images: selectedImgUrls.length > 0 ? selectedImgUrls : ((this.postMeta && this.postMeta.images) || [])
     });
@@ -549,8 +562,10 @@ export default class ShareModal extends Modal {
             this.lastAiCaption = res.caption;
             this.aiLastSource(res.source || '');
             this.aiSources(Array.isArray(res.sources) ? res.sources : []);
+            syncCommon(this);
 
-            app.alerts.show({ type: 'success' }, `✨ ${length === 'web' ? 'Derin Arşiv & Filo Araştırması' : 'AI Metni'} başarıyla tamamlandı.`);
+            if (this.sh) say('success', 'Metin yazıldı.');
+            else app.alerts.show({ type: 'success' }, `✨ ${length === 'web' ? 'Derin Arşiv & Filo Araştırması' : 'AI Metni'} başarıyla tamamlandı.`);
         } else if (res && res.error) {
             app.alerts.show({ type: 'error' }, res.error);
         }
@@ -570,6 +585,7 @@ export default class ShareModal extends Modal {
     if (this.postToFb()) this.messageFb(this.originalMessage);
     if (this.postToIg()) this.messageIg(this.originalMessage);
     if (this.postToThreads()) this.messageThreads(this.originalMessage);
+    syncCommon(this);
     app.alerts.show({ type: 'success' }, 'Metin orijinal şablon haline döndürüldü.');
     m.redraw();
   }
@@ -613,7 +629,7 @@ export default class ShareModal extends Modal {
 
   deleteImage(index) {
     if (this.images.length <= 1) {
-      alert('En az bir görsel bulunmalıdır!');
+      if (this.sh) say('error', 'En az bir fotoğraf kalmalı.'); else alert('En az bir görsel bulunmalıdır!');
       return;
     }
     this.images.splice(index, 1);
@@ -639,7 +655,12 @@ export default class ShareModal extends Modal {
       activeImageIndex: this.activeImageIndex(),
       scheduleTime: this.scheduleTime(),
       captionMode: this.captionMode ? this.captionMode() : 'single',
-      photoKunye: { ...(this.photoKunye || {}) }
+      photoKunye: { ...(this.photoKunye || {}) },
+      igUserTags: this.igUserTags(),
+      igCollaborators: this.igCollaborators(),
+      igPinnedTags: [...(this.igPinnedTags || [])],
+      startText: this.startText,
+      startImages: this.startImages
     };
   }
 
@@ -821,6 +842,15 @@ export default class ShareModal extends Modal {
     if (!files || files.length === 0) return;
     const fileList = Array.from(files).sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' }));
     
+    if (isModern()) {
+      // İmza penceresi bu pencerenin üstünde açılır; yazılan metin ve seçimler yerinde kalır
+      const Desk = window.flarum && flarum.reg && flarum.reg.get('framio-upload-exif', 'forum/components/PhotoDeskModal');
+      if (Desk) {
+        app.modal.show(Desk, { only: 'signature', confirmLabel: 'Devam et', files: fileList, onconfirm: (result) => this.uploadWatermarkedFiles((result && result.files) || fileList, result || {}) }, true);
+        return;
+      }
+    }
+
     const state = this.getCurrentModalState();
     let isHandled = false;
 
@@ -897,7 +927,8 @@ export default class ShareModal extends Modal {
           this.selectedImages.push(Stream(true));
         });
         this.activeImageIndex(this.images.length - 1);
-        app.alerts.show({ type: 'success' }, `✨ ${validUrls.length} yeni filigranlı görsel paylaşıma eklendi.`);
+        if (this.sh) say(validUrls.length < fileList.length ? 'warning' : 'success', validUrls.length < fileList.length ? `${fileList.length} fotoğraftan ${validUrls.length} tanesi eklendi, kalanı yüklenemedi.` : `${validUrls.length} fotoğraf eklendi.`);
+        else app.alerts.show({ type: 'success' }, `✨ ${validUrls.length} yeni filigranlı görsel paylaşıma eklendi.`);
       } else {
         app.alerts.show({ type: 'error' }, 'Görsel yüklenirken bir sorun oluştu.');
       }
@@ -955,6 +986,18 @@ export default class ShareModal extends Modal {
         }
       }
     });
+  }
+
+  /** Yeni tasarım: forumdan seçilen fotoğraflar, pencere kapanmadan eklenir */
+  addImages(urls) {
+    const fresh = (urls || []).filter((u) => u && !this.images.includes(u));
+    if (!fresh.length) return;
+    fresh.forEach((u) => { this.images.push(u); this.selectedImages.push(Stream(true)); });
+    const last = Object.keys(this.photoKunye || {}).map((k) => this.photoKunye[k]).filter(Boolean)[0] || '';
+    fresh.forEach((u) => { const k = this.imageKey(u); if (this.photoKunye && !this.photoKunye[k]) this.photoKunye[k] = last; });
+    this.activeImageIndex(this.images.length - 1);
+    this.prepareImages(this.images);
+    m.redraw();
   }
 
   loadRecentForumImages(query = '') {
@@ -1074,6 +1117,18 @@ export default class ShareModal extends Modal {
   oncreate(vnode) {
     super.oncreate(vnode);
     this.keyHandler = (e) => {
+      if (this.sh && e.key === 'Escape' && this.previewLightboxIndex() === null) {
+        const list = app.modal.modalList || [];
+        if (e.defaultPrevented || (list.length > 1 && list[list.length - 1].componentClass !== ShareModal)) return;
+        const s = this.sh;
+        if (s.picking) s.picking = false;
+        else if (s.menu) s.menu = null;
+        else if (s.preview) s.preview = null;
+        else if (s.tagging) { s.tagging = false; this.pendingTagPos = null; }
+        else return this.hide();
+        m.redraw();
+        return;
+      }
       if (this.previewLightboxIndex() !== null) {
         if (e.key === 'Escape') {
           this.previewLightboxIndex(null);
@@ -1094,6 +1149,8 @@ export default class ShareModal extends Modal {
       }
     };
     window.addEventListener('keydown', this.keyHandler);
+    this.outside = (e) => { if (this.sh && this.sh.menu && !e.target.closest('.Sh-pop, [data-pop]')) { this.sh.menu = null; m.redraw(); } };
+    document.addEventListener('mousedown', this.outside);
     this.mountLightboxPortal();
   }
 
@@ -1106,6 +1163,7 @@ export default class ShareModal extends Modal {
     if (this.keyHandler) {
       window.removeEventListener('keydown', this.keyHandler);
     }
+    if (this.outside) document.removeEventListener('mousedown', this.outside);
     const portal = document.getElementById('framio-share-lightbox-portal');
     if (portal) {
       m.mount(portal, null);
@@ -1114,10 +1172,22 @@ export default class ShareModal extends Modal {
   }
 
   className() {
-    return 'FramioShareModal Modal--large';
+    return this.sh ? 'ShareDesk' : 'FramioShareModal Modal--large';
   }
 
+  /** Yazılmış metin ya da eklenmiş fotoğraf varken yanlışlıkla kapanmasın */
+  hide() {
+    if (this.sh && !this.loading) {
+      const changed = this.uploadingNewImages() || this.images.some((u) => !(this.startImages || []).includes(u)) || this.startText !== this.textState();
+      if (changed && !confirm('Yazdıklarınız ve eklediğiniz fotoğraflar kaydedilmeyecek. Kapatılsın mı?')) return;
+    }
+    super.hide();
+  }
+
+  textState() { return [this.messageFb(), this.messageIg(), this.messageThreads(), this.igUserTags(), this.igCollaborators(), this.igPinnedTags.length].join('\u0000'); }
+
   view() {
+    if (this.sh) return shareView(this);
     return (
       <div className={'Modal modal-dialog ' + this.className()}>
         <div className="Modal-content">
@@ -1980,10 +2050,38 @@ export default class ShareModal extends Modal {
     if (finalImages.length === 0) { alert('En az bir görsel seçmelisiniz!'); this.loading = false; return; }
     if (!this.postToFb() && !this.postToIg() && !this.postToThreads()) { alert('Lütfen gönderiyi paylaşmak için en az bir platform seçin.'); this.loading = false; return; }
 
+    this.sendPost().then((res) => {
+      this.loading = false;
+      app.modal.close();
+      if(res.errors && res.errors.length > 0) {
+          app.alerts.show({ type: 'warning' }, 'Uyarılar: ' + res.errors.join(', '));
+      } else {
+          app.alerts.show({ type: 'success' }, 'Gönderi başarıyla iletildi!');
+      }
+    }).catch((err) => {
+      this.loading = false;
+      app.alerts.show({ type: 'error' }, 'Bir hata oluştu.');
+    });
+  }
+
+  /** Kişi etiketleri, SharePostController'ın kurduğu biçimde (kendi hesabıyla paylaşırken sunucu hazır liste bekler) */
+  personalTags() {
+    const tags = (this.igPinnedTags || []).map((t) => ({ username: t.username, x: t.x, y: t.y }));
+    this.igUserTags().split(/[\s,]+/).map((u) => u.replace(/^@+/, '')).filter((u) => u && !tags.some((t) => t.username === u))
+      .forEach((username, i) => tags.push({ username, x: 0.5, y: Math.min(0.9, 0.5 + i * 0.1) }));
+    return tags.slice(0, 20);
+  }
+
+  /** Gönderiyi seçili hesaba yollar; yanıtı ekran yorumlar */
+  sendPost() {
+    const account = this.accounts[this.selectedAccountIndex()];
+    const finalImages = this.images.filter((img, i) => this.selectedImages[i]());
+    // Yeni tasarım hatayı kendi mesajıyla gösterir
+    const quiet = this.sh ? { errorHandler: () => {} } : {};
     // Tam kalite kopyalar hazır olana kadar beklenir; adresler onlarla değiştirilir
     const swap = (u) => (this.prepared && this.prepared[u]) || u;
     const swapItem = (it) => (it && typeof it === 'object' ? Object.assign({}, it, { url: swap(it.url) }) : swap(it));
-    this.prepareImages(finalImages).then(() => {
+    return this.prepareImages(finalImages).then(() => {
       if (account._isUserOAuth && account._userAccounts) {
         const accountIds = [];
         if (this.postToFb() && account._userAccounts.facebook) accountIds.push(account._userAccounts.facebook);
@@ -1993,6 +2091,7 @@ export default class ShareModal extends Modal {
           throw new Error('Seçili platformlar için bağlı kişisel hesap bulunamadı.');
         }
         return app.request({
+          ...quiet,
           method: 'POST',
           url: app.forum.attribute('apiUrl') + '/framio-social/user/publish',
           body: {
@@ -2006,10 +2105,13 @@ export default class ShareModal extends Modal {
             },
             image_urls: (this.postToFb() ? this.facebookImages(finalImages) : finalImages).map(swapItem),
             schedule_time: this.scheduleTime() || null,
+            collaborators: this.postToIg() ? this.igCollaborators().split(/[\s,]+/).filter(Boolean) : [],
+            user_tags: this.postToIg() ? this.personalTags() : [],
           }
         });
       }
       return app.request({
+        ...quiet,
         method: 'POST',
         url: app.forum.attribute('apiUrl') + '/framio/social-share',
         body: {
@@ -2035,17 +2137,6 @@ export default class ShareModal extends Modal {
           } : null
         }
       });
-    }).then((res) => {
-      this.loading = false;
-      app.modal.close();
-      if(res.errors && res.errors.length > 0) {
-          app.alerts.show({ type: 'warning' }, 'Uyarılar: ' + res.errors.join(', '));
-      } else {
-          app.alerts.show({ type: 'success' }, 'Gönderi başarıyla iletildi!');
-      }
-    }).catch((err) => {
-      this.loading = false;
-      app.alerts.show({ type: 'error' }, 'Bir hata oluştu.');
     });
   }
 }

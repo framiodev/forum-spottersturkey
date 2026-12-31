@@ -70,7 +70,7 @@ export default class LatestActivity extends Component {
                 type: 'users', id: u.id,
                 attributes: { username: u.username, displayName: u.displayName, avatarUrl: u.avatarUrl, color: u.color, slug: u.slug },
             }));
-            return { discussion: r.discussion, latestPost: r.post, snippet: r.snippet, kind: r.kind || 'text', hot: !!r.hot, mainUser: users[0], recentUsers: users };
+            return { discussion: r.discussion, latestPost: r.post, snippet: r.snippet, kind: r.kind || 'text', hot: !!r.hot, at: r.at, mainUser: users[0], recentUsers: users };
         }).filter((g) => g.mainUser);
     }
 

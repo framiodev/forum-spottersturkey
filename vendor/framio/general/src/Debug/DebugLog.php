@@ -243,6 +243,7 @@ class DebugLog
     {
         try {
             $at = $at ?? Carbon::now();
+            $row = \Framio\General\Secrets\Mask::value($row);
             // Parmak izi: sayı/kimlik farkları aynı hatayı bölmesin
             $normalized = preg_replace(['/\d+/', '/\'[^\']*\'|"[^"]*"/'], ['N', 'S'], (string) $row['message']);
             $row['fingerprint'] = sha1(implode('|', [$row['origin'], $row['exception'], $row['file'], $row['line'], mb_substr($normalized, 0, 300)]));

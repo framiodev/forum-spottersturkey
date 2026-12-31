@@ -7,7 +7,8 @@ DirectoryIndex index.php index.html
   RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
 
   # Hassas dosya ve klasörleri web'den kapat (Flarum standart kuralları + projeye özel)
-  RewriteRule /\.git / [F,L]
+  # Noktayla başlayan her dosya ve klasör (.env.deploy, .git…); sertifika doğrulaması için .well-known açık kalır
+  RewriteRule (^|/)\.(?!well-known(/|$)) / [F,L]
   RewriteRule ^auth\.json$ / [F,L]
   RewriteRule ^composer\.(lock|json)$ / [F,L]
   RewriteRule ^config\.php$ / [F,L]
@@ -16,7 +17,7 @@ DirectoryIndex index.php index.html
   RewriteRule ^vendor/(.*)?$ / [F,L]
   RewriteRule ^packages/(.*)?$ / [F,L]
   RewriteRule ^_kurulum/(.*)?$ / [F,L]
-  RewriteRule \.(sql|log|bak)$ / [F,L]
+  RewriteRule \.(sql|log|bak|ps1|old)$ / [F,L]
 
   # Pass requests that don't refer directly to files in the filesystem to index.php
   RewriteCond %{REQUEST_FILENAME} !-f

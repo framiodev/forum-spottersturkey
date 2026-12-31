@@ -112,7 +112,7 @@ export default class HeaderStyleEditor {
         className={'CHS-HP-Item' + (e.kids.length ? ' has-kids' : '') + (this.dragFrom === e.srcIndex ? ' is-dragging' : '') + (this.dragOver === e.srcIndex && this.dragFrom !== e.srcIndex ? ' is-over' : '')}
         key={e.key + '-' + i}
         draggable={e.locked ? 'false' : 'true'}
-        title={e.locked ? 'Kategoriler en sonda sabittir' : 'Sürükleyerek sağa / sola taşıyın'}
+        title={e.locked ? 'Kategoriler en sonda sabittir' : 'Sürükleyerek sağa / sola taşı'}
         ondragstart={(ev) => {
           if (e.locked) return ev.preventDefault();
           this.dragFrom = e.srcIndex;

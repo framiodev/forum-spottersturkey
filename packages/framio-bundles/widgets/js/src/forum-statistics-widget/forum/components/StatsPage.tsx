@@ -8,6 +8,8 @@ import type Mithril from 'mithril';
 import StatsView from '../../common/components/StatsView';
 import { readConfig } from '../../common/metrics';
 import humanTime from 'flarum/common/utils/humanTime';
+import { statsPage } from '../../../modern/Stats';
+import { isModern } from '../../../modern/util';
 import { memberRows, membersPageUrl } from '../../common/components/NewMembersWidget';
 
 const SERIES: Array<[string, string, string]> = [
@@ -74,6 +76,8 @@ export default class StatsPage extends Page {
   }
 
   view() {
+    if (isModern()) return statsPage(this);
+
     return (
       <PageStructure className="FramioStatsPage" sidebar={() => <IndexSidebar />}>
         {this.content()}

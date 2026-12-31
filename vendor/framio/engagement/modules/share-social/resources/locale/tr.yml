@@ -1,7 +1,7 @@
 framio-share-social: &share_social_tr
   admin:
     settings:
-      canonical-urls: "Paylaşım için standart (canonical) URL'ler kullanın"
+      canonical-urls: "Paylaşım için standart (canonical) URL'ler kullan"
       plain-copy: "Bağlantıyı kopyalama alanını göster (Düz URL)"
       default-option: "Varsayılan paylaşım seçeneği"
       default-option-help: |
@@ -13,12 +13,12 @@ framio-share-social: &share_social_tr
         Buraya istediğiniz yeni sosyal platformları her satıra bir tane gelecek şekilde şu formatta ekleyebilirsiniz:
         Platform Adı | İkon Sınıfı | Paylaşım URL Şablonu | Buton Rengi (Opsiyonel)
 
-        Kullanabileceğiniz şablon değişkenleri: {url}, {title}, {description}
+        Kullanabileceğiniz şablon değişkenleri: '{url}', '{title}', '{description}'
 
         Örnekler:
-        Discord | fa-brands fa-discord | https://discord.com/channels/@me?content={title}%20{url} | #5865F2
-        Signal | fas fa-comment-dots | sgnl://share?text={title}%20{url} | #3A76F0
-        Ekşi Sözlük | fas fa-feather | https://eksisozluk.com/?q={title} | #538351
+        Discord | fa-brands fa-discord | https://discord.com/channels/@me?content='{title}'%20'{url}' | #5865F2
+        Signal | fas fa-comment-dots | sgnl://share?text='{title}'%20'{url}' | #3A76F0
+        Ekşi Sözlük | fas fa-feather | https://eksisozluk.com/?q='{title}' | #538351
       custom-networks-placeholder: "Discord | fa-brands fa-discord | https://discord.com/... | #5865F2"
 
   forum:

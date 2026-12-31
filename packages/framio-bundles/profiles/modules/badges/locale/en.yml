@@ -204,6 +204,10 @@ framio-badges: &badges_en
     # Metrics
     metrics:
       post_count: Post Count
+      photo_count: Photos Shared
+      city_count: Cities Photographed
+      night_photos: Night Photos (21:00–05:00)
+      photo_of_day: Photo of the Day Picks
       discussion_count: Discussions Started
       likes_received: Likes Received
       likes_given: Likes Given

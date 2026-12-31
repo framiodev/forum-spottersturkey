@@ -74,7 +74,7 @@ export function postSeoTools(page, post) {
         ]),
 
         g && !g.loading ? m('div.FramioPostSeo-panel', g.error ? m('div.FramioPostSeo-bad', g.error) : [
-            m('div', { className: g.indexed ? 'FramioPostSeo-ok' : 'FramioPostSeo-bad' }, g.indexed ? '🟢 Google dizininde' : '🔴 Google dizininde değil'),
+            m('div', { className: g.indexed ? 'FramioPostSeo-ok' : 'FramioPostSeo-bad' }, g.indexed ? 'Google dizininde' : 'Google dizininde değil'),
             g.details ? m('dl.FramioPostSeo-dl', [
                 m('dt', 'Kapsam'), m('dd', g.details.coverageState || '-'),
                 m('dt', 'Son tarama'), m('dd', (g.details.lastCrawlTime || '-').replace('T', ' ').replace('Z', ' UTC')),

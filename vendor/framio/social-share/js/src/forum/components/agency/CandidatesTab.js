@@ -85,7 +85,7 @@ export default class CandidatesTab extends Component {
             return true;
           });
           return filtered.length === 0
-            ? <p className="AgencyEmpty">Bu filtrede bekleyen aday yok. "Tüm Arşivi Tara" ile forumdaki tüm görselleri tarayabilirsin.</p>
+            ? <p className="AgencyEmpty">Bu filtrede bekleyen aday yok. "Tüm Arşivi Tara" ile forumdaki tüm görselleri tarayabilirsiniz.</p>
             : <div className="AgencyCards">{filtered.map((c) => this.card(c))}</div>;
         })()}
       </div>

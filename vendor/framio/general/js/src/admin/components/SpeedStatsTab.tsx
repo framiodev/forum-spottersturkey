@@ -63,7 +63,7 @@ export default class SpeedStatsTab extends Component {
 
     return (
       <div className="container SpeedCacheSettingsPage">
-        <h2>{app.translator.trans('framio-general.admin.speed.title')}</h2>
+        <h2 className="Pn-dup">{app.translator.trans('framio-general.admin.speed.title')}</h2>
         <p className="helpText">{app.translator.trans('framio-general.admin.speed.subtitle')}</p>
 
         <div className="SpeedStats-grid">

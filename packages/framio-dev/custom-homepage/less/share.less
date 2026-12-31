@@ -1,0 +1,403 @@
+/* ==========================================================================
+   SOSYAL MEDYADA PAYLAŞMA (yeni tasarım): social-share modern/ShareView.js
+   Fotoğraf ekleme penceresiyle aynı dil: koyu sayfa, kesilmeyen büyük fotoğraf, sağda panel.
+   Sh-: gönderi ekranı ve hikâyeyle ortak parçalar. St-: hikâye stüdyosu (studio.less).
+   ========================================================================== */
+@media all {
+    .St-New.St-New {
+        /* Kaydırma çubuğu payı pencereyi ortadan kaydırmasın */
+        .ModalManager:has(.ShareDesk) { scrollbar-gutter: auto; }
+        .ModalManager:has(> .ShareDesk.is-studio), .ModalManager:has(.ShareDesk.is-studio):not(:has(.PhotoDesk)) { overflow: hidden; }
+        .Sh-focus { outline: 0; }
+
+        .Modal.ShareDesk {
+            width: 100%;
+            display: flow-root;
+            max-width: none;
+            min-height: 100vh;
+            margin: 0;
+            padding: 0;
+            font-size: 15.5px;
+            line-height: 1.45;
+            color: #fff;
+            background: #0b0c0f;
+            box-shadow: 0 0 0 40px #0b0c0f;
+        }
+
+        /* Sıfırlama zayıf kalmalı: parçaların kendi kuralları onu her zaman geçer */
+        :where(.ShareDesk) {
+            :where(button) {
+                font: inherit;
+                color: inherit;
+                padding: 0;
+                text-align: left;
+                background: none;
+                border: 0;
+                border-radius: 0;
+                cursor: pointer;
+            }
+
+            :where(button):disabled { opacity: 0.4; cursor: default; }
+            :where(p, h2, h3, h4, h5) { margin: 0; color: inherit; font-family: inherit; letter-spacing: normal; text-transform: none; }
+            :where(label) { margin: 0; font-weight: 400; }
+            :where(input, textarea) { font: inherit; color: inherit; background: none; border: 0; border-radius: 0; outline: 0; box-shadow: none; }
+            :where(input[type='file']) { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+            :where(button, a, label, input[type='range']):focus-visible,
+            :where(label):has(input[type='file']:focus-visible) { outline: 2px solid var(--st-accent); outline-offset: 2px; }
+        }
+
+        .Sh-window {
+            display: grid;
+            grid-template-columns: ~"minmax(0, 1fr) clamp(350px, 31%, 420px)";
+            width: ~"min(1350px, calc(100% - 64px))";
+            height: ~"min(760px, calc(100vh - 48px))";
+            min-height: 520px;
+            margin: ~"max(24px, calc((100vh - 760px) / 2)) auto 24px";
+        }
+
+        .Sh-left { position: relative; display: grid; grid-template-rows: minmax(0, 1fr) auto 78px; min-width: 0; min-height: 0; }
+
+        .Sh-stage {
+            display: grid;
+            place-items: center;
+            min-height: 0;
+            container-type: size;
+        }
+
+        .Sh-photo {
+            position: relative;
+            width: ~"min(100cqw, calc(100cqh * var(--r)))";
+            aspect-ratio: ~"var(--r)";
+            cursor: zoom-in;
+
+            &.is-tagging { cursor: crosshair; }
+            > img { display: block; width: 100%; height: 100%; object-fit: contain; }
+        }
+
+        .Sh-pin {
+            position: absolute;
+            display: flex;
+            align-items: center;
+            gap: 9px;
+            padding: 5px 10px;
+            font-size: 14px;
+            font-weight: 600;
+            white-space: nowrap;
+            color: #fff;
+            background: rgba(11, 12, 15, 0.9);
+            transform: translate(-50%, -50%);
+            cursor: default;
+
+            button { font-size: 13px; }
+            input { width: 130px; }
+        }
+
+        .Sh-tools {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 8px 24px;
+            min-width: 0;
+            min-height: 56px;
+            padding: 8px 24px 8px 0;
+            font-weight: 600;
+            white-space: nowrap;
+
+            i { margin-right: 8px; font-size: 14px; color: #aab1bd; }
+            button:not(:disabled):hover, button:not(:disabled):hover i { color: #ff8f88; }
+            .Sh-right { margin-left: auto; }
+        }
+        .Sh-hint { font-weight: 400; color: #c9ced8; }
+
+        .Sh-strip { display: flex; gap: 10px; padding: 2px; overflow-x: auto; overflow-y: hidden; scrollbar-width: thin; }
+
+        .Sh-thumb {
+            position: relative;
+            flex: none;
+            height: 72px;
+
+            img { display: block; width: auto; height: 72px; max-width: none; opacity: 0.55; }
+            &:hover img, &.is-active img { opacity: 1; }
+            &.is-off img { opacity: 0.25; }
+            &.is-active { outline: 2px solid var(--st-accent-fill); }
+            &.is-target { box-shadow: -4px 0 0 var(--st-accent); }
+
+            .Sh-num {
+                position: absolute;
+                left: 6px;
+                top: 6px;
+                width: 24px;
+                height: 24px;
+                display: grid;
+                place-items: center;
+                font-size: 13px;
+                font-weight: 700;
+                color: #fff;
+                border-radius: 50%;
+                background: var(--st-accent-fill);
+            }
+            &.is-off .Sh-num { background: #3b414d; }
+        }
+
+        .Sh-addWrap { position: relative; flex: none; }
+        .ShareDesk .Sh-add {
+            width: 108px;
+            height: 72px;
+            padding: 0 20px;
+            font-size: 14px;
+            line-height: 1.3;
+            text-align: center;
+            color: #c9ced8;
+            border: 1px dashed #4b5563;
+            &:not(:disabled):hover { color: #fff; border-color: #fff; }
+        }
+
+        .Sh-drop {
+            position: absolute;
+            inset: 0;
+            z-index: 5;
+            display: grid;
+            place-items: center;
+            font-size: 21px;
+            font-weight: 700;
+            background: rgba(11, 12, 15, 0.9);
+            border: 2px dashed #fff;
+            pointer-events: none;
+        }
+
+        /* ── Ağda nasıl görünür ── */
+        .Sh-preview { grid-row: ~"1 / -1"; display: flex; flex-direction: column; align-items: center; min-height: 0; }
+        .Sh-previewBar {
+            display: flex;
+            gap: 24px;
+            width: ~"min(560px, calc(100% - 48px))";
+            padding-bottom: 16px;
+            font-size: 16px;
+            color: #aab1bd;
+
+            .is-on { font-weight: 700; color: #fff; box-shadow: 0 4px 0 var(--st-accent-fill); }
+            .Sh-back { margin-left: auto; font-weight: 600; color: #fff; }
+            i { margin-right: 8px; }
+        }
+        .Sh-previewScroll { flex: 1; width: 100%; min-height: 0; overflow: auto; display: grid; justify-items: center; align-content: start; scrollbar-width: thin; scrollbar-color: #3b414d transparent; }
+
+        .Sh-card {
+            width: ~"min(560px, calc(100% - 48px))";
+            font: ~"15px/1.42 -apple-system, 'Segoe UI', Roboto, sans-serif";
+            color: #111418;
+            background: #fefefe;
+
+            header { display: flex; align-items: center; gap: 11px; padding: 11px 14px; > div { flex: 1; line-height: 1.25; } }
+            .Sh-logo { width: 38px; height: 38px; }
+            small { display: block; font-size: 13px; color: #6b7280; }
+            p { padding: 0 14px 14px; white-space: pre-wrap; overflow-wrap: anywhere; }
+            em { font-style: normal; color: #00376b; }
+            img { display: block; }
+
+            &.is-fb em, &.is-th em { color: #0064d1; }
+            &.is-fb footer { display: flex; justify-content: space-around; padding: 11px; font-weight: 600; color: #65676b; i { margin-right: 7px; } }
+
+            &.is-th {
+                display: grid;
+                grid-template-columns: 40px minmax(0, 1fr);
+                gap: 12px;
+                padding: 16px;
+                .Sh-logo { width: 40px; height: 40px; }
+                small { display: inline; }
+                p { padding: 2px 0 12px; }
+                .Sh-cardIcons { padding: 14px 0 0; font-size: 19px; }
+            }
+        }
+
+        .Sh-cardPhoto {
+            position: relative;
+            img { width: 100%; }
+            .is-over { position: absolute; inset: 0; height: 100%; object-fit: cover; }
+            button { position: absolute; left: 12px; top: 50%; width: 28px; height: 28px; margin-top: -14px; display: grid; place-items: center; font-size: 12px; color: #111418; border-radius: 50%; background: rgba(255, 255, 255, 0.92); &.is-next { left: auto; right: 12px; } }
+        }
+        .Sh-cardTag { position: absolute; left: 12px; bottom: 12px; width: 27px; height: 27px; display: grid; place-items: center; font-size: 12px; color: #fff; border-radius: 50%; background: rgba(20, 23, 28, 0.85); }
+        .Sh-cardIcons {
+            position: relative;
+            display: flex;
+            align-items: center;
+            gap: 16px;
+            padding: 12px 14px 8px;
+            font-size: 22px;
+            span { position: absolute; left: 50%; display: flex; gap: 5px; transform: translateX(-50%); }
+            u { width: 6px; height: 6px; border-radius: 50%; background: #d1d5db; &.is-on { background: #0095f6; } }
+            .fa-bookmark { margin-left: auto; }
+        }
+        .is-th .Sh-cardIcons .fa-bookmark { margin-left: 0; }
+        .Sh-cardStrip { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; img { height: 280px; max-width: none; } &.is-one img { width: 100%; height: auto; } }
+        .Sh-cardGrid {
+            display: grid;
+            grid-template-columns: repeat(6, 1fr);
+            gap: 2px;
+            span { position: relative; grid-column: span 3; }
+            img { width: 100%; height: 100%; object-fit: cover; aspect-ratio: ~"3 / 2"; }
+            b { position: absolute; inset: 0; display: grid; place-items: center; font-size: 28px; color: #fff; background: rgba(0, 0, 0, 0.5); }
+            &.is-1 span { grid-column: ~"1 / -1"; img { aspect-ratio: auto; } }
+            &.is-3 span:first-child { grid-column: ~"1 / -1"; }
+            &.is-5 span:nth-child(n + 3) { grid-column: span 2; }
+        }
+
+        /* ── Sağ panel ── */
+        .Sh-panel { display: flex; flex-direction: column; min-height: 0; padding: 24px 28px 26px; color: var(--st-text-strong); background: var(--st-canvas); }
+
+        .Sh-head {
+            display: flex;
+            align-items: center;
+            gap: 26px;
+            flex: none;
+            font-size: 21px;
+            color: var(--st-text-muted);
+
+            .ShareDesk & > button:not(.Sh-x) { font-weight: 600; &:hover { color: var(--st-accent); } }
+            .is-on { font-size: 21px; line-height: 1.45; font-weight: 800; color: var(--st-text-strong); box-shadow: 0 4px 0 var(--st-accent-fill); }
+            .Sh-x { margin-left: auto; margin-right: -9px; }
+        }
+        .ShareDesk .Sh-x { width: 34px; height: 34px; font-size: 18px; text-align: center; color: var(--st-text-muted); &:hover { color: var(--st-accent); } }
+
+        .Sh-accountRow { display: flex; align-items: center; gap: 12px; flex: none; margin-top: 20px; }
+        .Sh-account {
+            position: relative;
+            flex: 1;
+            min-width: 0;
+            display: flex;
+            align-items: center;
+            gap: 13px;
+            > button { min-width: 0; line-height: 1.3; opacity: 1 !important; }
+            b { display: block; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; i { margin-left: 7px; font-size: 11px; } }
+            small { display: block; font-size: 14px; color: var(--st-text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        }
+        .Sh-logo { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: #a50020 center / 76% no-repeat; &.is-letter { font-size: 18px; font-weight: 700; color: #fff; } }
+        .Sh-nets { display: flex; gap: 8px; }
+        .ShareDesk .Sh-nets button {
+            width: 40px;
+            height: 40px;
+            font-size: 18px;
+            text-align: center;
+            color: var(--st-text-muted);
+            border-radius: 50%;
+            background: var(--st-surface-hover);
+            &.is-on { color: #fff; &.is-fb { background: #1877f2; } &.is-ig { background: linear-gradient(45deg, #f09433, #dc2743 50%, #bc1888); } &.is-th { background: #111; } }
+        }
+        &[data-theme^=dark] .ShareDesk .Sh-nets button.is-on.is-th { background: #000; box-shadow: inset 0 0 0 1px #4b5563; }
+
+        .Sh-body { flex: 1; min-height: 0; display: flex; flex-direction: column; margin: 0 -28px; padding: 20px 28px 0; overflow-y: auto; scrollbar-width: thin; > * { flex: none; } }
+        .Sh-tabs {
+            display: flex;
+            gap: 20px;
+            font-size: 15px;
+            color: var(--st-text-muted);
+            button:hover { color: var(--st-accent); }
+            .is-on { font-weight: 700; color: var(--st-text-strong); box-shadow: 0 3px 0 var(--st-accent-fill); }
+            i { display: inline-block; width: 6px; height: 6px; margin-left: 6px; border-radius: 50%; vertical-align: middle; background: var(--st-accent-fill); }
+        }
+        .ShareDesk .Sh-body .Sh-text { flex: 1 0 130px; width: 100%; margin-top: 12px; padding: 0; font-size: 16px; line-height: 1.5; resize: none; scrollbar-width: thin; &:disabled { opacity: 0.55; } &::placeholder { color: var(--st-text-muted); } }
+        .Sh-under { display: flex; gap: 18px; min-height: 40px; align-items: center; font-size: 14px; button { font-weight: 600; &:hover { color: var(--st-accent); } } span { margin-left: auto; color: var(--st-text-muted); font-variant-numeric: tabular-nums; &.is-over { font-weight: 700; color: var(--st-accent); } } }
+
+        .ShareDesk .Sh-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 14px;
+            width: 100%;
+            min-height: 46px;
+            color: var(--st-text-strong);
+            border-top: 1px solid var(--st-rule);
+            > span { flex: none; color: var(--st-text-muted); }
+            > b { font-weight: 600; i { margin-left: 8px; font-size: 11px; } }
+            > input { flex: 1; min-width: 0; padding: 0; text-align: right; font-weight: 600; &::placeholder { font-weight: 400; color: var(--st-text-muted); } }
+        }
+        .ShareDesk .Sh-ai { gap: 11px; white-space: nowrap; font-size: 15px; > i { color: var(--st-accent); } > span { flex: 1; overflow: hidden; text-overflow: ellipsis; } button { font-weight: 700; &:hover { color: var(--st-accent); } } .Sh-link { margin-left: 3px; } }
+        .ShareDesk .Sh-note { padding: 0 0 10px; border-bottom: 1px solid var(--st-field); margin-bottom: 12px; &::placeholder { color: var(--st-text-muted); } }
+        .Sh-sources { display: flex; flex-wrap: wrap; gap: 3px 14px; padding-bottom: 12px; font-size: 14px; span { color: var(--st-text-muted); } a { max-width: 210px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--st-text-strong); text-decoration: underline; text-underline-offset: 3px; } }
+        .Sh-seg { display: flex; gap: 16px; button { font-weight: 600; color: var(--st-text-muted); } .is-on { color: var(--st-accent); } }
+        .Sh-kunye { display: flex; gap: 14px; padding: 12px 0; border-top: 1px solid var(--st-rule); img { width: 96px; height: 100%; max-height: 72px; object-fit: contain; object-position: top; } div { flex: 1; } small { font-size: 14px; color: var(--st-text-muted); } textarea { display: block; width: 100%; padding: 2px 0; line-height: 1.45; resize: none; } }
+        .ShareDesk .Sh-link { font-weight: 600; color: var(--st-accent); &:hover { text-decoration: underline; } }
+
+        .Sh-when.is-open { margin: 0 -28px; padding: 0 28px 14px; background: var(--st-surface-hover); }
+        .Sh-whenList > button { display: flex; justify-content: space-between; width: 100%; padding: 8px 0; span:last-child { color: var(--st-text-muted); } &:hover, &.is-on, &.is-on span { color: var(--st-accent); } &.is-on { font-weight: 700; } }
+        .Sh-whenDate { display: flex; gap: 18px; padding-top: 8px; label { flex: 1; font-size: 14px; color: var(--st-text-muted); } input { display: block; width: 100%; padding: 2px 0 6px; font-size: 15.5px; font-weight: 600; color: var(--st-text-strong); border-bottom: 1px solid var(--st-field); } }
+        &[data-theme^=dark] .ShareDesk { input[type='date'], input[type='time'] { color-scheme: dark; } }
+        .Sh-warn { padding-top: 10px; color: var(--st-accent); }
+
+        .ShareDesk .Sh-go {
+            flex: none;
+            width: 100%;
+            height: 52px;
+            margin-top: 14px;
+            font-size: 16px;
+            font-weight: 700;
+            text-align: center;
+            color: #fff;
+            background: var(--st-accent-fill);
+            &:not(:disabled):hover { filter: brightness(1.12); }
+            &:disabled { color: var(--st-text-muted); background: var(--st-surface-hover); opacity: 1; }
+        }
+
+        /* ── Açılan listeler ── */
+        .Sh-pop {
+            position: absolute;
+            left: 0;
+            top: ~"calc(100% + 8px)";
+            z-index: 20;
+            min-width: 210px;
+            max-height: 320px;
+            padding: 8px 0;
+            overflow: auto;
+            color: var(--st-text-strong);
+            background: var(--st-canvas);
+            border: 1px solid var(--st-rule);
+            box-shadow: 0 14px 40px rgba(0, 0, 0, 0.35);
+
+            &.is-up { position: fixed; top: auto; left: auto; transform: ~"translateY(calc(-100% - 82px))"; }
+            > button, > label { display: block; width: 100%; padding: 9px 18px; cursor: pointer; white-space: nowrap; &:hover { background: var(--st-surface-hover); } &.is-on { font-weight: 700; color: var(--st-accent); } }
+        }
+
+        /* ── Forumdan fotoğraf seç ── */
+        .Sh-picker { position: fixed; inset: 0; z-index: 40; display: grid; place-items: center; background: rgba(6, 7, 9, 0.8); }
+        .Sh-pickerBox {
+            display: flex;
+            flex-direction: column;
+            width: ~"min(1080px, calc(100% - 64px))";
+            height: ~"min(780px, calc(100vh - 64px))";
+            color: var(--st-text-strong);
+            background: var(--st-canvas);
+            header { display: flex; align-items: center; gap: 24px; padding: 20px 28px; h3 { font-size: 21px; font-weight: 800; white-space: nowrap; } }
+            footer { padding: 0 28px 24px; }
+        }
+        .Sh-search { flex: 1; display: flex; align-items: center; gap: 11px; height: 40px; color: var(--st-text-muted); border-bottom: 1px solid var(--st-field); input { flex: 1; min-width: 0; color: var(--st-text-strong); } }
+        .Sh-pickerList {
+            flex: 1;
+            min-height: 0;
+            padding: 4px 28px 20px;
+            overflow: auto;
+            scrollbar-width: thin;
+            > p { padding: 60px 0; text-align: center; color: var(--st-text-muted); }
+            section { padding: 14px 0; border-top: 1px solid var(--st-rule); > div { display: flex; flex-wrap: wrap; gap: 8px; } }
+            h4 { margin-bottom: 9px; font-size: 15.5px; font-weight: 700; span { margin-left: 12px; font-weight: 400; color: var(--st-text-muted); } }
+            section button {
+                position: relative;
+                height: 104px;
+                img { display: block; height: 104px; width: auto; max-width: none; }
+                &.is-on { outline: 3px solid var(--st-accent-fill); }
+                &:disabled img { opacity: 0.4; }
+                b, span { position: absolute; left: 7px; top: 7px; min-width: 25px; height: 25px; padding: 0 7px; display: grid; place-items: center; font-size: 13px; color: #fff; background: var(--st-accent-fill); }
+                b { padding: 0; border-radius: 50%; }
+                span { background: rgba(11, 12, 15, 0.85); }
+            }
+        }
+    }
+}
+
+/* Tablet ve dar pencereler */
+@media (max-width: 1100px) {
+    .St-New.St-New {
+        .Sh-window { width: ~"calc(100% - 32px)"; }
+        .Sh-tools { column-gap: 18px; padding-right: 14px; font-size: 14.5px; }
+        .ShareDesk .Sh-ai:has(button) > span { display: none; }
+        .ShareDesk .Sh-ai:has(button) { justify-content: flex-start; gap: 15px; .Sh-link { margin-left: auto; } }
+    }
+}

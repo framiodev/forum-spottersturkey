@@ -217,6 +217,11 @@ export default class TriggerBuilder extends Component<TriggerBuilderAttrs> {
 
   getAvailableMetrics(): MetricOption[] {
     const metrics: MetricOption[] = [
+      // Fotoğraf ölçüleri (PhotoMetric.php)
+      ...['photo_count', 'city_count', 'night_photos', 'photo_of_day'].map((value) => ({
+        value,
+        label: app.translator.trans(`fof-badges.admin.metrics.${value}`) as string,
+      })),
       {
         value: 'post_count',
         label: app.translator.trans('fof-badges.admin.metrics.post_count') as string,

@@ -17,7 +17,12 @@ class LightboxRedirectMiddleware implements MiddlewareInterface
     {
         $cookie = FigRequestCookies::get($request, 'framio_lightbox_open');
         
-        if ($cookie->getValue() === '1') {
+        // Akış ve görüntüleyici, açık fotoğrafın konu adresini adres çubuğuna yazar (utils/shownUrl.js); yalnızca
+        // o adres yenilenince geldiği sayfaya dönülür. Elle açılan başka adresler yönlendirilmez.
+        $shown = rawurldecode((string) FigRequestCookies::get($request, 'framio_lightbox_url')->getValue());
+        $path = rawurldecode($request->getUri()->getPath());
+
+        if ($cookie->getValue() === '1' && $path !== '/' && $path !== '' && str_ends_with($shown, $path)) {
             $originalUrl = '/';
             $originalUrlCookie = FigRequestCookies::get($request, 'framio_original_url');
             if ($originalUrlCookie->getValue()) {

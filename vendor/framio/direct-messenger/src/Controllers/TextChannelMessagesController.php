@@ -5,6 +5,7 @@ namespace Framio\DirectMessenger\Controllers;
 use Flarum\Http\RequestUtil;
 use Framio\DirectMessenger\TextChannel;
 use Framio\DirectMessenger\TextChannelMessage;
+use Framio\DirectMessenger\MediaStore;
 use Framio\DirectMessenger\ResponseFormatter;
 use Laminas\Diactoros\Response\JsonResponse;
 use Psr\Http\Message\ResponseInterface;
@@ -42,7 +43,7 @@ class TextChannelMessagesController implements RequestHandlerInterface
             $afterId = (int) Arr::get($params, 'after_id', 0);
             $limit = min(50, max(10, (int) Arr::get($params, 'limit', 30)));
 
-            $query = TextChannelMessage::with('user')
+            $query = TextChannelMessage::with('user.groups')
                 ->where('channel_id', $channelId);
 
             if ($afterId > 0) {
@@ -72,24 +73,10 @@ class TextChannelMessagesController implements RequestHandlerInterface
             // Handle file uploads (audio, video, image)
             $uploadedFiles = $request->getUploadedFiles();
             if (isset($uploadedFiles['media'])) {
-                $file = $uploadedFiles['media'];
-                $extension = pathinfo($file->getClientFilename(), PATHINFO_EXTENSION);
-                if (!$extension && $msgType === 'audio') {
-                    $extension = 'webm';
-                } elseif (!$extension && $msgType === 'video') {
-                    $extension = 'webm';
-                } elseif (!$extension && $msgType === 'image') {
-                    $extension = 'jpg';
+                $messageText = MediaStore::put($uploadedFiles['media'], (string) $msgType);
+                if ($messageText === null) {
+                    return new JsonResponse(['error' => 'Bu dosya türü gönderilemiyor.'], 422);
                 }
-
-                $filename = \Illuminate\Support\Str::random(20) . '.' . $extension;
-                $uploadDir = public_path('assets/messenger');
-                if (!is_dir($uploadDir)) {
-                    mkdir($uploadDir, 0755, true);
-                }
-
-                $file->moveTo($uploadDir . '/' . $filename);
-                $messageText = '/assets/messenger/' . $filename;
             }
 
             if (empty($messageText)) {

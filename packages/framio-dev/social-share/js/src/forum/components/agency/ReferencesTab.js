@@ -147,7 +147,7 @@ export default class ReferencesTab extends Component {
 
         {this.mode !== 'accounts' ? (
           recentList.length === 0
-            ? <p className="AgencyEmpty">Gösterilecek paylaşım yok. "★ Öncelikli Hesaplar" için önce Hesap Yönetimi'nden yıldızlayabilir veya "Şimdi Analiz Et" diyebilirsin.</p>
+            ? <p className="AgencyEmpty">Gösterilecek paylaşım yok. "★ Öncelikli Hesaplar" için önce Hesap Yönetimi'nden yıldızlayabilir veya "Şimdi Analiz Et" diyebilirsiniz.</p>
             : (
               <div>
                 <div className="AgencyPostGrid">{recentList.slice(0, this.limit).map((m2) => this.tile(m2))}</div>

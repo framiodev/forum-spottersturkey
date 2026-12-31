@@ -8,6 +8,20 @@ import Icon from 'flarum/common/components/Icon';
 import sortWidgets from '../../common/utils/sortWidgets';
 import type { Widget } from '../../common/extend/Widgets';
 import Alert from 'flarum/common/components/Alert';
+import { BUNDLED } from '../../common/WidgetManager';
+
+/**
+ * Paketteki modüller eski eklenti adlarıyla kaydolur ama ayrı eklenti olarak kurulu değildir:
+ * adları ve simgeleri buradan gelir.
+ */
+const BUNDLED_INFO: Record<string, [string, string]> = {
+  'fof-forum-statistics-widget': ['Forum İstatistikleri', 'fas fa-chart-bar'],
+  'fof-forum-statistics-widget:newMembers': ['Yeni Üyeler', 'fas fa-user-plus'],
+  'fof-online-users-widget': ['Çevrimiçi Kullanıcılar', 'fas fa-user-clock'],
+  'fof-top-posters-widget': ['En Çok Paylaşanlar', 'fas fa-trophy'],
+  'fof-news-widget': ['Haber ve Duyuru Bandı', 'fas fa-bullhorn'],
+  'justoverclock-socialcards': ['Sosyal Kartlar', 'fas fa-share-alt'],
+};
 
 interface WidgetEditorAttrs extends ExtensionPageAttrs {}
 
@@ -118,7 +132,7 @@ export default class WidgetEditor extends ExtensionPage<WidgetEditorAttrs> {
         <div className="FoF-ForumWidgets-widgets">
           <ol data-section="store" className="FoF-ForumWidgets-widgets-store">
             {app.widgets.widgets
-              .filter((widget: Widget) => app.data.extensions[widget.extension!])
+              .filter((widget: Widget) => app.data.extensions[widget.extension!] || BUNDLED.includes(widget.extension!))
               .map((widget: Widget, index: number) => {
                 const attrs = {};
                 const available = this.isWidgetAvailable(widget);
@@ -184,14 +198,16 @@ export default class WidgetEditor extends ExtensionPage<WidgetEditorAttrs> {
 
   widget(widget: Widget, placed: boolean = false): Mithril.Children {
     const extension = app.data.extensions[widget.extension!];
+    const [title, iconName] = BUNDLED_INFO[widget.id!] || BUNDLED_INFO[widget.extension!] || [widget.extension, 'fas fa-puzzle-piece'];
+    const icon: any = extension ? extension.icon : { name: iconName, backgroundColor: '#e74c3c', color: '#fff' };
 
     return (
       <div className="FoF-ForumWidgets-Widget-container">
         <div className="FoF-ForumWidgets-Widget">
-          <span className="FoF-ForumWidgets-Widget-icon ExtensionIcon" style={extension.icon}>
-            {extension.icon ? <Icon name={extension.icon.name} /> : ''}
+          <span className="FoF-ForumWidgets-Widget-icon ExtensionIcon" style={icon}>
+            {icon ? <Icon name={icon.name} /> : ''}
           </span>
-          <span className="FoF-ForumWidgets-Widget-title">{extension.extra['flarum-extension'].title}</span>
+          <span className="FoF-ForumWidgets-Widget-title">{extension ? extension.extra['flarum-extension'].title : title}</span>
         </div>
       </div>
     );

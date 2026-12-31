@@ -1005,7 +1005,7 @@ export default class FramioStudioModal extends Modal {
             </div>
 
             {/* PHOTOSHOP TARZI YÜZEN AI ÇUBUĞU */}
-            {this.hasSelection && !this.isBusy && (
+            {this.hasSelection && !this.isBusy && app.forum.attribute('framioAiEditEnabled') !== false && (
               <div className="FS-AiTaskBar">
                 <Button className="Button FS-CancelBtn" icon="fas fa-eraser" onclick={() => this.runAiAction('remove')}>
                   AI Kaldır

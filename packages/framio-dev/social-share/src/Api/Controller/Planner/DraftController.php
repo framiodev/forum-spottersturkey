@@ -12,7 +12,7 @@ use Framio\SocialShare\Services\Planner\GeminiKeys;
 use Framio\SocialShare\Services\Planner\HeatmapService;
 use Framio\SocialShare\Services\Planner\PlateHistoryService;
 use Framio\SocialShare\Services\Planner\ReferenceAnalyzer;
-use GuzzleHttp\Client;
+use Framio\SocialShare\Services\SafeClient as Client;
 use Illuminate\Database\ConnectionInterface;
 use Laminas\Diactoros\Response\JsonResponse;
 use Psr\Http\Message\ResponseInterface;
@@ -210,6 +210,14 @@ class DraftController implements RequestHandlerInterface
         }
         if (isset($body['images']) && is_array($body['images'])) {
             $payload['images'] = array_values(array_slice($body['images'], 0, 10));
+        }
+        // Onaylarken başka hesap seçildiyse (yalnız ayarlardaki hesaplar)
+        if (!empty($body['ig_id']) && (string) $body['ig_id'] !== (string) ($payload['igId'] ?? '')) {
+            $accounts = json_decode((string) $this->settings->get('framio-social-share.accounts_json', '[]'), true) ?: [];
+            $acc = collect($accounts)->first(fn ($a) => (string) ($a['ig_id'] ?? '') === (string) $body['ig_id']);
+            if (!$acc) return new JsonResponse(['error' => 'Seçilen hesap ayarlarda bulunamadı.'], 422);
+            $payload['igId'] = (string) $acc['ig_id'];
+            $payload['pageId'] = $acc['page_id'] ?? null;
         }
         $originalAi = (string) ($payload['planner']['ai_original'] ?? ($payload['message'] ?? ''));
         $learned = false;

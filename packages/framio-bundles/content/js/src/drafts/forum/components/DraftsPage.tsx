@@ -12,6 +12,7 @@
 import app from 'flarum/forum/app';
 import Page from 'flarum/common/components/Page';
 import DraftsList from './DraftsList';
+import { draftsPage, isModern } from '../../../modern/Pages';
 
 export default class DraftsPage extends Page {
   oninit(vnode: any) {
@@ -25,6 +26,8 @@ export default class DraftsPage extends Page {
   }
 
   view() {
+    if (isModern()) return draftsPage(<DraftsList state={app.drafts} />);
+
     return (
       <div className="DraftsPage">
         <DraftsList state={app.drafts} />

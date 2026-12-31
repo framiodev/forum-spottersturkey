@@ -36,6 +36,11 @@ class BadgeServiceProvider extends AbstractServiceProvider
             $manager->register(new Metric\HasAvatarMetric());
             $manager->register(new Metric\EditCountMetric());
 
+            // Fotoğraf ölçüleri
+            foreach (Metric\PhotoMetric::TYPES as $type) {
+                $manager->register($container->make(Metric\PhotoMetric::class, ['type' => $type]));
+            }
+
             // Likes metrics (requires flarum/likes)
             if (class_exists(\Flarum\Likes\Event\PostWasLiked::class)) {
                 $manager->register($container->make(Metric\LikesReceivedMetric::class));

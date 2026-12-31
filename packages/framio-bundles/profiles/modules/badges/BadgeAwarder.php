@@ -17,12 +17,13 @@ use Flarum\User\User;
 use FoF\Badges\Event\BadgeAwarded;
 use FoF\Badges\Event\BadgeRevoked;
 use FoF\Badges\Notification\BadgeEarnedBlueprint;
+use FoF\Badges\Service\EarnedDate;
 use Illuminate\Contracts\Events\Dispatcher;
 use Illuminate\Database\QueryException;
 
 class BadgeAwarder
 {
-    public function __construct(protected NotificationSyncer $notifications, protected Dispatcher $events)
+    public function __construct(protected NotificationSyncer $notifications, protected Dispatcher $events, protected EarnedDate $earned)
     {
     }
 
@@ -60,6 +61,11 @@ class BadgeAwarder
             $grantedByUser?->id
         );
 
+        // Elle verilenler dışında: koşulun sağlandığı gün
+        if ($grantedBy !== UserBadge::GRANTED_BY_MANUAL) {
+            $userBadge->earned_at = $this->earned->for($user, $badge) ?? $userBadge->earned_at;
+        }
+
         try {
             $userBadge->save();
         } catch (QueryException $e) {
@@ -93,6 +99,17 @@ class BadgeAwarder
         ));
 
         return [$userBadge, true];
+    }
+
+    /** Kendiliğinden verilmiş rozetin tarihini koşulun sağlandığı güne çeker */
+    public function refreshDate(User $user, Badge $badge, UserBadge $userBadge): void
+    {
+        $date = $userBadge->isAutomatic() ? $this->earned->for($user, $badge) : null;
+
+        if ($date && ! $date->equalTo($userBadge->earned_at)) {
+            $userBadge->earned_at = $date;
+            $userBadge->save();
+        }
     }
 
     /**

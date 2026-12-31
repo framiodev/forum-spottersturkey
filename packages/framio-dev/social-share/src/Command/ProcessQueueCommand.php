@@ -27,6 +27,15 @@ class ProcessQueueCommand extends Command
 
     public function handle(): int
     {
+        $this->publishDue();
+
+        return 0;
+    }
+
+    /** Zamanı gelenleri paylaşır; sonuç satırlarını döndürür (web üzerinden tetikleme de bunu kullanır) */
+    public function publishDue(): array
+    {
+        $lines = [];
         $now = Carbon::now('Europe/Istanbul')->toDateTimeString();
         // Paylaşımdan 1 saat sonra hazırlanmış tam boy görseller silinir
         try {
@@ -40,19 +49,35 @@ class ProcessQueueCommand extends Command
             ->get();
 
         if ($posts->isEmpty()) {
-            $this->info("[$now] Bekleyen planlanmış gönderi yok.");
-            return 0;
+            $this->say("[$now] Bekleyen planlanmış gönderi yok.");
+
+            return $lines;
         }
 
-        $this->info("[$now] " . count($posts) . " adet gönderi işleniyor...");
+        $this->say("[$now] " . count($posts) . " adet gönderi işleniyor...");
 
         foreach ($posts as $post) {
+            // Aynı anda çalışan ikinci görev (sunucu cron'u + web cron) aynı gönderiyi paylaşmasın: önce sahiplenilir.
+            // Paylaşım yarıda kesilirse kayıt bu notla "başarısız" kalır, kendiliğinden ikinci kez paylaşılmaz.
+            $claimed = $this->db->table('framio_social_queue')->where('id', $post->id)->where('status', 'pending')->update([
+                'status' => 'failed',
+                'response_log' => json_encode(['error' => 'Paylaşım başladı ama tamamlanmadı. Yeniden paylaşmadan önce hesabı kontrol edin.'], JSON_UNESCAPED_UNICODE),
+                'updated_at' => $now,
+            ]);
+            if (!$claimed) {
+                continue;
+            }
+
             $payload = json_decode($post->payload, true);
 
             $platform = $payload['platform'] ?? null;
             $type = $payload['type'] ?? null;
             $igId = $payload['igId'] ?? null;
             $userToken = $payload['userToken'] ?? null;
+            // Bitmiş kayıtta jeton kalmaz
+            $kept = $payload;
+            unset($kept['userToken']);
+            $kept = json_encode($kept, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
 
             try {
                 // Yeni çoklu kullanıcı OAuth kuyruk kaydı (düz metin token yok, veritabanından şifreli çözülür)
@@ -138,6 +163,7 @@ class ProcessQueueCommand extends Command
                     ->where('id', $post->id)
                     ->update([
                         'status' => 'success',
+                        'payload' => $kept,
                         'response_log' => json_encode($response),
                         'updated_at' => Carbon::now('Europe/Istanbul')->toDateTimeString()
                     ]);
@@ -183,10 +209,11 @@ class ProcessQueueCommand extends Command
                     }
                 }
 
-                $this->info("✓ ID {$post->id} ({$platform}): Başarıyla paylaşıldı.");
+                $lines[] = "ID {$post->id}: Basarili";
+                $this->say("✓ ID {$post->id} ({$platform}): Başarıyla paylaşıldı.");
                 $this->logger->info("[Framio Social Share] Zamanlanmış Gönderi/Hikaye Paylaşıldı: ID {$post->id}");
 
-            } catch (\Exception $e) {
+            } catch (\Throwable $e) {
                 $this->db->table('framio_social_queue')
                     ->where('id', $post->id)
                     ->update([
@@ -195,11 +222,20 @@ class ProcessQueueCommand extends Command
                         'updated_at' => Carbon::now('Europe/Istanbul')->toDateTimeString()
                     ]);
 
-                $this->error("✗ ID {$post->id} ({$platform}): Hata - " . $e->getMessage());
+                $lines[] = "ID {$post->id}: Hata - " . $e->getMessage();
+                $this->say("✗ ID {$post->id} ({$platform}): Hata - " . $e->getMessage());
                 $this->logger->error("[Framio Social Share] Zamanlanmış Gönderi/Hikaye Hatası: ID {$post->id} - " . $e->getMessage());
             }
         }
 
-        return 0;
+        return $lines;
+    }
+
+    /** Web'den çalışınca konsol çıktısı yoktur */
+    private function say(string $line): void
+    {
+        if ($this->output) {
+            $this->line($line);
+        }
     }
 }

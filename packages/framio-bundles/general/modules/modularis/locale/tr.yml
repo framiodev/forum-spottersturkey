@@ -44,7 +44,7 @@ stezkoy-modularis:
     name_help: Bu stili tanımlamak için kısa bir başlık.
 
     css_label: CSS Kodları
-    css_placeholder: "/* CSS kodlarınızı buraya yazın */"
+    css_placeholder: "/* CSS kodlarını buraya yaz */"
     css_help: Geçerli CSS kuralları girin. Kaydedilirken güvenlik ve sözdizimi denetlenir.
 
     confirm_delete: "«{name}» stilini silmek istediğinize emin misiniz? Bu işlem geri alınamaz."
@@ -54,5 +54,5 @@ stezkoy-modularis:
     error_script: JavaScript veya komut dosyası benzeri içerikler kullanılamaz.
     error_closing_tag: HTML kapatma etiketleri kullanılamaz.
     error_data_uri: Data URI yapıları kullanılamaz.
-    request_error: Stil kaydedilemedi. Lütfen girdileri kontrol edip tekrar deneyin.
+    request_error: Stil kaydedilemedi. girdileri kontrol edip tekrar deneyin.
     load_error: Stiller yüklenemedi.

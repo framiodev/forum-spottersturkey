@@ -86,7 +86,7 @@ export default class PickerController {
 
   _setWebpackPublicPath() {
     const baseUrl = (app.forum.attribute('baseUrl') || '').replace(/\/+$/, '');
-    __webpack_public_path__ = baseUrl + '/assets/extensions/pianotell-flamoji/dist/';
+    __webpack_public_path__ = baseUrl + '/assets/js/framio-content/forum/';
   }
 
   // ---------------------------------------------------------------------

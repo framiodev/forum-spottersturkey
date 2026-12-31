@@ -11,3 +11,4 @@ gate('move-posts', () => require('../move-posts/forum/index'));
 const e3 = gateExtenders('move-posts', require('../move-posts/forum/extend').default);
 export const extend = [...(e0 ?? []), ...(e1 ?? []), ...(e2 ?? []), ...(e3 ?? [])];
 
+require('../modern/index');

@@ -134,7 +134,7 @@ export default class PollGroupForm extends Component<PollGroupFormAttrs, PollGro
         app.alerts.show({ type: 'error' }, error.message);
       } else {
         console.error(error);
-        app.alerts.show({ type: 'error' }, 'An error occurred while saving the poll group');
+        app.alerts.show({ type: 'error' }, 'Anket grubu kaydedilemedi.');
       }
     }
   }

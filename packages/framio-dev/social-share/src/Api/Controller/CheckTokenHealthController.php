@@ -7,7 +7,7 @@ use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 use Laminas\Diactoros\Response\JsonResponse;
-use GuzzleHttp\Client;
+use Framio\SocialShare\Services\SafeClient as Client;
 
 /** Admin: Meta erişim jetonunun geçerliliği ve kalan süresi */
 class CheckTokenHealthController implements RequestHandlerInterface

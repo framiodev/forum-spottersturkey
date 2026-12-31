@@ -60,7 +60,7 @@ export default class GoogleFontsTab extends Component {
 
     return (
       <div className="container SpeedCacheSettingsPage">
-        <h2>{app.translator.trans('framio-general.admin.fonts.title')}</h2>
+        <h2 className="Pn-dup">{app.translator.trans('framio-general.admin.fonts.title')}</h2>
         <p className="helpText" style="max-width: 780px; margin-bottom: 24px; line-height: 1.5;">
           {app.translator.trans('framio-general.admin.fonts.description')}
         </p>

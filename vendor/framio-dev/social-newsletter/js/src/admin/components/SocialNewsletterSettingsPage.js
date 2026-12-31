@@ -179,7 +179,7 @@ export default class SocialNewsletterSettingsPage extends ExtensionPage {
                         <div style={{flex: '1 1 300px', padding: '20px', background: '#f8f9fa', borderRadius: '8px', textAlign: 'center'}}>
                             <h4><i className="fas fa-laptop"></i> Bilgisayardan Aç</h4>
                             <div className="Alert Alert--warning" style={{textAlign: 'left', margin: '15px 0', fontSize: '13px'}}>
-                                <strong>⚠️ DİKKAT:</strong> Mesajı göndermeden önce tarayıcıda doğru işletme hesabınıza giriş yaptığınızdan emin olun!
+                                <strong>DİKKAT:</strong> Mesajı göndermeden önce tarayıcıda doğru işletme hesabına giriş yaptığından emin ol!
                             </div>
                             <Button className="Button Button--primary Button--block" style={{marginTop: 'auto'}} onclick={() => {
                                 this.copyToClipboard(message);

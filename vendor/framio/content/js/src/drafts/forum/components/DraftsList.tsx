@@ -9,6 +9,7 @@ import type Draft from '../models/Draft';
 import type DraftsListState from '../states/DraftsListState';
 import { setDraftCount } from '../utils/draftCount';
 import DraftsListItem from './DraftsListItem';
+import { isNewDesign } from '../utils/newDesign';
 
 interface DraftsListAttrs {
   state: DraftsListState;
@@ -67,6 +68,9 @@ export default class DraftsList extends Component<DraftsListAttrs> {
   view() {
     const allDrafts = app.store.all<Draft>('drafts');
     const state = this.attrs.state;
+    const modern = isNewDesign();
+    const tab = (icon: string | null, old: string, label: string, count: number) =>
+      modern ? [label, ' ', <small>{count}</small>] : [icon && <i className={icon} style={{ marginRight: '4px' }}></i>, `${old} (${count})`];
 
     const scheduledCount = allDrafts.filter((d) => Boolean(d.scheduledFor())).length;
     const unscheduledCount = allDrafts.filter((d) => !d.scheduledFor()).length;
@@ -91,7 +95,7 @@ export default class DraftsList extends Component<DraftsListAttrs> {
     return (
       <HeaderList
         className="DraftsList"
-        title="Taslak ve Planlamalar"
+        title={modern ? 'Taslaklar' : 'Taslak ve Planlamalar'}
         controls={this.controlItems()}
         hasItems={allDrafts.length > 0}
         loading={state.loading}
@@ -109,7 +113,7 @@ export default class DraftsList extends Component<DraftsListAttrs> {
                 m.redraw();
               }}
             >
-              Tümü ({allDrafts.length})
+              {tab(null, 'Tümü', 'Hepsi', allDrafts.length)}
             </button>
             <button
               type="button"
@@ -121,8 +125,7 @@ export default class DraftsList extends Component<DraftsListAttrs> {
                 m.redraw();
               }}
             >
-              <i className="fas fa-file-pen" style={{ marginRight: '4px' }}></i>
-              Taslaklar ({unscheduledCount})
+              {tab('fas fa-file-pen', 'Taslaklar', 'Taslak', unscheduledCount)}
             </button>
             <button
               type="button"
@@ -134,8 +137,7 @@ export default class DraftsList extends Component<DraftsListAttrs> {
                 m.redraw();
               }}
             >
-              <i className="far fa-clock" style={{ marginRight: '4px' }}></i>
-              Zamanlanan ({scheduledCount})
+              {tab('far fa-clock', 'Zamanlanan', 'Zamanlanmış', scheduledCount)}
             </button>
           </div>
         )}

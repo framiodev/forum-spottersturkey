@@ -7,6 +7,33 @@ import { parseArchivePath, localStamp } from './planner';
 import { searchIndex } from './findex';
 
 const api = (path) => app.forum.attribute('apiUrl') + path;
+const LAST_DRIVE_KEY = 'framio_archive_last_drive_crumbs';
+
+function loadLastDriveCrumbs() {
+  try {
+    const raw = localStorage.getItem(LAST_DRIVE_KEY);
+    if (!raw) return null;
+    const arr = JSON.parse(raw);
+    if (!Array.isArray(arr) || !arr.length) return null;
+    const clean = arr.filter((c) => c && c.kind === 'drive' && c.id && c.name);
+    return clean.length ? clean : null;
+  } catch (e) {
+    return null;
+  }
+}
+
+function saveLastDriveCrumbs(crumbs) {
+  try {
+    const driveOnly = (crumbs || [])
+      .filter((c) => c && c.kind === 'drive' && c.id && c.name)
+      .map((c) => ({ kind: 'drive', id: c.id, name: c.name, path: c.path || c.name }));
+    if (driveOnly.length) {
+      localStorage.setItem(LAST_DRIVE_KEY, JSON.stringify(driveOnly));
+    } else {
+      localStorage.removeItem(LAST_DRIVE_KEY);
+    }
+  } catch (e) {}
+}
 
 /**
  * Framio Asistan Klasör & Fotoğraf Gezgini:
@@ -31,11 +58,57 @@ export default class ArchiveBrowser extends Component {
     this.searchQuery = '';
     this.searching = false;
     this.searchTimer = null;
+    this.seenNames = new Set();
+    this.crumbMenuOpen = false;
+    this._onDocClick = (e) => {
+      if (this.crumbMenuOpen && !e.target.closest('.FramioAssistant-crumbOverflow')) {
+        this.crumbMenuOpen = false;
+        m.redraw();
+      }
+    };
+  }
+
+  oncreate(vnode) {
+    super.oncreate(vnode);
+    document.addEventListener('click', this._onDocClick);
+    // Son açık olan Google Drive klasöründen otomatik devam et
+    const saved = loadLastDriveCrumbs();
+    if (saved && drive.roots().length) {
+      this.crumbs = saved;
+      this.openNode(saved[saved.length - 1], saved.length - 1);
+    }
+  }
+
+  normName(n) {
+    return String(n || '').replace(/\.[a-z0-9]+$/i, '').trim().toLocaleLowerCase('tr');
+  }
+
+  isSeen(name) {
+    return this.seenNames && this.seenNames.has(this.normName(name));
+  }
+
+  checkSeenImages(list) {
+    const names = (list || []).map((it) => it && it.name).filter(Boolean);
+    if (!names.length) return;
+    app
+      .request({
+        method: 'POST',
+        url: api('/framio-assistant/seen'),
+        body: { names },
+        errorHandler: () => {},
+      })
+      .then((res) => {
+        const seen = (res && Array.isArray(res.seen) && res.seen) || [];
+        if (seen.length) {
+          seen.forEach((n) => this.seenNames.add(this.normName(n)));
+          m.redraw();
+        }
+      })
+      .catch(() => {});
   }
 
   async runSearch(q) {
     const term = String(q || '').trim();
-    this.searchQuery = term;
     if (!term) {
       this.searching = false;
       if (this.crumbs.length) this.openNode(this.crumbs[this.crumbs.length - 1], this.crumbs.length - 1);
@@ -94,9 +167,12 @@ export default class ArchiveBrowser extends Component {
     }
     this.loading = false;
     m.redraw();
+    if (this.images.length) this.checkSeenImages(this.images);
   }
 
   onremove() {
+    document.removeEventListener('click', this._onDocClick);
+    if (this.searchTimer) clearTimeout(this.searchTimer);
     this.objectUrls.forEach((u) => URL.revokeObjectURL(u));
     this.objectUrls = [];
   }
@@ -114,6 +190,10 @@ export default class ArchiveBrowser extends Component {
     this.images = [];
     if (crumbIndex >= 0) this.crumbs = this.crumbs.slice(0, crumbIndex + 1);
     else this.crumbs.push(node);
+    this.crumbMenuOpen = false;
+    if (node && node.kind === 'drive') {
+      saveLastDriveCrumbs(this.crumbs);
+    }
     m.redraw();
 
     try {
@@ -179,6 +259,7 @@ export default class ArchiveBrowser extends Component {
     }
     this.loading = false;
     m.redraw();
+    if (this.images.length) this.checkSeenImages(this.images);
   }
 
   toggleSelect(img) {
@@ -269,38 +350,106 @@ export default class ArchiveBrowser extends Component {
     return (
       <div className="FramioAssistant-browser">
         <div className="FramioAssistant-crumbs" style="justify-content:space-between;">
-          <div style="display:flex;align-items:center;flex-wrap:wrap;gap:2px;">
-            <button
-              type="button"
-              className="FramioAssistant-crumb"
-              onclick={() => {
-                this.crumbs = [];
-                this.dirs = [];
-                this.images = [];
-                this.searchQuery = '';
-                this.searching = false;
-                this.error = '';
-                m.redraw();
-              }}
-            >
-              <i className="fas fa-hdd"></i> Kaynaklar
-            </button>
-            {this.crumbs.map((c, idx) => (
-              <span>
-                <i className="fas fa-chevron-right" style="opacity:.4;margin:0 4px;font-size:10px;"></i>
+          <div style="display:flex;align-items:center;flex-wrap:nowrap;gap:2px;min-width:0;position:relative;">
+            {this.crumbs.length > 2 ? (
+              <div className="FramioAssistant-crumbOverflow" style="position:relative;display:inline-flex;align-items:center;">
                 <button
                   type="button"
                   className="FramioAssistant-crumb"
-                  onclick={() => {
-                    this.searchQuery = '';
-                    this.searching = false;
-                    this.openNode(c, idx);
+                  title="Üst klasörleri göster"
+                  style="padding:4px 8px;"
+                  onclick={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    this.crumbMenuOpen = !this.crumbMenuOpen;
+                    m.redraw();
                   }}
                 >
-                  {c.name}
+                  <i className="fas fa-ellipsis-h"></i>
                 </button>
-              </span>
-            ))}
+                {this.crumbMenuOpen && (
+                  <div
+                    className="Dropdown-menu"
+                    style="display:block;position:absolute;top:100%;left:0;margin-top:6px;min-width:210px;max-height:280px;overflow-y:auto;padding:6px;background:var(--body-bg,#fff);border:1px solid var(--control-bg-shaded,#e5e7eb);border-radius:10px;box-shadow:0 10px 28px rgba(0,0,0,.18);z-index:1060;"
+                    onclick={(e) => e.stopPropagation()}
+                  >
+                    <button
+                      type="button"
+                      style="display:flex;align-items:center;gap:8px;width:100%;padding:7px 10px;border:none;border-radius:6px;background:transparent;text-align:left;cursor:pointer;font-size:13px;color:var(--text-color,#1f2937);"
+                      onclick={() => {
+                        this.crumbMenuOpen = false;
+                        this.crumbs = [];
+                        this.dirs = [];
+                        this.images = [];
+                        this.searchQuery = '';
+                        this.searching = false;
+                        this.error = '';
+                        saveLastDriveCrumbs([]);
+                        m.redraw();
+                      }}
+                    >
+                      <i className="fas fa-hdd" style="opacity:.7;width:16px;text-align:center;"></i>
+                      <span>Kaynaklar</span>
+                    </button>
+                    {this.crumbs.slice(0, -2).map((c, idx) => (
+                      <button
+                        type="button"
+                        key={c.id || c.path || idx}
+                        style="display:flex;align-items:center;gap:8px;width:100%;padding:7px 10px;border:none;border-radius:6px;background:transparent;text-align:left;cursor:pointer;font-size:13px;color:var(--text-color,#1f2937);"
+                        onclick={() => {
+                          this.crumbMenuOpen = false;
+                          this.searchQuery = '';
+                          this.searching = false;
+                          this.openNode(c, idx);
+                        }}
+                      >
+                        <i className={c.kind === 'drive' ? 'fab fa-google-drive' : 'fas fa-folder'} style="opacity:.7;width:16px;text-align:center;"></i>
+                        <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">{c.name}</span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            ) : (
+              <button
+                type="button"
+                className="FramioAssistant-crumb"
+                onclick={() => {
+                  this.crumbs = [];
+                  this.dirs = [];
+                  this.images = [];
+                  this.searchQuery = '';
+                  this.searching = false;
+                  this.error = '';
+                  saveLastDriveCrumbs([]);
+                  m.redraw();
+                }}
+              >
+                <i className="fas fa-hdd"></i> Kaynaklar
+              </button>
+            )}
+            {(this.crumbs.length > 2 ? this.crumbs.slice(-2) : this.crumbs).map((c, relIdx) => {
+              const idx = this.crumbs.length > 2 ? this.crumbs.length - 2 + relIdx : relIdx;
+              const isLast = idx === this.crumbs.length - 1;
+              return (
+                <span key={c.id || c.path || idx} style="display:inline-flex;align-items:center;min-width:0;">
+                  <i className="fas fa-chevron-right" style="opacity:.4;margin:0 4px;font-size:10px;flex-shrink:0;"></i>
+                  <button
+                    type="button"
+                    className="FramioAssistant-crumb"
+                    style={isLast ? 'font-weight:700;max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;' : 'max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;'}
+                    title={c.name}
+                    onclick={() => {
+                      this.searchQuery = '';
+                      this.searching = false;
+                      this.openNode(c, idx);
+                    }}
+                  >
+                    {c.name}
+                  </button>
+                </span>
+              );
+            })}
           </div>
           <div style="display:flex;align-items:center;gap:6px;min-width:200px;">
             <input
@@ -316,6 +465,7 @@ export default class ArchiveBrowser extends Component {
                 this.searchTimer = setTimeout(() => this.runSearch(v), 350);
               }}
               onkeydown={(e) => {
+                e.stopPropagation();
                 if (e.key === 'Enter') {
                   e.preventDefault();
                   clearTimeout(this.searchTimer);
@@ -326,38 +476,54 @@ export default class ArchiveBrowser extends Component {
           </div>
         </div>
 
-        {selCount > 0 ? (
-          <div className="FramioAssistant-selBar">
-            <span>
-              <strong>{selCount}</strong> fotoğraf seçildi
-            </span>
-            <div style="display:flex;gap:6px;flex-wrap:wrap;">
-              <Button
-                className="Button Button--primary"
-                onclick={() => {
-                  const arr = Array.from(this.selected.values());
-                  this.selected.clear();
-                  if (this.attrs.onShareSelected) this.attrs.onShareSelected(arr);
-                }}
-              >
-                <i className="fas fa-share"></i> Paylaş ({selCount})
-              </Button>
-              <Button className="Button" onclick={() => (this.showPlan = !this.showPlan)}>
-                <i className="far fa-calendar-alt"></i> İçeriği Planla ({selCount})
-              </Button>
-              <Button
-                className="Button"
-                onclick={() => {
-                  this.selected.clear();
-                  this.showPlan = false;
-                  m.redraw();
-                }}
-              >
-                Temizle
-              </Button>
+        {selCount > 0 ? (() => {
+          const selArr = Array.from(this.selected.values());
+          const dupSel = selArr.filter((it) => this.isSeen(it.name));
+          return (
+            <div className="FramioAssistant-selBar">
+              <span style="display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                <span><strong>{selCount}</strong> fotoğraf seçildi</span>
+                {dupSel.length > 0 && (
+                  <span style="font-size:11.5px;font-weight:700;padding:2px 8px;border-radius:999px;background:rgba(217,119,6,.15);color:#b45309;">
+                    <i className="fas fa-exclamation-triangle" style="margin-right:4px;"></i>
+                    {dupSel.length} tanesi zaten sitede var
+                  </span>
+                )}
+              </span>
+              <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                <Button
+                  className="Button Button--primary"
+                  onclick={() => {
+                    if (dupSel.length > 0) {
+                      const listStr = dupSel.slice(0, 5).map((d) => '• ' + d.name).join('\n') + (dupSel.length > 5 ? `\n...ve ${dupSel.length - 5} fotoğraf daha` : '');
+                      const ok = window.confirm(
+                        `Seçtiğiniz şu fotoğraf(lar) zaten sitede yüklü görünüyor:\n\n${listStr}\n\nYine de yüklemek istiyor musunuz?`
+                      );
+                      if (!ok) return;
+                    }
+                    this.selected.clear();
+                    if (this.attrs.onShareSelected) this.attrs.onShareSelected(selArr);
+                  }}
+                >
+                  <i className="fas fa-share"></i> Paylaş ({selCount})
+                </Button>
+                <Button className="Button" onclick={() => (this.showPlan = !this.showPlan)}>
+                  <i className="far fa-calendar-alt"></i> İçeriği Planla ({selCount})
+                </Button>
+                <Button
+                  className="Button"
+                  onclick={() => {
+                    this.selected.clear();
+                    this.showPlan = false;
+                    m.redraw();
+                  }}
+                >
+                  Temizle
+                </Button>
+              </div>
             </div>
-          </div>
-        ) : null}
+          );
+        })() : null}
 
         {this.showPlan && selCount > 0 ? (
           <div className="FramioAssistant-planBox">
@@ -459,9 +625,15 @@ export default class ArchiveBrowser extends Component {
                   <div className="FramioAssistant-imgGrid">
                     {this.images.map((img) => {
                       const isSel = this.selected.has(img.key);
+                      const seen = this.isSeen(img.name);
                       return (
-                        <div className={'FramioAssistant-imgCard' + (isSel ? ' is-sel' : '')} onclick={() => this.toggleSelect(img)} title={img.name}>
+                        <div className={'FramioAssistant-imgCard' + (isSel ? ' is-sel' : '')} onclick={() => this.toggleSelect(img)} title={seen ? `${img.name} (Bu fotoğraf zaten sitede yüklü)` : img.name}>
                           {img.thumb ? <img src={img.thumb} alt={img.name} loading="lazy" /> : <i className="far fa-image"></i>}
+                          {seen && (
+                            <span style="position:absolute;top:6px;left:6px;background:rgba(217,119,6,.92);color:#fff;font-size:10px;font-weight:700;padding:2px 6px;border-radius:999px;pointer-events:none;box-shadow:0 2px 6px rgba(0,0,0,.25);z-index:2;">
+                              <i className="fas fa-check" style="margin-right:3px;"></i>Sitede Var
+                            </span>
+                          )}
                           <span className="FramioAssistant-imgCheck">
                             <i className={isSel ? 'fas fa-check-circle' : 'far fa-circle'}></i>
                           </span>

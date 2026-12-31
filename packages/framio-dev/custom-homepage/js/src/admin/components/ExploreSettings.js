@@ -57,7 +57,7 @@ export default class ExploreSettings {
       save(next);
     };
 
-    return p.card('fas fa-list-ol', 'Bölümler', 'Sayfada görünecek bölümler ve sıraları.', (
+    return p.card('fas fa-list-ol', 'Bölümler', 'Sayfada görünecek bölümler ve sıraları. Yeni tasarımda bilgisayarda Koleksiyonlar, Fotoğrafçılar ve Ekipman gösterilir, sıra sabittir; diğer bölümler telefonda ve eski tasarımda geçerlidir.', (
       <div className="CHS-ExploreOrder">
         {list.map((k, i) => (
           <div className="CHS-Row" key={k}>

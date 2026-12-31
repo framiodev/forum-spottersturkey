@@ -7,6 +7,7 @@ import DiscussionPage from 'flarum/forum/components/DiscussionPage';
 import PostControls from 'flarum/forum/utils/PostControls';
 import MovePostsModal from './components/MovePostsModal';
 import type PostModel from 'flarum/common/models/Post';
+import { isModern } from '../../modern/util';
 
 export default function extendModeratorFeatures() {
   const selectedPosts = new Set<string>();
@@ -50,6 +51,8 @@ extend(CommentPost.prototype, 'headerItems', function (items) {
           m.redraw();
         }}
         icon={isSelected ? 'fas fa-check-square' : 'far fa-square'}
+        aria-pressed={String(isSelected)}
+        title={isSelected ? 'Seçimi kaldır' : 'Mesajı seç'}
       >
         {isSelected
           ? tr('fof-move-posts.forum.post.selected_move_copy', 'Seçildi')
@@ -128,7 +131,8 @@ extend(CommentPost.prototype, 'headerItems', function (items) {
   };
 
   extend(DiscussionPage.prototype, 'sidebarItems', function (items) {
-    if (selectedPosts.size > 0) {
+    // Yeni tasarımda işlemler yalnız alttaki çubukta
+    if (selectedPosts.size > 0 && !isModern()) {
       items.add(
         'movePosts',
         <Button
@@ -176,7 +180,19 @@ extend(CommentPost.prototype, 'headerItems', function (items) {
   extend(DiscussionPage.prototype, 'view', function (vdom: any) {
     if (selectedPosts.size === 0 || !this.discussion) return;
 
-    const bar = (
+    const modernBar = () => (
+      <div className="Md-bar" role="region" aria-label="Seçilen mesajlar">
+        <div>
+          <b>{selectedPosts.size} mesaj seçildi</b>
+          <button type="button" disabled={isDeleting} onclick={() => selectedPosts.clear()}>Vazgeç</button>
+          <span></span>
+          {canBulkDelete() ? <button type="button" className="is-box" disabled={isDeleting} onclick={() => bulkDeleteSelected()}>{isDeleting ? 'Siliniyor' : 'Seçilenleri sil'}</button> : null}
+          <button type="button" className="is-main" disabled={isDeleting} onclick={() => openMoveModal(this.discussion)}>Taşı ya da kopyala</button>
+        </div>
+      </div>
+    );
+
+    const bar = isModern() ? modernBar() : (
       <div className="MovePosts-FloatingBar">
         <div className="MovePosts-FloatingBar-inner">
           <div className="MovePosts-FloatingBar-info">

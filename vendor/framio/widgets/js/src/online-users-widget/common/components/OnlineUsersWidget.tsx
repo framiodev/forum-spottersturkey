@@ -9,6 +9,7 @@ import type User from 'flarum/common/models/User';
 import Widget, { type WidgetAttrs } from '../../../forum-widgets-core/common/components/Widget';
 import onlineUsersState from '../onlineUsersState';
 import { live, loadOnline, activityText, onlinePageUrl, type OnlineRow } from '../onlineLive';
+import { isModern, onlineSide } from '../../../modern/Side';
 
 /** Kartta en fazla bu kadar kişi; fazlası /cevrimici sayfasında */
 const CARD_LIMIT = 4;
@@ -22,6 +23,10 @@ export default class OnlineUsersWidget extends Widget<WidgetAttrs> {
   timer: number | null = null;
   onVisible: (() => void) | null = null;
   onActivity: (() => void) | null = null;
+
+  view(): Mithril.Children {
+    return isModern() ? onlineSide(this) : super.view();
+  }
 
   className(): string {
     return 'FoF-OnlineUsersWidget Framio-OnlineWidget';
@@ -106,7 +111,7 @@ export default class OnlineUsersWidget extends Widget<WidgetAttrs> {
                 <span className="Framio-Online-body">
                   <span className="Framio-Online-name">
                     {r.displayName}
-                    {r.isMe ? <em> (sen)</em> : null}
+                    {r.isMe ? <em> (siz)</em> : null}
                   </span>
                   <span className="Framio-Online-line">
                     {a ? <i className={a.icon} aria-hidden="true"></i> : null}

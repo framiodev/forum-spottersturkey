@@ -55,7 +55,7 @@ export default class AutoCollectManager extends Component {
         st.scanned = true;
         st.picked = new Set(st.items.filter((x) => x.answer && x.confidence !== 'low').map((x) => x.post_id));
       })
-      .catch((e) => { st.error = (e.response && e.response.error) || 'Tarama yapılamadı (önce ayarları kaydedin).'; })
+      .catch((e) => { st.error = (e.response && e.response.error) || 'Tarama yapılamadı (önce ayarları kaydet).'; })
       .finally(() => { st.busy = false; m.redraw(); });
   }
 

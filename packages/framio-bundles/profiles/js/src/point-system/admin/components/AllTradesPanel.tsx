@@ -43,7 +43,7 @@ export default class AllTradesPanel extends Component {
       this.trades = Array.isArray(res?.data) ? res.data : [];
       this.total = Number(res?.meta?.total ?? 0);
     } catch (e: any) {
-      app.alerts.show({ type: 'error' }, e?.response?.errors?.[0]?.detail || 'Failed to load trades');
+      app.alerts.show({ type: 'error' }, e?.response?.errors?.[0]?.detail || 'Takaslar yüklenemedi.');
       this.trades = [];
     } finally {
       this.loading = false;

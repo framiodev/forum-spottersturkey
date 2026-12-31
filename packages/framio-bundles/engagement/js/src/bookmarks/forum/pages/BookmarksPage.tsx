@@ -16,6 +16,9 @@ import BookmarkedPostListState from '../states/BookmarkedPostListState';
 import Button from 'flarum/common/components/Button';
 import collections from '../collections';
 
+import { isModern } from '../../../modern/util';
+import { nameFailed, savedPage } from '../../../modern/Saved';
+
 export type BookmarksTab = 'discussions' | 'posts';
 
 const TABS: BookmarksTab[] = ['discussions', 'posts'];
@@ -34,10 +37,17 @@ const TAB_ICONS: Record<BookmarksTab, string> = {
  * by the same filter on the post searcher.
  */
 export default class BookmarksPage extends Page {
-  private tab: BookmarksTab = 'discussions';
-  private discussions!: DiscussionListState;
-  private posts!: BookmarkedPostListState;
-  private collectionId: number | null = null;
+  tab: BookmarksTab = 'discussions';
+  discussions!: DiscussionListState;
+  posts!: BookmarkedPostListState;
+  collectionId: number | null = null;
+  // Yeni tasarım (modern/Saved.js)
+  naming: 'new' | 'edit' | null = null;
+  name = '';
+  saving = false;
+  viewing: any = null;
+  wall: any[] = [];
+  firstCover: string | null = null;
 
   oninit(vnode: Mithril.Vnode<IPageAttrs, this>): void {
     super.oninit(vnode);
@@ -52,7 +62,14 @@ export default class BookmarksPage extends Page {
     // `LinkButton` defaults to `force: true`, so switching tabs re-runs the route and
     // this method. The active tab is therefore read from the URL rather than tracked as
     // mutable state, which also makes /bookmarks?tab=posts work as a direct link.
-    this.tab = m.route.param('tab') === 'posts' ? 'posts' : 'discussions';
+    // Yeni tasarımda sayfa fotoğraflarla (mesajlar) açılır; konular ?tab=discussions adresinde
+    this.tab = isModern()
+      ? m.route.param('tab') === 'discussions'
+        ? 'discussions'
+        : 'posts'
+      : m.route.param('tab') === 'posts'
+        ? 'posts'
+        : 'discussions';
 
     // The backend exposes a `bookmarked` filter; `is:bookmarked` is only the gambit text
     // the search box translates into it, so the filter is passed directly here.
@@ -69,10 +86,39 @@ export default class BookmarksPage extends Page {
     this.loadCurrentTab();
 
     app.history.push('fof-bookmarks', extractText(app.translator.trans('fof-bookmarks.forum.page.title')));
-    app.setTitle(extractText(app.translator.trans('fof-bookmarks.forum.page.title')));
+    app.setTitle(isModern() ? 'Kaydettikleriniz' : extractText(app.translator.trans('fof-bookmarks.forum.page.title')));
+  }
+
+  go(id: number | null): void {
+    this.naming = null;
+    m.route.set(app.route('fof-bookmarks', id ? { tab: 'posts', c: id } : { tab: 'posts' }));
+  }
+
+  saveName(): void {
+    const name = this.name.trim();
+    if (!name || this.saving) return;
+    this.saving = true;
+    const isNew = this.naming === 'new';
+    const job: Promise<any> = isNew ? collections.create(name) : collections.rename(this.collectionId!, name);
+    job
+      .then((id) => {
+        this.naming = null;
+        if (isNew) this.go(id);
+      })
+      .catch(nameFailed)
+      .then(() => {
+        this.saving = false;
+        m.redraw();
+      });
+  }
+
+  reload(): void {
+    this.posts.refresh().then(() => m.redraw());
   }
 
   view(): Mithril.Children {
+    if (isModern()) return savedPage(this);
+
     // `PageStructure` owns the hero/sidebar/content scaffolding, and `IndexSidebar` renders
     // its own `<nav>` wrapper plus the item classes its children rely on — notably
     // `App-primaryControl` on the "Start a Discussion" button, which positions it. Building
@@ -111,8 +157,8 @@ export default class BookmarksPage extends Page {
     return items;
   }
 
-  private tabHref(tab: BookmarksTab): string {
-    return app.route('fof-bookmarks', tab === 'discussions' ? {} : { tab });
+  tabHref(tab: BookmarksTab): string {
+    return app.route('fof-bookmarks', tab === 'discussions' && !isModern() ? {} : { tab });
   }
 
   /**

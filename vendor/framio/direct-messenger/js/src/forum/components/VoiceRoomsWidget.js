@@ -3,6 +3,7 @@ import Component from 'flarum/common/Component';
 import LoadingIndicator from 'flarum/common/components/LoadingIndicator';
 import ItemList from 'flarum/common/utils/ItemList';
 import messengerState from '../states/messengerState';
+import { isModern, onMessagesPage, icon, tool } from '../modern/util';
 
 export default class VoiceRoomsWidget extends Component {
   oninit(vnode) {
@@ -59,6 +60,8 @@ export default class VoiceRoomsWidget extends Component {
     this.signalInterval = null;
     this.pendingSignals = [];
     this.knownParticipantIds = new Set();
+    this.speaking = new Set(); // o an konuşanlar (yalnız bulunduğun oda)
+    this.meters = {};
 
     // Ice Servers: standard public STUN for NAT discovery (no 3rd party API, standard protocol)
     this.rtcConfig = {
@@ -262,7 +265,7 @@ export default class VoiceRoomsWidget extends Component {
         m.redraw();
       }).catch(err => {
         this.sendingTextMessage = false;
-        alert((err.response && err.response.error) || 'Mesaj düzenlenemedi.');
+        app.alerts.show({ type: 'error' }, (err.response && err.response.error) || 'Mesaj düzenlenemedi.');
         m.redraw();
       });
       return;
@@ -289,7 +292,7 @@ export default class VoiceRoomsWidget extends Component {
     }).catch(err => {
       this.sendingTextMessage = false;
       const msg = (err.response && err.response.error) || 'Mesaj gönderilemedi.';
-      alert(msg);
+      app.alerts.show({ type: 'error' }, msg);
       m.redraw();
     });
   }
@@ -327,7 +330,7 @@ export default class VoiceRoomsWidget extends Component {
       }
       m.redraw();
     }).catch(err => {
-      alert((err.response && err.response.error) || 'Mesaj silinemedi.');
+      app.alerts.show({ type: 'error' }, (err.response && err.response.error) || 'Mesaj silinemedi.');
     });
   }
 
@@ -353,7 +356,7 @@ export default class VoiceRoomsWidget extends Component {
       }
       m.redraw();
     }).catch(err => {
-      alert((err.response && err.response.error) || 'İşlem başarısız.');
+      app.alerts.show({ type: 'error' }, (err.response && err.response.error) || 'İşlem başarısız.');
     });
   }
 
@@ -386,13 +389,13 @@ export default class VoiceRoomsWidget extends Component {
     }).catch(err => {
       this.isUploadingMedia = false;
       m.redraw();
-      alert((err.response && err.response.error) || 'Dosya yüklenirken hata oluştu.');
+      app.alerts.show({ type: 'error' }, (err.response && err.response.error) || 'Dosya yüklenirken hata oluştu.');
     });
   }
 
   startAudioRecording() {
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-      alert('Tarayıcınız mikrofon kaydını desteklemiyor veya HTTPS gerektiriyor.');
+      app.alerts.show({ type: 'error' }, 'Tarayıcınız ses kaydını desteklemiyor ya da güvenli bağlantı (HTTPS) gerekiyor.');
       return;
     }
     navigator.mediaDevices.getUserMedia({ audio: true })
@@ -412,7 +415,7 @@ export default class VoiceRoomsWidget extends Component {
         m.redraw();
       })
       .catch(err => {
-        alert('Mikrofon erişimi reddedildi: ' + err);
+        app.alerts.show({ type: 'error' }, 'Mikrofon erişimi reddedildi: ' + err);
       });
   }
 
@@ -699,7 +702,7 @@ export default class VoiceRoomsWidget extends Component {
     }
 
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-      alert("Tarayıcınız mikrofon kullanımına izin vermiyor veya bağlantınız HTTPS/localhost değil.");
+      app.alerts.show({ type: 'error' }, "Tarayıcınız mikrofon kullanımına izin vermiyor ya da bağlantınız güvenli (HTTPS) değil.");
       return;
     }
 
@@ -707,6 +710,7 @@ export default class VoiceRoomsWidget extends Component {
     navigator.mediaDevices.getUserMedia({ audio: true, video: false })
       .then(stream => {
         this.localStream = stream;
+        this.watchVoice(String(app.session.user.id()), stream);
         this.activeRoomId = room.id;
         this.activeRoomData = room;
 
@@ -745,7 +749,7 @@ export default class VoiceRoomsWidget extends Component {
       })
       .catch(err => {
         console.error("Microphone error:", err);
-        alert("Mikrofon açılamadı. Lütfen tarayıcı izinlerini kontrol edin.");
+        app.alerts.show({ type: 'error' }, "Mikrofon açılamadı. Tarayıcı izinlerini kontrol edin.");
       });
   }
 
@@ -782,6 +786,7 @@ export default class VoiceRoomsWidget extends Component {
         this.remoteAudioEls[targetUserId] = audio;
       }
       audio.srcObject = event.streams[0];
+      this.watchVoice(String(targetUserId), event.streams[0]);
     };
 
     pc.onconnectionstatechange = () => {
@@ -820,7 +825,7 @@ export default class VoiceRoomsWidget extends Component {
     app.request({
       method: 'POST',
       url: app.forum.attribute('apiUrl') + '/voice-rooms/' + this.activeRoomId + '/signal',
-      body: { signals: outgoing }
+      body: { signals: outgoing, muted: this.isMuted }
     }).then(response => {
       if (response && response.room) {
         this.activeRoomData = response.room;
@@ -873,7 +878,44 @@ export default class VoiceRoomsWidget extends Component {
     }
   }
 
+  /** Ses yüksekliğini ölçer; konuşanın çevresi yanar */
+  watchVoice(userId, stream) {
+    this.unwatchVoice(userId);
+    try {
+      const Context = window.AudioContext || window.webkitAudioContext;
+      if (!Context || !stream) return;
+      if (!this.audioCtx) this.audioCtx = new Context();
+      const source = this.audioCtx.createMediaStreamSource(stream);
+      const analyser = this.audioCtx.createAnalyser();
+      analyser.fftSize = 512;
+      source.connect(analyser);
+      const data = new Uint8Array(analyser.fftSize);
+      let quiet = 0;
+      const timer = setInterval(() => {
+        analyser.getByteTimeDomainData(data);
+        const loud = Math.sqrt(data.reduce((sum, v) => sum + (v - 128) ** 2, 0) / data.length) > 4;
+        quiet = loud ? 0 : quiet + 1;
+        const on = loud || quiet < 4;
+        if (on === this.speaking.has(userId) || (on && !loud)) return;
+        if (on) this.speaking.add(userId);
+        else this.speaking.delete(userId);
+        m.redraw();
+      }, 150);
+      this.meters[userId] = { timer, source };
+    } catch (e) {}
+  }
+
+  unwatchVoice(userId) {
+    const meter = this.meters[userId];
+    if (!meter) return;
+    clearInterval(meter.timer);
+    meter.source.disconnect();
+    delete this.meters[userId];
+    this.speaking.delete(userId);
+  }
+
   closePeer(targetUserId) {
+    this.unwatchVoice(String(targetUserId));
     const pc = this.peerConnections[targetUserId];
     if (pc) {
       pc.close();
@@ -917,6 +959,8 @@ export default class VoiceRoomsWidget extends Component {
     this.peerConnections = {};
     this.pendingSignals = [];
 
+    Object.keys(this.meters).forEach((id) => this.unwatchVoice(id));
+
     // Stop local microphone
     if (this.localStream) {
       this.localStream.getTracks().forEach(track => track.stop());
@@ -930,6 +974,19 @@ export default class VoiceRoomsWidget extends Component {
     m.redraw();
   }
 
+  /** Yeni tasarım: odalar Topluluk sayfasında; başka sayfada yalnız bağlı olduğun odanın çubuğu görünür */
+  modernBar() {
+    const room = this.rooms.find((r) => String(r.id) === String(this.activeRoomId)) || this.activeRoomData;
+    if (!this.activeRoomId || !room || onMessagesPage()) return null;
+    return (
+      <div className="Dm-roomBar">
+        <button type="button" title="Topluluk'u aç" onclick={() => m.route.set(app.route('messages', { topluluk: 1 }))}>{icon('fas fa-volume-up')}<span><b>Sesli odadasınız</b><small>{room.attributes.name}</small></span></button>
+        {tool(this.isMuted ? 'fas fa-microphone-slash' : 'fas fa-microphone', this.isMuted ? 'Mikrofonu aç' : 'Mikrofonu kapat', () => this.toggleMute(), this.isMuted ? 'is-off' : '')}
+        {tool('fas fa-phone-slash', 'Odadan ayrıl', () => this.leaveRoom(), 'is-end')}
+      </div>
+    );
+  }
+
   togglePanel() {
     this.isOpen = !this.isOpen;
     if (this.isOpen) {
@@ -941,6 +998,7 @@ export default class VoiceRoomsWidget extends Component {
 
   view() {
     if (!app.session || !app.session.user) return null;
+    if (isModern()) return this.modernBar();
 
     const currentActiveRoom = this.rooms.find(r => String(r.id) === String(this.activeRoomId)) || this.activeRoomData;
     const channelVoiceRoom = this.selectedTextChannel ? this.getChannelVoiceRoom(this.selectedTextChannel) : null;

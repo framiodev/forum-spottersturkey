@@ -1,4 +1,5 @@
 import app from 'flarum/forum/app';
+import { isNewDesign, isShowcase } from './utils/newDesign';
 import { openExistingDiscussionPicker, switchComposerToReply } from './existingDiscussionPicker';
 
 /**
@@ -19,6 +20,7 @@ export default function composerPhotoButton() {
     window.__framioComposerPhoto = true;
 
     const isPhone = () => {
+        if (isNewDesign()) return false; // yeni tasarımın yazma penceresi kendi düğmelerini taşır
         try {
             return app.screen() === 'phone';
         } catch (e) {
@@ -45,6 +47,17 @@ export default function composerPhotoButton() {
         }
     };
 
+    // Yanıtta konu, düzenlemede konu ve gönderi numarası
+    const subject = () => {
+        try {
+            const { discussion, post } = app.composer.body.attrs;
+            if (post) return post.discussion().title() + ', ' + post.number() + '. gönderi';
+            return discussion ? discussion.title() : '';
+        } catch (e) {
+            return '';
+        }
+    };
+
     const ensure = () => {
         try {
             document.querySelectorAll('.Composer').forEach((composer) => {
@@ -61,7 +74,13 @@ export default function composerPhotoButton() {
                     titleEl.className = 'UA-ComposerTitle';
                     composer.appendChild(titleEl);
                 }
-                if (titleEl.textContent !== TITLES[kind]) titleEl.textContent = TITLES[kind];
+                const modern = composer.classList.contains('Compose');
+                const quick = composer.classList.contains('Compose--quick');
+                const title = quick ? 'İçerik paylaş' : modern && kind === 'discussion' ? 'Yeni konu' : TITLES[kind];
+                if (titleEl.textContent !== title) titleEl.textContent = title;
+                // Yeni tasarım: yanıtlanan konunun adı başlığın yanında (CSS ::after ile)
+                const about = modern && !quick ? subject() : '';
+                if ((titleEl.getAttribute('data-about') || '') !== about) titleEl.setAttribute('data-about', about);
 
                 // Kullanıcı adı satırı: üst alan listesinin sonuna eklenir, CSS ile en başa alınır (order)
                 const header = composer.querySelector('.ComposerBody-header');
@@ -83,7 +102,7 @@ export default function composerPhotoButton() {
                         if (!existing) {
                             existing = document.createElement('li');
                             existing.className = 'item-framio-existing';
-                            existing.innerHTML = '<button type="button" class="Button Button--link">veya mevcut tartışmaya ekle</button>';
+                            existing.innerHTML = '<button type="button" class="Button Button--link">' + (isShowcase() ? 'Mevcut konuya ekle' : 'veya mevcut tartışmaya ekle') + '</button>';
                             header.appendChild(existing);
                         }
                     } else if (existing) {

@@ -17,6 +17,9 @@ import { type IInternalModalAttrs } from 'flarum/common/components/Modal';
 import type Mithril from 'mithril';
 import DiscussionSearch from '../../../merge-discussions/forum/components/DiscussionSearch';
 
+import { moveDesk } from '../../../modern/MoveDesk';
+import { isModern } from '../../../modern/util';
+
 export interface MovePostsModalAttrs extends IInternalModalAttrs {
   discussion: Discussion;
   postIds: string[];
@@ -85,6 +88,10 @@ export default class MovePostsModal extends FormModal<MovePostsModalAttrs> {
       const numB = postB?.number() ?? Number(b);
       return numA - numB;
     });
+  }
+
+  view() {
+    return isModern() ? moveDesk(this) : super.view();
   }
 
   className() {

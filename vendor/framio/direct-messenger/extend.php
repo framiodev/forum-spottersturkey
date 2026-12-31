@@ -33,6 +33,7 @@ return [
         ->post('/voice-rooms/{id}/ping', 'direct-messenger.voice_rooms.ping', Controllers\PingVoiceRoomController::class)
         ->post('/voice-rooms/{id}/signal', 'direct-messenger.voice_rooms.signal', Controllers\SignalVoiceRoomController::class)
         ->get('/voice-rooms/{id}/signal', 'direct-messenger.voice_rooms.signal.get', Controllers\SignalVoiceRoomController::class)
+        ->get('/community-members', 'direct-messenger.community_members', Controllers\ListCommunityMembersController::class)
         ->get('/text-channels', 'direct-messenger.text_channels.index', Controllers\ListTextChannelsController::class)
         ->post('/text-channels', 'direct-messenger.text_channels.create', Controllers\ManageTextChannelsController::class)
         ->patch('/text-channels/{id}', 'direct-messenger.text_channels.update', Controllers\ManageTextChannelsController::class)
@@ -49,4 +50,13 @@ return [
         ->belongsToMany('stars', Message::class, 'message_user_star', 'user_id', 'message_id')
         ->belongsToMany('textChannelStars', TextChannelMessage::class, 'text_channel_message_stars', 'user_id', 'message_id')
         ->hasMany('messages', Message::class),
+
+    // Paneldeki aç/kapa ayarları; kayıt yoksa hepsi açık
+    (new Extend\Settings())
+        ->default('framio-direct-messenger.enable_discussion_voice_rooms', '1')
+        ->default('framio-direct-messenger.enable_sound_notifications', '1')
+        ->default('framio-direct-messenger.show_profile_msg_btn', '1')
+        ->serializeToForum('framioTopicVoiceRooms', 'framio-direct-messenger.enable_discussion_voice_rooms', fn ($v) => $v !== '0')
+        ->serializeToForum('framioMessageSound', 'framio-direct-messenger.enable_sound_notifications', fn ($v) => $v !== '0')
+        ->serializeToForum('framioProfileMessage', 'framio-direct-messenger.show_profile_msg_btn', fn ($v) => $v !== '0'),
 ];

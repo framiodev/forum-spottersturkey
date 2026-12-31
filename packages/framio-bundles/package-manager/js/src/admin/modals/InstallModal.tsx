@@ -1,15 +1,15 @@
-import Modal, { IInternalModalAttrs } from 'flarum/common/components/Modal';
+import FormModal, { IFormModalAttrs } from 'flarum/common/components/FormModal';
 import Button from 'flarum/common/components/Button';
 import app from 'flarum/admin/app';
 import type Mithril from 'mithril';
 
-export interface InstallModalAttrs extends IInternalModalAttrs {
+export interface InstallModalAttrs extends IFormModalAttrs {
   package?: string;
   bundles: Array<{ id: string; name: string; title: string }>;
   oninstalled: () => void;
 }
 
-export default class InstallModal extends Modal<InstallModalAttrs> {
+export default class InstallModal extends FormModal<InstallModalAttrs> {
   packageSource: string = '';
   mode: 'consolidate' | 'new_bundle' | 'isolate' = 'consolidate';
 

@@ -4,6 +4,9 @@ import { findArchiveExifInfo } from '../utils/exifYear';
 
 let cachedClass = null;
 
+/** custom-homepage'in yeni tasarımı açık ve ekran telefon değil */
+const isNewDesign = () => Boolean(window.FramioShowcase && window.FramioShowcase.isShowcase());
+
 export async function getQuickShareComposerClass() {
   if (cachedClass) return cachedClass;
 
@@ -24,11 +27,13 @@ export async function getQuickShareComposerClass() {
 
   class QuickShareComposer extends ComposerBody {
   static isQuickShareComposer = true;
+  // Yazı kutusu: konu seçimi düğmesi açılışta seçili görünmesin (null: çekirdeğin kendi seçimi)
+  static focusOnSelector = () => (isNewDesign() ? '.TextEditor-editor' : null);
 
   static initAttrs(attrs) {
     super.initAttrs(attrs);
-    attrs.submitLabel = attrs.submitLabel || 'Yanıtı Gönder';
-    attrs.placeholder = attrs.placeholder || 'Fotoğraf yükleyin (AI tartışmayı otomatik seçer) veya mesajınızı yazın...';
+    attrs.submitLabel = attrs.submitLabel || (isNewDesign() ? 'Paylaş' : 'Yanıtı Gönder');
+    attrs.placeholder = attrs.placeholder || (isNewDesign() && 'Bir şeyler yazın') || 'Fotoğraf yükleyin (AI tartışmayı otomatik seçer) veya mesajınızı yazın...';
     attrs.confirmExit = attrs.confirmExit || 'Gönderilmemiş içeriğiniz var. Kapatmak istediğinize emin misiniz?';
   }
 
@@ -259,8 +264,102 @@ export async function getQuickShareComposerClass() {
     }, 250);
   }
 
+  /** Yeni tasarım: "Yeni konu" penceresiyle aynı düzen. Üstte kategori yolu, altında seçilen konu (görünüm: custom-homepage compose.less) */
+  modernHeader() {
+    const chosen = this.selectedDiscussion;
+    const path = chosen ? this.formatTagPath(this.selectedTags, chosen.title()) : '';
+    const busy = this.aiStatus === 'analyzing' || this.aiStatus === 'routing';
+    const status = busy
+      ? this.aiStatus === 'analyzing' ? 'Fotoğraf okunuyor' : 'Uygun konu aranıyor'
+      : chosen
+      ? path
+      : this.aiStatus === 'no_match' || this.aiStatus === 'error'
+      ? 'Fotoğrafa uygun konu bulunamadı, kendiniz seçin'
+      : 'Fotoğraf ekleyince uygun konu kendiliğinden seçilir';
+    const others = this.suggestions.filter((s) => !chosen || String(s.discussion_id) !== String(chosen.id())).slice(0, 3);
+    const typed = this.searchQuery.trim().length >= 2;
+    const rows = typed
+      ? this.searchResults.map((d) => ({ id: d.id(), title: d.title(), path: this.formatTagPath(this.extractModelTags(d), d.title()), count: d.commentCount(), pick: () => this.selectDiscussionModel(d) }))
+      : this.suggestions.map((s) => ({ id: s.discussion_id, title: s.title, path: this.formatTagPath(s.tags, s.title), pick: () => this.selectDiscussionById(s.discussion_id, s) }));
+    const toggle = (e) => {
+      e.stopPropagation();
+      this.pickerOpen = !this.pickerOpen;
+    };
+
+    return (
+      <div className="Compose-quick QuickShare-pickerWrap">
+        <div className="Compose-quickPath">
+          <i className={busy ? 'fas fa-spinner fa-spin' : chosen ? 'fas fa-comments' : 'fas fa-magic'} aria-hidden="true"></i>
+          <span>{status}</span>
+          {this.attrs.framioPostAs && this.attrs.framioPostAs.username ? (
+            <small>@{this.attrs.framioPostAs.username} adına</small>
+          ) : chosen && !busy && this.aiStatus === 'matched' ? (
+            <small>Fotoğraftan seçildi</small>
+          ) : null}
+        </div>
+        <button type="button" className={'Compose-quickTitle' + (chosen ? '' : ' is-empty')} aria-expanded={String(this.pickerOpen)} onclick={toggle}>
+          <span>{chosen ? chosen.title() : 'Konu seç'}</span>
+        </button>
+        {others.length && chosen ? (
+          <div className="Compose-quickOthers">
+            <span>Bunlar da olabilir</span>
+            {others.map((s) => (
+              <button type="button" title={this.formatTagPath(s.tags, s.title)} onclick={() => this.selectDiscussionById(s.discussion_id, s)}>
+                {s.title}
+              </button>
+            ))}
+          </div>
+        ) : null}
+        {this.pickerOpen ? (
+          <div className="Compose-quickPicker">
+            <label>
+              <i className={this.searchLoading ? 'fas fa-spinner fa-spin' : 'fas fa-search'} aria-hidden="true"></i>
+              <input
+                type="text"
+                aria-label="Konu ara"
+                placeholder="Konu ara"
+                value={this.searchQuery}
+                oninput={(e) => this.onSearchInput(e.target.value)}
+                onkeydown={(e) => {
+                  if (e.key === 'Enter' && rows.length && !this.searchLoading) rows[0].pick();
+                  else if (e.key === 'Escape') this.pickerOpen = false;
+                  else {
+                    e.redraw = false;
+                    return;
+                  }
+                  e.preventDefault();
+                  e.stopPropagation();
+                }}
+                oncreate={(vnode) => vnode.dom.focus()}
+              />
+            </label>
+            <div className="Compose-quickRows">
+              {rows.length ? (
+                rows.map((r) => (
+                  <button type="button" onclick={r.pick}>
+                    <span>
+                      <strong>{r.title}</strong>
+                      <small>{r.path}</small>
+                    </span>
+                    {r.count ? <small>{r.count.toLocaleString('tr-TR')} mesaj</small> : null}
+                  </button>
+                ))
+              ) : (
+                <p>{typed ? (this.searchLoading ? 'Aranıyor' : 'Bu adda konu yok. Marka ya da modelle arayın.') : 'Marka, model ya da konu adı yazın.'}</p>
+              )}
+            </div>
+          </div>
+        ) : null}
+      </div>
+    );
+  }
+
   headerItems() {
     const items = super.headerItems();
+    if (isNewDesign()) {
+      items.add('quick', this.modernHeader(), 100);
+      return items;
+    }
     const isBusy = this.aiStatus === 'analyzing' || this.aiStatus === 'routing';
     const currentId = this.selectedDiscussion ? String(this.selectedDiscussion.id()) : null;
 
@@ -438,7 +537,8 @@ export async function getQuickShareComposerClass() {
       },
     };
     if (this.attrs.framioPostAs) {
-      data.framioPostAs = this.attrs.framioPostAs;
+      // Pencere üyenin kendisini verir, sunucu kimliğini bekler
+      data.framioPostAs = Number(this.attrs.framioPostAs.id || this.attrs.framioPostAs);
     }
     return data;
   }

@@ -115,6 +115,24 @@ export function drawThumb(canvas, file, size = 240) {
     });
 }
 
+/** Küçük resmi kırpmadan çizer; oran CSS'te object-fit: contain ile korunur */
+export function drawThumbFull(canvas, file, size = 240) {
+    if (!canvas || !file || canvas._file === file) return;
+    canvas._file = file;
+    const paint = (src, w, h) => {
+        if (canvas._file !== file) return;
+        canvas.width = w;
+        canvas.height = h;
+        canvas.getContext('2d').drawImage(src, 0, 0, w, h);
+    };
+    thumbBitmap(file, size).then((bm) => {
+        if (bm) return paint(bm, bm.width, bm.height);
+        const img = new Image();
+        img.onload = () => paint(img, size, Math.round((size * img.naturalHeight) / img.naturalWidth));
+        img.src = fileUrl(file);
+    });
+}
+
 const previews = new WeakMap(); // File -> Promise<ImageBitmap|null> (ekran boyutu)
 
 /**

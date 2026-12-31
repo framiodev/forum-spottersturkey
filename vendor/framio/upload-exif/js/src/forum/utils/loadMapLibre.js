@@ -49,6 +49,13 @@ export function loadMapLibre() {
     document.head.appendChild(script);
   });
 
+  // İnmeyen kütüphane sonraki denemede baştan istensin
+  loadPromise.catch(() => {
+    loadPromise = null;
+    const failed = document.getElementById('framio-maplibre-js');
+    if (failed) failed.remove();
+  });
+
   return loadPromise;
 }
 

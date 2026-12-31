@@ -60,23 +60,31 @@ class AdminMapBackfillController implements RequestHandlerInterface
             return new JsonResponse(['success' => false, 'message' => 'Görsel bulunamadı.'], 404);
         }
 
+        $locName = trim((string) Arr::get($body, 'location_name', ''));
+        $finalLocName = $locName !== '' ? $locName : (string) ($row->location_name ?: '');
+
         $exif = !empty($row->exif_data) ? json_decode((string) $row->exif_data, true) : [];
         if (!is_array($exif)) $exif = [];
         $exif['lat'] = $lat;
         $exif['lon'] = $lon;
 
+        $updateData = [
+            'latitude' => $lat,
+            'longitude' => $lon,
+            'location_source' => 'manual',
+            'exif_data' => json_encode($exif),
+        ];
+        if ($locName !== '') {
+            $updateData['location_name'] = mb_substr($locName, 0, 255);
+        }
+
         $this->db->table('framio_media_images')
             ->where('id', $id)
-            ->update([
-                'latitude' => $lat,
-                'longitude' => $lon,
-                'location_source' => 'manual',
-                'exif_data' => json_encode($exif),
-            ]);
+            ->update($updateData);
 
         $propagated = 0;
         try {
-            $propagated = $this->locator->propagateManualPin($id, $lat, $lon, (string) ($row->location_name ?: ''));
+            $propagated = $this->locator->propagateManualPin($id, $lat, $lon, $finalLocName);
         } catch (\Throwable $e) {}
 
         return new JsonResponse([

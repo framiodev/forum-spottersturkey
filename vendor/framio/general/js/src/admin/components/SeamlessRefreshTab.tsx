@@ -31,7 +31,7 @@ export default class SeamlessRefreshTab extends Component {
   view() {
     return (
       <div className="container SpeedCacheSettingsPage">
-        <h2>{app.translator.trans('framio-general.admin.seamless.title')}</h2>
+        <h2 className="Pn-dup">{app.translator.trans('framio-general.admin.seamless.title')}</h2>
         <p className="helpText" style="max-width: 780px; margin-bottom: 24px; line-height: 1.5;">
           {app.translator.trans('framio-general.admin.seamless.description')}
         </p>

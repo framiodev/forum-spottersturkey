@@ -155,7 +155,7 @@ export default function framioGroupPage(allTabs, renderTab = null) {
       this.updating[tab.key] = true;
       m.redraw();
 
-      app.alerts.show({ type: 'info' }, `${tab.title} güncelleniyor, lütfen bekleyin...`);
+      app.alerts.show({ type: 'info' }, `${tab.title} güncelleniyor, bekle...`);
 
       app
         .request({
