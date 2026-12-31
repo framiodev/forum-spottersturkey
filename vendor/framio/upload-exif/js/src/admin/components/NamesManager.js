@@ -5,7 +5,7 @@ import LoadingIndicator from 'flarum/common/components/LoadingIndicator';
 
 const TYPES = {
   company: { title: 'Firmalar', about: 'Künye ekranında Firma alanına yazarken bu adlar önerilir; yapay zekâ da okuduğu adı buradaki yazıma göre düzeltir.', one: 'Firma', example: 'Örn: Varan Turizm', kinds: [['bus', 'Otobüs ve turizm'], ['truck', 'Nakliyat ve diğer']] },
-  place: { title: 'Çekim yerleri', about: 'Künye ekranında Çekim yeri alanına yazarken bu adlar önerilir; yapay zekâ ve harita da bulduğu yeri buradaki yazıma göre yazar. "Künyede yalnız il" işaretli yerlerde künyeye ilin adı girer (Çankaya için Ankara), öbürlerinde tamamı (Polatlı - Ankara).', one: 'Çekim yeri', example: 'Örn: Bucak - Burdur', kinds: [['il', 'İl'], ['ilce', 'İlçe'], ['otoyol', 'Otoyol'], ['nokta', 'Otogar, tesis ve diğer']] },
+  place: { title: 'Çekim yerleri', about: 'Künye ekranında Çekim yeri alanına yazarken bu adlar önerilir; yapay zekâ ve harita da bulduğu yeri buradaki yazıma göre yazar. "Künyede yalnız il" işaretli yerlerde künyeye ilin adı girer (Çankaya için Ankara), öbürlerinde tamamı (Polatlı - Ankara).', one: 'Çekim yeri', example: 'Örn: Bucak - Burdur', kinds: [['il', 'İl'], ['ilce', 'İlçe'], ['otoyol', 'Otoyol'], ['terminal', 'Otogar ve terminal'], ['tesis', 'Dinlenme tesisi'], ['bayi', 'Bayi ve servis'], ['nokta', 'Fabrika, TIR parkı ve diğer']] },
 };
 const PAGE = 60;
 const fold = (s) =>

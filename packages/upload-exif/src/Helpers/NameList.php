@@ -14,7 +14,7 @@ class NameList
     public const TABLE = 'framio_media_names';
     public const KINDS = [
         'company' => ['bus' => 'Otobüs ve turizm', 'truck' => 'Nakliyat ve diğer'],
-        'place' => ['il' => 'İl', 'ilce' => 'İlçe', 'otoyol' => 'Otoyol', 'nokta' => 'Otogar, tesis ve diğer'],
+        'place' => ['il' => 'İl', 'ilce' => 'İlçe', 'otoyol' => 'Otoyol', 'terminal' => 'Otogar ve terminal', 'tesis' => 'Dinlenme tesisi', 'bayi' => 'Bayi ve servis', 'nokta' => 'Fabrika, TIR parkı ve diğer'],
     ];
     protected const ENTITIES = 'framio_seo_entities';
     protected const CACHE = 'framio_media_names_';
@@ -51,7 +51,7 @@ class NameList
             $central = $places['merkez'] ?? [];
             unset($places['merkez']);
             foreach ($places as $kind => $names) {
-                foreach ($names as $n) is_array($n) ? $add('place', $kind, $n[0], $n[1]) : $add('place', $kind, $n);
+                foreach ($names as $n) is_array($n) ? $add('place', $kind, $n[0], $n[1] ?: null) : $add('place', $kind, $n);
             }
             foreach ($central as $name) $rows[self::fold($name)]['short'] = true;
         }
@@ -119,7 +119,10 @@ class NameList
             // "Polatlı Otogarı", "Kızılay, Çankaya": önce tamamı, sonra parçaları, sonra içinde geçen ilçe
             foreach (array_merge([$hint], preg_split('/\s*[,\/|]\s*|\s+[-–]\s+/u', (string) $hint)) as $part) {
                 if (self::fold($part) === '' || self::fold($part) === self::fold($city)) continue;
-                if ($hit = $known[self::fold($part . ' ' . $city)] ?? null) return $hit[3] ? $city : $hit[0];
+                $hit = $known[self::fold($part . ' ' . $city)] ?? null;
+                // Adında ili geçen yerler il yazılmadan kayıtlıdır ("Antalya Otogarı")
+                if (!$hit && str_contains(' ' . self::fold($part) . ' ', ' ' . self::fold($city) . ' ')) $hit = $known[self::fold($part)] ?? null;
+                if ($hit) return $hit[3] ? $city : $hit[0];
             }
             $text = ' ' . self::fold((string) $hint) . ' ';
             $tail = ' ' . self::fold($city);

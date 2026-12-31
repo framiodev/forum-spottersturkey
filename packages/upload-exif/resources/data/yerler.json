@@ -1080,35 +1080,1748 @@
    "Gaziantep Çevre Yolu"
   ]
  ],
- "nokta": [
-  "AŞTİ - Ankara",
-  "Esenler Otogarı - İstanbul",
+ "terminal": [
+  "Acıpayam Otogarı - Denizli",
+  "Adana Otogarı",
+  "Adatepe ESHOT Garajı - İzmir",
+  "Adıyaman Otogarı",
+  "Adilcevaz Otogarı - Bitlis",
+  "Afyonkarahisar Otogarı",
+  "Ağrı Otogarı",
+  "Ahlat Otogarı - Bitlis",
+  "Akbük Otogarı - Aydın",
+  "Akçaabat Otogarı - Trabzon",
+  "Akçay Otogarı - Balıkesir",
+  "Akdağmadeni Otogarı - Yozgat",
+  "Akhisar Otogarı - Manisa",
+  "Akkuş Otogarı - Ordu",
+  "Akseki Otogarı - Antalya",
+  "Akşehir Otogarı - Konya",
+  "Alaşehir Otogarı - Manisa",
+  "Ali Osman Ulusoy Dudullu Terminali - İstanbul",
   "Alibeyköy Cep Otogarı - İstanbul",
-  "Harem Otogarı - İstanbul",
+  "Altınoluk Otogarı - Balıkesir",
+  "Altınova Otogarı - Balıkesir",
+  "Amasra Otogarı - Bartın",
+  "Amasya Otogarı",
+  "Anadolu Turizm Dudullu Terminali - İstanbul",
+  "Anamur Otogarı - Mersin",
+  "Andırın Otogarı - Kahramanmaraş",
+  "Antakya Otogarı - Hatay",
+  "Antalya Otogarı",
+  "Araklı Otogarı - Trabzon",
+  "Ardahan Otogarı",
+  "Arhavi Otogarı - Artvin",
+  "Armutlu Otogarı - Yalova",
+  "Artvin Otogarı",
+  "AŞTİ - Ankara",
+  "Avanos Otogarı - Nevşehir",
+  "Aydın Otogarı",
+  "Ayvacık Otogarı - Çanakkale",
+  "Ayvalık Otogarı - Balıkesir",
+  "Bafra Otogarı - Samsun",
+  "Bala Otogarı - Ankara",
+  "Balıkesir Otogarı",
+  "Balya Otogarı - Balıkesir",
+  "Başkent İlçeler Terminali - Ankara",
+  "Batman Otogarı",
+  "Bayburt Otogarı",
+  "Bergama Otogarı - İzmir",
+  "Besni Otogarı - Adıyaman",
+  "Beypazarı Otogarı - Ankara",
+  "Beyşehir Otogarı - Konya",
+  "Biga Otogarı - Çanakkale",
+  "Bingöl Otogarı",
+  "Bismil Otogarı - Diyarbakır",
+  "Bitlis Otogarı",
+  "Boğazlıyan Otogarı - Yozgat",
+  "Bolvadin Otogarı - Afyonkarahisar",
+  "Bor Otogarı - Niğde",
+  "Bozdoğan Otogarı - Aydın",
+  "Bozüyük Otogarı - Bilecik",
+  "Bozyazı Otogarı - Mersin",
+  "Bucak Otogarı - Burdur",
+  "Bulancak Otogarı - Giresun",
+  "Burdur Otogarı",
+  "Bursa Otogarı",
+  "Büyük İstanbul Otogarı",
+  "Büyükçekmece Cep Otogarı - İstanbul",
+  "Ceyhan Otogarı - Adana",
+  "Cihanbeyli Otogarı - Konya",
+  "Cizre Otogarı - Şırnak",
+  "Çan Otogarı - Çanakkale",
+  "Çanakkale Otogarı",
+  "Çanakkale Truva Turizm Dudullu Terminali - İstanbul",
+  "Çandarlı Otogarı - İzmir",
+  "Çay Otogarı - Afyonkarahisar",
+  "Çayeli Otogarı - Rize",
+  "Çeşme Otogarı - İzmir",
+  "Çıldır Otogarı - Ardahan",
+  "Çınar Otogarı - Diyarbakır",
+  "Çine Otogarı - Aydın",
+  "Çorlu Otogarı - Tekirdağ",
+  "Dalaman Otogarı - Muğla",
+  "Dargeçit Otogarı - Mardin",
+  "Davutlar Otogarı - Aydın",
+  "Dazkırı Otogarı - Afyonkarahisar",
+  "Demirci Otogarı - Manisa",
+  "Demre Otogarı - Antalya",
+  "Denizli Otogarı",
+  "Dereli Otogarı - Giresun",
+  "Develi Otogarı - Kayseri",
+  "Devrek Otogarı - Zonguldak",
+  "Didim Otogarı - Aydın",
+  "Dikili Otogarı - İzmir",
+  "Diyarbakır Otogarı",
+  "Doğubayazıt Otogarı - Ağrı",
   "Dudullu Otogarı - İstanbul",
-  "İzmir Otogarı (İZOTAŞ) - İzmir",
-  "Bursa Terminali - Bursa",
-  "Antalya Otogarı - Antalya",
-  "Konya Otogarı - Konya",
-  "Adana Otogarı - Adana",
-  "Eskişehir Otogarı - Eskişehir",
-  "Afyonkarahisar Otogarı - Afyonkarahisar",
-  "Kayseri Otogarı - Kayseri",
-  "Samsun Otogarı - Samsun",
-  "Trabzon Otogarı - Trabzon",
-  "Gaziantep Otogarı - Gaziantep",
-  "İstanbul Havalimanı - İstanbul",
-  "Sabiha Gökçen Havalimanı - İstanbul",
-  "Esenboğa Havalimanı - Ankara",
-  "Adnan Menderes Havalimanı - İzmir",
-  "Antalya Havalimanı - Antalya",
-  "İstanbul Fuar Merkezi - İstanbul",
+  "Dursunbey Otogarı - Balıkesir",
+  "Düzce Güven Dudullu Terminali - İstanbul",
+  "Düziçi Otogarı - Osmaniye",
+  "Edremit Otogarı - Balıkesir",
+  "Efe Tur Dudullu Terminali - İstanbul",
+  "Elbistan Otogarı - Kahramanmaraş",
+  "Elmalı Otogarı - Antalya",
+  "Emirdağ Otogarı - Afyonkarahisar",
+  "Erbaa Otogarı - Tokat",
+  "Erdek Otogarı - Balıkesir",
+  "Ereğli Otogarı - Konya",
+  "Esenler Otogarı - İstanbul",
+  "Eskişehir Otogarı",
+  "Eşme Otogarı - Uşak",
+  "Etlik Eski Garajlar - Ankara",
+  "Ezine Otogarı - Çanakkale",
+  "Fethiye Otogarı - Muğla",
+  "Fındıklı Otogarı - Rize",
+  "Finike Otogarı - Antalya",
+  "Foça Otogarı - İzmir",
+  "Gaziantep Otogarı",
+  "Gaziosmanpaşa Otogarı - İstanbul",
+  "Gazipaşa Otogarı - Antalya",
+  "Gebze Otogarı - Kocaeli",
+  "Gediz Otogarı - Kütahya",
+  "Gelibolu Otogarı - Çanakkale",
+  "Gemlik Otogarı - Bursa",
+  "Genç Turizm Dudullu Terminali - İstanbul",
+  "Geyikli Otogarı - Çanakkale",
+  "Göksun Otogarı - Kahramanmaraş",
+  "Gördes Otogarı - Manisa",
+  "Göreme Otogarı - Nevşehir",
+  "Gülşehir Otogarı - Nevşehir",
+  "Gümüşhane Otogarı",
+  "Gündoğmuş Otogarı - Antalya",
+  "Güzelçamlı Otogarı - Aydın",
+  "Harem Otogarı - İstanbul",
+  "Havza Otogarı - Samsun",
+  "Hereke Terminali - Kocaeli",
+  "Honaz Otogarı - Denizli",
+  "Hopa Otogarı - Artvin",
+  "Iğdır Otogarı",
+  "Ilgın Otogarı - Konya",
+  "Ilıca Otogarı - İzmir",
+  "Isparta Otogarı",
+  "İçmeler Otogarı - Muğla",
+  "İğneada Otogarı - Kırklareli",
+  "İskenderun Otogarı - Hatay",
+  "İskilip Otogarı - Çorum",
+  "İzmir Otogarı",
+  "İznik Otogarı - Bursa",
+  "Kadirli Otogarı - Osmaniye",
+  "Kahramanmaraş Otogarı",
+  "Kahta Otogarı - Adıyaman",
+  "Kale Seyahat Dudullu Terminali - İstanbul",
+  "Karabük Otogarı",
+  "Karacabey Otogarı - Bursa",
+  "Karacasu Otogarı - Aydın",
+  "Karaman Otogarı",
+  "Karamürsel Otogarı - Kocaeli",
+  "Karapınar Otogarı - Konya",
+  "Kars Otogarı",
+  "Kaş Otogarı - Antalya",
+  "Kavak Otogarı - Samsun",
+  "Kayseri Otogarı",
+  "Kelkit Otogarı - Gümüşhane",
+  "Kemer Otogarı - Antalya",
+  "Keşan Otogarı - Edirne",
+  "Kırşehir Otogarı",
+  "Kızıltepe Otogarı - Mardin",
+  "Kilis Otogarı",
+  "Kiraz Otogarı - İzmir",
+  "Kocaeli Otogarı",
+  "Konya Otogarı",
+  "Korgan Otogarı - Ordu",
+  "Kozan Otogarı - Adana",
+  "Kozcağız Otogarı - Bartın",
+  "Kozlu Otogarı - Zonguldak",
+  "Köyceğiz Otogarı - Muğla",
+  "Kulu Otogarı - Konya",
+  "Kurtalan Otogarı - Siirt",
+  "Kurtköy Otogarı - İstanbul",
+  "Kuşadası Otogarı - Aydın",
+  "Kütahya Otogarı",
+  "Kâmil Koç Dudullu Giden Yolcu Terminali - İstanbul",
+  "Ladik Otogarı - Samsun",
+  "Lapseki Otogarı - Çanakkale",
+  "Lüleburgaz Otogarı - Kırklareli",
+  "Malatya Otogarı",
+  "Malkara Otogarı - Tekirdağ",
+  "Manavgat Otogarı - Antalya",
+  "Manisa Otogarı",
+  "Manyas Otogarı - Balıkesir",
+  "Mardin Otogarı",
+  "Marmaris Otogarı - Muğla",
+  "Menemen Otogarı - İzmir",
+  "Meriç Otogarı - Edirne",
+  "Merzifon Otogarı - Amasya",
+  "Midyat Otogarı - Mardin",
+  "Mihalıççık Otogarı - Eskişehir",
+  "Mudurnu Otogarı - Bolu",
+  "Muğla Otogarı",
+  "Mustafakemalpaşa Otogarı - Bursa",
+  "Muş Otogarı",
+  "Mut Otogarı - Mersin",
+  "Nallıhan Otogarı - Ankara",
+  "Nazilli Otogarı - Aydın",
+  "Nevşehir Otogarı",
+  "Niğde İnan Turizm Dudullu Terminali - İstanbul",
+  "Niğde Otogarı",
+  "Niksar Otogarı - Tokat",
+  "Nilüfer Dudullu Terminali - İstanbul",
+  "Nizip Otogarı - Gaziantep",
+  "Orhaneli Otogarı - Bursa",
+  "Orhangazi Otogarı - Bursa",
+  "Orta Otogarı - Çankırı",
+  "Ortaca Otogarı - Muğla",
+  "Osmaneli Otogarı - Bilecik",
+  "Osmaniye Otogarı",
+  "Ödemiş Otogarı - İzmir",
+  "Pamukkale Turizm Dudullu Terminali - İstanbul",
+  "Patnos Otogarı - Ağrı",
+  "Posof Otogarı - Ardahan",
+  "Reşadiye Otogarı - Tokat",
+  "Rize Otogarı",
+  "Safranbolu Otogarı - Karabük",
+  "Sakarya Otogarı",
+  "Salihli Otogarı - Manisa",
+  "Samsun Otogarı",
+  "Sandıklı Otogarı - Afyonkarahisar",
+  "Saray Otogarı - Tekirdağ",
+  "Sarayköy Otogarı - Denizli",
+  "Sarayönü Otogarı - Konya",
+  "Sarıkaya Otogarı - Yozgat",
+  "Saruhanlı Otogarı - Manisa",
+  "Selçuk Otogarı - İzmir",
+  "Senirkent Otogarı - Isparta",
+  "Serik Otogarı - Antalya",
+  "Seydişehir Otogarı - Konya",
+  "Siirt Otogarı",
+  "Silifke Otogarı - Mersin",
+  "Silivri Otogarı - İstanbul",
+  "Silopi Otogarı - Şırnak",
+  "Silvan Otogarı - Diyarbakır",
+  "Sinop Otogarı",
+  "Sivas Huzur Turizm Dudullu Terminali - İstanbul",
+  "Sivas Otogarı",
+  "Siverek Otogarı - Şanlıurfa",
+  "Soma Otogarı - Manisa",
+  "Sorgun Otogarı - Yozgat",
+  "Söke Otogarı - Aydın",
+  "Sultanbeyli Otogarı - İstanbul",
+  "Suluova Otogarı - Amasya",
+  "Suruç Otogarı - Şanlıurfa",
+  "Suşehri Otogarı - Sivas",
+  "Sürmene Otogarı - Trabzon",
+  "Şanlıurfa Otogarı",
+  "Şarköy Otogarı - Tekirdağ",
+  "Şile Otogarı - İstanbul",
+  "Tarsus Otogarı - Mersin",
+  "Taşova Otogarı - Amasya",
+  "Tatvan Otogarı - Bitlis",
+  "Tavşanlı Otogarı - Kütahya",
+  "Tekkeköy Otogarı - Samsun",
+  "Terme Otogarı - Samsun",
+  "Tire Otogarı - İzmir",
+  "Tokat Otogarı",
+  "Tomarza Otogarı - Kayseri",
+  "Trabzon Otogarı",
+  "Tufanbeyli Otogarı - Adana",
+  "Tunceli Otogarı",
+  "Turgutlu Otogarı - Manisa",
+  "Turhal Otogarı - Tokat",
+  "Uşak Otogarı",
+  "Uzunköprü Otogarı - Edirne",
+  "Ürgüp Otogarı - Nevşehir",
+  "Varan Turizm Dudullu Terminali - İstanbul",
+  "Vize Otogarı - Kırklareli",
+  "Yalvaç Otogarı - Isparta",
+  "Yerköy Otogarı - Yozgat",
+  "Yeşilhisar Otogarı - Kayseri",
+  "Yusufeli Otogarı - Artvin",
+  "Yüksekova Otogarı - Hakkari",
+  "Yüreğir Otogarı - Adana",
+  "Zara Otogarı - Sivas",
+  "Zonguldak Otogarı"
+ ],
+ "tesis": [
+  [
+   "Adalya Dinlenme Tesisleri - Afyonkarahisar",
+   "Sandıklı"
+  ],
+  [
+   "Adapazarı Servis Alanı - Sakarya",
+   "Adapazarı"
+  ],
+  [
+   "Ağaçlı Dinlenme Tesisleri - Mersin",
+   "Gülnar"
+  ],
+  [
+   "Ağırmeşe Park Alanı - Tekirdağ",
+   "Çorlu"
+  ],
+  [
+   "Akabe Otobüs Dinlenme Tesisleri - Düzce",
+   "Kaynaşlı"
+  ],
+  [
+   "Akgedik Park Alanı - Mersin",
+   "Tarsus"
+  ],
+  [
+   "Akkoyun Dinlenme Tesisleri - Bursa",
+   "İnegöl"
+  ],
+  [
+   "Akkuşlar Dinlenme Tesisleri - Balıkesir",
+   "Ayvalık"
+  ],
+  "Akpınar Dinlenme Tesisleri - Bitlis",
+  [
+   "Aksaraylı Tesisleri - Bursa",
+   "Karacabey"
+  ],
+  [
+   "Akşehir Özkan Dinlenme Tesisleri - Konya",
+   "Akşehir"
+  ],
+  [
+   "Aktaş Dinlenme Tesisleri - Sivas",
+   "Gürün"
+  ],
+  [
+   "Alancuma Park Alanı - Sakarya",
+   "Erenler"
+  ],
+  [
+   "Ali Osman Ulusoy Dinlenme Tesisleri - Çorum",
+   "Sungurlu"
+  ],
+  [
+   "Ali Osman Ulusoy Tesisleri - Samsun",
+   "Terme"
+  ],
+  [
+   "Aliağa Şehit Kemal Servis Alanı - İzmir",
+   "Aliağa"
+  ],
+  [
+   "Arkas Urla Dinlenme Tesisleri - İzmir",
+   "Urla"
+  ],
+  [
+   "Arslanlar Dinlenme Tesisleri - Sivas",
+   "Suşehri"
+  ],
+  [
+   "Askoç Park Dinlenme Tesisleri - Gaziantep",
+   "Şehitkamil"
+  ],
+  [
+   "Atmalı Dinlenme Tesisleri - Gaziantep",
+   "İslahiye"
+  ],
+  [
+   "Aydık Dinlenme Tesisleri - Tekirdağ",
+   "Süleymanpaşa"
+  ],
+  [
+   "Aydın Mola Dinlenme Tesisleri",
+   "Sultanhisar"
+  ],
+  [
+   "Aydınlar Dinlenme Tesisleri - Afyonkarahisar",
+   "Emirdağ"
+  ],
+  "Aydoğdu Dinlenme Tesisleri - Kütahya",
+  [
+   "Aypa Dinlenme Tesisleri - Isparta",
+   "Keçiborlu"
+  ],
+  [
+   "Babaeski Servis Alanı - Kırklareli",
+   "Babaeski"
+  ],
+  "Bağlama Park Alanı - Niğde",
+  [
+   "Bahçe Park Alanı - Osmaniye",
+   "Bahçe"
+  ],
+  [
+   "Balıklı Göl Dinlenme Tesisleri - Trabzon",
+   "Akçaabat"
+  ],
+  [
+   "Basmakçı Servis Alanı - Niğde",
+   "Ulukışla"
+  ],
+  "Başaran Dinlenme Tesisleri - Bilecik",
+  [
+   "Başkent Mola Park Dinlenme Tesisleri - Ankara",
+   "Şereflikoçhisar"
+  ],
+  [
+   "Bena Dinlenme Tesisleri - Eskişehir",
+   "Sivrihisar"
+  ],
+  [
+   "Berceste Dinlenme Tesisleri - Düzce",
+   "Kaynaşlı"
+  ],
+  [
+   "Bergama Zeytindağ Servis Alanı - İzmir",
+   "Bergama"
+  ],
+  [
+   "Bilişim Vadisi Servis Alanı - Kocaeli",
+   "Dilovası"
+  ],
+  [
+   "BiMola Çiftalan - İstanbul",
+   "Eyüpsultan"
+  ],
+  [
+   "Birecik Servis Alanı - Şanlıurfa",
+   "Birecik"
+  ],
+  [
+   "Boğazhan Dinlenme Tesisleri - Manisa",
+   "Saruhanlı"
+  ],
+  "Bolu Park Alanı",
+  [
+   "Bozkır Servis Alanı - Aksaray",
+   "Ortaköy"
+  ],
+  [
+   "Bozkuşlar Dinlenme Tesisleri - Sivas",
+   "Gürün"
+  ],
+  [
+   "Bozova Park Alanı - Şanlıurfa",
+   "Bozova"
+  ],
+  [
+   "Bursa Batı Servis Alanı",
+   "Nilüfer"
+  ],
+  [
+   "Bursa Kuzey Servis Alanı",
+   "Osmangazi"
+  ],
+  "Buzlu Pınar Dinlenme Tesisleri - Bitlis",
+  [
+   "Büyük Fırat Dinlenme Tesisleri - Osmaniye",
+   "Bahçe"
+  ],
+  [
+   "Büyük Harman Dinlenme Tesisleri - Trabzon",
+   "Hayrat"
+  ],
+  [
+   "Cankurtaran Servis Alanı - Bolu",
+   "Gerede"
+  ],
+  [
+   "Ceyhan Park Alanı - Adana",
+   "Ceyhan"
+  ],
+  [
+   "Cudi Tesisleri - Şırnak",
+   "Silopi"
+  ],
+  [
+   "Çakmak Servis Alanı - Gaziantep",
+   "Nurdağı"
+  ],
+  [
+   "Çalhan Dinlenme Tesisleri - Muğla",
+   "Seydikemer"
+  ],
+  [
+   "Çamlıdere Park Alanı - Ankara",
+   "Kızılcahamam"
+  ],
+  [
+   "Çamlıtepe Dinlenme Tesisleri - Afyonkarahisar",
+   "Sinanpaşa"
+  ],
+  [
+   "Çapa Dinlenme Tesisleri - Düzce",
+   "Gümüşova"
+  ],
+  [
+   "Çatı Yuva Dinlenme Tesisleri - Muğla",
+   "Köyceğiz"
+  ],
+  [
+   "Çavuşlu Dinlenme Tesisleri - Giresun",
+   "Görele"
+  ],
+  [
+   "Çelikler Dinlenme Tesisleri - Antalya",
+   "Gazipaşa"
+  ],
+  [
+   "Çeltikçi Servis Alanı - Ankara",
+   "Ayaş"
+  ],
+  [
+   "Çerkezköy Servis Alanı - Tekirdağ",
+   "Ergene"
+  ],
+  [
+   "Çeşme Servis Alanı - İzmir",
+   "Çeşme"
+  ],
+  [
+   "Çınaraltı Dinlenme Tesisleri - Gaziantep",
+   "İslahiye"
+  ],
+  [
+   "Dadaş Dinlenme Tesisleri - Erzincan",
+   "Refahiye"
+  ],
+  [
+   "Damlama Servis Alanı - Mersin",
+   "Tarsus"
+  ],
+  [
+   "Demireller Dinlenme Tesisleri - Niğde",
+   "Ulukışla"
+  ],
+  [
+   "Dilovası Park Alanı - Kocaeli",
+   "Gebze"
+  ],
+  [
+   "Dinç Tahsin Usta Dinlenme Tesisleri - Gaziantep",
+   "Şehitkamil"
+  ],
+  [
+   "Doğanay Dinlenme Tesisleri - Siirt",
+   "Baykan"
+  ],
+  [
+   "Dorukkaya Dinlenme Tesisleri - Bolu",
+   "Gerede"
+  ],
+  [
+   "Dörtdivan Servis Alanı - Bolu",
+   "Dörtdivan"
+  ],
+  "Dörtkaşlı Dinlenme Tesisleri - Çankırı",
+  "Elmalık Servis Alanı - Bolu",
+  [
+   "Emirler Park Alanı - Ankara",
+   "Gölbaşı"
+  ],
+  [
+   "Emmioğlu Dinlenme Tesisleri - Kayseri",
+   "Develi"
+  ],
+  [
+   "Ender Dinlenme Tesisleri - Denizli",
+   "Bozkurt"
+  ],
+  [
+   "Fenerköy Dinlenme Tesisleri - İstanbul",
+   "Silivri"
+  ],
+  "Fidan Dinlenme Tesisleri - Bitlis",
+  "Fidan Dinlenme Tesisleri - Edirne",
+  [
+   "Gaziantep Servis Alanı",
+   "Şehitkamil"
+  ],
+  [
+   "Gelibolu Servis Alanı - Çanakkale",
+   "Gelibolu"
+  ],
+  [
+   "Germencik Servis Alanı - Aydın",
+   "Germencik"
+  ],
+  [
+   "Gökçehöyük Servis Alanı - Ankara",
+   "Gölbaşı"
+  ],
+  [
+   "Göl Petrol Dinlenme Tesisleri - Bursa",
+   "Karacabey"
+  ],
+  [
+   "Gönülalan Dinlenme Tesisleri - Konya",
+   "Seydişehir"
+  ],
+  [
+   "Gül-Pet Dinlenme Tesisleri - Şanlıurfa",
+   "Siverek"
+  ],
+  [
+   "Gülburnu Kamyoncular Dinlenme Tesisleri - Giresun",
+   "Espiye"
+  ],
+  [
+   "Gülpınar Dinlenme Tesisleri - Kocaeli",
+   "Dilovası"
+  ],
+  [
+   "Gültepe Park Alanı - Kocaeli",
+   "İzmit"
+  ],
+  [
+   "Gülyalı Hüsen Dinlenme Tesisleri - Ordu",
+   "Gülyalı"
+  ],
+  [
+   "Hacı Baba Dinlenme Tesisleri - Batman",
+   "Kozluk"
+  ],
+  [
+   "Hafa Dinlenme Tesisleri - Tekirdağ",
+   "Çorlu"
+  ],
+  [
+   "Hancıoğlu Çamburnu Dinlenme Tesisleri - Trabzon",
+   "Sürmene"
+  ],
+  [
+   "Harmancık Dinlenme Tesisleri - Trabzon",
+   "Akçaabat"
+  ],
+  [
+   "Has Dinlenme Tesisleri - Mardin",
+   "Midyat"
+  ],
+  [
+   "Hasankeyf Doğa Dinlenme Tesisleri - Batman",
+   "Hasankeyf"
+  ],
+  [
+   "Hatipköy Park Alanı - Kocaeli",
+   "İzmit"
+  ],
+  [
+   "Hendek Servis Alanı - Sakarya",
+   "Hendek"
+  ],
+  [
+   "Hirfanlı Servis Alanı - Ankara",
+   "Evren"
+  ],
+  [
+   "Huzur Dede Dinlenme Tesisleri - Balıkesir",
+   "Susurluk"
+  ],
+  "Huzur Dinlenme Tesisleri - Edirne",
+  [
+   "Huzur Dinlenme Tesisleri - Kastamonu",
+   "Tosya"
+  ],
+  [
+   "Işıklar Servis Alanı - İstanbul",
+   "Eyüpsultan"
+  ],
+  "İkbal Dinlenme Tesisleri - Afyonkarahisar",
+  [
+   "İlktan Dinlenme Tesisleri - Edirne",
+   "Lalapaşa"
+  ],
+  "İpek Yolu Dinlenme Tesisleri - Niğde",
+  [
+   "İpekyolu Dinlenme Tesisleri - Konya",
+   "Karatay"
+  ],
+  [
+   "İpekyolu Dinlenme Tesisleri - Niğde",
+   "Ulukışla"
+  ],
+  "İpekyolu Park Dinlenme Tesisleri - Bitlis",
+  [
+   "İstanbul Havalimanı Servis Alanı",
+   "Arnavutköy"
+  ],
+  [
+   "İstanbul Park Servis Alanı",
+   "Tuzla"
+  ],
+  [
+   "İzmit Servis Alanı - Kocaeli",
+   "İzmit"
+  ],
+  "Kampüs Dinlenme Tesisleri - Aksaray",
+  [
+   "Kaptan Konakoğlu Dinlenme Tesisleri - Afyonkarahisar",
+   "Dazkırı"
+  ],
+  "Kara Dinlenme Tesisleri - Kırıkkale",
+  [
+   "Karabulut Dinlenme Tesisleri - Sivas",
+   "Şarkışla"
+  ],
+  [
+   "Karadeniz Kop Dağı Dinlenme Tesisleri - Erzurum",
+   "Aşkale"
+  ],
+  [
+   "Karagül Dinlenme Tesisleri - Balıkesir",
+   "Susurluk"
+  ],
+  [
+   "Karbey Dinlenme Tesisleri - İstanbul",
+   "Silivri"
+  ],
+  [
+   "Kavakköy Servis Alanı - Çanakkale",
+   "Gelibolu"
+  ],
+  [
+   "Kent Dinlenme Tesisleri - Bursa",
+   "Karacabey"
+  ],
+  "Kervansaray Dinlenme Tesisleri - Bingöl",
+  [
+   "Kılınçlar Dinlenme Tesisleri - Sivas",
+   "Zara"
+  ],
+  [
+   "Kırkgeçit Park Alanı - Niğde",
+   "Ulukışla"
+  ],
+  [
+   "Kirazlıbahçe Dinlenme Tesisleri - Afyonkarahisar",
+   "Sultandağı"
+  ],
+  [
+   "Kocalar Dinlenme Tesisleri - Ankara",
+   "Çamlıdere"
+  ],
+  [
+   "Kocatepe Servis Alanı - Gaziantep",
+   "Nizip"
+  ],
+  [
+   "Kolaylı Cumhuriyet Tesisleri - Afyonkarahisar",
+   "Sinanpaşa"
+  ],
+  "Kolaylı Dinlenme Tesisleri - Afyonkarahisar",
+  "Kolaylı Otel ve Dinlenme Tesisleri - Afyonkarahisar",
+  [
+   "Koruluk Tesisleri - Afyonkarahisar",
+   "Sinanpaşa"
+  ],
+  [
+   "Köstere Dinlenme Tesisleri - Gümüşhane",
+   "Torul"
+  ],
+  "Köşençiftliği Park Alanı - Edirne",
+  [
+   "Köşk Restaurant Metro Turizm Dinlenme Tesisleri - Tekirdağ",
+   "Malkara"
+  ],
+  "Kral Park Dinlenme Tesisleri - Gümüşhane",
+  [
+   "Kurtköy Servis Alanı - İstanbul",
+   "Tuzla"
+  ],
+  "Kutudere Dinlenme Tesisleri - Tunceli",
+  "Kâmil Koç Dinlenme Tesisleri - Uşak",
+  [
+   "Lapseki Servis Alanı - Çanakkale",
+   "Lapseki"
+  ],
+  [
+   "Malkara Servis Alanı - Tekirdağ",
+   "Malkara"
+  ],
+  [
+   "Mavigöl Dinlenme Tesisleri - Balıkesir",
+   "Susurluk"
+  ],
+  [
+   "Menemen Yanıkköy Servis Alanı - İzmir",
+   "Menemen"
+  ],
+  [
+   "Merkoç Dinlenme Tesisleri - Mersin",
+   "Silifke"
+  ],
+  [
+   "Metin Dinlenme Tesisleri - Sakarya",
+   "Pamukova"
+  ],
+  [
+   "Metro Dinlenme Tesisleri - Tekirdağ",
+   "Ergene"
+  ],
+  [
+   "Midas Dinlenme Tesisleri - Afyonkarahisar",
+   "Dinar"
+  ],
+  [
+   "Minteks Dinlenme Tesisleri - Bursa",
+   "Nilüfer"
+  ],
+  [
+   "Mirkelam Servis Alanı - İstanbul",
+   "Sancaktepe"
+  ],
+  [
+   "Mola Dinlenme Tesisleri - Diyarbakır",
+   "Bismil"
+  ],
+  [
+   "Muhteşem Dinlenme Tesisleri - Eskişehir",
+   "Sivrihisar"
+  ],
+  [
+   "Nakkaş Servis Alanı - İstanbul",
+   "Çatalca"
+  ],
+  [
+   "Nerdiş Dinlenme Tesisleri - Şırnak",
+   "Silopi"
+  ],
+  [
+   "NGS Dinlenme Tesisleri - Bursa",
+   "Mustafakemalpaşa"
+  ],
+  "Niğde Servis Alanı",
+  [
+   "Nizip Servis Alanı - Gaziantep",
+   "Nizip"
+  ],
+  [
+   "Nutova Dinlenme Tesisleri - Denizli",
+   "Tavas"
+  ],
+  [
+   "Oksijen 14 Altınova - Yalova",
+   "Altınova"
+  ],
+  [
+   "Oksijen O37 - Bursa",
+   "Orhangazi"
+  ],
+  [
+   "Oksijen O3 Dilovası - Kocaeli",
+   "Dilovası"
+  ],
+  [
+   "Onur Park Plus Dinlenme Tesisleri - Kastamonu",
+   "Tosya"
+  ],
+  [
+   "Ova Dinlenme Tesisleri - Van",
+   "Başkale"
+  ],
+  [
+   "Ömer Duruk Dinlenme Tesisleri - Antalya",
+   "Akseki"
+  ],
+  [
+   "Ömerli Servis Alanı - İstanbul",
+   "Çekmeköy"
+  ],
+  [
+   "Ömür Dinlenme Tesisleri - Bilecik",
+   "Bozüyük"
+  ],
+  "Özlem Dinlenme Tesisleri - Afyonkarahisar",
+  [
+   "Pacific Çakar Dinlenme Tesisleri - Sakarya",
+   "Geyve"
+  ],
+  [
+   "Palandöken Dinlenme Tesisleri - Erzurum",
+   "Yakutiye"
+  ],
+  [
+   "Patron Dinlenme Tesisleri - Muğla",
+   "Marmaris"
+  ],
+  [
+   "Pehlivanoğlu Dinlenme Tesisleri - İzmir",
+   "Torbalı"
+  ],
+  [
+   "Pelit Taşpınar Dinlenme Tesisleri - Mersin",
+   "Tarsus"
+  ],
+  [
+   "Pınarbaşı Dinlenme Tesisleri - Gaziantep",
+   "Nizip"
+  ],
+  [
+   "Pozantı Dinlenme Tesisleri - Adana",
+   "Sarıçam"
+  ],
+  [
+   "Pozantı Servis Alanı - Adana",
+   "Pozantı"
+  ],
+  [
+   "Resuloğlu Dinlenme Tesisleri - Erzurum",
+   "Köprüköy"
+  ],
+  [
+   "Reşadiye Servis Alanı - İstanbul",
+   "Çekmeköy"
+  ],
+  [
+   "RMG Dinlenme Tesisleri - Edirne",
+   "Lalapaşa"
+  ],
+  "Salkımlı Dinlenme Tesisleri - Batman",
+  [
+   "Sapçı Dinlenme Tesisleri - Konya",
+   "Akşehir"
+  ],
+  [
+   "Sarayköy Servis Alanı - Denizli",
+   "Sarayköy"
+  ],
+  [
+   "Sarıkayalar Dinlenme Tesisleri - Denizli",
+   "Pamukkale"
+  ],
+  [
+   "Saruhanlı Servis Alanı - Manisa",
+   "Saruhanlı"
+  ],
+  [
+   "Savaştepe Servis Alanı - Balıkesir",
+   "Savaştepe"
+  ],
+  [
+   "Selatin Servis Alanı - Aydın",
+   "Germencik"
+  ],
+  [
+   "Sera Gölü Dinlenme Tesisleri - Trabzon",
+   "Akçaabat"
+  ],
+  [
+   "Sevindikli Servis Alanı - Kocaeli",
+   "Körfez"
+  ],
+  "Sevindim Dinlenme Tesisleri - Çankırı",
+  [
+   "Seyhan Servis Alanı - Adana",
+   "Sarıçam"
+  ],
+  [
+   "Side Dinlenme Tesisleri - Antalya",
+   "Manavgat"
+  ],
+  [
+   "Sofular Servis Alanı - Ankara",
+   "Bala"
+  ],
+  [
+   "Soğuk Çeşme Dinlenme Tesisleri - Elazığ",
+   "Maden"
+  ],
+  [
+   "Soylu Dinlenme Tesisleri - Denizli",
+   "Kale"
+  ],
+  [
+   "Subaşı Dinlenme Tesisleri - Bursa",
+   "Karacabey"
+  ],
+  [
+   "Sungur Dinlenme Tesisleri - Balıkesir",
+   "Karesi"
+  ],
+  [
+   "Şahmeran Dinlenme Tesisleri - Afyonkarahisar",
+   "Çay"
+  ],
+  [
+   "Şambayadı Servis Alanı - Adana",
+   "Çukurova"
+  ],
+  [
+   "Şampiyon Dinlenme Tesisleri - Trabzon",
+   "Of"
+  ],
+  [
+   "Şekerpınarı Dinlenme Tesisleri - Adana",
+   "Pozantı"
+  ],
+  "Tapan Dinlenme Tesisleri - Aksaray",
+  [
+   "Taşpınar Dinlenme Tesisleri - Adana",
+   "Pozantı"
+  ],
+  [
+   "Tatlak Servis Alanı - Ankara",
+   "Çamlıdere"
+  ],
+  [
+   "Tavşancıl Park Alanı - Kocaeli",
+   "Dilovası"
+  ],
+  [
+   "Tekeli Dinlenme Tesisleri - Samsun",
+   "Kavak"
+  ],
+  [
+   "Tepetarla Servis Alanı - Kocaeli",
+   "Kartepe"
+  ],
+  [
+   "Teras Park AVM Servis Alanı - Denizli",
+   "Merkezefendi"
+  ],
+  [
+   "Terme Ulusoy Tesisleri & Turizm Kompleksi - Samsun",
+   "Terme"
+  ],
+  [
+   "Tınaztepe Dinlenme Tesisleri - Konya",
+   "Seydişehir"
+  ],
+  [
+   "Topçam Dinlenme Tesisleri - Eskişehir",
+   "Sivrihisar"
+  ],
+  "Toprakkale Servis Alanı - Osmaniye",
+  [
+   "Torbalı Servis Alanı - İzmir",
+   "Torbalı"
+  ],
+  [
+   "Toroslar Dinlenme Tesisleri - Adana",
+   "Pozantı"
+  ],
+  [
+   "Torunlar Dinlenme Tesisleri - Edirne",
+   "Keşan"
+  ],
+  [
+   "TŞOF Delice Dinlenme Tesisleri - Kırıkkale",
+   "Balışeyh"
+  ],
+  [
+   "TŞOF Sivrihisar Dinlenme Tesisleri - Eskişehir",
+   "Sivrihisar"
+  ],
+  "Tuana Dinlenme Tesisleri - Aksaray",
+  [
+   "Tunatan Dinlenme Tesisleri - Sakarya",
+   "Pamukova"
+  ],
+  [
+   "Tuzgölü Servis Alanı - Ankara",
+   "Şereflikoçhisar"
+  ],
+  [
+   "TÜGSAŞ Dinlenme Tesisleri - Aydın",
+   "Didim"
+  ],
+  [
+   "Tütünçiftlik Servis Alanı - Kocaeli",
+   "Körfez"
+  ],
+  [
+   "Uğurlu Dinlenme Tesisleri - Afyonkarahisar",
+   "Sandıklı"
+  ],
+  [
+   "Urla Güney Servis Alanı - İzmir",
+   "Güzelbahçe"
+  ],
+  [
+   "Urla Kuzey Servis Alanı - İzmir",
+   "Güzelbahçe"
+  ],
+  [
+   "Uzunkum Park Alanı - Sakarya",
+   "Sapanca"
+  ],
+  [
+   "Üçköprü Servis Alanı - Düzce",
+   "Kaynaşlı"
+  ],
+  [
+   "Üçyol Dinlenme Tesisleri - Batman",
+   "Kozluk"
+  ],
+  [
+   "Üstüner Dinlenme Tesisleri - Bursa",
+   "Karacabey"
+  ],
+  [
+   "Varan Dinlenme Tesisleri - Afyonkarahisar",
+   "Sinanpaşa"
+  ],
+  [
+   "Vatan Dinlenme Tesisleri - Konya",
+   "Ereğli"
+  ],
+  "Yapılcanlar Dinlenme Tesisleri - Aksaray",
+  [
+   "Yasa Dinlenme Tesisi İç Yolu - Balıkesir",
+   "Susurluk"
+  ],
+  [
+   "Yasa Dinlenme Tesisleri - Balıkesir",
+   "Susurluk"
+  ],
+  "Yedigöller Dinlenme Tesisleri - Bolu",
+  [
+   "Yenice Park Alanı - Mersin",
+   "Tarsus"
+  ],
+  [
+   "Yeniköy Park Alanı - Mersin",
+   "Tarsus"
+  ],
+  [
+   "Yesilirmak Dinlenme Tesisleri - Diyarbakır",
+   "Çınar"
+  ],
+  [
+   "Yeşil Çınar Tesisleri - Diyarbakır",
+   "Sur"
+  ],
+  [
+   "Yeşil Gap Dinlenme Tesisleri - Şanlıurfa",
+   "Karaköprü"
+  ],
+  [
+   "Yeşil Vadi Dinlenme Tesisleri - Batman",
+   "Gercüş"
+  ],
+  [
+   "Yeşilyayla Park Alanı - Düzce",
+   "Gümüşova"
+  ],
+  [
+   "Yılankale Servis Alanı - Adana",
+   "Ceyhan"
+  ],
+  [
+   "Yıldız Dinlenme Tesisleri - Balıkesir",
+   "Susurluk"
+  ],
+  [
+   "Yıldız Petrol - Dinlenme Tesisleri - Afyonkarahisar",
+   "Dazkırı"
+  ],
+  [
+   "Yörsan Dinlenme Tesisleri - Balıkesir",
+   "Susurluk"
+  ],
+  [
+   "Yumrukaya Park Alanı - Kocaeli",
+   "Çayırova"
+  ],
+  [
+   "Yunus Dinlenme Tesisleri - Afyonkarahisar",
+   "Emirdağ"
+  ],
+  [
+   "Yusufoğlu Dinlenme Tesisleri - Kastamonu",
+   "Araç"
+  ],
+  [
+   "Yücesan Dinlenme Tesisleri - Kırşehir",
+   "Mucur"
+  ],
+  [
+   "Yüksel Dinlenme Tesisleri - Balıkesir",
+   "Altıeylül"
+  ],
+  "Yükseller Dinlenme Tesisleri - Bingöl",
+  [
+   "Yüzevler Park Alanı - Sakarya",
+   "Sapanca"
+  ],
+  [
+   "Zes - Adalya Dinlenme Tesisleri - Afyonkarahisar",
+   "Sandıklı"
+  ],
+  [
+   "Zes - Ica Fenertepe Dinlenme Tesisleri - İstanbul",
+   "Eyüpsultan"
+  ],
+  [
+   "Zes - Torunlar Dinlenme Tesisleri 4x 180 Kw DC - Edirne",
+   "Keşan"
+  ],
+  [
+   "Zirve Tınaztepe Dinlenme Tesisleri - Antalya",
+   "Akseki"
+  ],
+  [
+   "Zirve Turistik Dinlenme Tesisleri - Mersin",
+   "Erdemli"
+  ],
+  [
+   "Ziyarettepe Servis Alanı - Mersin",
+   "Tarsus"
+  ]
+ ],
+ "bayi": [
+  [
+   "Avos Otomotiv - İzmir",
+   "MAN ve Neoplan bayisi"
+  ],
+  [
+   "Ay-Man Otomotiv - Elazığ",
+   "MAN ve Neoplan bayisi"
+  ],
+  [
+   "Bakilerman Otomotiv - Kocaeli",
+   "MAN ve Neoplan bayisi"
+  ],
+  [
+   "BMC FSM Demirbaş - Ankara",
+   "Etimesgut"
+  ],
+  [
+   "BS Teknik Otomotiv - İstanbul",
+   "MAN ve Neoplan bayisi"
+  ],
+  [
+   "BS Teknik Otomotiv - Sakarya",
+   "MAN ve Neoplan bayisi"
+  ],
+  [
+   "Can Kardeşler Otomotiv - Denizli",
+   "MAN ve Neoplan bayisi"
+  ],
+  [
+   "DiyarMAN Otomotiv - Diyarbakır",
+   "MAN ve Neoplan bayisi"
+  ],
+  [
+   "Doğu Trans Otomotiv - Erzurum",
+   "MAN ve Neoplan bayisi"
+  ],
+  [
+   "Döşman Otomotiv - Gaziantep",
+   "MAN ve Neoplan bayisi"
+  ],
+  [
+   "Egeman Servis - İzmir",
+   "MAN ve Neoplan bayisi"
+  ],
+  [
+   "Ford Trucks Acamar - Bursa",
+   "Ford Trucks bayisi"
+  ],
+  [
+   "Ford Trucks Akgün - Sakarya",
+   "Ford Trucks bayisi"
+  ],
+  [
+   "Ford Trucks Büyükkarcı - İzmir",
+   "Ford Trucks bayisi"
+  ],
+  [
+   "Ford Trucks Cindilli Otomotiv - Erzurum",
+   "Ford Trucks bayisi"
+  ],
+  [
+   "Ford Trucks Çetaş Hadımköy - İstanbul",
+   "Ford Trucks bayisi"
+  ],
+  [
+   "Ford Trucks Çetinkayalar - Malatya",
+   "Ford Trucks bayisi"
+  ],
+  [
+   "Ford Trucks Deniz Ticari Araçlar - Mersin",
+   "Ford Trucks bayisi"
+  ],
+  [
+   "Ford Trucks Diyarbakır Oto",
+   "Ford Trucks bayisi"
+  ],
+  [
+   "Ford Trucks FSM Demirbaş - Kocaeli",
+   "Ford Trucks bayisi"
+  ],
+  [
+   "Ford Trucks Gizerler - Adana",
+   "Ford Trucks bayisi"
+  ],
+  [
+   "Ford Trucks Helvacıoğlu - Muğla",
+   "Ford Trucks bayisi"
+  ],
+  [
+   "Ford Trucks İnterteks - Gaziantep",
+   "Ford Trucks bayisi"
+  ],
+  [
+   "Ford Trucks Metin Taşıt - Kayseri",
+   "Ford Trucks bayisi"
+  ],
+  [
+   "Ford Trucks Nas Oto - Mardin",
+   "Ford Trucks bayisi"
+  ],
+  [
+   "Ford Trucks Otokoç - Eskişehir",
+   "Ford Trucks bayisi"
+  ],
+  [
+   "Ford Trucks Otokoç - İstanbul",
+   "Ford Trucks bayisi"
+  ],
+  [
+   "Ford Trucks Ovalı Otomotiv - Hatay",
+   "İskenderun"
+  ],
+  [
+   "Ford Trucks Tunalar - Samsun",
+   "Ford Trucks bayisi"
+  ],
+  [
+   "Ford Trucks Tunalar - Trabzon",
+   "Ford Trucks bayisi"
+  ],
+  [
+   "Ford Trucks VSB Başer - Ankara",
+   "Ford Trucks bayisi"
+  ],
+  [
+   "Ford Trucks Yarımca - Denizli",
+   "Ford Trucks bayisi"
+  ],
+  [
+   "Gelecek Otomotiv - Diyarbakır",
+   "Mercedes-Benz bayisi"
+  ],
+  [
+   "Gelecek Otomotiv - Erzurum",
+   "Mercedes-Benz bayisi"
+  ],
+  [
+   "Gülsoy Otomotiv - İstanbul",
+   "Mercedes-Benz bayisi"
+  ],
+  [
+   "Güzeller MAN - Aksaray",
+   "MAN ve Neoplan bayisi"
+  ],
+  [
+   "Has Otomotiv - İstanbul",
+   "Mercedes-Benz bayisi"
+  ],
+  [
+   "Has Otomotiv - İzmir",
+   "Mercedes-Benz bayisi"
+  ],
+  [
+   "Hasmer Otomotiv - Düzce",
+   "Mercedes-Benz bayisi"
+  ],
+  [
+   "Hasmer Otomotiv - Konya",
+   "Mercedes-Benz bayisi"
+  ],
+  [
+   "Hassoy - Trabzon",
+   "Mercedes-Benz bayisi"
+  ],
+  [
+   "Hastalya Otomotiv - Antalya",
+   "Mercedes-Benz bayisi"
+  ],
+  [
+   "Hastalya Otomotiv - Denizli",
+   "Mercedes-Benz bayisi"
+  ],
+  [
+   "Hatay Has Otomotiv",
+   "Mercedes-Benz bayisi"
+  ],
+  [
+   "Heska Motorlu Araçlar - Ankara",
+   "Mercedes-Benz bayisi"
+  ],
+  [
+   "Heska Motorlu Araçlar - Kayseri",
+   "Mercedes-Benz bayisi"
+  ],
+  [
+   "Isuzu Alpaylar - Elazığ",
+   "Isuzu bayisi"
+  ],
+  [
+   "Isuzu BAV - Balıkesir",
+   "Isuzu bayisi"
+  ],
+  [
+   "Isuzu Çetaş - İstanbul",
+   "Isuzu bayisi"
+  ],
+  [
+   "Isuzu Çetinler Motorlu Araçlar - Çorum",
+   "Isuzu bayisi"
+  ],
+  [
+   "Isuzu Esay - Antalya",
+   "Aksu"
+  ],
+  [
+   "Isuzu Kırdudu Otomotiv - Kocaeli",
+   "İzmit"
+  ],
+  [
+   "Isuzu Okur - Kayseri",
+   "Isuzu bayisi"
+  ],
+  [
+   "Isuzu Seyidoğlu - Antalya",
+   "Isuzu bayisi"
+  ],
+  [
+   "Iveco Kılıçlar Otomotiv - Mersin",
+   "Toroslar"
+  ],
+  [
+   "Iveco Özgözde Otomotiv - Ankara",
+   "Yenimahalle"
+  ],
+  [
+   "Iveco Şahinler - Denizli",
+   "Merkezefendi"
+  ],
+  [
+   "Kamer Otomotiv - Samsun",
+   "MAN ve Neoplan bayisi"
+  ],
+  [
+   "Koluman - Aksaray",
+   "Mercedes-Benz bayisi"
+  ],
+  [
+   "Koluman - Ankara",
+   "Mercedes-Benz bayisi"
+  ],
+  [
+   "Koluman - Gaziantep",
+   "Mercedes-Benz bayisi"
+  ],
+  [
+   "Koluman - İstanbul",
+   "Mercedes-Benz bayisi"
+  ],
+  [
+   "Koluman - Mersin",
+   "Mercedes-Benz bayisi"
+  ],
+  [
+   "Lokman Koçaslan Otomotiv - Bursa",
+   "MAN ve Neoplan bayisi"
+  ],
+  [
+   "Lokman Koçaslan Otomotiv - İzmir",
+   "MAN ve Neoplan bayisi"
+  ],
+  [
+   "MAN Kamyon ve Otobüs Ticaret - Ankara",
+   "MAN ve Neoplan bayisi"
+  ],
+  [
+   "MAN Kamyon ve Otobüs Ticaret - İstanbul",
+   "MAN ve Neoplan bayisi"
+  ],
+  [
+   "MAN Kamyon ve Otobüs Ticaret - İzmir",
+   "MAN ve Neoplan bayisi"
+  ],
+  [
+   "MAN Kamyon ve Otobüs Ticaret - Konya",
+   "MAN ve Neoplan bayisi"
+  ],
+  [
+   "Mancı Kemal - Hatay",
+   "MAN ve Neoplan bayisi"
+  ],
+  [
+   "Mapar Otomotiv - Bursa",
+   "MAN ve Neoplan bayisi"
+  ],
+  [
+   "Mapar Otomotiv - İzmir",
+   "MAN ve Neoplan bayisi"
+  ],
+  [
+   "Meçikoğulları Otomotiv - Antalya",
+   "MAN ve Neoplan bayisi"
+  ],
+  [
+   "Mengerler - Adana",
+   "Mercedes-Benz bayisi"
+  ],
+  [
+   "Mengerler - Ankara",
+   "Mercedes-Benz bayisi"
+  ],
+  [
+   "Mengerler - Bursa",
+   "Mercedes-Benz bayisi"
+  ],
+  [
+   "Mengerler - İstanbul",
+   "Mercedes-Benz bayisi"
+  ],
+  [
+   "Mengerler - İzmir",
+   "Mercedes-Benz bayisi"
+  ],
+  [
+   "Mengerler - Kocaeli",
+   "Mercedes-Benz bayisi"
+  ],
+  [
+   "Mengerler - Samsun",
+   "Mercedes-Benz bayisi"
+  ],
+  [
+   "Mengerler - Tekirdağ",
+   "Mercedes-Benz bayisi"
+  ],
+  [
+   "Mertsan Motorlu Araçlar - Kocaeli",
+   "MAN ve Neoplan bayisi"
+  ],
+  [
+   "Metin Taşıt Araçları - Kayseri",
+   "MAN ve Neoplan bayisi"
+  ],
+  [
+   "Musfar Otomotiv - Afyonkarahisar",
+   "MAN ve Neoplan bayisi"
+  ],
+  [
+   "Odabaşı Otomotiv - Bursa",
+   "Mercedes-Benz bayisi"
+  ],
+  [
+   "Tekman Otomotiv - Mardin",
+   "MAN ve Neoplan bayisi"
+  ],
+  [
+   "Temsa Felek Oto - Samsun",
+   "Tekkeköy"
+  ],
+  [
+   "Trakman Otomotiv - Tekirdağ",
+   "MAN ve Neoplan bayisi"
+  ],
+  [
+   "Tufanlar Iveco - Tekirdağ",
+   "Ergene"
+  ],
+  [
+   "Turman Otomotiv - Trabzon",
+   "MAN ve Neoplan bayisi"
+  ],
+  [
+   "VanMan - Van",
+   "MAN ve Neoplan bayisi"
+  ],
+  [
+   "Volvo Trucks Artife Servisone - Kocaeli",
+   "Çayırova"
+  ],
+  [
+   "Volvo Trucks Ceyhan Otomotiv - Ankara",
+   "Yenimahalle"
+  ],
+  [
+   "Volvo Trucks Gökdenizler Otomotiv - Mersin",
+   "Akdeniz"
+  ],
+  [
+   "Volvo Trucks İmam Kayalıoğulları Otomotiv - Gaziantep",
+   "Şehitkamil"
+  ],
+  [
+   "Volvo Trucks İmam Kayalıoğulları Otomotiv - Mersin",
+   "Tarsus"
+  ],
+  [
+   "Volvo Trucks Özmutlubaş Otomotiv - İzmir",
+   "Bornova"
+  ],
+  [
+   "Volvo Trucks Sağlam Motorlu Araçlar - Hatay",
+   "Antakya"
+  ],
+  [
+   "Volvo Trucks Sami Usta - Trabzon",
+   "Ortahisar"
+  ],
+  [
+   "Volvo Trucks Taşar Otomotiv - Antalya",
+   "Döşemealtı"
+  ],
+  [
+   "Volvo Trucks Taşın Motorlu Araçlar - Bursa",
+   "Nilüfer"
+  ],
+  [
+   "Volvo Trucks Taşın Otomotiv - Kocaeli",
+   "İzmit"
+  ],
+  [
+   "Volvo Trucks Temsa İş Makinaları - İstanbul",
+   "Arnavutköy"
+  ]
+ ],
+ "nokta": [
+  "1915 Çanakkale Köprüsü",
   "15 Temmuz Şehitler Köprüsü - İstanbul",
+  "Adnan Menderes Havalimanı - İzmir",
+  [
+   "Aliağa Kamyon Garajı - İzmir",
+   "Aliağa"
+  ],
+  "Alsancak Limanı - İzmir",
+  "Ambarlı Limanı - İstanbul",
+  "Anadolu Isuzu Fabrikası - Kocaeli",
+  "ANFAŞ Fuar Merkezi - Antalya",
+  [
+   "Ankara Lojistik Üssü TIR Parkı",
+   "Kahramankazan"
+  ],
+  "Antalya Havalimanı",
+  [
+   "Antalya Kamyon Garajı",
+   "Döşemealtı"
+  ],
+  "ATO Congresium - Ankara",
+  [
+   "Balıkesir Kamyon ve Nakliyecileri Garajı",
+   "Altıeylül"
+  ],
+  "Bandırma Limanı - Balıkesir",
+  "BMC Fabrikası - İzmir",
+  "Bolu Dağı Tüneli",
+  "Bozankaya Fabrikası - Ankara",
+  [
+   "Bursa Kamyon Garajı",
+   "Yıldırım"
+  ],
+  [
+   "Can TIR Parkı - İstanbul",
+   "Çatalca"
+  ],
+  "Cilvegözü Sınır Kapısı - Hatay",
+  "Çeşme Limanı - İzmir",
+  "Çıldır Aktaş Sınır Kapısı - Ardahan",
+  "Dereköy Sınır Kapısı - Kırklareli",
+  "Derince Limanı - Kocaeli",
+  "Dilucu Sınır Kapısı - Iğdır",
+  [
+   "Ertaş TIR Parkı - Tekirdağ",
+   "Ergene"
+  ],
+  "Esenboğa Havalimanı - Ankara",
+  "Esendere Sınır Kapısı - Hakkari",
   "Fatih Sultan Mehmet Köprüsü - İstanbul",
-  "Yavuz Sultan Selim Köprüsü - İstanbul",
+  [
+   "Fatih TIR Parkı - İstanbul",
+   "Arnavutköy"
+  ],
+  "Ford Otosan Fabrikası - Eskişehir",
+  "Fuar İzmir",
+  "Gemlik Limanı - Bursa",
+  "Güleryüz Fabrikası - Bursa",
+  "Gürbulak Sınır Kapısı - Ağrı",
+  "Habur Sınır Kapısı - Şırnak",
+  "Hamzabeyli Sınır Kapısı - Edirne",
+  "Haydarpaşa Limanı - İstanbul",
+  [
+   "İpsala Gümrük Kapısı İbrahim Girgin TIR Parkı - Edirne",
+   "İpsala"
+  ],
+  "İpsala Sınır Kapısı - Edirne",
+  "İskenderun Limanı - Hatay",
+  "İstanbul Fuar Merkezi",
+  "İstanbul Havalimanı",
+  [
+   "İzmit Shell Kamyon Park Sahası - Kocaeli",
+   "Derince"
+  ],
+  "Kapıköy Sınır Kapısı - Van",
+  "Kapıkule Sınır Kapısı - Edirne",
+  "Karsan Fabrikası - Bursa",
+  [
+   "Kayıkçıoğlu TIR Parkı - İstanbul",
+   "Çatalca"
+  ],
+  "MAN Türkiye Fabrikası - Ankara",
+  [
+   "Marmara TIR Parkı - Tekirdağ",
+   "Süleymanpaşa"
+  ],
+  "Mercedes-Benz Türk Hoşdere Otobüs Fabrikası - İstanbul",
+  "Mercedes-Benz Türk Kamyon Fabrikası - Aksaray",
+  "Mersin Limanı",
+  [
+   "Modern Karton TIR Garajı - Tekirdağ",
+   "Ergene"
+  ],
+  [
+   "Muratbey TIR Parkı - İstanbul",
+   "Çatalca"
+  ],
+  "Orkun Group Kapıkule TIR Parkı - Edirne",
   "Osmangazi Köprüsü - Kocaeli",
-  "1915 Çanakkale Köprüsü - Çanakkale",
-  "Bolu Dağı Tüneli - Bolu"
+  "Otokar Fabrikası - Sakarya",
+  "Öncüpınar Sınır Kapısı - Kilis",
+  [
+   "Özmarmara Lojistik Depo ve TIR Parkı - Kocaeli",
+   "Derince"
+  ],
+  "Pendik Ro-Ro Limanı - İstanbul",
+  "Rahmi M. Koç Müzesi - İstanbul",
+  "Sabiha Gökçen Havalimanı - İstanbul",
+  "Samsun Limanı",
+  "Sarp Sınır Kapısı - Artvin",
+  [
+   "Sonsuz Nakliyat & TIR Parkı - İstanbul",
+   "Arnavutköy"
+  ],
+  "Taşucu Limanı - Mersin",
+  "TEMSA Fabrikası - Adana",
+  "Tırsan Fabrikası - Sakarya",
+  "Trabzon Limanı",
+  "Türkgözü Sınır Kapısı - Ardahan",
+  "TÜYAP Fuar Merkezi - İstanbul",
+  "Vecihi Hürkuş Havacılık ve Teknoloji Parkı - Eskişehir",
+  "Yavuz Sultan Selim Köprüsü - İstanbul"
  ],
  "merkez": [
   "Seyhan - Adana",
@@ -1224,12 +2937,6 @@
   "Tuzla - İstanbul",
   "Ümraniye - İstanbul",
   "Üsküdar - İstanbul",
-  "Zeytinburnu - İstanbul",
-  "AŞTİ - Ankara",
-  "Esenler Otogarı - İstanbul",
-  "Alibeyköy Cep Otogarı - İstanbul",
-  "Harem Otogarı - İstanbul",
-  "Dudullu Otogarı - İstanbul",
-  "İzmir Otogarı (İZOTAŞ) - İzmir"
+  "Zeytinburnu - İstanbul"
  ]
 }

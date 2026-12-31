@@ -3,7 +3,7 @@ import app from 'flarum/forum/app';
 /**
  * Firma ve çekim yeri adları: paneldeki liste ile forumda daha önce yazılmış adlar. Sayfa açıkken bir kez indirilir,
  * arama tarayıcıda yapılır; yanıt gelmezse alanlar düz yazı kutusu olarak çalışır.
- * Her öneri: { value, note, count, short, area }; area: il ya da ilçe; short: merkez ilçe ve şehir içi nokta, künyede yalnız ili yazılır.
+ * Her öneri: { value, note, count, short, area }; area: il ya da ilçe; short: merkez ilçe, künyede yalnız ili yazılır.
  */
 export const names = { company: [], place: [] };
 let request = null;
@@ -48,8 +48,8 @@ function places() {
 const isRoad = (text) => /^[OED]-?\d+\b/i.test(text);
 
 /**
- * Künyeye yazılacak çekim yeri: merkez ilçe ve şehir içi noktada yalnız il ("Çankaya - Ankara" → "Ankara"),
- * uzak ilçe ve tesiste tamamı ("Polatlı - Ankara"). İl yazılmamış ilçeye ("Polatlı") ili eklenir.
+ * Künyeye yazılacak çekim yeri: merkez ilçede yalnız il ("Çankaya - Ankara" → "Ankara"),
+ * uzak ilçe, terminal, tesis ve bayide tamamı ("Polatlı - Ankara"). İl yazılmamış ilçeye ("Polatlı") ili eklenir.
  * Liste inmemişse ya da yazılan tanınmıyorsa null döner.
  */
 export function kunyePlace(text) {
@@ -60,7 +60,7 @@ export function kunyePlace(text) {
   const [place, city] = split(raw);
   const known = full.get(fold(raw)) || (city && full.get(fold(place + ' ' + city)));
   if (known) return known.short ? split(known.value)[1] || known.value : known.value;
-  if (city) return raw;
+  if (city) return null;
   const same = first.get(fold(raw)) || [];
   if (same.length !== 1) return null; // tanınmıyor ya da birden çok ilde var ("Gölbaşı")
   return same[0].short ? split(same[0].value)[1] : same[0].value;

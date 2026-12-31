@@ -4,7 +4,7 @@ import Stream from 'flarum/common/utils/Stream';
 import app from 'flarum/forum/app';
 import CustomizePostModal from './CustomizePostModal';
 import ModelCombobox from './ModelCombobox';
-import { kunyePlace, loadNames, mergePlace } from '../utils/names';
+import { kunyePlace, loadNames, mergePlace, names } from '../utils/names';
 import { fileUrl, warm, drawThumb, drawPreview } from '../utils/previewCache';
 
 // Formdaki bütün eylem düğmeleri aynı ölçüde (sol ve sağ sütun alt hizası eşit kalsın)
@@ -2372,8 +2372,8 @@ export default class AttributeModal extends Modal {
     if (this.attrs.session && rawLocVal && String(rawLocVal).trim()) {
         this.attrs.session.locationName = String(rawLocVal).trim();
     }
-    // Harita pini için tam metin korunur; künyede merkez ilçe ve şehir içi noktada yalnız il ("Ankara"), uzak ilçe ve
-    // tesiste tamamı ("Polatlı - Ankara") yazılır. Hangi ilçenin merkez sayıldığı panelde (Çekim yerleri) belirlenir.
+    // Harita pini için tam metin korunur; künyede merkez ilçede yalnız il ("Ankara"), uzak ilçe,
+    // terminal ve tesiste tamamı ("Polatlı - Ankara") yazılır. Hangi ilçenin merkez sayıldığı panelde (Çekim yerleri) belirlenir.
     const SPOT_TO_CITY = {
         asti: 'Ankara', kizilay: 'Ankara', ulus: 'Ankara', sihhiye: 'Ankara', esenboga: 'Ankara', konutkent: 'Ankara',
         hosdere: 'İstanbul', hadimkoy: 'İstanbul', harem: 'İstanbul', alibeykoy: 'İstanbul', eminonu: 'İstanbul', taksim: 'İstanbul',
@@ -2383,10 +2383,10 @@ export default class AttributeModal extends Modal {
     if (rawLocVal) {
         const spot = SPOT_TO_CITY[foldName(String(rawLocVal).split(/\s+[-–]\s+|,/)[0])];
         const known = kunyePlace(rawLocVal);
-        if (spot && (!known || known === String(rawLocVal).trim())) locVal = spot;
-        else if (known) locVal = known;
-        else if (/\s-\s|,/.test(rawLocVal)) locVal = String(rawLocVal).split(/\s+-\s+|,/).pop().trim(); // liste inmedi: eskisi gibi il
-        else if (this.attrs.session && this.attrs.session.resolvedCity) locVal = this.attrs.session.resolvedCity;
+        if (known) locVal = known;
+        else if (spot) locVal = spot;
+        else if (/\s-\s|,/.test(rawLocVal) && !names.place.length) locVal = String(rawLocVal).split(/\s+-\s+|,/).pop().trim(); // liste inmedi: eskisi gibi il
+        else if (!/\s-\s|,/.test(rawLocVal) && this.attrs.session && this.attrs.session.resolvedCity) locVal = this.attrs.session.resolvedCity;
     }
     let yearVal = this.year();
     if (yearVal) yearVal = "'" + yearVal.toString().slice(-2);
