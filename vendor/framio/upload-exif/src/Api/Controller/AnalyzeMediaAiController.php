@@ -3,6 +3,7 @@
 namespace Framio\UploadExif\Api\Controller;
 
 use Flarum\Http\RequestUtil;
+use Framio\UploadExif\Ai\VehicleCatalog;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
@@ -234,7 +235,7 @@ class AnalyzeMediaAiController implements RequestHandlerInterface
             $plateKnown = $namePlate !== null && $useHistory && $this->history->hasPlate($namePlate);
             if (!$plateKnown) {
                 $promptText .= "\n" . $this->vehicles->rules($topic, $isTruck ? 'truck' : null) . ($cues === self::MODEL_CUES ? '' : $cues)
-                    . "JSON'a ayrıca \"badge\", \"confidence\" (high | medium | low) ve \"others\" ekle.\n";
+                    . "JSON'a ayrıca \"badge\", \"confidence\" (high | medium | low) ve \"others\" ekle. Karede ikinci bir araç da belirginse \"brand2\", \"model2\" ve \"confidence2\" ekle; değilse boş bırak.\n";
             }
             if ($exif['lat'] === null) {
                 $promptText .= "\n" . $this->places->rules($detailed)
@@ -322,6 +323,8 @@ class AnalyzeMediaAiController implements RequestHandlerInterface
             $r = $this->catalog->resolve($data['brand'] ?? '', $data['model']);
             if ($r['model'] !== '') [$data['brand'], $data['model']] = [$r['brand'], $r['model']];
         }
+
+        $data = $this->addSecondVehicle($data, $vehicle);
 
         // Firma adı paneldeki listenin yazımıyla (plaka geçmişinden geldiyse zaten forumdaki yazımdır)
         if (!empty($data['company']) && !in_array('plate', $notes, true)) {
@@ -447,6 +450,26 @@ class AnalyzeMediaAiController implements RequestHandlerInterface
             'ai_error' => $result['error'] ?? null,
             'data' => $data,
         ]);
+    }
+
+    /**
+     * Karede iki araç varsa künyeye ikisi de yazılır: "T Evo & T", markalar farklıysa
+     * "Travego 16 SHD & MAN Lion's Coach C". Öndeki kesin değilse ya da ikincisi listeyle eşleşmiyorsa eklenmez.
+     */
+    protected function addSecondVehicle(array $data, ?array $vehicle): array
+    {
+        $brand = trim((string) ($data['brand2'] ?? ''));
+        $model = trim((string) ($data['model2'] ?? ''));
+        $sure = strtolower((string) ($data['confidence2'] ?? '')) === 'high';
+        unset($data['brand2'], $data['model2'], $data['confidence2']);
+        if (!$vehicle || !$vehicle['sure'] || !$sure || $model === '' || empty($data['model'])) return $data;
+
+        $r = $this->catalog->resolve($brand !== '' ? $brand : ($data['brand'] ?? ''), $model);
+        $name = $r['known'] ? ($this->catalog->seriesName($r['brand'], $model) ?: $r['model']) : '';
+        if ($name === '' || ($r['brand'] === ($data['brand'] ?? '') && VehicleCatalog::key($name) === VehicleCatalog::key($data['model']))) return $data;
+        $data['model'] .= ' & ' . ($r['brand'] === ($data['brand'] ?? '') ? '' : $r['brand'] . ' ') . $name;
+
+        return $data;
     }
 
     /**
