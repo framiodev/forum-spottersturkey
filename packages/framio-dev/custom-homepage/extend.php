@@ -97,6 +97,11 @@ return [
         ->serializeToForum('framioHomeEmptyText', 'framio-custom-homepage.empty_text', 'strval', '')
         ->serializeToForum('framioMobileHomeFeed', 'framio-custom-homepage.mobile_home_feed', 'strval', '1')
         ->serializeToForum('framioChipNames', 'framio-custom-homepage.chip_names', 'strval', '')
+        // Sayfa altındaki kısa cümle ve Instagram adresi
+        ->default('framio-custom-homepage.footer_text', 'Karayolunun ağır vasıtaları, fotoğraf fotoğraf.')
+        ->default('framio-custom-homepage.footer_instagram', 'https://www.instagram.com/spottersturkey/')
+        ->serializeToForum('framioFooterText', 'framio-custom-homepage.footer_text', 'strval')
+        ->serializeToForum('framioFooterInstagram', 'framio-custom-homepage.footer_instagram', 'strval')
         ->serializeToForum('framioHomeShareText', 'framio-custom-homepage.share_text', 'strval', '')
         ->default('framio-custom-homepage.gallery_post_limit', '60')
         ->default('framio-custom-homepage.cache_minutes', '5')

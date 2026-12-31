@@ -435,9 +435,17 @@ export default class CustomHomepageSettingsPage extends ExtensionPage {
         );
     }
 
+    /** Sayfa altı: cümle ve Instagram adresi; geri kalanı başka ayarlardan gelir */
+    renderFooterSettings() {
+        return this.card('fas fa-window-minimize', 'Sayfa altı', 'Forum bağlantıları Menü sekmesinden, yasal sayfalar ve telif metni Framio Ads ayarlarından, öbür sosyal hesaplar Framio Widgets ayarlarından gelir.', [
+            this.row('Kısa cümle', 'Logonun altında yazar. Boş bırakırsanız görünmez.', this.input('footer_text', '')),
+            this.row('Instagram adresi', 'Tam adres. Boş bırakırsanız Instagram simgesi görünmez.', this.input('footer_instagram', 'https://www.instagram.com/…')),
+        ]);
+    }
+
     renderGeneralSettings() {
         const title = app.forum.attribute('title');
-        return [this.renderInstagramSettings(), this.card('fas fa-sliders-h', 'Genel ve metinler', 'Boş bıraktığınız alanda soluk yazılan metin kullanılır.', [
+        return [this.renderInstagramSettings(), this.renderFooterSettings(), this.card('fas fa-sliders-h', 'Genel ve metinler', 'Boş bıraktığınız alanda soluk yazılan metin kullanılır.', [
             this.row('Yeni tasarım', 'Fotoğraf vitrini ana sayfa ve sade görünüm. Kapatınca site eski görünümüne döner.', this.toggle('new_design', '0')),
             this.row('Site adı', 'Galeri, paylaşım ve yükleniyor metinlerinde kullanılır.', this.input('site_label', title)),
             this.row('Yükleniyor metni', 'Galeri verisi gelirken gösterilir.', this.input('loading_text', title + ' ekibinden en güncel içerikler yükleniyor...')),

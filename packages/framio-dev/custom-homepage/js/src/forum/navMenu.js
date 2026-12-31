@@ -407,7 +407,8 @@ function resolveEntry(c, list) {
   return { key: c.key, label: c.label || itemLabel(main), icon: c.icon || main.attrs.icon || '', href: main.attrs.href, children: childEntries(c) };
 }
 
-function headerEntries() {
+/** Üst menünün bağlantıları (sayfa altı da bunları kullanır) */
+export function headerEntries() {
   const h = headerConfig();
   const list = navList();
   let source;

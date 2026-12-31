@@ -46,6 +46,7 @@ import watchTopicPhotos from './utils/topicPhotos';
 import registerNavMenu from './navMenu';
 import ExplorePage from './components/ExplorePage';
 import Component from 'flarum/common/Component';
+import SiteFooter from './components/SiteFooter';
 import MobileBottomNav from './components/MobileBottomNav';
 import MobileTabs from './components/MobileTabs';
 import MobileCategoryTiles from './components/MobileCategoryTiles';
@@ -199,6 +200,18 @@ app.initializers.add('framio-custom-homepage', () => {
         }
     };
     mountMobileBottomNav();
+
+    // Sayfa altı: uygulama ve etiketler hazır olunca bir kez bağlanır
+    const mountFooter = () => {
+        const footer = document.getElementById('footer');
+        if (!app.forum || !footer) { setTimeout(mountFooter, 120); return; }
+        if (!isNewDesign() || document.getElementById('framio-footer')) return;
+        const root = document.createElement('div');
+        root.id = 'framio-footer';
+        footer.appendChild(root);
+        m.mount(root, SiteFooter);
+    };
+    mountFooter();
 
     // Aşama 1 mobil iskelet: sekmeler (Akış/Galeri/Keşfet), üst çubuk arama düğmesi, çekmece içeriği.
     // Hepsi yalnızca telefon kırılımında CSS ile görünür; masaüstünde gizli kalır.

@@ -1,0 +1,97 @@
+/* Sayfa altı (yeni tasarım). Bileşen: SiteFooter. Fotoğraf bilerek yok: yalnız bağlantılar. */
+@media all {
+    .St-New.St-New {
+        /* Beyaz değişkenden gelir: karanlık temanın renk çevirisi yazıyı koyultmasın */
+        --foot-ink: 255, 255, 255;
+
+        #app { padding-bottom: 0; }
+        #footer { display: flex; flex-direction: column; margin: 0; padding: 0; border: 0; background: none; }
+        /* Kısa sayfalarda altında beyaz boşluk kalmasın */
+        .App-content { min-height: ~"calc(100vh - 326px)"; }
+
+        /* Ads eklentisinin çubuğu yerine bu; reklam alanı üstte kalır */
+        .FramioFooter { display: none; }
+        .FramioFooter-wrap { margin: 0; }
+        #framio-footer { order: 1; }
+    }
+
+    .St-New .Foot {
+        margin-top: 56px;
+        color: rgb(var(--foot-ink));
+        background: #1d2128;
+        font-family: var(--st-font);
+
+        a { color: rgba(var(--foot-ink), 0.78); text-decoration: none; }
+        a:hover { color: rgb(var(--foot-ink)); }
+        a:focus-visible { outline: 3px solid rgb(var(--foot-ink)); outline-offset: 2px; }
+    }
+
+    .St-New .Foot-in,
+    .St-New .Foot-end { width: var(--sc-width); max-width: 100%; margin: 0 auto; }
+
+    .St-New .Foot-in { display: grid; grid-template-columns: 1fr repeat(3, auto); gap: 0 84px; padding: 46px 15px 40px; }
+
+    .St-New .Foot-brand {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+
+        p { max-width: 250px; margin: 16px 0 0; font-size: 16px; line-height: 1.5; color: rgba(var(--foot-ink), 0.86); text-wrap: balance; }
+        p:empty { display: none; }
+    }
+
+    .St-New .Foot-logo {
+        font-size: 20px;
+        font-weight: 700;
+
+        img { display: block; width: 156px; height: auto; margin-left: -3px; }
+    }
+
+    .St-New .Foot-social { display: flex; gap: 22px; margin-top: auto; padding-top: 20px; font-size: 20px; }
+
+    .St-New .Foot-col {
+        h2 { margin: 4px 0 12px; font-size: 16px; font-weight: 700; line-height: 1.4; color: rgb(var(--foot-ink)); }
+        a { display: block; padding: 5px 0; font-size: 15px; line-height: 1.4; white-space: nowrap; }
+        a:hover { text-decoration: underline; }
+    }
+
+    .St-New .Foot-end {
+        padding: 0 15px;
+
+        span { display: block; padding: 17px 0 20px; border-top: 1px solid rgba(var(--foot-ink), 0.13); font-size: 14px; color: rgba(var(--foot-ink), 0.64); }
+    }
+}
+
+@media (max-width: 1099px) {
+    .St-New .Foot-in { gap: 0 44px; }
+    .St-New .Foot-brand p { max-width: 200px; }
+}
+
+@media (max-width: 767px) {
+    .St-New .Foot { margin-top: 40px; }
+    .St-New .Foot-in { grid-template-columns: auto 1fr; gap: 28px 40px; width: auto; padding: 32px 16px 26px; }
+
+    .St-New .Foot-brand {
+        grid-column: ~"1 / -1";
+        display: grid;
+        grid-template-columns: 1fr auto;
+        align-items: center;
+
+        p { grid-column: ~"1 / -1"; order: 3; max-width: none; margin-top: 14px; font-size: 15px; }
+    }
+
+    .St-New .Foot-logo img { width: 128px; }
+    .St-New .Foot-social { margin: 0; padding: 0; }
+    .St-New .Foot-col a { padding: 7px 0; }
+
+    .St-New .Foot-col.is-info {
+        grid-column: ~"1 / -1";
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0 14px;
+
+        h2 { display: none; }
+    }
+
+    .St-New .Foot-end { width: auto; padding: 0 16px; }
+}
