@@ -25,7 +25,8 @@ class VisionLocation
     public function __construct(
         protected ConnectionInterface $db,
         protected SettingsRepositoryInterface $settings,
-        protected Cache $cache
+        protected Cache $cache,
+        protected \Framio\UploadExif\Helpers\NameList $names
     ) {
     }
 
@@ -47,11 +48,13 @@ class VisionLocation
         return (bool) array_intersect($allowed, $slugs);
     }
 
-    public function format(?string $city, ?string $place, bool $detailed): string
+    /** @param string[] $address GPS adresinin parçaları (mahalle, ilçe, il…) */
+    public function format(?string $city, ?string $place, bool $detailed, array $address = []): string
     {
         $city = trim((string) $city);
         $place = trim((string) $place);
-        if (!$detailed) return $city;
+        // Merkez ilçelerde yalnız il, uzak ilçe ve bilinen tesislerde "Polatlı - Ankara"
+        if (!$detailed) return $this->names->place($city, array_filter([$place, ...$address]));
         if ($place !== '' && $city !== '' && mb_stripos($place, $city) === false) return $place . ' - ' . $city;
 
         return $place !== '' ? $place : $city;
@@ -104,7 +107,7 @@ class VisionLocation
      */
     public function reverseAsync(Client $client, float $lat, float $lon): PromiseInterface
     {
-        $key = 'framio_geo_' . round($lat, 3) . '_' . round($lon, 3);
+        $key = 'framio_geo2_' . round($lat, 3) . '_' . round($lon, 3);
         if (($hit = $this->cache->get($key)) !== null) {
             return Create::promiseFor($hit ?: null);
         }
@@ -121,7 +124,7 @@ class VisionLocation
             // Otogar / tesis gibi adlandırılmış yerler önce, yoksa semt / ilçe
             $named = in_array($j['category'] ?? '', ['amenity', 'tourism', 'aeroway', 'railway', 'public_transport'], true) ? ($j['name'] ?? '') : '';
             $place = $named ?: ($a['suburb'] ?? $a['neighbourhood'] ?? $a['quarter'] ?? $a['town'] ?? $a['city_district'] ?? $a['district'] ?? '');
-            $out = $city ? ['city' => $city, 'place' => (string) $place] : null;
+            $out = $city ? ['city' => $city, 'place' => (string) $place, 'address' => array_values(array_filter($a, 'is_string'))] : null;
             $this->cache->forever($key, $out ?: []);
 
             return $out;

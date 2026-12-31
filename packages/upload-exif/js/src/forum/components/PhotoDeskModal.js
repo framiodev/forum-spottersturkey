@@ -5,6 +5,7 @@ import WatermarkModal from './WatermarkModal';
 import CustomizePostModal from './CustomizePostModal';
 import InfoModal, { infoResult } from './InfoModal';
 import ModelCombobox from './ModelCombobox';
+import { names, mergePlace } from '../utils/names';
 import { drawPreview, drawThumbFull } from '../utils/previewCache';
 
 /**
@@ -218,8 +219,9 @@ export default class PhotoDeskModal extends AttributeModal {
         if (data.music !== undefined) this.customMusic(data.music);
         if (data.gps !== undefined) this.customGps(data.gps);
         if (data.city) {
-          this.location(data.city);
-          this.dynamicFields.location = data.city;
+          const place = mergePlace(this.location(), data.city);
+          this.location(place);
+          this.dynamicFields.location = place;
           this.aiFilledLocation = false;
           if (this.session) this.session.resolvedCity = data.city;
         }
@@ -290,7 +292,7 @@ export default class PhotoDeskModal extends AttributeModal {
 
   fields() {
     const label = { company: 'Firma', plate: 'Plaka', brand: 'Marka', model: 'Model', location: 'Çekim yeri', year: 'Yıl', city: 'Şehir', route: 'Hat', fleetCode: 'Filo kodu' };
-    const special = { brand: 'brand', model: 'model', location: 'place', year: 'year', city: 'city', route: 'route', plate: 'plate' };
+    const special = { company: 'company', brand: 'brand', model: 'model', location: 'place', year: 'year', city: 'city', route: 'route', plate: 'plate' };
     const std = (key) => ({ key, label: label[key], type: special[key] || 'text', get: () => this[key]() || '', set: (v) => this[key](v) });
 
     let conf = this.categorySchema && this.categorySchema.fields_config;
@@ -376,17 +378,19 @@ export default class PhotoDeskModal extends AttributeModal {
         }} />
       );
     }
+    if (f.type === 'company') return combo(names.company, f.set, { suggest: true, placeholder: base.placeholder });
     if (f.type === 'place') {
-      return (
-        <input {...base} value={value} oninput={(e) => { this.aiFilledLocation = false; f.set(e.target.value); }}
-          onclick={() => {
-            // Yapay zekânın bulduğu yere ilk dokunuş haritayı açar: konum orada doğrulanır
-            if (this.aiFilledLocation && f.get()) {
-              this.aiFilledLocation = false;
-              this.openCustomizeModal('location');
-            }
-          }} />
-      );
+      return combo(names.place, (v) => { this.aiFilledLocation = false; f.set(v); }, {
+        suggest: true,
+        placeholder: base.placeholder,
+        onTouch: () => {
+          // Yapay zekânın bulduğu yere ilk dokunuş haritayı açar: konum orada doğrulanır
+          if (!this.aiFilledLocation || !f.get()) return false;
+          this.aiFilledLocation = false;
+          this.openCustomizeModal('location');
+          return true;
+        },
+      });
     }
     return <input {...base} value={value} oninput={(e) => f.set(e.target.value)} />;
   }

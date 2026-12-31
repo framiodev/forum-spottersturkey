@@ -11,13 +11,43 @@ const normalizeTr = (str) =>
         .replace(/ü/g, 'u')
         .replace(/ö/g, 'o')
         .replace(/ç/g, 'c')
+        .replace(/â/g, 'a')
+        .replace(/î/g, 'i')
+        .replace(/û/g, 'u')
         .trim();
+
+const SHOWN = 40;
+const FREQUENT = 8;
+
+/**
+ * Uzun öneri listesinde arama (firma, çekim yeri). Her öneri: { value, note, count }.
+ * Kelimeler ayrı ayrı da aranır ("burdur bucak"), yol numarası tiresiz de bulunur ("o31").
+ * Sıra: adı yazılanla başlayanlar, bir kelimesi başlayanlar, içinde geçenler; her grupta forumda çok kullanılan önce.
+ */
+function findSuggestions(options, text) {
+    const q = normalizeTr(text);
+    // Kutu boşken forumda en çok kullanılanlar
+    if (!q) return options.filter((o) => o.count).slice(0, FREQUENT);
+    const words = q.split(/[\s-]+/).filter(Boolean);
+    const groups = [[], [], [], []];
+    options.forEach((o) => {
+        o.key = o.key || normalizeTr(o.value + ' ' + (o.note || '') + (/^[a-z]-\d/i.test(o.value) ? ' ' + o.value.replace('-', '') : ''));
+        const at = o.key.indexOf(q);
+        if (at === -1) {
+            if (words.length && words.every((w) => o.key.includes(w))) groups[3].push(o);
+            return;
+        }
+        groups[at === 0 ? 0 : o.key.includes(' ' + q) ? 1 : 2].push(o);
+    });
+    return [].concat(...groups).slice(0, SHOWN);
+}
 
 const isTouch = () => window.matchMedia('(pointer: coarse)').matches;
 
 /**
  * Yazarak süzülen açılır liste. strict: yalnız listedeki değerler seçilir (marka); yazılan metin aramadır, seçim
  * yapılmadan kapanırsa eski değer kalır.
+ * suggest: serbest yazılan alan (firma, çekim yeri); liste yalnız öneridir, eşleşme yoksa hiç açılmaz.
  */
 export default class ModelCombobox extends Component {
     oninit(vnode) {
@@ -95,14 +125,19 @@ export default class ModelCombobox extends Component {
             style = {},
             label = 'Model',
             strict = false,
+            suggest = false,
+            onTouch,
             onChange = () => {},
         } = vnode.attrs;
 
         const shown = strict && this.isFiltering ? this.query : value;
-        const filtered = this.getFilteredOptions(options, shown);
+        // Dolu alana girince liste açılmaz; yazınca ya da oka basınca açılır
+        const items = suggest ? (this.isOpen && (this.isFiltering || !value || this.byArrow) ? findSuggestions(options, this.isFiltering ? shown : '') : []) : null;
+        const details = items && new Map(items.map((o) => [o.value, o]));
+        const filtered = items ? items.map((o) => o.value) : this.getFilteredOptions(options, shown);
         const trimmedVal = String(value || '').trim();
         const hasExactMatch = options.some((opt) => normalizeTr(opt) === normalizeTr(trimmedVal));
-        const showCustomRow = !strict && this.isFiltering && trimmedVal.length > 0 && !hasExactMatch;
+        const showCustomRow = !strict && !suggest && this.isFiltering && trimmedVal.length > 0 && !hasExactMatch;
 
         const handleKeyDown = (e) => {
             if (disabled) return;
@@ -168,6 +203,7 @@ export default class ModelCombobox extends Component {
                         }}
                         onclick={(e) => {
                             if (disabled) return;
+                            if (onTouch && onTouch()) return;
                             if (strict && !isTouch()) e.target.select();
                             this.isOpen = true;
                             this.isFiltering = false;
@@ -185,6 +221,10 @@ export default class ModelCombobox extends Component {
                             // Listeye ve düğmelere basmak odağı almaz (mousedown engellenir); odak gidince liste kapanır
                             this.isOpen = false;
                             this.isFiltering = false;
+                            this.byArrow = false;
+                            // "varan" yazılıp geçildiyse künyeye listedeki yazım girer: "Varan"
+                            const listed = suggest && value ? options.find((o) => normalizeTr(o.value) === normalizeTr(value)) : null;
+                            if (listed && listed.value !== value) onChange(listed.value);
                         }}
                     />
 
@@ -231,7 +271,8 @@ export default class ModelCombobox extends Component {
                         onmousedown={(e) => {
                             e.preventDefault();
                             if (disabled) return;
-                            if (this.isOpen && !this.isFiltering) {
+                            this.byArrow = suggest && !this.byArrow;
+                            if (suggest ? !this.byArrow : this.isOpen && !this.isFiltering) {
                                 this.isOpen = false;
                             } else {
                                 this.isOpen = true;
@@ -266,7 +307,7 @@ export default class ModelCombobox extends Component {
                     </button>
                 </div>
 
-                {this.isOpen && !disabled && (
+                {this.isOpen && !disabled && (!suggest || filtered.length > 0) && (
                     <div
                         className="FramioModelCombobox-menu"
                         style={{
@@ -320,7 +361,9 @@ export default class ModelCombobox extends Component {
                                     >
                                         <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                                             {opt}
+                                            {details && details.get(opt).note ? <small>{details.get(opt).note}</small> : null}
                                         </span>
+                                        {details && details.get(opt).count && !isSelected ? <em>{details.get(opt).count}</em> : null}
                                         {isSelected && <i className="fas fa-check" style={{ fontSize: '11px', flexShrink: 0 }} />}
                                     </div>
                                 );

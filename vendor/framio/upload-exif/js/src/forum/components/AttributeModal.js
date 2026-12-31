@@ -4,6 +4,7 @@ import Stream from 'flarum/common/utils/Stream';
 import app from 'flarum/forum/app';
 import CustomizePostModal from './CustomizePostModal';
 import ModelCombobox from './ModelCombobox';
+import { kunyePlace, loadNames, mergePlace } from '../utils/names';
 import { fileUrl, warm, drawThumb, drawPreview } from '../utils/previewCache';
 
 // Formdaki bütün eylem düğmeleri aynı ölçüde (sol ve sağ sütun alt hizası eşit kalsın)
@@ -211,6 +212,7 @@ export default class AttributeModal extends Modal {
     super.oninit(vnode);
 
     this.injectStyles();
+    if (this.attrs.only !== 'signature') loadNames();
 
     const initial = this.attrs.initialValues || {};
     this.editMode = Boolean(this.attrs.editMode);
@@ -1256,7 +1258,8 @@ export default class AttributeModal extends Modal {
           if (!t || !t.matches || !t.matches('input.FormControl:not([type=number]):not([list]), textarea.FormControl')) return;
           e.redraw = false;
           clearTimeout(this._idleRedraw);
-          this._idleRedraw = setTimeout(() => m.redraw(), 300);
+          // Yazarken süzülen listede (marka, model, firma, yer) sonuç hemen gelir
+          this._idleRedraw = setTimeout(() => m.redraw(), t.closest('.FramioModelCombobox') ? 60 : 300);
       };
       vnode.dom.addEventListener('input', this._typingGuard, true);
   }
@@ -2077,7 +2080,7 @@ export default class AttributeModal extends Modal {
               if (customData.music !== undefined) rawData.customMusic = customData.music;
               if (customData.gps !== undefined) rawData.customGps = customData.gps;
               if (customData.city) {
-                  rawData.location = customData.city;
+                  rawData.location = customData.city = mergePlace(rawData.location, customData.city);
                   if (session) session.resolvedCity = customData.city;
                   if (rawData.dynamicFields && typeof rawData.dynamicFields === 'object') {
                       rawData.dynamicFields.location = customData.city;
@@ -2369,28 +2372,21 @@ export default class AttributeModal extends Modal {
     if (this.attrs.session && rawLocVal && String(rawLocVal).trim()) {
         this.attrs.session.locationName = String(rawLocVal).trim();
     }
-    // Harita pini için tam metin ("AŞTİ - Ankara" veya "Hoşdere") korunur; Künye satırında sadece şehir ("Ankara", "İstanbul") yazılır
+    // Harita pini için tam metin korunur; künyede merkez ilçe ve şehir içi noktada yalnız il ("Ankara"), uzak ilçe ve
+    // tesiste tamamı ("Polatlı - Ankara") yazılır. Hangi ilçenin merkez sayıldığı panelde (Çekim yerleri) belirlenir.
     const SPOT_TO_CITY = {
-        asti: 'Ankara', kizilay: 'Ankara', ulus: 'Ankara', sihhiye: 'Ankara', esenboga: 'Ankara', konutkent: 'Ankara', sincan: 'Ankara',
-        hosdere: 'İstanbul', hadimkoy: 'İstanbul', esenler: 'İstanbul', harem: 'İstanbul', alibeykoy: 'İstanbul', kadikoy: 'İstanbul',
-        uskudar: 'İstanbul', besiktas: 'İstanbul', eminonu: 'İstanbul', taksim: 'İstanbul', mecidiyekoy: 'İstanbul', bakirkoy: 'İstanbul',
-        pendik: 'İstanbul', kartal: 'İstanbul', maltepe: 'İstanbul', avcilar: 'İstanbul', beylikduzu: 'İstanbul', dudullu: 'İstanbul',
-        izotas: 'İzmir', konak: 'İzmir', alsancak: 'İzmir', bornova: 'İzmir', karsiyaka: 'İzmir',
-        kucukkuyu: 'Çanakkale', edremit: 'Balıkesir', bandirma: 'Balıkesir', alanya: 'Antalya', bodrum: 'Muğla', marmaris: 'Muğla',
-        fethiye: 'Muğla', gebze: 'Kocaeli', izmit: 'Kocaeli', corlu: 'Tekirdağ', inegol: 'Bursa', tarsus: 'Mersin', iskenderun: 'Hatay',
+        asti: 'Ankara', kizilay: 'Ankara', ulus: 'Ankara', sihhiye: 'Ankara', esenboga: 'Ankara', konutkent: 'Ankara',
+        hosdere: 'İstanbul', hadimkoy: 'İstanbul', harem: 'İstanbul', alibeykoy: 'İstanbul', eminonu: 'İstanbul', taksim: 'İstanbul',
+        mecidiyekoy: 'İstanbul', dudullu: 'İstanbul', izotas: 'İzmir', alsancak: 'İzmir',
     };
     let locVal = rawLocVal;
-    if (rawLocVal && String(rawLocVal).includes('-')) {
-        locVal = String(rawLocVal).split('-').pop().trim();
-    } else if (rawLocVal && String(rawLocVal).includes(',')) {
-        locVal = String(rawLocVal).split(',').pop().trim();
-    } else if (rawLocVal) {
-        const folded = foldName(rawLocVal);
-        if (SPOT_TO_CITY[folded]) {
-            locVal = SPOT_TO_CITY[folded];
-        } else if (this.attrs.session && this.attrs.session.resolvedCity) {
-            locVal = this.attrs.session.resolvedCity;
-        }
+    if (rawLocVal) {
+        const spot = SPOT_TO_CITY[foldName(String(rawLocVal).split(/\s+[-–]\s+|,/)[0])];
+        const known = kunyePlace(rawLocVal);
+        if (spot && (!known || known === String(rawLocVal).trim())) locVal = spot;
+        else if (known) locVal = known;
+        else if (/\s-\s|,/.test(rawLocVal)) locVal = String(rawLocVal).split(/\s+-\s+|,/).pop().trim(); // liste inmedi: eskisi gibi il
+        else if (this.attrs.session && this.attrs.session.resolvedCity) locVal = this.attrs.session.resolvedCity;
     }
     let yearVal = this.year();
     if (yearVal) yearVal = "'" + yearVal.toString().slice(-2);

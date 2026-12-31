@@ -7,6 +7,7 @@ import app from 'flarum/admin/app';
 import Stream from 'flarum/common/utils/Stream';
 import ModelRefsManager from './ModelRefsManager';
 import AutoCollectManager from './AutoCollectManager';
+import NamesManager from './NamesManager';
 
 export const AI_PROVIDERS = {
   gemini: {
@@ -620,6 +621,8 @@ export default class FramioMediaSettingsPage extends ExtensionPage {
             <option value="converter">Format Dönüştürücü & SEO</option>
             <option value="categories">Kategori Yapısı</option>
             <option value="taxonomy">Marka & Model</option>
+            <option value="companies">Firmalar</option>
+            <option value="places">Çekim Yerleri</option>
             <option value="city_settings">Şehiriçi Hatlar</option>
             <option value="media">Medya Yönetimi</option>
           </select>
@@ -636,6 +639,8 @@ export default class FramioMediaSettingsPage extends ExtensionPage {
           {this.activeTab === 'converter' && this.renderConverterTab()}
           {this.activeTab === 'categories' && this.renderCategoriesTab()}
           {this.activeTab === 'taxonomy' && this.renderTaxonomyTab()}
+          {this.activeTab === 'companies' && [<NamesManager key="company" type="company" />]}
+          {this.activeTab === 'places' && [<NamesManager key="place" type="place" />]}
           {this.activeTab === 'city_settings' && this.renderCitySettingsTab()}
           {this.activeTab === 'media' && this.renderMediaTab()}
         </div>

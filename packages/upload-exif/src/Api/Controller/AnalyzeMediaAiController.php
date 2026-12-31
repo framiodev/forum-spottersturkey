@@ -396,6 +396,11 @@ class AnalyzeMediaAiController implements RequestHandlerInterface
             ['data' => $data, 'notes' => $notes] = $this->history->enrich($data);
         }
 
+        // Firma adı paneldeki listenin yazımıyla (plaka geçmişinden geldiyse zaten forumdaki yazımdır)
+        if (!empty($data['company']) && !in_array('plate', $notes, true)) {
+            $data['company'] = resolve(\Framio\UploadExif\Helpers\NameList::class)->company((string) $data['company']);
+        }
+
         // ── Çekim yeri: 1) fotoğrafın GPS bilgisi  2) arka plan benzerliği (%95+ pin, %90-94 çoğunlukla şehir)
         //               3) benzer arka plan yoksa AI'nın yüksek güvenli (%90-95+) kendi tespiti
         $loc = null;
@@ -473,7 +478,7 @@ class AnalyzeMediaAiController implements RequestHandlerInterface
             // aksi halde yalnızca şehir adı yazılır ve harita pini eklenmez.
             $isConfidentLoc = in_array($locSource, ['gps', 'similar', 'ai'], true);
             $data['location'] = $isConfidentLoc
-                ? $this->location->format($loc['city'], $loc['place'] ?? '', $detailed)
+                ? $this->location->format($loc['city'], $loc['place'] ?? '', $detailed, $loc['address'] ?? [])
                 : $loc['city'];
             $data['city'] = $loc['city'];
         }
@@ -549,7 +554,7 @@ class AnalyzeMediaAiController implements RequestHandlerInterface
 
     protected function locationRule(bool $detailed, array $knownPlaces): string
     {
-        $rule = "- Çekim yeri: JSON'a \"city\" (il adı, ör. Ankara), \"place\" (" . ($detailed ? 'şehir içindeki semt, durak, garaj, meydan ya da cadde' : 'otogar, tesis ya da ilçe; yoksa boş') . ") ve \"location_confidence\" (high | medium | low) ekle.\n"
+        $rule = "- Çekim yeri: JSON'a \"city\" (il adı, ör. Ankara), \"place\" (" . ($detailed ? 'şehir içindeki semt, durak, garaj, meydan ya da cadde' : 'ilçe adı, ör. Polatlı; tanıdığın otogar ya da dinlenme tesisi varsa onun adı; otoyoldaysa ve numarası görünüyorsa ör. O-31; emin değilsen boş') . ") ve \"location_confidence\" (high | medium | low) ekle.\n"
             . "  Tabelalara, otogar/peron mimarisine, bilinen binalara, siluete ve çevreye bakarak tahmin et. Plakanın il kodundan ya da firma adındaki şehirden ÇIKARIM YAPMA.\n"
             . "  high: tabela/isim okunuyor ya da yer çok tanınmış; medium: mimari ve çevre güçlü biçimde işaret ediyor; low: tahmin.\n";
         if ($knownPlaces) {

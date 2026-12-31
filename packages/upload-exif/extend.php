@@ -77,6 +77,10 @@ return [
         ->get('/framio-media/taxonomy', 'framio.media.taxonomy.list', ListTaxonomyController::class)
         ->post('/framio-media/taxonomy', 'framio.media.taxonomy.save', SaveTaxonomyController::class)
 
+        // Künyede önerilen firma ve çekim yeri adları
+        ->get('/framio-media/names', 'framio.media.names.list', \Framio\UploadExif\Api\Controller\MediaNamesController::class)
+        ->post('/framio-media/names', 'framio.media.names.save', \Framio\UploadExif\Api\Controller\MediaNamesController::class)
+
         // Şehiriçi Hatlar
         ->get('/framio-media/city-routes', 'framio.media.cityroutes.list', ListCityRoutesController::class)
         ->post('/framio-media/city-routes', 'framio.media.cityroutes.save', SaveCityRoutesController::class)

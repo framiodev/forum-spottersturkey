@@ -3,6 +3,7 @@ import Button from "flarum/common/components/Button";
 import app from "flarum/forum/app";
 import { isModernView } from "../utils/modernView";
 import { loadMapLibre, OPENFREEMAP_STYLE, setMapPitchMode, setSatelliteLayer } from "../utils/loadMapLibre";
+import { placeFromAddress } from '../utils/names';
 
 export default class CustomizePostModal extends Modal {
   oninit(vnode) {
@@ -388,7 +389,7 @@ export default class CustomizePostModal extends Modal {
   }
 
   reverseGeocodeCity(lat, lon) {
-    fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lon}&zoom=10&addressdetails=1`, {
+    fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lon}&zoom=14&addressdetails=1`, {
       headers: { "Accept-Language": "tr" },
     })
       .then((r) => (r.ok ? r.json() : null))
@@ -398,8 +399,9 @@ export default class CustomizePostModal extends Modal {
         const rawCity = addr.province || addr.state || addr.city || addr.town || "";
         const cleanCity = String(rawCity).replace(/\s+İli$/i, "").trim();
         if (cleanCity) {
-          this.resolvedCity = cleanCity;
-          this.mapSearchQuery = cleanCity;
+          // İlçe listede varsa onunla birlikte: "Polatlı - Ankara"
+          this.resolvedCity = placeFromAddress(addr, cleanCity);
+          this.mapSearchQuery = this.resolvedCity;
           m.redraw();
         }
       })
