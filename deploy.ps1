@@ -90,7 +90,7 @@ function Upload-One([string]$srcRel, [string]$dstRel) {
     }
     Write-Host "  -> $dstRel"
     $url = "ftp://$ftpServer$remoteDir/$encoded"
-    & curl.exe -sS --ftp-create-dirs --retry 3 --retry-delay 5 --connect-timeout 30 `
+    & curl.exe -sS --ftp-create-dirs --retry 5 --retry-all-errors --retry-delay 5 --connect-timeout 30 `
         -T (Join-Path $PSScriptRoot $srcRel) $url `
         --user "${ftpUser}:${ftpPass}"
     if ($LASTEXITCODE -ne 0) {

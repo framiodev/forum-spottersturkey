@@ -16,7 +16,7 @@ const SETTLE_MS = 90;
 /** Kaydırma durunca ayların ekranda kaldığı süre */
 const AWAKE_MS = 1300;
 
-const name = (key) => MONTHS[Number(key.slice(5)) - 1] + " '" + key.slice(2, 4);
+const name = (key) => MONTHS[Number(key.slice(5)) - 1] + ' ' + key.slice(0, 4);
 
 /**
  * Tartışmanın zaman çizgisi (yeni tasarım; çekirdeğin kaydırma çubuğunun yerine geçer). Dururken yalnız çizgi, nokta ve
