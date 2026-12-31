@@ -139,11 +139,13 @@ class VisionSimilarity
      *
      * @return array<int,array{post_id:int, image_url:string, score:float}>
      */
-    public function nearestMany(array $vec, int $limit = 5, string $column = 'vec'): array
+    public function nearestMany(array $vec, int $limit = 5, string $column = 'vec', array $skipPosts = []): array
     {
         $top = [];
+        $skip = array_flip($skipPosts);
         if ($column === 'scene_vec' && !$this->db->getSchemaBuilder()->hasColumn(self::TABLE, 'scene_vec')) return [];
         foreach ($this->db->table(self::TABLE)->whereNotNull($column)->select('post_id', 'image_url', $column . ' as vec')->cursor() as $row) {
+            if (isset($skip[$row->post_id])) continue;
             $v = $this->unpack($row->vec);
             $dot = 0.0;
             foreach ($vec as $i => $x) {

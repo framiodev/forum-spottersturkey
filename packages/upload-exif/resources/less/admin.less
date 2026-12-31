@@ -150,3 +150,22 @@
 }
 /* Panelin kendi kutusu içinde ikinci çerçeve olmasın */
 .Pn-content .NamesManager { padding: 0; border: 0; }
+
+.AiLearning { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--control-bg);
+  h4 { margin: 0 0 8px; font-size: 14px; }
+  table { width: 100%; max-width: 760px; margin: 10px 0; border-collapse: collapse; font-size: 13px; }
+  th, td { padding: 8px 12px 8px 0; text-align: left; border-bottom: 1px solid var(--control-bg); vertical-align: top; }
+  thead th { font-weight: 400; color: var(--muted-color); }
+}
+
+.PhotoPins-group { margin-top: 24px;
+  ul { list-style: none; margin: 10px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; }
+  li button { display: block; width: 100%; padding: 0; border: 0; background: var(--control-bg); cursor: pointer; aspect-ratio: 3 / 2; }
+  li img { display: block; width: 100%; height: 100%; object-fit: contain; }
+  li button.is-off img { opacity: .22; }
+  li button:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 2px; }
+}
+.PhotoPins-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px;
+  .FormControl { flex: 1 1 260px; max-width: 420px; }
+  span { color: var(--muted-color); font-size: 13px; }
+}

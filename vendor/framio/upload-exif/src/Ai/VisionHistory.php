@@ -76,6 +76,16 @@ class VisionHistory
         return $out;
     }
 
+    /** Bu plaka forumda daha önce modeliyle paylaşıldı mı? */
+    public function hasPlate(string $plate): bool
+    {
+        $plate = $this->normPlate($plate);
+        if ($plate === '' || !$this->available()) return false;
+        $posts = $this->db->table(self::TABLE)->where('type', 'plate')->where('slug', Str::slug($plate))->limit(30)->pluck('post_id')->all();
+
+        return $posts && $this->db->table(self::TABLE)->where('type', 'model')->whereIn('post_id', $posts)->exists();
+    }
+
     /**
      * @return array{data:array, notes:string[]}
      */

@@ -24,12 +24,13 @@ const FREQUENT = 8;
  * Kelimeler ayrı ayrı da aranır ("burdur bucak"), yol numarası tiresiz de bulunur ("o31").
  * Sıra: adı yazılanla başlayanlar, bir kelimesi başlayanlar, içinde geçenler; her grupta forumda çok kullanılan önce.
  */
-function findSuggestions(options, text) {
+function findSuggestions(options, text, first = []) {
     const q = normalizeTr(text);
     // Kutu boşken forumda en çok kullanılanlar; hiç kullanılmamışsa listenin başı
     if (!q) {
         const used = options.filter((o) => o.count);
-        return (used.length ? used : options).slice(0, FREQUENT);
+        const likely = first.map((v) => options.find((o) => o.value === v) || { value: v });
+        return likely.concat((used.length ? used : options).filter((o) => !first.includes(o.value))).slice(0, FREQUENT);
     }
     const words = q.split(/[\s-]+/).filter(Boolean);
     const groups = [[], [], [], []];
@@ -122,20 +123,22 @@ export default class ModelCombobox extends Component {
     view(vnode) {
         const {
             value = '',
-            options = [],
+            options: all = [],
             disabled = false,
             placeholder = 'Model seçin veya yazın',
             style = {},
             label = 'Model',
             strict = false,
             suggest = false,
+            first = [], // yapay zekânın kesinleştiremediği adaylar: listenin başında, "olası" notuyla
             onTouch,
             onChange = () => {},
         } = vnode.attrs;
 
+        const options = suggest || !first.length ? all : first.filter((x) => all.includes(x) || !strict).concat(all.filter((x) => !first.includes(x)));
         const shown = strict && this.isFiltering ? this.query : value;
         // Dolu alana girince liste açılmaz; yazınca ya da oka basınca açılır
-        const items = suggest ? (this.isOpen && (this.isFiltering || !value || this.byArrow) ? findSuggestions(options, this.isFiltering ? shown : '') : []) : null;
+        const items = suggest ? (this.isOpen && (this.isFiltering || !value || this.byArrow) ? findSuggestions(options, this.isFiltering ? shown : '', first) : []) : null;
         const details = items && new Map(items.map((o) => [o.value, o]));
         const filtered = items ? items.map((o) => o.value) : this.getFilteredOptions(options, shown);
         const trimmedVal = String(value || '').trim();
@@ -318,6 +321,7 @@ export default class ModelCombobox extends Component {
                             top: 'calc(100% + 4px)',
                             left: 0,
                             right: 0,
+                            minWidth: first.length ? '210px' : undefined,
                             zIndex: 10050,
                             background: 'var(--body-bg, #fff)',
                             color: 'var(--text-color, #222)',
@@ -364,7 +368,7 @@ export default class ModelCombobox extends Component {
                                     >
                                         <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                                             {(details && details.get(opt).label) || opt}
-                                            {details && details.get(opt).note ? <small>{details.get(opt).note}</small> : null}
+                                            {first.includes(opt) ? <small>olası</small> : details && details.get(opt).note ? <small>{details.get(opt).note}</small> : null}
                                         </span>
                                         {details && details.get(opt).count && !isSelected ? <em>{details.get(opt).count}</em> : null}
                                         {isSelected && <i className="fas fa-check" style={{ fontSize: '11px', flexShrink: 0 }} />}

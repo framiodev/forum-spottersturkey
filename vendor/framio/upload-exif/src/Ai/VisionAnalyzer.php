@@ -294,7 +294,7 @@ class VisionAnalyzer
         try {
             if ($accurate) {
                 // Doğruluk: tüm yanıtlar beklenir, alanlar oylanır (güçlü modelin oyu ağır basar)
-                $promises = array_map($makePromise, $candidates);
+                $promises = array_map($makePromise, array_slice($candidates, 0, 3));
                 $ok = [];
                 foreach (Utils::settle($promises)->wait() as $s) {
                     if (($s['state'] ?? '') === 'fulfilled') $ok[] = $s['value'];
@@ -305,31 +305,18 @@ class VisionAnalyzer
                 $result['data'] = count($ok) > 1 ? $this->vote($ok) : $ok[0]['data'];
                 $result['votes'] = count($ok);
             } else {
-                // Hızlı kip: öncelik sırasıyla (Gemini anahtarları önce ve rotasyonla);
-                // yalnızca birincil sağlayıcı başarısız olursa yedek sağlayıcılar çağrılır (kota tasarrufu + tutarlı doğruluk).
-                $primary = array_values(array_filter($candidates, fn ($c) => $c['provider'] === 'gemini'));
-                $fallback = array_values(array_filter($candidates, fn ($c) => $c['provider'] !== 'gemini'));
-                if (!$primary) {
-                    $primary = [$candidates[0]];
-                    $fallback = array_slice($candidates, 1);
-                } elseif (count($primary) > 1) {
-                    // Birden fazla Gemini anahtarı varsa yükü eşit dağıt
-                    shuffle($primary);
-                }
+                // Hızlı kip: hep listenin ilk modeli; gecikirse ya da hata verirse sıradaki devreye girer
+                $result = $this->race(
+                    fn (array $c, array $options) => $this->request($client, $c, $b64, $mime, $prompt, $options)->then(function ($response) use ($c) {
+                        $data = $this->parse($c['provider'], (string) $response->getBody());
+                        if (!$data) throw new \RuntimeException(self::PROVIDERS[$c['provider']]['name'] . ': boş yanıt');
 
-                $result = null;
-                // Birden fazla Gemini anahtarı varsa sırayla dene (biri 429/503 verirse diğer anahtara geç)
-                foreach ($primary as $pc) {
-                    try {
-                        $result = $makePromise($pc)->wait();
-                        break;
-                    } catch (\Throwable $e) {
-                        // Sonraki birincil anahtara geç
-                    }
-                }
-                if (!$result && $fallback) {
-                    $result = Utils::any(array_map($makePromise, $fallback))->wait();
-                }
+                        return ['data' => $data, 'provider' => $c['provider'], 'model' => $c['model'], 'source' => $c['source'], 'deep' => false];
+                    }),
+                    $candidates,
+                    $timeout,
+                    $errors
+                )->wait();
                 if (!$result) {
                     throw new \RuntimeException('yanıt yok');
                 }
@@ -375,11 +362,11 @@ class VisionAnalyzer
             case 'gemini':
                 $config = [
                     'temperature' => 0,
-                    'maxOutputTokens' => empty($c['deep']) ? 500 : 6000,
+                    'maxOutputTokens' => !empty($c['deep']) ? 6000 : (empty($c['think']) ? 500 : 2000),
                     'responseMimeType' => 'application/json',
                 ];
                 // Hızlı kipte düşünme en aza indirilir; güçlü (deep) çağrıda model düşünerek yanıtlar
-                $config['thinkingConfig'] = str_starts_with($c['model'], 'gemini-2.5') ? ['thinkingBudget' => empty($c['deep']) ? 0 : 2048] : ['thinkingLevel' => empty($c['deep']) ? 'minimal' : 'high'];
+                $config['thinkingConfig'] = str_starts_with($c['model'], 'gemini-2.5') ? ['thinkingBudget' => empty($c['deep']) ? 0 : 2048] : ['thinkingLevel' => empty($c['deep']) ? ($c['think'] ?? 'minimal') : 'high'];
                 $body = [
                     'contents' => [['parts' => array_merge(
                         [['text' => $prompt]],
@@ -1183,6 +1170,99 @@ class VisionAnalyzer
             . 'data'
             . pack('V', $dataSize)
             . $pcm;
+    }
+
+    /**
+     * Hızlı kipin sırası: panel listesindeki sıra (kullanıcının kendi anahtarı en başta), Gemini önce. Aynı modelin birden
+     * çok anahtarı varsa yük aralarında dağıtılır. Az önce kotası dolan ya da bulunamayan model sona bırakılır.
+     */
+    public function fastOrder(array $candidates): array
+    {
+        $groups = [];
+        foreach ($candidates as $c) $groups[$c['source'] . '|' . $c['provider'] . '|' . $c['model']][] = $c;
+        foreach ($groups as &$g) shuffle($g);
+        unset($g);
+        $flat = array_merge(...(array_values($groups) ?: [[]]));
+        $rank = fn ($c) => ($this->cache->get($this->restKey($c)) ? 10 : 0) + ($c['source'] === 'user' ? 0 : ($c['provider'] === 'gemini' ? 1 : 2));
+        $ranked = array_map(fn ($c, $i) => [$rank($c), $i, $c], $flat, array_keys($flat));
+        usort($ranked, fn ($a, $b) => [$a[0], $a[1]] <=> [$b[0], $b[1]]);
+
+        return array_map(fn ($r) => $r[2], $ranked);
+    }
+
+    protected function restKey(array $c): string
+    {
+        return 'framio_ai_rest_' . sha1($c['provider'] . '|' . $c['key'] . '|' . $c['model']);
+    }
+
+    /**
+     * Soruyu önce ilk modele sorar; $gap saniyede (kota boşa gitmesin diye geniş tutulur) yanıt gelmezse ikinciye, sonra üçüncüye de sorar ve ilk geçerli
+     * yanıtı alır. Yanıt erken gelirse sıradakilere istek hiç gitmez.
+     *
+     * @param callable $make fn(array $candidate, array $options): PromiseInterface
+     */
+    public function race(callable $make, array $candidates, float $timeout, array &$errors = [], float $gap = 4.0): PromiseInterface
+    {
+        $promises = [];
+        $order = array_slice($this->fastOrder($candidates), 0, 3);
+        foreach ($order as $i => $c) {
+            $next = $i === 0 ? ($order[1] ?? null) : null;
+            $promises[] = $make($c, ['timeout' => $timeout, 'delay' => (int) ($i * $gap * 1000)])->otherwise(function ($e) use ($c, $next, $make, $timeout, &$errors) {
+                $errors[] = self::PROVIDERS[$c['provider']]['name'] . ': ' . $this->errorMessage($e);
+                if ($e instanceof \GuzzleHttp\Exception\RequestException && $e->hasResponse()) {
+                    $code = $e->getResponse()->getStatusCode();
+                    if (in_array($code, [401, 403, 404, 429, 503], true)) $this->cache->put($this->restKey($c), 1, $code === 503 ? 60 : 300);
+                }
+                // İlk model hata verdiyse sıradaki beklemeden denenir
+                if ($next) return $make($next, ['timeout' => $timeout]);
+                throw $e instanceof \Throwable ? $e : new \RuntimeException((string) $e);
+            });
+        }
+
+        return Utils::any($promises)->then(function ($value) use ($promises) {
+            foreach ($promises as $p) $p->cancel();
+
+            return $value;
+        });
+    }
+
+    /** Fotoğraf hakkında ayrı bir soru, race() ile; $think: Gemini'nin düşünme düzeyi (minimal | low) */
+    public function askFast(Client $client, array $candidates, string $b64, string $mime, string $prompt, float $timeout = 6, string $think = 'low'): PromiseInterface
+    {
+        $errors = [];
+
+        return $this->race(fn (array $c, array $options) => $this->request($client, ['think' => $think] + $c, $b64, $mime, $prompt, $options)
+            ->then(function ($res) use ($c) {
+                $data = $this->parse($c['provider'], (string) $res->getBody());
+                if (!$data) throw new \RuntimeException('boş yanıt');
+
+                return $data + ['_model' => $c['model']];
+            }), $candidates, $timeout, $errors);
+    }
+
+    /**
+     * İnternette arayarak yanıtlanan soru (Gemini, Google arama). Yanıt arama sonucuna dayanmıyorsa null.
+     */
+    public function searchText(array $candidates, string $prompt, float $timeout = 40): ?string
+    {
+        $client = new Client(['timeout' => $timeout, 'connect_timeout' => 5]);
+        foreach ($this->fastOrder($candidates) as $c) {
+            if ($c['provider'] !== 'gemini' || $this->cache->get($this->restKey($c))) continue;
+            try {
+                $res = $client->post('https://generativelanguage.googleapis.com/v1beta/models/' . rawurlencode($c['model']) . ':generateContent', [
+                    'headers' => ['x-goog-api-key' => $c['key']],
+                    'json' => ['contents' => [['parts' => [['text' => $prompt]]]], 'tools' => [['google_search' => (object) []]], 'generationConfig' => ['temperature' => 0]],
+                ]);
+                $raw = json_decode((string) $res->getBody(), true) ?: [];
+                $text = trim($this->extractGeminiText($raw));
+
+                return $text !== '' && !empty($raw['candidates'][0]['groundingMetadata']['groundingChunks']) ? $text : null;
+            } catch (\Throwable $e) {
+                continue;
+            }
+        }
+
+        return null;
     }
 
     /** Tek sağlayıcıya ayrı bir soru (ör. yalnızca konum); ayrıştırılmış JSON döner */

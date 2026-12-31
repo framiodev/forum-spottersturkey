@@ -8,6 +8,8 @@ import Stream from 'flarum/common/utils/Stream';
 import ModelRefsManager from './ModelRefsManager';
 import AutoCollectManager from './AutoCollectManager';
 import NamesManager from './NamesManager';
+import AiLearning from './AiLearning';
+import PhotoPins from './PhotoPins';
 
 export const AI_PROVIDERS = {
   gemini: {
@@ -624,6 +626,7 @@ export default class FramioMediaSettingsPage extends ExtensionPage {
             <option value="companies">Firmalar</option>
             <option value="places">Çekim Yerleri</option>
             <option value="city_places">Şehir İçi Yerler</option>
+            <option value="pins">Pin Onayı</option>
             <option value="city_settings">Şehiriçi Hatlar</option>
             <option value="media">Medya Yönetimi</option>
           </select>
@@ -643,6 +646,7 @@ export default class FramioMediaSettingsPage extends ExtensionPage {
           {this.activeTab === 'companies' && [<NamesManager key="company" type="company" />]}
           {this.activeTab === 'places' && [<NamesManager key="place" type="place" />]}
           {this.activeTab === 'city_places' && [<NamesManager key="cityplace" type="cityplace" />]}
+          {this.activeTab === 'pins' && [<PhotoPins key="pins" />]}
           {this.activeTab === 'city_settings' && this.renderCitySettingsTab()}
           {this.activeTab === 'media' && this.renderMediaTab()}
         </div>
@@ -2934,9 +2938,8 @@ export default class FramioMediaSettingsPage extends ExtensionPage {
             Yapay Zekâ Sağlayıcıları
           </h4>
           <p className="helpText" style={{ fontSize: '12px', color: '#64748b', margin: '0 0 12px' }}>
-            Etkin sağlayıcıların hepsine <b>aynı anda</b> sorulur, ilk gelen geçerli yanıt kullanılır; biri yavaşlar ya da hata verirse diğeri devreye girer.
-            Görsel 768 px boyutuna küçültülüp gönderilir ve aynı fotoğrafın sonucu önbellekten gelir. Ücretsiz seçenekler: Gemini, Groq, NVIDIA NIM ve OpenRouter. Hepsini ekleyin: biri sınıra takılırsa diğeri yanıt verir.
-          </p>
+            Künyede hep listenin <b>ilk satırındaki</b> model yanıtlar; gecikirse ya da hata verirse sıradaki devreye girer. En güvendiğiniz modeli en üste koyun. Ücretsiz seçenekler: Gemini, Groq, NVIDIA NIM ve OpenRouter.
+            </p>
 
           {rows.length === 0 ? (
             <p style={{ fontSize: '13px', color: '#b45309' }}>Henüz sağlayıcı yok. Framio AI, en az bir anahtar eklenene kadar sessizce devre dışı kalır.</p>
@@ -3029,6 +3032,8 @@ export default class FramioMediaSettingsPage extends ExtensionPage {
             ) : null}
           </div>
 
+          <AiLearning setting={this.setting('framio-upload-exif.ai_learn', '1')} />
+
           <div className="Form-group" style={{ marginTop: '14px', maxWidth: '260px' }}>
             <label style={{ fontWeight: 'bold', fontSize: '13px' }}>Zaman aşımı (saniye)</label>
             <input className="FormControl" type="number" min="3" max="30" bidi={this.setting('framio-upload-exif.ai_timeout', '10')} />
@@ -3049,9 +3054,8 @@ export default class FramioMediaSettingsPage extends ExtensionPage {
               <i className="fas fa-map-marker-alt" style={{ marginRight: '6px', color: 'var(--primary-color)' }}></i>Çekim yeri
             </h4>
             <div className="helpText" style={{ fontSize: '11px', color: '#64748b', marginBottom: '10px' }}>
-              Sıra: 1) fotoğrafın GPS bilgisi → 2) yapay zekanın kendi tespiti (yüksek/orta güven; orta güven "tahmin" olarak işaretlenir)
-              → 3) ikisi de bulamazsa forumda belirtilen oranın üstünde benzeyen fotoğrafın çekim yeri. Benzerlik firma, plaka, marka ya da
-              model için <b>asla</b> kullanılmaz. Varsayılan biçim yalnızca il adıdır (ör. Ankara).
+              Fotoğrafta GPS varsa en yakın otogar, tesis ya da ilçe yazılır. Yoksa okunan tabela, tanınan yapı, forumda arka planı
+              benzeyen fotoğraflar ve üyenin aynı gün çektikleri birlikte tartılır. Yer kesin değilse yalnız il yazılır, olası yerler listede öne çıkar.
             </div>
             <Switch
               state={this.setting('framio-upload-exif.ai_similarity', '1')() !== '0'}
@@ -3060,7 +3064,7 @@ export default class FramioMediaSettingsPage extends ExtensionPage {
               Forum geçmişinden konum (görsel benzerlik)
             </Switch>
             <div className="helpText" style={{ fontSize: '11px', color: '#64748b', margin: '4px 0 10px' }}>
-              Listede etkin bir Google Gemini anahtarı gerekir. Dizin <code>php flarum media:vision-index</code> komutuyla dolar; yeni fotoğraflar için cron'a ekle.
+              Listede etkin bir Google Gemini anahtarı gerekir. Yeni fotoğraflar on dakikada bir kendiliğinden eklenir.
             </div>
             <label style={{ fontWeight: 'bold', fontSize: '13px' }}>Yer + il yazılan bölümler</label>
             <input className="FormControl" placeholder="ör. sehirici-ulasim-araclari-fotograflari (etiket kısa adları, virgülle)" bidi={this.setting('framio-upload-exif.ai_location_detail_tags', '')} />
@@ -3075,21 +3079,6 @@ export default class FramioMediaSettingsPage extends ExtensionPage {
                 <label style={{ fontWeight: 'bold', fontSize: '13px' }}>Kamyon / çekici bölümleri</label>
                 <input className="FormControl" placeholder="etiket kısa adları, virgülle" bidi={this.setting('framio-upload-exif.truck_tag_slugs', '')} />
                 <div className="helpText" style={{ fontSize: '11px', color: '#888' }}>Model seri + beygir/tonaj + kabin olarak ayrıntılı okunur (ör. Actros 1845 LS). Adında "kamyon", "cekici", "tir" geçenler kendiliğinden sayılır.</div>
-              </div>
-            </div>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
-              <div>
-                <label style={{ fontWeight: 'bold', fontSize: '13px' }}>Forum geçmişi benzerlik eşiği (en az 0.95)</label>
-                <input className="FormControl" type="number" min="0.95" max="0.99" step="0.01" placeholder="0.95" bidi={this.setting('framio-upload-exif.ai_location_threshold', '')} />
-              </div>
-              <div>
-                <label style={{ fontWeight: 'bold', fontSize: '13px' }}>Konum sorusu modeli (Gemini)</label>
-                <select className="FormControl" value={this.setting('framio-upload-exif.ai_location_model', '')() || 'gemini-3.8-flash'} onchange={(e) => this.setting('framio-upload-exif.ai_location_model')(e.target.value)}>
-                  <option value="gemini-3.8-flash">Gemini 3.8 Flash (önerilen)</option>
-                  <option value="gemini-3.6-flash">Gemini 3.6 Flash</option>
-                  <option value="gemini-3.5-flash-lite">Gemini 3.5 Flash-Lite (en hızlı)</option>
-                  <option value="gemini-4-argon">Gemini 4 Argon (en güçlü, yavaş)</option>
-                </select>
               </div>
             </div>
           </div>

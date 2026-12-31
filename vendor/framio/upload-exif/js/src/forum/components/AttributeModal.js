@@ -93,32 +93,16 @@ function escapeRe(v) {
 
 /** Metni seçenekler arasında en iyi eşleşene bağlar (birebir → içerme → ortak kelime) */
 function bestMatch(text, options) {
+  // Sunucu adı zaten sitenin listesine bağlar; burada yalnız kesin karşılık aranır. Birden çok model uyuyorsa
+  // ("Tourismo") rastgele biri seçilmez, kutu boş kalır.
   const norm = (v) => String(v || '').toLocaleLowerCase('tr-TR').replace(/[^a-z0-9çğıöşü]+/g, ' ').trim();
   const t = norm(text);
   if (!t) return '';
-  let found = options.find((o) => norm(o) === t);
-  if (found) return found;
-  found = options.filter((o) => norm(o).includes(t) || t.includes(norm(o))).sort((a, b) => Math.abs(norm(a).length - t.length) - Math.abs(norm(b).length - t.length))[0];
-  if (found) return found;
-  const words = t.split(' ');
-  const codeTokens = (arr) => arr.filter((w) => /\d/.test(w));
-  const tCodes = codeTokens(words);
-  let best = '';
-  let score = 0;
-  options.forEach((o) => {
-    const ow = norm(o).split(' ');
-    // Sayısal/nesil kodu çakışması varsa (ör. MP6 vs MP5, 16 vs 15, 500 vs 480) asla yanlış modele zorlama
-    const oCodes = codeTokens(ow);
-    if (tCodes.length && oCodes.length && tCodes.some((c) => !oCodes.includes(c))) {
-      return;
-    }
-    const sc = ow.filter((w) => words.includes(w)).length / Math.max(ow.length, words.length);
-    if (sc > score) {
-      score = sc;
-      best = o;
-    }
-  });
-  return score >= 0.6 ? best : '';
+  const exact = options.find((o) => norm(o) === t);
+  if (exact) return exact;
+  const has = (long, short) => (' ' + long + ' ').includes(' ' + short + ' ');
+  const near = options.filter((o) => has(norm(o), t));
+  return near.length === 1 ? near[0] : '';
 }
 
 /** Framio AI için görseli en fazla 768 px JPEG'e küçültür (başarısızsa özgün dosya) */
@@ -611,7 +595,7 @@ export default class AttributeModal extends Modal {
               if (back === false) { this.aiStatus('idle'); m.redraw(); return; }
               const ai = res.data;
               // AI'nın ham marka/modeli: kullanıcı onayda değiştirirse yazım eşlemesi öğrenilir
-              this.aiRaw = { brand: ai.brand || '', model: ai.model || '' };
+              this.aiRaw = { brand: ai.brand || '', model: ai.model || ai.model_guess || '' };
               let filledCount = 0;
               const aiKeys = ['company', 'plate', 'brand', 'model', 'location', 'year', 'city', 'route', 'fleetCode'];
               const before = aiKeys.map((k) => String(this[k]() || ''));
@@ -646,7 +630,9 @@ export default class AttributeModal extends Modal {
               }
               if (ai.model && (!this.model() || fromHistory)) {
                   const options = (this.availableModels || []).map((x) => x.model);
-                  const model = options.length ? bestMatch(String(ai.model).replace(new RegExp('^' + escapeRe(this.brand()) + '\\s+', 'i'), ''), options) : ai.model;
+                  const name = String(ai.model).replace(new RegExp('^' + escapeRe(this.brand()) + '\\s+', 'i'), '');
+                  // Kesinleşmiş model bu konunun listesinde yoksa da yazılır
+                  const model = (options.length ? bestMatch(name, options) : ai.model) || (res.vehicle && res.vehicle.sure ? name : '');
                   if (model) {
                       this.model(model);
                       filledCount++;
@@ -690,7 +676,7 @@ export default class AttributeModal extends Modal {
 
               // 2. Dinamik şema alanlarını doldur (Kategoriye özel alanlar)
               Object.keys(ai).forEach(key => {
-                  if (ai[key] && !this.dynamicFields[key]) {
+                  if (key !== 'model_guess' && ai[key] && !this.dynamicFields[key]) {
                       this.dynamicFields[key] = String(ai[key]).trim();
                   }
               });
@@ -700,8 +686,10 @@ export default class AttributeModal extends Modal {
               aiKeys.forEach((k, i) => { const v = String(this[k]() || '').trim(); if (v && v !== before[i].trim()) this.aiFilledVals.add(v); });
               Object.keys(this.dynamicFields).forEach((k) => { const v = String(this.dynamicFields[k] || '').trim(); if (v && dynBefore[k] !== this.dynamicFields[k]) this.aiFilledVals.add(v); });
 
-              this.aiStatus(filledCount ? 'success' : 'idle');
-              this.refineWithDeep(this.files[0]);
+              this.aiVehicle = res.vehicle || null;
+              this.aiPlaces = res.place_options || [];
+              this.aiPlaceGuess = res.place_guess || '';
+              this.aiStatus(filledCount || (this.aiVehicle && this.aiVehicle.options.length) ? 'success' : 'idle');
               const hist = res.history || [];
               const locLabel = { gps: 'çekim yeri fotoğrafın GPS bilgisinden', session: 'çekim yeri aynı çekim oturumundaki fotoğraflarınızdan', similar: 'çekim yeri forumdaki %' + Math.round(((res.similar && res.similar.score) || 0) * 100) + ' benzeyen fotoğraftan', ai_guess: 'çekim yeri tahmin, lütfen kontrol edin' }[res.location_source];
               const source = (locLabel ? ' · ' + locLabel : '') + (hist.includes('plate') ? ' (plaka forumda kayıtlı, bilgiler o künyeden)' : '');
@@ -725,34 +713,6 @@ export default class AttributeModal extends Modal {
           }
           m.redraw();
       });
-  }
-
-  /**
-   * Doğruluk kipindeki yanıt gelince marka/model (kullanıcı değiştirmediyse) düzeltilir; kutu yine
-   * Framio AI işaretiyle kalır ve sonuç çubuğunda belirtilir.
-   */
-  refineWithDeep(file) {
-      const p = prefetchAi(file, true, this.brand ? this.brand() : '');
-      if (!p) return;
-      const before = { brand: this.brand(), model: this.model() };
-      p.then((res) => {
-          const ai = res && res.data;
-          if (!ai || !ai.model || this.files[0] !== file) return;
-          this.aiRaw = { brand: ai.brand || '', model: ai.model };
-          if (this.brand() !== before.brand || this.model() !== before.model) return; // kullanıcı elle değiştirdi
-          const brands = this.getSortedBrands ? this.getSortedBrands() : [];
-          const brand = ai.brand ? (brands.length ? bestMatch(ai.brand, brands) : ai.brand) : this.brand();
-          if (brand && brand !== this.brand()) { this.brand(brand); this.updateModels(brand); }
-          const options = (this.availableModels || []).map((x) => x.model);
-          const model = options.length ? bestMatch(String(ai.model).replace(new RegExp('^' + escapeRe(this.brand()) + '\\s+', 'i'), ''), options) : ai.model;
-          if (!model || (model === before.model && brand === before.brand)) return;
-          this.model(model);
-          (this.aiFilledVals = this.aiFilledVals || new Set()).add(String(model).trim());
-          if (brand) this.aiFilledVals.add(String(brand).trim());
-          this.aiMessage('Marka/model doğrulama modeliyle düzeltildi: ' + (brand ? brand + ' ' : '') + model + '. Kontrol etmeyi unutmayın.');
-          this.aiBarVisible = true;
-          m.redraw();
-      }).catch(() => {});
   }
 
   // === ÇOKLU AÇIKLAMA YARDIMCILARI ===
@@ -2502,17 +2462,35 @@ export default class AttributeModal extends Modal {
     app.modal.close();
   }
 
-  /** AI'nın marka/modeli onayda farklı yazıldıysa sunucuya bildirilir (şehir içi ve kamyon başlıklarında öğrenilir) */
+  /** Kesin olmayan modelde listenin başına gelecek adaylar (seçili markanınkiler) */
+  likelyModels() {
+      const v = this.aiVehicle;
+      if (!v) return [];
+      // Seri kesin, beygir okunmadı ("Actros L MP6"): beygir seçenekleri öne gelir
+      return (v.sure ? v.variants || [] : v.options).filter((o) => o.brand === this.brand() && o.model).map((o) => o.model);
+  }
+
+  likelyBrands() {
+      const v = this.aiVehicle;
+      return v && !v.sure ? [...new Set(v.options.map((o) => o.brand).filter(Boolean))] : [];
+  }
+
+  /**
+   * Künye onaylandığında yapay zekânın tahmini ile üyenin yazdığı sunucuya bildirilir; tutan da tutmayan da
+   * öğrenilir ve sonraki fotoğrafta hemen kullanılır. Tahmin ilk fotoğrafa aittir.
+   */
   learnAlias() {
-      const raw = this.aiRaw;
-      if (!raw || !raw.model || !this.model()) return;
-      const fold = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9çğıöşü]+/g, ' ').trim();
-      if (fold(raw.brand + ' ' + raw.model) === fold(this.brand() + ' ' + this.model())) return;
+      const raw = this.aiRaw || {};
+      const guess = (this.aiVehicle && this.aiVehicle.guess) || '';
+      const own = this.isMulti() && this.photoIndex > 0 ? this.photoData[0] : null;
+      const val = (k) => String((own ? own[k] : this[k]()) || '').trim();
+      if (!guess && !raw.model && !this.aiPlaceGuess) return;
       const discussion = !window.__framioActiveQuickShare && app.current && typeof app.current.get === 'function' ? app.current.get('discussion') : null;
       app.request({
           method: 'POST',
           url: app.forum.attribute('apiUrl') + '/framio-media/ai-alias',
-          body: { ai_brand: raw.brand, ai_model: raw.model, brand: this.brand(), model: this.model(), tag_slug: (this._currentTagSlugs || [])[0] || '', discussion_id: discussion ? discussion.id() : '' },
+          body: { guess, ai_brand: raw.brand || '', ai_model: raw.model || '', brand: val('brand'), model: val('model'), place_guess: this.aiPlaceGuess || '', location: val('location'), city: val('city'), tag_slug: (this._currentTagSlugs || [])[0] || '', discussion_id: discussion ? discussion.id() : '' },
+          errorHandler: () => {},
       }).catch(() => {});
   }
 

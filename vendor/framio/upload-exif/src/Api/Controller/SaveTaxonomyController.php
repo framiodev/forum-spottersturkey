@@ -16,6 +16,8 @@ class SaveTaxonomyController implements RequestHandlerInterface
     {
         $actor = RequestUtil::getActor($request);
         $actor->assertAdmin();
+        // Yapay zekâ değişen listeyi hemen kullanır
+        resolve(\Framio\UploadExif\Ai\VehicleCatalog::class)->forget();
 
         $body = $request->getParsedBody();
         $action = Arr::get($body, 'action', 'save'); // 'save' | 'delete' | 'sync' | 'reorder' | 'update'

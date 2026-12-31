@@ -97,7 +97,7 @@ class ModelRefs
     public function syncFromForum(int $limit = 40): int
     {
         $schema = $this->db->getSchemaBuilder();
-        if (!$this->available() || !$schema->hasTable('framio_seo_entities') || !$schema->hasTable('framio_vision_index')) {
+        if (!$this->available() || !$schema->hasTable('framio_seo_entities') || !$schema->hasTable(VisionSimilarity::TABLE)) {
             return 0;
         }
         $existing = [];
@@ -109,7 +109,7 @@ class ModelRefs
             ->join('framio_seo_entities as eb', function ($j) {
                 $j->on('eb.post_id', '=', 'em.post_id')->where('eb.type', '=', 'brand');
             })
-            ->join('framio_vision_index as vi', 'vi.post_id', '=', 'em.post_id')
+            ->join(VisionSimilarity::TABLE . ' as vi', 'vi.post_id', '=', 'em.post_id')
             ->where('em.type', '=', 'model')
             ->where('vi.image_url', 'like', 'http%')
             ->groupBy('eb.name', 'em.name')

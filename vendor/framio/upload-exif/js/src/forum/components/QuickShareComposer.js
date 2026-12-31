@@ -102,7 +102,7 @@ export async function getQuickShareComposerClass() {
 
       const d = (aiRes && (aiRes.data || aiRes)) || {};
       const brand = String(d.brand || d.marka || '').trim();
-      const model = String(d.model || '').trim();
+      const model = String(d.model || d.model_guess || '').trim();
       const company = String(d.company || d.firma || '').trim();
       const plate = String(d.plate || d.plaka || '').trim();
       const year = (exifInfo && exifInfo.oldestYear) || (d.year ? Number(d.year) : null);

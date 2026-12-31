@@ -195,6 +195,13 @@ class NameList
      * Yapay zekânın okuduğu firma adını listedeki yazıma bağlar ("TOKAT YILDIZI" → "Tokat Yıldızı Seyahat").
      * Emin olunamayan ad değiştirilmez.
      */
+    /** Otogar, tesis, bayi gibi tek bir noktayı gösteren kayıtlı yer mi? */
+    public function isVenue(string $name): bool
+    {
+        return $this->db->getSchemaBuilder()->hasTable(self::TABLE)
+            && $this->db->table(self::TABLE)->where('type', 'place')->whereIn('kind', ['terminal', 'tesis', 'bayi', 'nokta'])->where('fold', self::fold($name))->exists();
+    }
+
     public function company(string $name): string
     {
         // Ünvan eki künyeye yazılmaz

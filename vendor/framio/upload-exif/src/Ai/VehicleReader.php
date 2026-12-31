@@ -1,0 +1,251 @@
+<?php
+
+namespace Framio\UploadExif\Ai;
+
+use Illuminate\Database\ConnectionInterface;
+use Illuminate\Support\Str;
+
+/**
+ * Marka ve model: soruyu hazırlar, yanıtı forumun bilgisiyle tartıp karar verir.
+ * Kanıtlar: yapay zekânın yanıtı (geçmiş karnesiyle ağırlıklı), forumdaki benzer fotoğraflar, firmanın filosu.
+ * Kanıt yetmiyorsa model boş kalır ve olası modeller seçenek olarak döner: yanlış yazmaktansa sorulur.
+ */
+class VehicleReader
+{
+    protected const SURE = 2.7;
+    protected const BRAND_SURE = 2.0;
+    protected const LEAD = 1.4;
+
+    public function __construct(
+        protected VehicleCatalog $catalog,
+        protected AiMemory $memory,
+        protected LearnedVehicleCues $cues,
+        protected ConnectionInterface $db
+    ) {
+    }
+
+    /**
+     * Marka ve modelin tanınma kuralları: üretici bilgisi ve forumdaki fotoğraflardan çıkarılmış kartlar
+     * (resources/data/model-kartlari.json), sitenin listesi ve geçmiş hatalar.
+     *
+     * @param string|null $kind bus | truck; bilinmiyorsa ikisi de
+     */
+    public function rules(?int $topic = null, ?string $kind = null): string
+    {
+        static $cards;
+        $cards ??= json_decode((string) @file_get_contents(__DIR__ . '/../../resources/data/model-kartlari.json'), true) ?: [];
+        $lines = [];
+        if ($kind !== 'truck') $lines = array_merge($lines, ['OTOBÜSLER'], $cards['bus'] ?? []);
+        if ($kind !== 'bus') $lines = array_merge($lines, ['TIR VE KAMYONLAR'], $cards['truck'] ?? []);
+
+        return "MARKA VE MODEL (deneyimli bir otobüs ve tır gözlemcisi gibi):\n"
+            . "1. Önce yazı ve amblem ara: marka amblemi, model yazısı, rozetteki sayı. Okuduklarını \"badge\" alanına olduğu gibi yaz.\n"
+            . "2. Sonra aşağıdaki tanıma kartlarını uygula. Firma renginden ya da firmanın adından model ÇIKARMA.\n"
+            . "3. Modeli sitenin listesindeki yazımıyla yaz (marka adı olmadan). Listede yoksa bildiğin adı yaz.\n"
+            . "4. confidence: \"high\" kartlardaki ayırt edici ayrıntıyı gördüysen; iki model arasında kaldıysan \"medium\" ve ötekini \"others\" alanına yaz; tahminse \"low\".\n"
+            . "TANIMA KARTLARI\n- " . implode("\n- ", $lines) . "\n"
+            . $this->confusions()
+            . $this->catalog->promptText($topic);
+    }
+
+    /** Tek başına model sorusu (doğruluk kipi ve gece sınaması) */
+    public function prompt(?int $topic = null, string $extra = ''): string
+    {
+        return "Fotoğraftaki ANA aracın markasını ve modelini belirle.\n" . $extra . $this->rules($topic)
+            . 'Yalnız şu JSON\'u döndür: {"badge": "", "brand": "", "model": "", "confidence": "high|medium|low", "others": ""}';
+    }
+
+    /**
+     * Kararsız kalınan modeller arasında ikinci ve son soru; yalnız adayların kartları gider.
+     *
+     * @param array<int,array{brand:string,model:string}> $options
+     */
+    public function tieBreak(array $options): string
+    {
+        $names = array_map(fn ($o) => trim($o['brand'] . ' ' . $o['model']), array_slice($options, 0, 4));
+
+        return 'Bu araç şunlardan biri: ' . implode(' | ', $names) . ".\n"
+            . "Aşağıdaki kartlara göre her aday için fotoğrafta gördüğün ayrıntıyı tek tek karşılaştır (bagaj kapağı, aks sayısı, ızgara, far, direk), sonra karar ver.\n"
+            . $this->rules(null, array_filter($options, fn ($o) => $this->catalog->isTruck($o['brand'], $o['model'])) ? 'truck' : 'bus')
+            . 'Yalnız şu JSON\'u döndür: {"seen": "gördüğün ayrıntılar, kısa", "badge": "", "brand": "", "model": "", "confidence": "high|medium|low", "others": ""}';
+    }
+
+    /** Sık karıştırılanlar: üyelerin düzeltmeleri ve gece çıkarılan ayırt edici özellikler */
+    protected function confusions(): string
+    {
+        $lines = [];
+        foreach ($this->memory->known('pair') as $pair => $text) $lines[$pair] = '- ' . $pair . ': ' . $text;
+        foreach ($this->pairs() as [$guess, $actual]) {
+            if (!isset($lines[$guess . ' / ' . $actual]) && !isset($lines[$actual . ' / ' . $guess])) {
+                $lines[] = '- "' . $guess . '" denilen araç çoğu kez "' . $actual . '" çıktı; ikisini dikkatle ayır.';
+            }
+        }
+
+        return $lines ? "Bu sitede daha önce yapılan hatalar:\n" . implode("\n", array_slice($lines, 0, 24)) . "\n" : '';
+    }
+
+    /**
+     * Karıştırılan modeller, çoktan aza: [tahmin, gerçek, kaç kez]
+     * Eski kayıtlarda "Lion's Coach" → "Lion's Coach C" gibi yalnız ayrıntı eklenenler hata sayılmaz.
+     */
+    public function pairs(): array
+    {
+        $n = [];
+        $add = function (string $guess, string $actual, int $count) use (&$n) {
+            $n[$guess . "\n" . $actual] = ($n[$guess . "\n" . $actual] ?? 0) + $count;
+        };
+        foreach ($this->memory->record('model') as $r) foreach ($r['to'] as $actual => $count) $add($r['guess'], (string) $actual, $count);
+        foreach ($this->cues->all() as $e) {
+            $actual = trim(($e['brand'] ?? '') . ' ' . ($e['model'] ?? ''));
+            foreach ((array) ($e['confused_with'] ?? []) as $guess => $count) {
+                if (array_diff(VehicleCatalog::tokens((string) $guess), VehicleCatalog::tokens($actual))) $add((string) $guess, $actual, (int) $count);
+            }
+        }
+        arsort($n);
+
+        return array_map(fn ($k, $c) => [...explode("\n", (string) $k), $c], array_keys($n), $n);
+    }
+
+    /**
+     * @param array $answers    [['brand','model','confidence','others','weight'?], …]
+     * @param array $neighbors  benzer fotoğraflar: [['brand','model','score','post_id'], …]
+     * @return array{brand:string, model:string, sure:bool, options:array<int,array{brand:string,model:string}>, variants:array, guess:string}
+     */
+    public function decide(array $answers, array $neighbors, string $company = ''): array
+    {
+        $score = [];
+        $names = [];
+        $add = function (string $brand, string $model, float $w) use (&$score, &$names) {
+            $k = $brand . '|' . $model;
+            $names[$k] = ['brand' => $brand, 'model' => $model];
+            $score[$k] = ($score[$k] ?? 0) + $w;
+        };
+        $record = $this->memory->record('model');
+        $guess = '';
+        $rawBrand = '';
+        // Tam modeli gösteren kanıt (okunan ad, benzer fotoğraf); yalnız seri biliniyorsa paylaşım oranı kesinleştirmez
+        $named = [];
+        $variants = [];
+
+        foreach ($answers as $a) {
+            $r = $this->catalog->resolve($a['brand'] ?? '', $a['model'] ?? '');
+            $rawBrand = $rawBrand ?: $r['brand'];
+            $w = ['high' => 3.0, 'medium' => 1.6, 'low' => 0.6][strtolower((string) ($a['confidence'] ?? 'medium'))] ?? 1.6;
+            $w *= $a['weight'] ?? 1;
+            $label = trim($r['brand'] . ' ' . ($r['model'] ?: ($a['model'] ?? '')));
+            $guess = $guess ?: $label;
+
+            // Karne: bu tahmin sitede ne kadar tuttu, tutmayınca ne çıktı
+            $past = $record[VehicleCatalog::key($label)] ?? null;
+            if ($past && $past['n'] >= 4) {
+                $w *= max(0.3, min(1.1, (($past['ok'] + 2) / ($past['n'] + 2.4)) / 0.85));
+                foreach ($past['to'] as $actual => $n) {
+                    if ($n / $past['n'] < 0.2) continue;
+                    [$b, $m] = $this->splitLabel((string) $actual);
+                    if ($m !== '') $add($b, $m, 1.5 * $n / $past['n']);
+                }
+            }
+
+            $series = $r['known'] ? $this->catalog->seriesName($r['brand'], (string) ($a['model'] ?? '')) : '';
+            if ($series !== '') {
+                // Kasa nesli belli, beygir okunmuyor: seri olarak yazılır, beygir seçenekleri listede öne çıkar
+                $add($r['brand'], $series, $w);
+                $named[$r['brand'] . '|' . $series] = true;
+                $variants = $variants ?: array_slice($r['options'], 0, 6);
+            } elseif ($r['model'] !== '') {
+                $add($r['brand'], $r['model'], $w);
+                $named[$r['brand'] . '|' . $r['model']] = true;
+            } elseif (count($r['options']) === 1) {
+                // Listedeki en yakın ad okunandan eksik ("Safir II" → "Safir"): ikisi de aday, karar üyenin
+                $add($r['brand'], $r['options'][0], $w * 0.5);
+                $add($r['brand'], trim((string) $a['model']), $w * 0.45);
+            } elseif ($r['options']) {
+                // Yalnız seri belli: olasılık forumdaki paylaşım oranına göre bölünür
+                $sum = array_sum(array_map(fn ($m) => $this->catalog->count($r['brand'], $m) + 0.3, $r['options']));
+                foreach ($r['options'] as $m) $add($r['brand'], $m, $w * ($this->catalog->count($r['brand'], $m) + 0.3) / $sum);
+            } elseif (!empty($a['model'])) {
+                // Sitede henüz olmayan model
+                $add($r['brand'], trim((string) $a['model']), $w * 0.95);
+                $named[$r['brand'] . '|' . trim((string) $a['model'])] = true;
+            }
+
+            foreach (array_filter(array_map('trim', explode(',', (string) ($a['others'] ?? '')))) as $other) {
+                [$b, $m] = $this->splitLabel($other, $r['brand']);
+                if ($m !== '') $add($b, $m, 0.4);
+            }
+        }
+
+        // Forumdaki benzer fotoğraflar: her gönderi bir kez
+        $seen = [];
+        $near = 0.0;
+        foreach ($neighbors as $n) {
+            if (isset($seen[$n['post_id']]) || $n['score'] < 0.87 || $near >= 3) continue;
+            $seen[$n['post_id']] = true;
+            $r = $this->catalog->resolve($n['brand'] ?? '', $n['model'] ?? '');
+            if ($r['model'] === '') continue;
+            $w = min(3 - $near, ($n['score'] - 0.85) * 15);
+            $near += $w;
+            // Benzer tırın beygiri bu tırın beygiri değildir: yalnız serisi kanıt sayılır
+            $m = $this->catalog->series($r['brand'], $r['model']);
+            foreach ($names as $v) if ($v['brand'] === $r['brand'] && $this->catalog->series($v['brand'], $v['model']) === $m) $m = $v['model'];
+            $add($r['brand'], $m, $w);
+            $named[$r['brand'] . '|' . $m] = true;
+        }
+
+        // Firmanın forumdaki filosu yalnız adaylar arasında ağırlık verir, yeni aday eklemez
+        foreach ($this->fleet($company) as $label => $share) {
+            foreach ($names as $k => $v) if (VehicleCatalog::key($v['brand'] . ' ' . $v['model']) === VehicleCatalog::key((string) $label)) $score[$k] += $share;
+        }
+
+        arsort($score);
+        $keys = array_keys($score);
+        $brandScore = [];
+        foreach ($score as $k => $s) $brandScore[$names[$k]['brand']] = ($brandScore[$names[$k]['brand']] ?? 0) + $s;
+        arsort($brandScore);
+        $lead = function (array $list, float $min = self::SURE): bool {
+            $v = array_values($list);
+
+            return $v && $v[0] >= $min && $v[0] >= ($v[1] ?? 0) * self::LEAD;
+        };
+        $top = $keys ? $names[$keys[0]] : ['brand' => $rawBrand, 'model' => ''];
+        $sure = $lead($score) && isset($named[$keys[0]]);
+        $brandSure = $sure || $lead($brandScore, self::BRAND_SURE) || (!$keys && $rawBrand !== '');
+
+        return [
+            'brand' => $sure ? $top['brand'] : ($brandSure ? ((string) array_key_first($brandScore) ?: $rawBrand) : ''),
+            'model' => $sure ? $top['model'] : '',
+            'sure' => $sure,
+            'options' => array_map(fn ($k) => $names[$k], array_slice($keys, 0, 5)),
+            'variants' => $sure ? array_map(fn ($m) => ['brand' => $top['brand'], 'model' => $m], $variants) : [],
+            'guess' => $guess,
+        ];
+    }
+
+    /** "TEMSA Maraton" → [TEMSA, Maraton] */
+    public function splitLabel(string $label, string $brand = ''): array
+    {
+        foreach (array_keys($this->catalog->all()) as $b) {
+            if (stripos($label, $b . ' ') === 0) {
+                $r = $this->catalog->resolve((string) $b, mb_substr($label, mb_strlen((string) $b)));
+
+                return [$r['brand'], $r['model']];
+            }
+        }
+        $r = $brand !== '' ? $this->catalog->resolve($brand, $label) : ['brand' => '', 'model' => ''];
+
+        return [$r['brand'], $r['model']];
+    }
+
+    /** @return array<string,float> model => firmanın paylaşımları içindeki payı (en az 3 paylaşım varsa) */
+    protected function fleet(string $company): array
+    {
+        $slug = Str::slug($company);
+        if ($slug === '' || !$this->db->getSchemaBuilder()->hasTable('framio_seo_entities')) return [];
+        $rows = $this->db->table('framio_seo_entities as c')->join('framio_seo_entities as m', 'm.post_id', '=', 'c.post_id')
+            ->where('c.type', 'company')->where('c.slug', $slug)->where('m.type', 'model')
+            ->groupBy('m.name')->select('m.name')->selectRaw('COUNT(DISTINCT ' . $this->db->getQueryGrammar()->wrap('m.post_id') . ') as n')->pluck('n', 'name')->all();
+        $sum = array_sum($rows);
+
+        return $sum >= 3 ? array_map(fn ($n) => $n / $sum, $rows) : [];
+    }
+}

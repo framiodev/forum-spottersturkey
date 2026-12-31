@@ -132,39 +132,31 @@ class VisionLocation
     }
 
     /**
-     * Aynı kullanıcının aynı çekim oturumundaki (±4 saat) künyelerden yer.
+     * Üyenin bu fotoğrafa yakın zamanda (±3 saat) çektiği künyeli fotoğrafların yerleri, en yakın zamandan başlayarak.
      *
-     * @return array{city:string, place:string}|null
+     * @return array<int,array{city:string, place:string, minutes:int}>
      */
-    public function fromSession(int $userId, ?Carbon $shotAt): ?array
+    public function sessionPlaces(int $userId, ?Carbon $shotAt): array
     {
-        if (!$this->db->getSchemaBuilder()->hasTable('framio_seo_entities')) return null;
-
-        $postIds = [];
-        if ($shotAt) {
-            // Çekim zamanı bilinen görseller: EXIF tarihi yakın olanların yolları
-            $paths = [];
-            foreach ($this->db->table('framio_media_images')->where('user_id', $userId)->whereNotNull('exif_data')->orderByDesc('id')->limit(400)->get(['path', 'thumb_path', 'exif_data']) as $img) {
-                $d = json_decode((string) $img->exif_data, true)['date'] ?? null;
-                if (!$d) continue;
-                try {
-                    $t = Carbon::createFromFormat('Y:m:d H:i:s', $d);
-                } catch (\Throwable $e) {
-                    continue;
-                }
-                if (abs($t->diffInMinutes($shotAt, false)) <= 240) {
-                    $paths[] = $img->path;
-                    if ($img->thumb_path) $paths[] = $img->thumb_path;
-                }
+        if (!$shotAt || !$userId || !$this->db->getSchemaBuilder()->hasTable('framio_seo_entities')) return [];
+        $near = [];
+        foreach ($this->db->table('framio_media_images')->where('user_id', $userId)->whereNotNull('exif_data')->orderByDesc('id')->limit(150)->get(['path', 'exif_data']) as $img) {
+            $d = json_decode((string) $img->exif_data, true)['date'] ?? null;
+            try {
+                $t = $d ? Carbon::createFromFormat('Y:m:d H:i:s', $d) : null;
+            } catch (\Throwable $e) {
+                $t = null;
             }
-            if ($paths) {
-                $postIds = $this->db->table('framio_seo_entities')->whereIn('image_url', $paths)->distinct()->pluck('post_id')->all();
-            }
+            if ($t && ($m = (int) abs($t->diffInMinutes($shotAt, false))) <= 180) $near[$img->path] = $m;
         }
-        // Çekim zamanı bilinmiyorsa oturum eşleştirmesi yapılmaz (aynı gün farklı yerlerde çekim olabilir)
-        if (!$postIds) return null;
+        asort($near);
+        $out = [];
+        foreach (array_slice($near, 0, 6, true) as $path => $minutes) {
+            $post = $this->db->table('framio_seo_entities')->where('image_url', $path)->value('post_id');
+            if ($post && ($s = $this->entitiesLocation([$post], $path))) $out[] = $s + ['minutes' => $minutes];
+        }
 
-        return $this->entitiesLocation($postIds);
+        return $out;
     }
 
     /** Verilen mesajların künyelerinde en sık geçen il ve yer */
@@ -175,8 +167,18 @@ class VisionLocation
             ->groupBy('name')->selectRaw('name, COUNT(*) as n')->orderByDesc('n')->value('name');
         $city = $q('city');
         if (!$city) return null;
+        $place = (string) $q('place');
+        // Künyede yalnız il yazıyorsa haritaya işlenmiş yer ("Antalya Otogarı")
+        if ($place === '' && $imageUrl) {
+            $pin = $this->db->table('framio_media_images')->whereIn('path', array_unique([$imageUrl, rawurldecode($imageUrl)]))
+                ->whereIn('location_source', ['scene', 'manual'])->value('location_name');
+            if (!$pin && $this->db->getSchemaBuilder()->hasTable(AutoPin::TABLE)) {
+                $pin = $this->db->table(AutoPin::TABLE)->where('image_hash', sha1(rawurldecode($imageUrl)))->where('status', 'done')->value('place');
+            }
+            if ($pin && $this->names->isVenue((string) $pin)) $place = (string) $pin;
+        }
 
-        return ['city' => $city, 'place' => (string) $q('place')];
+        return ['city' => $city, 'place' => $place];
     }
 
     /**

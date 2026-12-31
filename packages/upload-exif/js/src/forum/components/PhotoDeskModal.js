@@ -330,7 +330,7 @@ export default class PhotoDeskModal extends AttributeModal {
       if (this.isLoadingTaxonomy) return <input {...base} disabled placeholder="Yükleniyor" />;
       if (brands.length) {
         return (
-          <ModelCombobox strict value={brands.includes(value) ? value : ''} options={brands} label={f.label} placeholder="Seçin" onChange={(v) => {
+          <ModelCombobox strict value={brands.includes(value) ? value : ''} options={brands} first={this.likelyBrands()} label={f.label} placeholder="Seçin" onChange={(v) => {
             if (v === value) return;
             f.set(v);
             this.isDefaultBrand = false;
@@ -346,7 +346,7 @@ export default class PhotoDeskModal extends AttributeModal {
       <ModelCombobox value={value} options={options} label={f.label} placeholder="" onChange={onChange} {...extra} />
     );
     if (f.type === 'model' && this.isLoadingTaxonomy) return <input {...base} disabled placeholder="Yükleniyor" />;
-    if (f.type === 'model' && this.getSortedBrands().length) return combo(this.availableModels.map((x) => x.model), f.set, { disabled: !this.brand() });
+    if (f.type === 'model' && this.getSortedBrands().length) return combo(this.availableModels.map((x) => x.model), f.set, { disabled: !this.brand(), first: this.likelyModels(), placeholder: this.likelyModels().length ? 'Listeden seçin' : '' });
     if (f.type === 'city') {
       return combo(this.cityList, (v) => {
         const same = v === f.get();
@@ -391,6 +391,7 @@ export default class PhotoDeskModal extends AttributeModal {
       const city = this.isCityMode && this.cityList.includes(this.city()) ? this.city() : '';
       return combo(city ? cityPlaces(city) : names.place, (v) => { this.aiFilledLocation = false; f.set(v); }, {
         suggest: true,
+        first: this.photoIndex ? [] : (this.aiPlaces || []).filter((v) => v !== city),
         placeholder: city || base.placeholder,
         onTouch: () => {
           // Yapay zekânın bulduğu yere ilk dokunuş haritayı açar: konum orada doğrulanır
@@ -467,7 +468,7 @@ export default class PhotoDeskModal extends AttributeModal {
 
   aiLine() {
     const st = this.aiStatus();
-    const text = st === 'analyzing' ? 'Fotoğraf okunuyor, %' + this.aiPct : st === 'success' ? 'Fotoğraftan dolduruldu, kontrol edin' : st === 'error' ? this.aiMessage() : '';
+    const text = st === 'analyzing' ? 'Fotoğraf okunuyor, %' + this.aiPct : st === 'success' ? (this.aiVehicle && !this.aiVehicle.sure && !this.model() ? 'Model kesin değil, listeden seçin' : 'Fotoğraftan dolduruldu, kontrol edin') : st === 'error' ? this.aiMessage() : '';
     return (
       <span className="PhotoDesk-ai" role="status" aria-live="polite" title={st === 'success' ? this.aiMessage() : null}>
         {text ? [<i className="fas fa-wand-magic-sparkles"></i>, <span>{text}</span>] : null}
