@@ -19,17 +19,18 @@
 
         /* ── Galeri ve kategorilerin altı: bölümler eşit sütunlarda, aralarında çizgi ── */
         .IndexPage.St-Wide .Yp-column {
-            display: grid;
-            grid-template-columns: ~"repeat(4, minmax(0, 1fr))";
-            align-items: start;
+            display: flex;
+            flex-wrap: wrap;
+            align-items: stretch;
             gap: 0;
             margin: 64px 0 40px;
             padding: 34px 0 0;
-            .Yp-side { min-width: 0; padding: 0 0 0 32px; margin: 0; border: 0; border-left: 1px solid var(--st-rule); align-self: stretch; }
-            .Yp-side:first-child { padding-left: 0; border-left: 0; }
-            .Yp-side:not(:nth-last-child(-n + 2)):not(.is-sum) { padding-right: 32px; }
+            > .Yp-side, > .Yp-pair { flex: 1 1 0; min-width: 0; margin: 0; padding: 0 32px; border: 0; border-left: 1px solid var(--st-rule); &:first-child { padding-left: 0; border-left: 0; } }
+            .Yp-pair > .Yp-side { padding: 0; border: 0; + .Yp-side { margin-top: 26px; } }
+            /* Fotoğrafçının son karesi yalnız sağ sütunda */
+            .Yp-sidePhoto { display: none; }
             /* Sosyal hesaplar kendi satırında, ortada */
-            .Yp-side.is-social { grid-column: ~"1 / -1"; justify-content: center; margin-top: 34px; padding: 24px 0 0; border-left: 0; border-top: 1px solid var(--st-rule); }
+            > .Yp-side.is-social { flex: 0 0 100%; justify-content: center; margin-top: 34px; padding: 24px 0 0; border-left: 0; border-top: 1px solid var(--st-rule); }
         }
 
         /* Konu satırında okuyanların küçük yüzleri: yalnız sayfa içinden gelince çıkıyor, satırı kalabalıklaştırıyordu */
@@ -126,9 +127,10 @@
 
 @media (max-width: 1099px) {
     .St-New.St-New .IndexPage.St-Wide .Yp-column {
-        grid-template-columns: ~"repeat(2, minmax(0, 1fr))";
         row-gap: 34px;
-        .Yp-side:nth-child(odd) { padding-left: 0; border-left: 0; }
+        > .Yp-side, > .Yp-pair { flex: 1 1 50%; max-width: 50%; }
+        > :nth-child(odd):not(.is-social) { padding-left: 0; border-left: 0; }
+        > .is-social { max-width: none; }
     }
 }
 

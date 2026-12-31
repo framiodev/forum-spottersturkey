@@ -153,7 +153,7 @@
         .Feed-title { gap: 12px; h3 { font-size: 18px; } }
 
         /* Alt bölümler */
-        .IndexPage .Yp-column, .IndexPage.St-Wide .Yp-column { display: block; position: static; margin: 44px 0 20px; padding: 0; border: 0; .Yp-side:nth-child(n) { margin: 0; padding: 24px 0; border: 0; border-top: 1px solid var(--st-rule); } }
+        .IndexPage .Yp-column, .IndexPage.St-Wide .Yp-column { display: block; position: static; margin: 44px 0 20px; padding: 0; border: 0; .Yp-side:nth-child(n), .Yp-pair > .Yp-side:nth-child(n) { flex: none; max-width: none; margin: 0; padding: 24px 0; border: 0; border-top: 1px solid var(--st-rule); } > .Yp-pair { max-width: none; padding: 0; border: 0; } .Yp-sidePhoto { display: none; } }
     }
 }
 

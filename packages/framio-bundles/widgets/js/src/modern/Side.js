@@ -4,7 +4,7 @@ import { live, activityText, onlinePageUrl } from '../online-users-widget/common
 import { membersPageUrl } from '../forum-statistics-widget/common/components/NewMembersWidget';
 import { Face, isModern, kit } from './util';
 
-/** Sağ sütun (yeni tasarım): çevrimiçiler, ayın fotoğrafçıları, yeni üyeler, forum özeti ve sosyal hesaplar */
+/** Alt bölümler (geniş sayfalarda yan yana) ve sağ sütun (yeni tasarım): forum özeti, çevrimiçiler ile yeni üyeler, ayın fotoğrafçıları, en çok yazanlar, sosyal hesaplar */
 
 const member = (username) => app.route('user', { username });
 const box = (title, more, body) => <section className="Yp-side"><header><h3>{title}</h3>{more}</header>{body}</section>;
@@ -45,6 +45,12 @@ export function photographersSide() {
   ]);
 }
 
+/** Bu ayın en çok yazanları (top-posters); veriyi TopPostersWidget yükler */
+export function postersSide(title, users, counts) {
+  if (!users.length) return null;
+  return box(title, null, users.slice(0, 3).map((u) => <Link className="Yp-person" href={member(u.slug())}><Face name={u.displayName()} src={u.avatarUrl()} /><span><b>{u.displayName()}</b></span><small>{Number(counts[u.id()] || 0).toLocaleString('tr-TR')} mesaj</small></Link>));
+}
+
 export function membersSide() {
   const members = ((app.forum.attribute('framioStats') || {}).newMembers || []).slice(0, 6);
   if (!members.length) return null;
@@ -75,11 +81,15 @@ export function socialSide() {
   return <section className="Yp-side is-social">{links.map(([, link, icon, name]) => <a href={app.forum.attribute(link)} target="_blank" rel="noopener noreferrer" aria-label={name} title={name}><i className={'fab fa-' + icon} aria-hidden="true"></i></a>)}</section>;
 }
 
-const ORDER = { onlineUsers: 1, newMembers: 3, forumStatistics: 5 };
+const ORDER = { forumStatistics: 1, onlineUsers: 2, newMembers: 3 };
 /** EndWidgetSection'ın içi; paneldeki yerleşimde kapatılan bölüm burada da çıkmaz, bilinmeyenler kendi görünümüyle */
 export function sideColumn(widgets) {
-  const parts = widgets.map((w) => [ORDER[w.key] || 4, w.component.component({ state: w.state })]);
-  parts.push([2, photographersSide()], [6, socialSide()]);
-  return <div className="FofWidgets-sideNavAlt Yp-column">{parts.sort((a, b) => a[0] - b[0]).map((p) => p[1])}</div>;
+  const parts = widgets.map((w) => [ORDER[w.key] || 5, w.component.component({ state: w.state })]);
+  parts.push([4, photographersSide()], [6, socialSide()]);
+  parts.sort((a, b) => a[0] - b[0]);
+  const at = (from, to) => parts.filter(([n]) => n >= from && n <= to).map((p) => p[1]);
+  const people = at(2, 3);
+  // Forum özeti her zaman başta; çevrimiçiler ile yeni üyeler aynı sütunda
+  return <div className="FofWidgets-sideNavAlt Yp-column">{at(1, 1)}{people.length ? <div className="Yp-pair">{people}</div> : null}{at(4, 6)}</div>;
 }
 export { isModern };

@@ -8,6 +8,7 @@ import type User from 'flarum/common/models/User';
 import Link from 'flarum/common/components/Link';
 import extractText from 'flarum/common/utils/extractText';
 import type { ApiResponsePlural } from 'flarum/common/Store';
+import { isModern, postersSide } from '../../../modern/Side';
 
 export default class TopPostersWidget extends Widget<WidgetAttrs> {
   private monthlyCounts!: Record<string, number>;
@@ -29,6 +30,13 @@ export default class TopPostersWidget extends Widget<WidgetAttrs> {
     if (!this.attrs.state.hasLoaded) {
       this.load();
     }
+  }
+
+  view(vnode: Mithril.Vnode): Mithril.Children {
+    if (!isModern()) return super.view(vnode as any);
+    const counts = this.monthlyCounts || {};
+    const users = ((this.attrs.state.users || []) as User[]).slice().sort((a, b) => Number(counts[b.id()!] || 0) - Number(counts[a.id()!] || 0));
+    return postersSide('Ayın yazarları', users, counts);
   }
 
   className(): string {
