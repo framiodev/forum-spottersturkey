@@ -105,6 +105,7 @@ class ModelRefs
             $existing[mb_strtolower(trim((string) $r->brand) . '|' . trim((string) $r->model), 'UTF-8')] = true;
         }
 
+        $wrap = fn (string $c) => $this->db->getQueryGrammar()->wrap($c);
         $rows = $this->db->table('framio_seo_entities as em')
             ->join('framio_seo_entities as eb', function ($j) {
                 $j->on('eb.post_id', '=', 'em.post_id')->where('eb.type', '=', 'brand');
@@ -113,7 +114,9 @@ class ModelRefs
             ->where('em.type', '=', 'model')
             ->where('vi.image_url', 'like', 'http%')
             ->groupBy('eb.name', 'em.name')
-            ->selectRaw('eb.name as brand, em.name as model, MAX(vi.image_url) as image_url, COUNT(DISTINCT em.post_id) as cnt')
+            // Ham SQL'de tablo öneki kendiliğinden eklenmez: takma adlar grammar ile sarılır
+            ->select('eb.name as brand', 'em.name as model')
+            ->selectRaw('MAX(' . $wrap('vi.image_url') . ') as image_url, COUNT(DISTINCT ' . $wrap('em.post_id') . ') as cnt')
             ->orderByDesc('cnt')
             ->limit($limit * 2)
             ->get();

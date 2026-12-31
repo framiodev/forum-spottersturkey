@@ -75,7 +75,12 @@ class AiLearnCommand extends Command
 
         if ($on('index') && $similarity->available()) {
             $this->call('media:vision-index', ['--limit' => (int) $this->option('index'), '--retry' => true]);
-            $refs->syncFromForum(60);
+            try {
+                $refs->syncFromForum(60);
+            } catch (\Throwable $e) {
+                // Örnek fotoğraf listesi yardımcıdır; hatası öğrenmeyi ve sınamayı durdurmasın
+                $this->warn('Örnek fotoğraflar güncellenemedi: ' . mb_substr($e->getMessage(), 0, 160));
+            }
         }
 
         if ($on('pins')) {
