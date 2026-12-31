@@ -278,12 +278,15 @@ class AiLearnCommand extends Command
                 [$large] = $vision->shrink($bytes, 'image/jpeg', TwoLook::SOURCE, true);
                 $t0 = microtime(true);
                 $spent = $vision->spent;
+                $vision->light = true;
                 $ask = ['v' => $vision->askFast($this->client, $candidates, base64_encode($small), $mime, $looks->alone(), 6, 'minimal')];
                 if ($similarity->available()) {
                     $ask['full'] = $similarity->embedAsync($this->client, $bytes, false, 10);
                     $ask['scene'] = $similarity->embedAsync($this->client, $bytes, true, 10);
                 }
                 $r = array_map(fn ($s) => $s['value'] ?? null, \GuzzleHttp\Promise\Utils::settle($ask)->wait());
+                $vision->light = false;
+                $by = $r['v']['_model'] ?? '';
                 if (!$r['v']) {
                     $this->failed++;
                     $this->warn("Gönderi {$row->post_id} sorulamadı: " . mb_substr($vision->lastError, 0, 160));
@@ -335,7 +338,7 @@ class AiLearnCommand extends Command
                     if (!empty($k['place'])) $mark($place, $w['place'], $places->canonical($k['city'], $k['place']) ?: $k['place'] . ' - ' . $k['city']);
                     if ($w['guess'] !== '') $memory->feedback('place', $w['guess'], !empty($k['place']) ? ($places->canonical($k['city'], $k['place']) ?: $k['city']) : $k['city'], 'test', null, (int) $row->post_id);
                 }
-                $this->line(sprintf('Sınama %d/%d [gönderi %d, %d bakış, %s sn, %s birim]: %s → %s', $n, $want, $row->post_id, $asked, number_format(end($ms) / 1000, 1, ',', ''), number_format(end($tokens), 0, ',', '.'), $label, $got === '' ? 'kararsız (' . $d['guess'] . ')' : $got));
+                $this->line(sprintf('Sınama %d/%d [gönderi %d, %d bakış, %s sn, %s birim, %s]: %s → %s', $n, $want, $row->post_id, $asked, number_format(end($ms) / 1000, 1, ',', ''), number_format(end($tokens), 0, ',', '.'), $by . (empty($second['_model']) ? '' : ' + ' . $second['_model']), $label, $got === '' ? 'kararsız (' . $d['guess'] . ')' : $got));
                 sleep(2);
             } catch (\Throwable $e) {
                 $this->failed++;

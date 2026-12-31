@@ -104,6 +104,12 @@ class VisionAnalyzer
     /** Bu istek için en uzun bekleme (sn); künye penceresinde 6 */
     public ?float $cap = null;
 
+    /**
+     * true: soru önce hafif modele gider (yazı okuma, koleksiyon). Güçlü modellerin günlük hakkı çok azdır;
+     * yalnız aracı yakından tanımaya harcanır. Biri dolunca öbürü devreye girer.
+     */
+    public bool $light = false;
+
     /** Yapay zekâya giden görselin uzun kenarı (px) */
     public int $side = 1024;
 
@@ -1221,11 +1227,17 @@ class VisionAnalyzer
         foreach ($groups as &$g) shuffle($g);
         unset($g);
         $flat = array_merge(...(array_values($groups) ?: [[]]));
-        $rank = fn ($c) => ($this->cache->get($this->restKey($c)) ? 10 : 0) + ($c['source'] === 'user' ? 0 : ($c['provider'] === 'gemini' ? 1 : 2));
+        $rank = fn ($c) => ($this->cache->get($this->restKey($c)) ? 100 : 0) + ($c['source'] === 'user' ? 0 : ($c['provider'] === 'gemini' ? 10 : 20)) + (self::isLight($c['model']) === $this->light ? 0 : 1);
         $ranked = array_map(fn ($c, $i) => [$rank($c), $i, $c], $flat, array_keys($flat));
         usort($ranked, fn ($a, $b) => [$a[0], $a[1]] <=> [$b[0], $b[1]]);
 
         return array_map(fn ($r) => $r[2], $ranked);
+    }
+
+    /** Günlük hakkı bol, hafif model mi ("gemini-3.5-flash-lite") */
+    public static function isLight(string $model): bool
+    {
+        return (bool) preg_match('/(^|[-_.])lite([-_.]|$)/i', $model);
     }
 
     protected function restKey(array $c): string

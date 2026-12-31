@@ -117,6 +117,11 @@ class AutoCollect
         }
 
         $lastErr = null;
+        // Evet/hayır sorusu hafif modele yeter; güçlü modellerin az olan günlük hakkı künyeye kalır
+        $light = $this->vision->light;
+        $this->vision->light = true;
+        $cands = $this->vision->fastOrder($cands);
+        $this->vision->light = $light;
         foreach ($cands as $cand) {
             try {
                 $res = $this->vision->askAsync($client, $cand, $b64, $mime, $prompt, 20)->wait();

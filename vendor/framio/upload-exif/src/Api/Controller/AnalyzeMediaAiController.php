@@ -247,8 +247,18 @@ class AnalyzeMediaAiController implements RequestHandlerInterface
                 $jobs['similar'] = $this->similarity->embedAsync($client, $original, true, 4)
                     ->then(fn ($vec) => ['vec' => $vec, 'nearest' => $this->similarity->nearestMany($vec, 10, 'scene_vec')]);
                 foreach ($recent as $i => $r) {
+                    // Aynı fotoğrafın parmak izi her yüklemede yeniden istenmez (günlük hak 1.000)
+                    if ($vec = $this->cache->get('framio_scene_' . sha1($r['fetch_url']))) {
+                        $jobs['recent' . $i] = new \GuzzleHttp\Promise\FulfilledPromise($vec);
+                        continue;
+                    }
                     $jobs['recent' . $i] = $client->getAsync($r['fetch_url'], ['timeout' => 2])
-                        ->then(fn ($res) => $this->similarity->embedAsync($client, (string) $res->getBody(), true));
+                        ->then(fn ($res) => $this->similarity->embedAsync($client, (string) $res->getBody(), true))
+                        ->then(function ($vec) use ($r) {
+                            $this->cache->put('framio_scene_' . sha1($r['fetch_url']), $vec, 7200);
+
+                            return $vec;
+                        });
                 }
             }
             if ($exif['lat'] !== null) {
@@ -266,10 +276,13 @@ class AnalyzeMediaAiController implements RequestHandlerInterface
             if (!$quick) $this->vision->side = \Framio\UploadExif\Ai\TwoLook::FIRST;
             $this->vision->cap = ($quick || $deep) ? null : 6.0;
             $started = microtime(true);
+            // Okumayı hafif model yapar, tanımayı (ikinci bakış) güçlü model
+            $this->vision->light = true;
             $result = $this->vision->analyze($candidates, $bytes, $mimeType, $promptText, $quick ? null : $parallel);
         } catch (\Throwable $e) {
             return new JsonResponse(['success' => false, 'error' => 'Yapay zeka yanıt veremedi: ' . $e->getMessage()]);
         }
+        $this->vision->light = false;
         $side = is_array($result['side'] ?? null) ? $result['side'] : [];
 
         $data = $this->dropGuessedLocation($result['data']);

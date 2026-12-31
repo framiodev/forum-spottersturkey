@@ -2938,7 +2938,7 @@ export default class FramioMediaSettingsPage extends ExtensionPage {
             Yapay Zekâ Sağlayıcıları
           </h4>
           <p className="helpText" style={{ fontSize: '12px', color: '#64748b', margin: '0 0 12px' }}>
-            Künyede hep listenin <b>ilk satırındaki</b> model yanıtlar; gecikirse ya da hata verirse sıradaki devreye girer. En güvendiğiniz modeli en üste koyun. Ücretsiz seçenekler: Gemini, Groq, NVIDIA NIM ve OpenRouter.
+            Künyede önce hafif model (adında <b>lite</b> geçen) yazıları ve plakayı okur, sonra listedeki <b>en üstteki güçlü model</b> aracı yakından tanır. Kotası dolan atlanır, sıradaki devreye girer. En güvendiğiniz güçlü modeli en üste koyun. Ücretsiz seçenekler: Gemini, Groq, NVIDIA NIM ve OpenRouter.
             </p>
 
           {rows.length === 0 ? (
