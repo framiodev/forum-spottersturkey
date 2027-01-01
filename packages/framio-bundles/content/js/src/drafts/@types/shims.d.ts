@@ -20,10 +20,16 @@ declare module 'flarum/forum/states/ComposerState' {
     draftRequest?: Promise<any> | null;
     /** Pencere her boşaldığında artar: eski kaydın yanıtı yeni içeriğe karışmasın */
     draftSession?: number;
+    /** Seçilen yayın zamanı: doluysa pencere paylaşmaz, zamanı gelince yayımlanmak üzere taslağa kaydeder */
+    framioPlan?: Date | null;
+    /** Plan kaydediliyor */
+    planning?: boolean;
 
     // Custom methods added by fof/drafts
     changed?(): boolean;
-    saveDraft?(): void;
+    saveDraft?(): Promise<any>;
+    canPlan?(): boolean;
+    submitPlan?(): Promise<void>;
   }
 }
 

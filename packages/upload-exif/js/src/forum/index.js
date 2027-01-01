@@ -196,9 +196,9 @@ app.initializers.add('framio/upload-exif', () => {
           onclick={() =>
             app.modal.show(ArchivePickerModal, {
               canPlan: true,
-              onPick: (files) => {
+              onPick: (files, plan) => {
                 if (this._framioUploadBtn) {
-                  this._framioUploadBtn.process({ target: { files, value: '' } });
+                  this._framioUploadBtn.process({ target: { files, value: '' }, plan });
                 }
               },
             })

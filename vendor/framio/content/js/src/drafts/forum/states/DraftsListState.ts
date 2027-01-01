@@ -73,6 +73,13 @@ export default class DraftsListState {
 
       Object.assign(app.composer.fields, data.fields);
 
+      // Planlı taslak açılınca "Paylaş" onu hemen yayımlamasın: zamanı pencerede görünür
+      const planned = draft.scheduledFor();
+      if (planned && planned.getTime() > Date.now() && (app.composer.body?.attrs as any)?.draft === draft && app.composer.canPlan?.()) {
+        app.composer.framioPlan = planned;
+        m.redraw();
+      }
+
       return resolve(app.composer);
     });
   }

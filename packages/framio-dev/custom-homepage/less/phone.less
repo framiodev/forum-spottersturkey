@@ -301,6 +301,10 @@
             .TextEditor-controls { flex: none; }
             /* Klavye açılınca ya da çok fotoğrafta üst kısım kendi içinde kayar; araçlar ve düğme hep görünür */
             .ComposerBody-header { flex: 0 1 auto; min-height: 0; overflow-y: auto; > li { padding-left: 0; padding-right: 0; } > .item-tags, > .item-framio-existing { border: 0; } }
+            /* İçerik paylaş: konu satırı başlık çubuğunun altında, tam genişlikte; arama listesi açılınca kesilmez */
+            .ComposerBody-header > .item-quick { display: block; height: auto !important; margin: 0 !important; padding: 0 !important; overflow: visible; }
+            .ComposerBody-header:has(.Compose-quickPicker) { overflow: visible; }
+            .Compose-quickTitle { font-size: 21px; }
             .ComposerBody-editor { flex: 1 0 210px; padding: 0; }
             /* Üye ve emoji önerileri yazının üstünü örtmez: yazı alanının altında, tam genişlikte */
             .TextEditor-editorContainer { position: relative; }

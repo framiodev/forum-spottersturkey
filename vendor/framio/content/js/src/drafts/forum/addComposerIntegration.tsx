@@ -9,7 +9,7 @@ import { adjustDraftCount } from './utils/draftCount';
 import fillRelationship from './utils/fillRelationship';
 import { saveLocalDraft, removeLocalDraft, getDraftKeyForComposer } from './utils/draftStorage';
 import ScheduleDraftModal from './components/ScheduleDraftModal';
-import { isNewDesign } from './utils/newDesign';
+import { isNewDesign, shortWhen } from './utils/newDesign';
 
 export default function () {
   // Add changed() method to ComposerState
@@ -19,7 +19,8 @@ export default function () {
     const currentData = this.data();
     const draft = this.draft;
 
-    const fields = Object.keys(currentData).filter((fieldName: string) => fieldName !== 'relationships');
+    // Üye adına paylaşım taslağın ek bilgisinde durur
+    const fields = Object.keys(currentData).filter((fieldName: string) => fieldName !== 'relationships' && fieldName !== 'framioPostAs');
 
     if (!fields || fields.length === 0) {
       return false;
@@ -30,6 +31,8 @@ export default function () {
     if (!this.fields.content()) {
       return false;
     }
+
+    if (draft && String((this.body.attrs as any)?.framioPostAs?.id || '') !== String(draft.extra()?.framioPostAs?.id || '')) return true;
 
     const getData = (fieldKey: string): string => (fieldKey === 'content' ? this.fields.content() : currentData[fieldKey]) || '';
 
@@ -161,6 +164,14 @@ export default function () {
       delete serialized.scheduledValidationError;
       delete serialized.updatedAt;
 
+      const postAs = (this.body?.attrs as any)?.framioPostAs;
+      delete serialized.framioPostAs;
+      if (postAs?.id || draft?.extra()?.framioPostAs) {
+        serialized.extra = { ...(draft?.extra() || {}), ...(serialized.extra || {}) };
+        delete serialized.extra.framioPostAs;
+        if (postAs?.id) serialized.extra.framioPostAs = { id: Number(postAs.id), username: postAs.username, displayName: postAs.displayName };
+      }
+
       // Remove null relationships or format them properly
       if (draftData.relationships) {
         serialized.relationships = {};
@@ -249,6 +260,109 @@ export default function () {
     state.bodyMatches('flarum/forum/components/ReplyComposer') ||
     Boolean((state.body?.componentClass as any)?.isQuickShareComposer);
 
+  const scheduleAllowed = (): boolean =>
+    Boolean(
+      (app.forum.attribute<boolean>('canScheduleDrafts') ?? app.forum.attribute<boolean>('canSaveDrafts')) &&
+      (app.forum.attribute<boolean>('drafts.enableScheduledDrafts') ?? true)
+    );
+
+  // ── Planlı paylaşım: zaman Drive seçicide belirlenir, künye ve konu girildikten sonra içerik o zamana kaydedilir ──
+
+  ComposerState.prototype['canPlan'] = function (this: ComposerState): boolean {
+    return isSupportedComposer(this) && scheduleAllowed();
+  };
+
+  /** Kaydetmeden önce eksik olan; zamanı gelince sunucu bu yüzden yayımlayamaz */
+  const planProblem = (state: ComposerState): string | null => {
+    const at = state.framioPlan!;
+    if (isNaN(at.getTime())) return 'Yayın tarihini ve saatini seçin.';
+    if (at.getTime() <= Date.now()) return 'Seçtiğiniz zaman geçmiş. İleri bir zaman seçin.';
+    if (!state.fields.content().trim()) return 'Planlamadan önce bir fotoğraf ekleyin ya da yazı yazın.';
+    if (!state.bodyMatches('flarum/forum/components/DiscussionComposer')) return null;
+    if (!state.fields.title?.()?.trim()) return 'Planlamadan önce konunun başlığını yazın.';
+    if (app.initializers.has('flarum-tags')) {
+      const tags: any[] = (state.fields as any).tags || [];
+      // Sunucudaki sayımın aynısı: alt kategori ikincil sayılır, izni olan yönetici sınıra bağlı değildir
+      const primary = tags.filter((t) => t.position() !== null && !t.isChild()).length;
+      const number = (key: string) => parseInt(app.forum.attribute(key)) || 0;
+      const few = primary < number('minPrimaryTags') || tags.length - primary < number('minSecondaryTags');
+      if (!tags.length || (few && !app.forum.attribute('canBypassTagCounts')))
+        return 'Planlamadan önce kategori seçin.';
+    }
+    return null;
+  };
+
+  ComposerState.prototype['submitPlan'] = async function (this: ComposerState): Promise<void> {
+    if (!this.framioPlan || this.planning) return;
+    const problem = planProblem(this);
+    if (problem) {
+      app.alerts.show({ type: 'error' }, problem);
+      return;
+    }
+    const at = this.framioPlan;
+    const session = this.draftSession;
+    this.planning = true;
+    m.redraw();
+    try {
+      // Süren otomatik kayıt biterse ikinci bir taslak oluşmaz
+      await Promise.resolve(this.draftRequest).catch(() => null);
+      const draft = await this.saveDraft!();
+      if (!draft) throw new Error('Taslak kaydedilemedi');
+      await draft.save({ scheduledFor: at, clearValidationError: true });
+      app.alerts.show({ type: 'success' }, `Planlandı: ${shortWhen(at)}. Taslaklarınızdan değiştirebilirsiniz.`);
+      if (this.draftSession === session) this.hide();
+    } catch (e) {
+      console.error('Plan kaydedilemedi:', e);
+      app.alerts.show({ type: 'error' }, 'Plan kaydedilemedi. Yazdıklarınız duruyor, yeniden deneyin.');
+    }
+    this.planning = false;
+    m.redraw();
+  };
+
+  ['flarum/forum/components/ReplyComposer', 'flarum/forum/components/DiscussionComposer'].forEach((name) => {
+    override(name, 'onsubmit', function (this: any, original: (...args: any[]) => any, ...args: any[]) {
+      if (this.composer.framioPlan) return this.composer.submitPlan();
+      return original(...args);
+    });
+  });
+
+  extend('flarum/forum/components/ComposerBody', 'headerItems', function (this: any, items: any) {
+    const state: ComposerState = this.composer;
+    if (!state.framioPlan) return;
+    items.add(
+      'framio-plan',
+      <div className="Compose-plan">
+        <label>
+          <i className="far fa-clock" aria-hidden="true"></i>
+          <span>Yayın zamanı</span>
+          <input
+            type="datetime-local"
+            min={dayjs().format('YYYY-MM-DDTHH:mm')}
+            value={isNaN(state.framioPlan.getTime()) ? '' : dayjs(state.framioPlan).format('YYYY-MM-DDTHH:mm')}
+            disabled={state.planning}
+            onchange={(e: Event) => (state.framioPlan = new Date((e.target as HTMLInputElement).value))}
+          />
+        </label>
+        <button type="button" disabled={state.planning} onclick={() => (state.framioPlan = null)}>
+          Planlamadan vazgeç
+        </button>
+      </div>,
+      -45
+    );
+  });
+
+  extend('flarum/common/components/TextEditor', 'controlItems', function (this: any, items: any) {
+    const state: ComposerState = this.attrs.composer;
+    // Fotoğraf yüklenirken düğmenin yerinde ilerleme durur
+    if (!state?.framioPlan || !items.has('submit') || this._framioUploadBtn?.loading) return;
+    items.setContent(
+      'submit',
+      <Button icon="far fa-clock" className="Button Button--primary" itemClassName="App-primaryControl" disabled={state.planning} onclick={this.onsubmit.bind(this)}>
+        {state.planning ? 'Planlanıyor' : 'Planla'}
+      </Button>
+    );
+  });
+
   // Add save draft button and status text to composer
   extend('flarum/forum/components/Composer', 'controlItems', function (items) {
     if (!isSupportedComposer(this.state) || !app.forum.attribute('canSaveDrafts') || this.state.position === 'minimized') return;
@@ -286,11 +400,8 @@ export default function () {
       );
     }
 
-    const canSchedule =
-      (app.forum.attribute<boolean>('canScheduleDrafts') ?? app.forum.attribute<boolean>('canSaveDrafts')) &&
-      (app.forum.attribute<boolean>('drafts.enableScheduledDrafts') ?? true);
-
-    if (canSchedule) {
+    // Zaman pencerenin içinde seçiliyse takvim düğmesi gerekmez
+    if (scheduleAllowed() && !this.state.framioPlan) {
       const isScheduled = Boolean(this.state.draft?.scheduledFor());
       const scheduleClassNames = ['Button', 'Button--icon', 'Button--link'];
       if (isScheduled) {
@@ -427,6 +538,7 @@ export default function () {
     } catch (e) {}
 
     this.draft = null;
+    this.framioPlan = null;
     this.lastSaveTime = null;
     if (this.autosaveInterval) clearInterval(this.autosaveInterval);
   });

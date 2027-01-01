@@ -13,7 +13,7 @@ const thumb = (src) => String(src || '').replace(/=s\d+(-[a-z]+)?$/, '=s600');
  * Klasör okuma, arama ve "sitede var" denetimi ArchiveBrowser'dan gelir.
  *
  * attrs: single (yalnız bir fotoğraf seçilir), adding (seçilenler yazılan gönderiye eklenir), onShareSelected(seçilenler), progress ({ done, total } | null)
- * Ayrıca: onUpload (verilirse ileri tarihe planlanabilir), onSources (kaynak ayarlarını açar)
+ * Ayrıca: onUpload (verilirse ileri tarihe planlanabilir; konu ve künye kendiliğinden), onPlan(seçilenler, zaman) (künye ve konu sonra girilir), onSources (kaynak ayarlarını açar)
  */
 export default class ArchivePick extends ArchiveBrowser {
   goHome() {
@@ -43,14 +43,15 @@ export default class ArchivePick extends ArchiveBrowser {
     this.searchTimer = setTimeout(() => this.runSearch(value), 350);
   }
 
-  add() {
+  add(at = null) {
     const picked = Array.from(this.selected.values());
     const known = picked.filter((it) => this.isSeen(it.name));
     if (known.length) {
       const names = known.slice(0, 5).map((it) => it.name).join('\n') + (known.length > 5 ? `\nve ${known.length - 5} fotoğraf daha` : '');
       if (!window.confirm(`Bu fotoğraflar sitede zaten var:\n\n${names}\n\nYine de eklensin mi?`)) return;
     }
-    this.attrs.onShareSelected(picked);
+    if (at) this.attrs.onPlan(picked, at);
+    else this.attrs.onShareSelected(picked);
   }
 
   toggleSelect(img) {
@@ -165,7 +166,7 @@ export default class ArchivePick extends ArchiveBrowser {
           {!progress && known ? <small>{known === n && n === 1 ? 'Sitede zaten var' : `${known} tanesi sitede zaten var`}</small> : null}
         </span>
         {progress ? null : <button type="button" onclick={() => this.selected.clear()}>Temizle</button>}
-        {this.attrs.onUpload ? <button type="button" onclick={() => { this.showPlan = true; this.planStatus = ''; }}>İleri tarihe planla</button> : null}
+        {!progress && (this.attrs.onUpload || this.attrs.onPlan) ? <button type="button" onclick={() => { this.showPlan = true; this.planStatus = ''; }}>İleri tarihe planla</button> : null}
         <Button className="Button Button--primary" disabled={!!progress} onclick={() => this.add()}>{progress ? 'Hazırlanıyor' : this.attrs.onUpload && !this.attrs.adding ? 'Şimdi paylaş' : this.attrs.single ? 'Bu fotoğrafı kullan' : n > 1 ? `${n} fotoğrafı ekle` : 'Fotoğrafı ekle'}</Button>
         {progress ? <i className="ArchivePick-progress" style={{ width: (progress.done / progress.total) * 100 + '%' }}></i> : null}
       </div>
@@ -174,6 +175,7 @@ export default class ArchivePick extends ArchiveBrowser {
 
   /** Seçilenleri ileri tarihe planlama: başlangıç ve fotoğraflar arası süre */
   planBar(n) {
+    if (this.attrs.onPlan) return this.planStep(n);
     return (
       <div className="PhotoPick-bar ArchivePick-plan">
         {this.planning ? <span role="status">{this.planStatus}</span> : [
@@ -183,6 +185,24 @@ export default class ArchivePick extends ArchiveBrowser {
           <button type="button" onclick={() => { this.showPlan = false; this.planStatus = ''; }}>Vazgeç</button>,
         ]}
         <Button className="Button Button--primary" disabled={this.planning || !this.planDate} onclick={() => this.scheduleSelected()}>{this.planning ? 'Planlanıyor' : n > 1 ? `${n} fotoğrafı planla` : 'Fotoğrafı planla'}</Button>
+      </div>
+    );
+  }
+
+  /** Yalnız zaman sorulur; imza, künye ve konu bundan sonraki pencerelerde girilir */
+  planStep(n) {
+    const { progress } = this.attrs;
+    const at = new Date(this.planDate);
+    const past = at.getTime() <= Date.now();
+    return (
+      <div className="PhotoPick-bar ArchivePick-plan">
+        {progress ? <span role="status">{`${progress.done}/${progress.total} fotoğraf hazırlanıyor`}</span> : [
+          <label>Yayın zamanı<input type="datetime-local" value={this.planDate} oninput={(e) => { this.planDate = e.target.value; }} /></label>,
+          past ? <span role="status">Bu zaman geçmiş</span> : null,
+          <button type="button" onclick={() => { this.showPlan = false; }}>Vazgeç</button>,
+        ]}
+        <Button className="Button Button--primary" disabled={!!progress || past || isNaN(at.getTime())} onclick={() => this.add(at)}>{progress ? 'Hazırlanıyor' : n > 1 ? `${n} fotoğrafla devam et` : 'Devam et'}</Button>
+        {progress ? <i className="ArchivePick-progress" style={{ width: (progress.done / progress.total) * 100 + '%' }}></i> : null}
       </div>
     );
   }

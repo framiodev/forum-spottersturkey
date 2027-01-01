@@ -61,6 +61,11 @@ class DraftPublisher
             }
             try {
                 $relationships = $draft->relationships;
+                $extra = is_array($draft->extra) ? $draft->extra : [];
+                // Yöneticinin "Üye adına" seçimi: sunucu üyenin kimliğini bekler (upload-exif PostAsHandler)
+                $postAs = (int) ($extra['framioPostAs']['id'] ?? 0);
+                unset($extra['framioPostAs']);
+                $onBehalf = $postAs && $draft->user?->isAdmin() && class_exists(\Framio\UploadExif\PostAs\PostAsHandler::class) ? ['framioPostAs' => $postAs] : [];
 
                 if (is_array($relationships) && isset($relationships['discussion']['data']['id'])) {
                     $discussionId = $relationships['discussion']['data']['id'];
@@ -73,7 +78,7 @@ class DraftPublisher
                                 'type'       => 'posts',
                                 'attributes' => [
                                     'content' => $draft->content,
-                                ],
+                                ] + $onBehalf,
                                 'relationships' => [
                                     'discussion' => [
                                         'data' => [
@@ -102,9 +107,7 @@ class DraftPublisher
                     ];
 
                     // Merge any extra attributes (e.g., tags, etc.) stored in the draft
-                    if (is_array($draft->extra) && !empty($draft->extra)) {
-                        $attributes = array_merge($attributes, $draft->extra);
-                    }
+                    $attributes = array_merge($attributes, $extra, $onBehalf);
 
                     $discussion = $this->api->forResource(DiscussionResource::class)
                         ->forEndpoint('create')

@@ -211,6 +211,7 @@
                     order: 3;
                 }
 
+                > .item-framio-plan,
                 > .item-framio-target {
                     order: 4;
                 }
@@ -666,6 +667,56 @@
         }
 
         /* ── Yanıtlanan gönderi ── */
+        .Compose-plan {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 6px 14px;
+            margin-bottom: 12px;
+            padding: 8px 12px;
+            font-size: 15px;
+            background: var(--st-surface-hover);
+
+            label {
+                display: flex;
+                flex-wrap: wrap;
+                align-items: center;
+                gap: 4px 10px;
+                margin: 0;
+                font-weight: 700;
+                color: var(--st-text-strong);
+
+                > i {
+                    color: var(--st-accent);
+                }
+            }
+
+            input {
+                padding: 4px 0;
+                font: inherit;
+                font-weight: 400;
+                color: inherit;
+                background: none;
+                border: 0;
+                border-bottom: 1px solid var(--st-rule);
+                border-radius: 0;
+            }
+
+            button {
+                padding: 4px 0;
+                font: inherit;
+                font-size: 14px;
+                color: var(--st-text-muted);
+                background: none;
+                border: 0;
+
+                &:hover {
+                    color: var(--st-accent);
+                }
+            }
+        }
+
         .Compose-target {
             display: flex;
             align-items: center;
@@ -1247,6 +1298,7 @@
         }
 
         input[type='date'],
+        input[type='datetime-local'],
         input[type='time'] {
             color-scheme: dark;
         }

@@ -4,7 +4,6 @@ import ArchiveBrowser from '../assistant/ArchiveBrowser';
 import ArchivePick from './ArchivePick';
 import drive from '../assistant/drive';
 import folder from '../assistant/folder';
-import { upload } from '../assistant/AssistantPanel';
 import { prefetchAi } from './AttributeModal';
 import { isModernView } from '../utils/modernView';
 
@@ -51,7 +50,8 @@ export default class ArchivePickerModal extends Modal {
     return this.modern ? 'Drive ve klasörlerim' : 'Drive / Klasörümden Fotoğraf Seç';
   }
 
-  async handlePick(arr) {
+  /** plan: ileri tarihe planlanıyorsa seçilen zaman */
+  async handlePick(arr, plan = null) {
     if (!arr || !arr.length || this.downloading) return;
     this.downloading = true;
     this.totalCount = arr.length;
@@ -105,7 +105,7 @@ export default class ArchivePickerModal extends Modal {
     if (files.length && this.attrs.onPick) {
       // this.hide() çağırmadan doğrudan onPick çağrılır; app.modal.show(WatermarkModal)
       // mevcut modalı anında ve çakışmasız (hidden.bs.modal yarışması olmadan) değiştirir.
-      this.attrs.onPick(files);
+      this.attrs.onPick(files, plan);
     } else {
       this.hide();
       app.alerts.show({ type: 'error' }, 'Seçilen fotoğraf Drive üzerinden indirilemedi. Lütfen tekrar deneyin.');
@@ -119,7 +119,7 @@ export default class ArchivePickerModal extends Modal {
           <ArchivePick
             single={this.attrs.single}
             adding
-            onUpload={this.attrs.canPlan && app.forum.attribute('framioAssistantEnabled') !== false ? (file, wm) => upload(file, wm) : null}
+            onPlan={this.attrs.canPlan && app.composer.canPlan && app.composer.canPlan() ? (arr, at) => this.handlePick(arr, at) : null}
             progress={this.downloading ? { done: this.currentIndex, total: this.totalCount } : null}
             onShareSelected={(arr) => this.handlePick(arr)}
           />

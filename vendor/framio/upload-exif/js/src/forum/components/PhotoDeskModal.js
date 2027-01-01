@@ -117,7 +117,8 @@ export default class PhotoDeskModal extends AttributeModal {
   loadCategorySchema() { if (!this.sigOnly) super.loadCategorySchema(); }
   loadCitiesAndRoutes() { if (!this.sigOnly) super.loadCitiesAndRoutes(); }
   readExifYear(file) { if (!this.sigOnly) super.readExifYear(file); }
-  initCrosspost() { if (!this.sigOnly && !this.editMode) super.initCrosspost(); else this.crosspost = { mode: 'off', payload: null }; }
+  // "Ortak paylaş" gönderi bu tarayıcıda yayımlanınca çalışır; planlı gönderiyi sunucu yayımlar
+  initCrosspost() { if (!this.sigOnly && !this.editMode && !(this.attrs.session && this.attrs.session.plan)) super.initCrosspost(); else this.crosspost = { mode: 'off', payload: null }; }
 
   className() { return 'PhotoDesk is-' + this.layout; }
   title() { return 'Künye'; }

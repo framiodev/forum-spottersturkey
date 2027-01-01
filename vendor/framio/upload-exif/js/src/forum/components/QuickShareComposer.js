@@ -17,8 +17,10 @@ export async function getQuickShareComposerClass() {
     window.flarum.reg.get('core', 'forum/components/ComposerBody');
 
   if (!ComposerBody && window.flarum && window.flarum.reg && typeof window.flarum.reg.asyncModuleImport === 'function') {
-    const mod = await window.flarum.reg.asyncModuleImport('flarum/forum/components/ComposerBody');
-    ComposerBody = (mod && mod.default) || mod;
+    // Aynı dosyada gelir. ComposerBody doğrudan istenirse Flarum ona "default" ekler, alt sınıfları da bunu devralır
+    // ve sonra açılan yanıt penceresi ReplyComposer yerine boş ComposerBody olur
+    await window.flarum.reg.asyncModuleImport('flarum/forum/components/ReplyComposer');
+    ComposerBody = window.flarum.reg.get('core', 'forum/components/ComposerBody');
   }
 
   if (!ComposerBody) {
@@ -550,6 +552,9 @@ export async function getQuickShareComposerClass() {
       m.redraw();
       return;
     }
+
+    // Zaman seçildiyse şimdi paylaşılmaz (content eklentisi, drafts)
+    if (this.composer.framioPlan) return this.composer.submitPlan();
 
     const discussion = this.selectedDiscussion;
     this.loading = true;

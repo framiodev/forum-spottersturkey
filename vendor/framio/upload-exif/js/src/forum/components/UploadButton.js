@@ -41,6 +41,7 @@ export default class UploadButton extends Component {
     if (pending.discussionId && activeId && String(activeId) !== String(pending.discussionId)) return;
 
     window.__framioPendingUpload = null;
+    this.plan = pending.plan || null;
     setTimeout(() => {
       this.continueClassicUpload(pending.fileList, pending.discussionId || activeId);
     }, 80);
@@ -55,7 +56,7 @@ export default class UploadButton extends Component {
         this.armPickerWait(input);
         input.click();
       },
-      archive: () => pickFromArchive((files) => this.process({ target: { files, value: '' } })),
+      archive: () => pickFromArchive((files, plan) => this.process({ target: { files, value: '' }, plan })),
     });
   }
 
@@ -162,6 +163,8 @@ export default class UploadButton extends Component {
     e.target.value = '';
 
     this._redirectedToArchive = false;
+    // Drive seçicide belirlenen yayın zamanı; künye girilince yazma penceresine geçer
+    this.plan = e.plan || null;
 
     const discussionId = this.getActiveReplyDiscussionId();
     const eraGuardEnabled = app.forum && app.forum.attribute('framioEraGuardEnabled') !== false;
@@ -218,6 +221,7 @@ export default class UploadButton extends Component {
         window.__framioPendingUpload = {
             discussionId: String(targetDiscussion.id()),
             fileList,
+            plan: this.plan || app.composer.framioPlan,
         };
 
         // Yeni Arşiv başlığına geç, rota geçişinden sonra yanıt penceresini o başlık için aç
@@ -315,9 +319,12 @@ export default class UploadButton extends Component {
    * editöre eklenir (eski akıştaki finishProcess).
    */
   openPhotoDesk(fileList) {
-    const session = { fileList, completedUploads: [], isCancelled: false };
+    const plan = this.plan || app.composer.framioPlan || null;
+    this.plan = null;
+    const session = { fileList, completedUploads: [], isCancelled: false, plan };
     const finish = (text, customData, infos) => {
         const result = session.result;
+        if (plan) app.composer.framioPlan = plan;
         this.attachCustomDataToSession(session, customData);
         this.maybePromptTargetWatermark(result.files, result, () => {
             const uploadPromise = this.beginUpload(result.files, result, session);

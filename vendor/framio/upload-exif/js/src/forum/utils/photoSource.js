@@ -106,7 +106,7 @@ export function askSource(anchor, pick) {
 /**
  * Bağlı Drive ve klasörlerden seçim. stacked: açık pencerenin üstünde açılır, seçince o pencereye dönülür.
  *
- * @param {(files: File[]) => void} onFiles
+ * @param {(files: File[], plan: Date | null) => void} onFiles plan: ileri tarih seçildiyse
  */
 export function pickFromArchive(onFiles, { single = false, stacked = false } = {}) {
   app.modal.show(
@@ -115,9 +115,9 @@ export function pickFromArchive(onFiles, { single = false, stacked = false } = {
       single,
       // Açık pencereye fotoğraf eklenirken planlama olmaz: o pencere zaten paylaşılacak gönderidir
       canPlan: !stacked,
-      onPick: (files) => {
+      onPick: (files, plan) => {
         if (stacked) app.modal.close();
-        onFiles(files);
+        onFiles(files, plan);
       },
     },
     stacked
