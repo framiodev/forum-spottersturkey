@@ -2,6 +2,7 @@
 
 namespace Framio\UploadExif\Console;
 
+use Framio\UploadExif\Helpers\PlacePin;
 use Flarum\Console\AbstractCommand;
 use Framio\UploadExif\Ai\SmartPhotoLocator;
 use Framio\UploadExif\Helpers\LocationGeocoder;
@@ -32,6 +33,7 @@ class BackfillPhotoLocationsCommand extends AbstractCommand
             ->addOption('sync-from', null, InputOption::VALUE_OPTIONAL, 'Diğer forumun doğrulanmış pinlerini EXIF çekim saniyesine göre sıfır kota ile eşle (örn: https://forum.spottersturkey.com)')
             ->addOption('reset-scene', null, InputOption::VALUE_NONE, 'Önceki sahne benzerliği (scene) pinlerini sıfırlayıp şehir sınırı kilidiyle yeniden hesapla')
             ->addOption('ai-limit', null, InputOption::VALUE_OPTIONAL, '--ai modunda tek seferde işlenecek maksimum görsel sayısı (0 = sınırsız)', 50)
+            ->addOption('clear-wide', null, InputOption::VALUE_NONE, 'Künyede yalnız il ya da ilçe yazdığı için il merkezine konmuş eski pinleri kaldır')
             ->addOption('limit', null, InputOption::VALUE_OPTIONAL, 'İşlenecek maksimum gönderi sayısı (0 = sınırsız)', 0);
     }
 
@@ -43,7 +45,6 @@ class BackfillPhotoLocationsCommand extends AbstractCommand
             return 1;
         }
 
-        $allowRemote = (bool) $this->input->getOption('remote');
         $limit = max(0, (int) $this->input->getOption('limit'));
 
         if ((bool) $this->input->getOption('reset-scene')) {
@@ -76,6 +77,22 @@ class BackfillPhotoLocationsCommand extends AbstractCommand
                 $resetCount++;
             }
             $this->info("Önceki sahne pinleri (exif_data dahil) sıfırlandı: {$resetCount} görsel");
+        }
+
+        if ((bool) $this->input->getOption('clear-wide')) {
+            $cleared = 0;
+            $this->db->table('framio_media_images')->where('location_source', 'kunye')->whereNotNull('latitude')->orderBy('id')->chunkById(300, function ($rows) use (&$cleared) {
+                foreach ($rows as $row) {
+                    if (!LocationGeocoder::isGenericCityCenter((float) $row->latitude, (float) $row->longitude) && resolve(PlacePin::class)->find((string) $row->location_name)) continue;
+                    $exif = json_decode((string) $row->exif_data, true) ?: [];
+                    unset($exif['lat'], $exif['lon']);
+                    $this->db->table('framio_media_images')->where('id', $row->id)->update(['latitude' => null, 'longitude' => null, 'location_source' => null, 'exif_data' => json_encode($exif)]);
+                    $cleared++;
+                }
+            });
+            $this->info("İl ya da ilçe merkezine konmuş pin kaldırıldı: {$cleared} görsel");
+
+            return 0;
         }
 
         // 1. AŞAMA: exif_data içinde zaten lat/lon olan görselleri sütunlara aktar
@@ -123,7 +140,7 @@ class BackfillPhotoLocationsCommand extends AbstractCommand
             $query->limit($limit);
         }
 
-        $query->chunkById(300, function ($posts) use (&$kunyeUpdated, &$postsScanned, $allowRemote) {
+        $query->chunkById(300, function ($posts) use (&$kunyeUpdated, &$postsScanned) {
             foreach ($posts as $post) {
                 $postsScanned++;
                 $content = (string) $post->content;
@@ -142,7 +159,8 @@ class BackfillPhotoLocationsCommand extends AbstractCommand
                     continue;
                 }
 
-                $geo = LocationGeocoder::geocode($locText, $allowRemote);
+                // Yalnız belirli yerler: il ve ilçe merkezine pin konmaz
+                $geo = resolve(PlacePin::class)->find($locText);
                 if (!$geo) {
                     continue;
                 }

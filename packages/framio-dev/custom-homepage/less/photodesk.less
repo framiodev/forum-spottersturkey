@@ -274,6 +274,39 @@
             }
         }
 
+        /* Yayımlanmış mesajın fotoğrafı değiştirilirken */
+        .PhotoDesk label.PhotoDesk-tool {
+            position: relative;
+            margin: 0;
+            font: inherit;
+            color: inherit;
+            cursor: pointer;
+
+            input {
+                position: absolute;
+                inset: 0;
+                width: 100%;
+                opacity: 0;
+                cursor: pointer;
+                font-size: 0;
+            }
+
+            &:has(input:focus-visible) {
+                outline: 2px solid #fff;
+                outline-offset: 2px;
+            }
+        }
+
+        .PhotoDesk .PhotoDesk-pending {
+            font-weight: 400;
+
+            button {
+                margin-left: 12px;
+                font-weight: 600;
+                text-decoration: underline;
+            }
+        }
+
         .PhotoDesk .PhotoDesk-tool {
             display: flex;
             align-items: center;
@@ -671,6 +704,10 @@
 
             &.is-edit .PhotoDesk-strip {
                 margin-top: 16px;
+            }
+
+            &.is-edit .PhotoDesk-bar + .PhotoDesk-strip {
+                margin-top: 0;
             }
 
             /* Alan çoğalırsa (şehir içi, yönetici) uzar, içeriği taşmaz */

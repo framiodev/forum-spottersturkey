@@ -179,6 +179,14 @@ class LocationGeocoder
         return false;
     }
 
+    /** Yerleşik tablodaki belirli nokta ("Kızılay", "Alsancak"); il merkeziyse null */
+    public static function spot(string $place): ?array
+    {
+        $c = self::$builtInPlaces[self::normalize($place)] ?? null;
+
+        return $c && !self::isGenericCityCenter($c[0], $c[1]) ? ['lat' => $c[0], 'lon' => $c[1]] : null;
+    }
+
     public static function normalize(string $text): string
     {
         // Türkçe büyük İ -> mb_strtolower ile "i" + combining dot (U+0307) üretebilir; önce harita sonra küçültme
@@ -275,6 +283,8 @@ class LocationGeocoder
                         'lat' => round((float) $json[0]['lat'], 6),
                         'lon' => round((float) $json[0]['lon'], 6),
                         'matched' => (string) ($json[0]['display_name'] ?? $clean),
+                        // İl, ilçe, belde: geniş alan, tek nokta değil
+                        'wide' => ($json[0]['class'] ?? '') === 'boundary' || in_array($json[0]['type'] ?? '', ['city', 'town', 'county', 'province', 'state', 'region', 'district', 'administrative', 'village', 'municipality'], true),
                     ];
                 }
             }

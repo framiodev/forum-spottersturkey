@@ -153,7 +153,7 @@ class UploadImageController implements RequestHandlerInterface
                     $locationSource = !empty($gpsData['source']) ? (string) $gpsData['source'] : 'manual';
                 }
             } elseif ($resolvedLat === null && $locationName !== '') {
-                $geo = \Framio\UploadExif\Helpers\LocationGeocoder::geocode($locationName, true);
+                $geo = resolve(\Framio\UploadExif\Helpers\PlacePin::class)->find($locationName);
                 if ($geo) {
                     $resolvedLat = (float) $geo['lat'];
                     $resolvedLon = (float) $geo['lon'];

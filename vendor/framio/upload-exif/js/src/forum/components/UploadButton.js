@@ -674,10 +674,13 @@ export default class UploadButton extends Component {
                   || kunyeSourceText.match(/(?:^|\n)\s*[•\-\*]?\s*([^\r\n\/|•]{2,60}?)\s*\/\s*(?:'?\d{2}|(?:19|20)\d{2})\b/i);
               // Önce session.locationName (detaylı: "AŞTİ - Ankara"), yoksa künyedeki şehir
               const fallbackLocationName = (this.session && this.session.locationName) || (locMatch && locMatch[1] ? locMatch[1].replace(/^\*+|\*+$/g, '').trim() : '') || '';
+              // Künyeler ayrıysa her fotoğrafın yeri kendi künyesindekidir
+              const ownPlaces = Array.isArray(attributeText) && this.session ? this.session.locationNames : null;
+              const placeOf = (i) => (ownPlaces ? ownPlaces[i] || '' : fallbackLocationName);
               const perPhoto = this.session && this.session.customPerPhoto;
               const customTargets = perPhoto
-                  ? (this.session.codesByIndex || validCodes).map((code, i) => ({ code, ...(perPhoto[i] || {}), locationName: (perPhoto[i] && perPhoto[i].locationName) || fallbackLocationName })).filter(t => t.code && (t.music || t.gps || t.locationName))
-                  : (this.session && (this.session.customMusic || this.session.customGps || fallbackLocationName) ? validCodes.map(code => ({ code, music: this.session.customMusic, gps: this.session.customGps, locationName: fallbackLocationName })) : []);
+                  ? (this.session.codesByIndex || validCodes).map((code, i) => ({ code, ...(perPhoto[i] || {}), locationName: placeOf(i) })).filter(t => t.code && (t.music || t.gps || t.locationName))
+                  : (this.session && (this.session.customMusic || this.session.customGps || fallbackLocationName) ? ((this.session && this.session.codesByIndex) || validCodes).map((code, i) => ({ code, music: this.session.customMusic, gps: this.session.customGps, locationName: placeOf(i) })).filter(t => t.code) : []);
               if (customTargets.length) {
                   
                   customTargets.forEach(({ code, music: customMusic, gps: customGps, locationName }) => {

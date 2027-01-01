@@ -6,7 +6,8 @@ import CustomizePostModal from './CustomizePostModal';
 import InfoModal, { infoResult } from './InfoModal';
 import ModelCombobox from './ModelCombobox';
 import { cityPlaces, names, mergePlace, placeCity } from '../utils/names';
-import { drawPreview, drawThumbFull } from '../utils/previewCache';
+import { drawPreview, drawThumbFull, fileUrl } from '../utils/previewCache';
+import { photoCodes, photoId, canRemovePhotos, removePhoto } from '../utils/postPhotos';
 
 /**
  * Fotoğraf ekleme penceresi (yeni tasarım): imza ve künye tek ekranda.
@@ -64,6 +65,8 @@ export default class PhotoDeskModal extends AttributeModal {
       const sign = new Signature();
       sign.oninit({ attrs: { files: attrs.files, customWatermarks: attrs.customWatermarks } });
       this.sign = sign;
+      // Başka üyenin fotoğrafı değiştiriliyorsa onun imzaları gelir
+      if (attrs.asUser) sign.setPostAsUser(attrs.asUser);
       // Üst sınıf imzayı ve dosya adını buradan okur; diziler tek yerde durur
       if (attrs.session) {
         attrs.session.result = {
@@ -74,9 +77,13 @@ export default class PhotoDeskModal extends AttributeModal {
     }
 
     super.oninit(vnode);
+    if (this.editMode) {
+      this.placesAtStart = [this.location(), ...this.photoData.map((d) => d && d.location)].map((x) => String(x || '').trim()).filter(Boolean);
+      this.initPostPhotos();
+    }
 
     const done = this.onsubmitCallback;
-    this.onsubmitCallback = done ? (text, custom) => done(text, custom, this.infos()) : null;
+    this.onsubmitCallback = done ? (text, custom) => done(text, custom, this.infos(), this.photoChanges(), this.editMode ? this.editedPlaces(custom) : null) : null;
     const skipped = this.onskipCallback;
     this.onskipCallback = skipped ? (custom) => skipped(custom, this.infos()) : null;
 
@@ -138,7 +145,7 @@ export default class PhotoDeskModal extends AttributeModal {
 
   hide() {
     if (!this.isConfirmed) {
-      const text = this.editMode ? 'Künyede yaptığınız değişiklikler kaydedilmeyecek. Kapatılsın mı?' : this.sigOnly ? 'İmza değişikliği uygulanmayacak. Kapatılsın mı?' : 'Seçtiğiniz fotoğraflar eklenmeyecek. Kapatılsın mı?';
+      const text = this.editMode ? (this.photoChanges() ? 'Fotoğraflarda ve künyede yaptığınız değişiklikler kaydedilmeyecek.' : 'Künyede yaptığınız değişiklikler kaydedilmeyecek.') + ' Kapatılsın mı?' : this.sigOnly ? 'İmza değişikliği uygulanmayacak. Kapatılsın mı?' : 'Seçtiğiniz fotoğraflar eklenmeyecek. Kapatılsın mı?';
       if (!confirm(text)) return;
       this.isConfirmed = true;
       if (this.oncancelCallback) this.oncancelCallback();
@@ -194,6 +201,136 @@ export default class PhotoDeskModal extends AttributeModal {
       this.customScope('all');
     }
     this.showPhoto(this.photoIndex);
+  }
+
+  /* ── Yayımlanmış mesajın fotoğrafları: çıkar ve değiştir; Kaydet denince uygulanır (kunyeEdit) ── */
+
+  initPostPhotos() {
+    const content = this.attrs.editContent;
+    const n = this.editImages.length;
+    // Mesajdaki görseller kodlarla bire bir eşleşmiyorsa (gömülü görsel, eski biçim) fotoğraflara dokunulmaz
+    if (!content || !n || photoCodes(content).length !== n) return;
+    this.post = { content, blocks: this.attrs.editBlockCount || 1, swaps: new Array(n).fill(null), keys: Array.from({ length: n }, (_, i) => 'e' + i), removed: [] };
+    this.editImages = this.editImages.slice();
+    this.undo = [];
+  }
+
+  photoChanges() {
+    const p = this.post;
+    if (!p || (!p.removed.length && !p.swaps.some(Boolean))) return null;
+    return { content: p.content, removed: p.removed.map(photoId), swaps: p.swaps.map((swap, index) => ({ swap, index })).filter((x) => x.swap) };
+  }
+
+  remember() {
+    if (this.isMulti()) this.photoData[this.photoIndex] = this.snapshot();
+    this.undo.push({
+      post: { ...this.post, swaps: this.post.swaps.slice(), keys: this.post.keys.slice(), removed: this.post.removed.slice() },
+      images: this.editImages.slice(), count: this.editCount, mode: this.captionMode(), scope: this.customScope(), index: this.photoIndex,
+      data: this.photoData.slice(), form: this.snapshot(),
+    });
+  }
+
+  undoPhoto() {
+    const u = this.undo.pop();
+    if (!u) return;
+    this.post = u.post;
+    this.editImages = u.images;
+    this.editCount = u.count;
+    this.captionMode(u.mode);
+    this.customScope(u.scope);
+    this.photoData = u.data;
+    this.photoIndex = u.index;
+    this.restoreSnapshot(u.form);
+    this.showPhoto(u.index);
+  }
+
+  removePosted() {
+    const p = this.post;
+    const i = this.photoIndex;
+    if (this.editImages.length < 2) {
+      app.alerts.show({ type: 'error' }, 'Gönderinin tek fotoğrafı çıkarılamaz. Yenisiyle değiştirin ya da gönderiyi silin.');
+      return;
+    }
+    if (!canRemovePhotos(p.content)) {
+      app.alerts.show({ type: 'error' }, 'Bu eski gönderide her fotoğrafın künyesi ayrı yazılmış. Fotoğrafı "Metni düzenle" ile çıkarın.');
+      return;
+    }
+    this.remember();
+    p.removed.push(photoCodes(p.content)[i].raw);
+    const multi = this.isMulti();
+    const out = removePhoto(p.content, i);
+    // Ayrı künyeler mesajdaysa çıkan künyenin, pencerede yeni ayrıldıysa fotoğrafın kaydı düşer
+    const gone = p.blocks > 1 ? out.kunye : i;
+    if (multi && gone >= 0) this.photoData.splice(gone, 1);
+    if (out.kunye >= 0) p.blocks = Math.max(1, p.blocks - 1);
+    p.content = out.content;
+    [this.editImages, p.swaps, p.keys].forEach((list) => list.splice(i, 1));
+    this.editCount = Math.max(this.editImages.length, p.blocks);
+    this.photoIndex = Math.min(i, this.editCount - 1);
+    if (multi) {
+      if (this.editCount < 2) {
+        this.captionMode('single');
+        this.customScope('all');
+      }
+      this.restoreSnapshot(this.photoData[this.photoIndex] || this.photoData[0]);
+    }
+    this.showPhoto(this.photoIndex);
+  }
+
+  swapPosted(e) {
+    const file = e.target.files && e.target.files[0];
+    e.target.value = '';
+    if (!file) return;
+    const author = this.attrs.post && this.attrs.post.user && this.attrs.post.user();
+    const me = app.session.user;
+    const other = author && me && me.isAdmin() && author.id() !== me.id() ? author : null;
+    app.modal.show(PhotoDeskModal, {
+      only: 'signature',
+      files: [file],
+      asUser: other,
+      customTitle: 'Yeni fotoğrafın imzası',
+      confirmLabel: 'Bu fotoğrafı kullan',
+      onconfirm: (r) => {
+        this.remember();
+        const i = this.photoIndex;
+        this.post.swaps[i] = { file: r.files[0], selection: r.selections[0] || 'none', mark: r.watermarkUrls[0] || '', name: r.customFileNames[0] || '', owner: r.targetUsername || (other ? other.username() : '') };
+        this.post.keys[i] = 's' + Math.random().toString(36).slice(2);
+        this.editImages[i] = fileUrl(r.files[0]);
+        this.showPhoto(i);
+      },
+    }, true);
+  }
+
+  editBar() {
+    const p = this.post;
+    if (!p) return null;
+    const swapped = p.swaps.filter(Boolean).length;
+    const note = [p.removed.length ? `${p.removed.length} fotoğraf silinecek` : '', swapped ? `${swapped} fotoğraf değişecek` : ''].filter(Boolean).join(', ');
+    return (
+      <div className="PhotoDesk-bar">
+        {note ? <span className="PhotoDesk-pending">{note}<button type="button" disabled={this.saving} onclick={() => this.undoPhoto()}>Geri al</button></span> : null}
+        <span className="PhotoDesk-gap"></span>
+        {this.photoIndex < this.editImages.length ? [
+          <label className="PhotoDesk-tool"><i className="fas fa-sync-alt"></i>Değiştir<input type="file" accept="image/*" disabled={this.saving} onchange={(e) => this.swapPosted(e)} /></label>,
+          <button type="button" className="PhotoDesk-tool" disabled={this.saving} onclick={() => this.removePosted()}><i className="fas fa-trash-alt"></i>Çıkar</button>,
+        ] : null}
+      </div>
+    );
+  }
+
+  /** Fotoğraf sırasıyla yazılan çekim yerleri; changed: yalnız değişenler (pin yeniden konur) */
+  editedPlaces() {
+    const n = this.editImages.length;
+    const now = Array.from({ length: n }, (_, i) => String((this.isMulti() ? (this.photoData[i] || {}).location : this.location()) || '').trim());
+    const was = this.placesAtStart || [];
+    return { full: now, changed: now.map((x, i) => (x && !was.includes(x) ? x : '')) };
+  }
+
+  /** İmzasız gösterilen fotoğrafın üstündeki imza önizlemesi */
+  markUrl() {
+    if (this.sign) return this.sign.watermarkUrlFor(this.sign.selections[this.photoIndex]);
+    const swap = this.post && this.post.swaps[this.photoIndex];
+    return swap ? swap.mark : '';
   }
 
   /** Yapay zekâ sonucu hangi fotoğrafa aitse oraya yazılır (üst sınıf çağırır) */
@@ -579,7 +716,7 @@ export default class PhotoDeskModal extends AttributeModal {
   }
 
   bar() {
-    if (this.editMode) return null;
+    if (this.editMode) return this.editBar();
     const canEdit = !this.sigOnly && app.forum.attribute('framioPhotoEditor') !== 'disabled';
     return (
       <div className="PhotoDesk-bar">
@@ -608,14 +745,14 @@ export default class PhotoDeskModal extends AttributeModal {
   }
 
   photoKey(i) {
-    if (this.editMode) return 'e' + i;
+    if (this.editMode) return (this.post && this.post.keys[i]) || 'e' + i;
     const f = this.files[i];
     if (f && !f.__wmKey) f.__wmKey = 'f' + Math.random().toString(36).slice(2);
     return f ? f.__wmKey : 'x';
   }
 
   stage() {
-    const mark = this.sign ? this.sign.watermarkUrlFor(this.sign.selections[this.photoIndex]) : '';
+    const mark = this.markUrl();
     const has = this.editMode ? this.previewUrl() : this.files[this.photoIndex];
     return (
       <div className="PhotoDesk-stage">
@@ -672,7 +809,7 @@ export default class PhotoDeskModal extends AttributeModal {
 
   zoom() {
     if (!this.isZoomed() || !this.previewUrl()) return null;
-    const mark = this.sign ? this.sign.watermarkUrlFor(this.sign.selections[this.photoIndex]) : '';
+    const mark = this.markUrl();
     return (
       <div className="PhotoDesk-zoom" onclick={() => this.isZoomed(false)}>
         <div className="PhotoDesk-photo">
@@ -711,6 +848,7 @@ export default class PhotoDeskModal extends AttributeModal {
           </span>
         ) : null}
         {this.editMode && typeof this.attrs.onOpenTextEditor === 'function' ? item('pen', 'Metni düzenle', false, () => {
+          if (this.photoChanges() && !confirm('Fotoğraflarda yaptığınız değişiklikler kaydedilmeyecek. Devam edilsin mi?')) return;
           this.isConfirmed = true;
           const open = this.attrs.onOpenTextEditor;
           app.modal.close();
@@ -740,7 +878,7 @@ export default class PhotoDeskModal extends AttributeModal {
   submitButton() {
     const n = this.files.length;
     const text = this.attrs.confirmLabel || (this.editMode ? 'Kaydet' : this.sigOnly ? 'İmzayı uygula' : n > 1 ? `${n} fotoğrafı ekle` : 'Fotoğrafı ekle');
-    return <button type="button" className="PhotoDesk-go" disabled={this.saving} onclick={(e) => this.submit(e)}>{this.saving ? 'Kaydediliyor' : text}</button>;
+    return <button type="button" className="PhotoDesk-go" disabled={this.saving} onclick={(e) => this.submit(e)}>{this.saving ? (this.post && this.post.swaps.some(Boolean) ? 'Fotoğraf yükleniyor' : 'Kaydediliyor') : text}</button>;
   }
 
   view() {

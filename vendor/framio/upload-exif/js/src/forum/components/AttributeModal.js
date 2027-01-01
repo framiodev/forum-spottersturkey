@@ -957,12 +957,16 @@ export default class AttributeModal extends Modal {
       const current = this.snapshot();
       let last = this.photoData[0] || current;
       const count = this.itemCount();
+      const places = [];
       const texts = Array.from({ length: count }).map((_, i) => {
           const s = this.photoData[i] || last;
           last = s;
           this.restoreSnapshot(s, true);
+          places.push(String(this.location() || '').trim());
           return this.wrapKunye(this.prepareData(), withTheme);
       });
+      // Her fotoğrafın pini kendi çekim yerine konur
+      if (this.attrs.session) this.attrs.session.locationNames = places;
       this.restoreSnapshot(current, true);
       return texts;
   }
@@ -2001,7 +2005,7 @@ export default class AttributeModal extends Modal {
       const data = { music: this.customMusic(), gps: this.customGps(), perPhoto: null };
       if (this.isMulti() && this.customScope() === 'photo') {
           this.photoData[this.photoIndex] = this.snapshot();
-          data.perPhoto = this.files.map((f, i) => {
+          data.perPhoto = Array.from({ length: this.itemCount() }, (_, i) => {
               const d = this.photoData[i];
               return { music: (d && d.customMusic) || null, gps: (d && d.customGps) || null };
           });

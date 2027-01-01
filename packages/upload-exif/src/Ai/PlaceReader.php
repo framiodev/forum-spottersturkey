@@ -74,6 +74,20 @@ class PlaceReader
         return null;
     }
 
+    /** İl yazılmadan anılan tesisin tam adı: "AŞTİ" → "AŞTİ - Ankara"; tanınmıyorsa ya da birden çok ildeyse boş */
+    public function named(string $place): string
+    {
+        $k = NameList::fold($place);
+        $hits = [];
+        foreach ($this->venues() as [$n]) {
+            if (NameList::fold($n) === $k) return $n;
+            $parts = preg_split('/\s+-\s+/u', $n);
+            if (count($parts) > 1 && NameList::fold(implode(' ', array_slice($parts, 0, -1))) === $k) $hits[$n] = true;
+        }
+
+        return count($hits) === 1 ? (string) array_key_first($hits) : '';
+    }
+
     /** Koordinata en yakın bilinen tesis: "Antalya Otogarı" */
     public function near(float $lat, float $lon): ?string
     {

@@ -2,6 +2,7 @@
 
 namespace Framio\UploadExif\Api\Controller;
 
+use Framio\UploadExif\Helpers\PlacePin;
 use Flarum\Http\RequestUtil;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
@@ -41,6 +42,12 @@ class EditCustomDataController implements RequestHandlerInterface
         $customMusic = Arr::get($body, 'custom_music');
         $customGps = Arr::get($body, 'custom_gps');
         $locationName = Arr::get($body, 'location_name');
+
+        // Yapay zekânın önerdiği pin, üye yeri "Ankara" gibi yalnız ile indirdiyse geçersizdir
+        $gps = is_string($customGps) ? json_decode($customGps, true) : $customGps;
+        if (is_array($gps) && in_array($gps['source'] ?? '', ['ai', 'scene', 'similar'], true) && trim((string) $locationName) !== '' && !resolve(PlacePin::class)->find((string) $locationName)) {
+            $customGps = null;
+        }
 
         $musicJson = null;
         if (!empty($customMusic)) {
@@ -84,43 +91,17 @@ class EditCustomDataController implements RequestHandlerInterface
                 $hasLocCols = $img->getConnection()->getSchemaBuilder()->hasColumn('framio_media_images', 'latitude');
                 if ($hasLocCols) {
                     $img->location_name = mb_substr($locText, 0, 255);
-                    // Eğer daha önce manuel pinlenmemişse, önce benzer sahne (scene_vec), yoksa künye çekim yerinden temel pini oluştur
-                    if (empty($img->latitude) || $img->location_source !== 'manual') {
-                        $cityCenter = \Framio\UploadExif\Helpers\LocationGeocoder::geocode($locText, false);
-                        $resolved = null;
-                        try {
-                            $locator = resolve(\Framio\UploadExif\Ai\SmartPhotoLocator::class);
-                            // Görsel odaklı: aynı tam-çerçeve arka plana sahip (scene_vec) forum fotoğrafı
-                            $resolved = $locator->findBySceneSimilarity((int) $img->id, (string) ($img->thumb_path ?: $img->path), 0.89, $cityCenter);
-                        } catch (\Throwable $e) {
-                            $resolved = null;
-                        }
-
-                        if ($resolved) {
-                            $img->latitude = $resolved['lat'];
-                            $img->longitude = $resolved['lon'];
-                            if (!empty($resolved['location_name'])) {
-                                $img->location_name = mb_substr($resolved['location_name'], 0, 255);
-                            }
-                            $img->location_source = $resolved['source'] ?? 'scene';
-                            $exif = !empty($img->exif_data) ? (is_string($img->exif_data) ? json_decode($img->exif_data, true) : $img->exif_data) : [];
-                            if (!is_array($exif)) $exif = [];
-                            $exif['lat'] = (float) $resolved['lat'];
-                            $exif['lon'] = (float) $resolved['lon'];
-                            $img->exif_data = json_encode($exif);
-                        } else {
-                            $geo = \Framio\UploadExif\Helpers\LocationGeocoder::geocode($locText, true);
-                            if ($geo) {
-                                $img->latitude = $geo['lat'];
-                                $img->longitude = $geo['lon'];
-                                $img->location_source = 'kunye';
-                                $exif = !empty($img->exif_data) ? (is_string($img->exif_data) ? json_decode($img->exif_data, true) : $img->exif_data) : [];
-                                if (!is_array($exif)) $exif = [];
-                                $exif['lat'] = (float) $geo['lat'];
-                                $exif['lon'] = (float) $geo['lon'];
-                                $img->exif_data = json_encode($exif);
-                            }
-                        }
+                    // Belirli bir yer yazıldıysa o noktaya pinlenir; yalnız il ya da ilçe yazıldıysa kendiliğinden konmuş eski pin kalkar
+                    if (!in_array($img->location_source, PlacePin::FIXED, true)) {
+                        $hit = resolve(PlacePin::class)->find($locText);
+                        $exif = !empty($img->exif_data) ? (is_string($img->exif_data) ? json_decode($img->exif_data, true) : $img->exif_data) : [];
+                        if (!is_array($exif)) $exif = [];
+                        $img->latitude = $hit['lat'] ?? null;
+                        $img->longitude = $hit['lon'] ?? null;
+                        $img->location_source = $hit ? 'scene' : null;
+                        unset($exif['lat'], $exif['lon']);
+                        if ($hit) $exif = ['lat' => $hit['lat'], 'lon' => $hit['lon']] + $exif;
+                        $img->exif_data = json_encode($exif);
                     }
                 }
             }

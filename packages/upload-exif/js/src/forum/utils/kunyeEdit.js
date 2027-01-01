@@ -4,6 +4,7 @@ import AttributeModal from '../components/AttributeModal';
 import PhotoDeskModal from '../components/PhotoDeskModal';
 import { isModernView } from './modernView';
 import InfoModal from '../components/InfoModal';
+import { photoCodes, photoId, replacePhoto, splitKunye, uploadSwap, dropUpload, inheritDetails, discardPhoto } from './postPhotos';
 
 const KUNYE_BLOCK_RE = /(\[framio-kunye[^\]]*\])([\s\S]*?)(\[\/framio-kunye\])/gi;
 const LEGACY_KUNYE_RE = /(?:^|\n)((?:[ \t]*[-*•][ \t]+\*\*[^\n]+\*\*[ \t]*(?:\n|$)){1,6})/;
@@ -206,6 +207,10 @@ export function parseKunyeBlock(inner, isCityMode = false) {
  */
 export function replaceKunyeBlocks(content, resultText) {
   const base = content || '';
+  if (Array.isArray(resultText)) {
+    const split = splitKunye(base, resultText);
+    if (split !== null) return split;
+  }
   const re = new RegExp(KUNYE_BLOCK_RE.source, 'gi');
 
   if (re.test(base)) {
@@ -262,10 +267,23 @@ function extractPostImageIds(post) {
 /**
  * Gönderideki görsellere müzik/konum (customData) bilgisini kaydeder.
  */
-function saveCustomDataForPost(post, customData) {
-  if (!customData) return Promise.resolve();
+function saveCustomDataForPost(post, customData, places = [], skip = []) {
   const imageIds = extractPostImageIds(post);
   if (!imageIds.length) return Promise.resolve();
+  const patch = (ids, body) => app.request({
+    method: 'PATCH',
+    url: app.forum.attribute('apiUrl') + '/framio-media/image/' + ids + '/custom-data',
+    body,
+    errorHandler: () => {},
+  }).catch(() => {});
+  // Çekim yeri değiştiyse pin yeni yere göre konur ya da kalkar (sunucu karar verir); haritadan seçilmiş pin önceliklidir
+  const moved = imageIds.map((id, i) => (places[i] && !skip.includes(id) ? { id, place: places[i] } : null)).filter(Boolean);
+  const placed = customData && (customData.gps || customData.perPhoto) ? Promise.resolve() : Promise.all(moved.map((x) => patch(x.id, { custom_music: null, custom_gps: null, location_name: x.place })));
+  return placed.then(() => saveMusicAndPin(imageIds, customData));
+}
+
+function saveMusicAndPin(imageIds, customData) {
+  if (!customData) return Promise.resolve();
 
   if (Array.isArray(customData.perPhoto) && customData.perPhoto.length) {
     const reqs = customData.perPhoto.map((item, idx) => {
@@ -327,18 +345,47 @@ export function openKunyeEditModal(post, openTextEditor) {
       }));
     }
 
-    const saveEdit = (resultText, customData, extraInfoText) => {
-      let updatedContent = replaceKunyeBlocks(rawContent, resultText);
+    /** photos: pencerede fotoğraf çıkarıldı ya da değiştirildiyse { content, swaps } */
+    const saveEdit = async (resultText, customData, extraInfoText, photos, places) => {
+      let updatedContent = replaceKunyeBlocks(photos ? photos.content : rawContent, resultText);
       const info = infoText(extraInfoText);
       if (info) {
         updatedContent = updatedContent.trimEnd() + '\n\n' + info;
       }
-      return Promise.all([
-        resolvedPost.save({ content: updatedContent }),
-        saveCustomDataForPost(resolvedPost, customData),
-      ]).then(() => {
-        m.redraw();
-      });
+      const fresh = [];
+      if (photos) {
+        const codes = photoCodes(updatedContent);
+        try {
+          for (const { index, swap } of photos.swaps) {
+            const up = await uploadSwap(swap);
+            const text = Array.isArray(resultText) ? resultText[index] || '' : resultText || '';
+            const [block] = extractKunyeBlocks(text);
+            fresh.push({ id: up.id, old: photoId((codes[index] || {}).raw), location: (places && places.full[index]) || (block ? parseKunyeBlock(block.inner, isCityMode).location : '') });
+            updatedContent = replacePhoto(updatedContent, index, up.bbcode);
+          }
+        } catch (e) {
+          fresh.forEach((x) => dropUpload(x.id));
+          app.alerts.show({ type: 'error' }, 'Yeni fotoğraf yüklenemedi, hiçbir değişiklik kaydedilmedi. Yeniden deneyin.');
+          throw e;
+        }
+      }
+      try {
+        await resolvedPost.save({ content: updatedContent });
+      } catch (e) {
+        fresh.forEach((x) => dropUpload(x.id));
+        throw e;
+      }
+      await Promise.all(fresh.map((x) => inheritDetails(x.id, x.old, x.location)));
+      await saveCustomDataForPost(resolvedPost, customData, places ? places.changed : [], fresh.map((x) => String(x.id)));
+      const gone = photos ? [...photos.removed, ...fresh.map((x) => x.old)].filter(Boolean) : [];
+      const left = (await Promise.all(gone.map(discardPhoto))).filter((x) => x !== 'gone');
+      if (left.length) {
+        app.alerts.show(
+          { type: left.includes('failed') ? 'error' : 'success' },
+          left.includes('failed') ? 'Değişiklik kaydedildi, ama eski fotoğraf silinemedi. Galerinizden silebilirsiniz.' : 'Değişiklik kaydedildi. Eski fotoğraf başka bir yerde de kullanıldığı için silinmedi.'
+        );
+      }
+      m.redraw();
     };
 
     const showModal = (values) => {
@@ -348,9 +395,11 @@ export function openKunyeEditModal(post, openTextEditor) {
         post: resolvedPost,
         editImages,
         editBlockCount: Math.max(blocks.length, 1),
+        // Yazma penceresindeki henüz gönderilmemiş mesajın fotoğrafları orada yönetilir (kimliği yoktur)
+        editContent: resolvedPost && resolvedPost.id && resolvedPost.id() ? rawContent : null,
         initialValues: values,
         onOpenTextEditor: openTextEditor,
-        onsubmit: (resultText, customData, infos) => saveEdit(resultText, customData, infos),
+        onsubmit: (resultText, customData, infos, photos, places) => saveEdit(resultText, customData, infos, photos, places),
         onskip: (customData, infos) => saveEdit('', customData, infos),
         onInfo: (attributeText, rawData) => {
           app.modal.show(InfoModal, {

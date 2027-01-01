@@ -11,7 +11,7 @@ use Illuminate\Database\ConnectionInterface;
  * Fotoğraflara kendiliğinden konum: yapay zekâya soru göndermez.
  *   1. Künyesinde belirli bir yer yazan fotoğraf o yere pinlenir.
  *   2. Yeri yazmayan fotoğrafın arka planı, yeri belli fotoğraflarla karşılaştırılır (sahne parmak izi).
- *      Aynı yeri gösteren en az iki ayrı gönderi varsa pinlenir, tek benzerlik varsa panelde onaya düşer.
+ *      Kendiliğinden pinlenmez; benzeyen yer panelde onaya düşer (kullanıcı kararı: yalnız ili yazılan fotoğraf pin almaz).
  * Üyenin elle koyduğu ve fotoğrafın GPS'inden gelen pinlere dokunulmaz.
  */
 class AutoPin
@@ -68,7 +68,7 @@ class AutoPin
         if (array_key_exists($place, $known)) return $known[$place];
         if ($hit = $this->places->coordsOf($place)) return $known[$place] = $hit;
         $geo = LocationGeocoder::geocode($place, true);
-        $ok = $geo && !LocationGeocoder::isGenericCityCenter((float) $geo['lat'], (float) $geo['lon']);
+        $ok = $geo && empty($geo['wide']) && !LocationGeocoder::isGenericCityCenter((float) $geo['lat'], (float) $geo['lon']);
 
         return $known[$place] = $ok ? [round((float) $geo['lat'], 6), round((float) $geo['lon'], 6)] : null;
     }
@@ -128,19 +128,11 @@ class AutoPin
             uasort($votes, fn ($a, $b) => [count($b), max($b)] <=> [count($a), max($a)]);
             $place = (string) array_key_first($votes);
             $hits = $votes[$place];
-            $rival = count($votes) > 1 ? count(array_values($votes)[1]) : 0;
-            $strong = count(array_filter($hits, fn ($s) => $s >= 0.91));
-            $sure = $strong >= 2 && $strong > $rival && ($c = $this->coords($place));
             $this->db->table(self::TABLE)->insertOrIgnore([
-                'image_hash' => self::hash($path), 'image_url' => mb_substr((string) $img->path, 0, 500), 'image_id' => $img->id, 'post_id' => $post[$path], 'place' => $place, 'status' => $sure ? 'done' : 'pending',
+                'image_hash' => self::hash($path), 'image_url' => mb_substr((string) $img->path, 0, 500), 'image_id' => $img->id, 'post_id' => $post[$path], 'place' => $place, 'status' => 'pending',
                 'reason' => count($hits) . ' gönderinin arka planına benziyor', 'score' => round(max($hits), 3), 'created_at' => Carbon::now(),
             ]);
-            if ($sure) {
-                $this->pin((int) $img->id, $place, $c, 'scene');
-                $out['matched']++;
-            } else {
-                $out['pending']++;
-            }
+            $out['pending']++;
         }
 
         return $out;
