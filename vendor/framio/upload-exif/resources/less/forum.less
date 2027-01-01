@@ -2084,21 +2084,28 @@ body.framio-assistant-open::before {
 .FramioAssistant-msg.is-old { opacity: .8; }
 
 
-/* Canlı güncelleme bildirimleri (sol alt) */
-.FramioLiveToasts { position: fixed; left: 20px; bottom: 20px; z-index: 1080; display: flex; flex-direction: column; gap: 8px; max-width: calc(100vw - 40px); }
+/* Canlı güncelleme kartları (sol alt): uyarılarla aynı yer ve dil */
+.FramioLiveToasts { position: fixed; left: 28px; bottom: 28px; z-index: 1080; display: flex; flex-direction: column; gap: 10px; width: 380px; max-width: ~"calc(100vw - 56px)"; }
 .FramioLiveToast {
-    display: flex; align-items: center; gap: 10px; width: 360px; max-width: 100%; padding: 10px 12px; border-radius: 12px;
-    background: var(--body-bg); color: var(--text-color); box-shadow: 0 10px 30px rgba(0,0,0,.2); border-left: 4px solid var(--primary-color);
+    position: relative; color: var(--st-text-strong, var(--text-color)); background: var(--st-canvas, var(--body-bg)); border: 1px solid var(--st-rule, var(--control-bg));
+    box-shadow: var(--st-float, 0 10px 30px rgba(0, 0, 0, .2)); font-family: var(--st-font, inherit);
     animation: FramioLiveIn .25s ease-out; transition: opacity .3s, transform .3s;
-    &.is-leaving { opacity: 0; transform: translateX(-20px); }
+    &.is-leaving { opacity: 0; transform: translateY(12px); }
+    button { font: inherit; color: inherit; background: none; border: 0; border-radius: 0; cursor: pointer; }
+    button:focus-visible { outline: 2px solid var(--st-accent, var(--primary-color)); outline-offset: -2px; }
 }
-@keyframes FramioLiveIn { from { opacity: 0; transform: translateX(-20px); } }
-.FramioLiveToast-avatar { flex: 0 0 32px; width: 32px; height: 32px; border-radius: 50%; object-fit: cover; }
-.FramioLiveToast-avatar.is-letter { display: inline-flex; align-items: center; justify-content: center; background: var(--primary-color); color: #fff; font-weight: 700; }
-.FramioLiveToast-text { flex: 1; min-width: 0; font-size: 13px; line-height: 1.35; em { font-style: normal; font-weight: 600; } }
-.FramioLiveToast-go { flex: 0 0 auto; border: 0; border-radius: 16px; padding: 6px 10px; background: var(--primary-color); color: #fff; font-size: 12px; font-weight: 700; cursor: pointer; }
-.FramioLiveToast-close { border: 0; background: none; color: var(--muted-color); font-size: 18px; cursor: pointer; line-height: 1; }
-@media (max-width: 600px) { .FramioLiveToasts { left: 8px; right: 8px; bottom: 76px; } .FramioLiveToast { width: auto; } }
+@keyframes FramioLiveIn { from { opacity: 0; transform: translateY(12px); } }
+.FramioLiveToast .FramioLiveToast-open { display: flex; align-items: flex-start; gap: 14px; width: 100%; padding: 16px 48px 16px 16px; text-align: left; &:hover .FramioLiveToast-go { text-decoration: underline; } }
+.FramioLiveToast-avatar { flex: none; width: 44px; height: 44px; border-radius: 50%; object-fit: cover; }
+.FramioLiveToast-avatar.is-letter { display: grid; place-items: center; font-size: 18px; font-weight: 700; color: #fff; background: var(--st-accent-fill, var(--primary-color)); }
+.FramioLiveToast-text { flex: 1; display: block; min-width: 0; font-size: 15px; line-height: 1.4; }
+.FramioLiveToast-title { display: block; strong { font-weight: 700; } }
+.FramioLiveToast-detail { display: block; overflow: hidden; font-size: 14px; text-overflow: ellipsis; white-space: nowrap; color: var(--st-text-muted, var(--muted-color)); &:empty { display: none; } }
+.FramioLiveToast-go { display: block; margin-top: 6px; font-size: 14px; font-weight: 700; color: var(--st-accent, var(--primary-color)); }
+.FramioLiveToast .FramioLiveToast-close { position: absolute; top: 6px; right: 6px; width: 36px; height: 36px; font-size: 14px; color: var(--st-text-muted, var(--muted-color)); }
+/* Uyarı da aynı köşede durur: kart onun üstüne çıkar */
+body:has(.AlertManager .Alert) .FramioLiveToasts { bottom: 110px; }
+@media (max-width: 767px) { .FramioLiveToasts { left: 12px; right: 12px; bottom: 76px; width: auto; max-width: none; } }
 @media (prefers-reduced-motion: reduce) { .FramioLiveToast { animation: none; transition: none; } }
 
 

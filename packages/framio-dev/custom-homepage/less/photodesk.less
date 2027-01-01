@@ -169,9 +169,12 @@
             height: 72px;
             margin: 0;
             font-size: 19px;
+        }
+
+        /* Genel düğme sıfırlamasını geçmeli: yoksa koyu zeminde görünmez */
+        .PhotoDesk.PhotoDesk.PhotoDesk .PhotoDesk-add {
             color: #fff;
             border: 1px dashed rgba(255, 255, 255, 0.35);
-            cursor: pointer;
 
             &:hover {
                 border-color: #fff;
@@ -289,14 +292,51 @@
             align-items: center;
             gap: 9px;
             height: 40px;
+            padding: 0 16px;
+            font-size: 15px;
             white-space: nowrap;
+            background: rgba(255, 255, 255, 0.09);
 
             i {
+                font-size: 14px;
                 color: var(--pd-quiet);
             }
 
-            &:hover i {
-                color: #fff;
+            &:hover {
+                background: rgba(255, 255, 255, 0.17);
+
+                i {
+                    color: #fff;
+                }
+            }
+
+            &.is-remove:hover {
+                background: var(--st-accent-fill);
+            }
+        }
+
+        .PhotoDesk .PhotoDesk-tool + .PhotoDesk-tool {
+            margin-left: -20px;
+        }
+
+        /* Dar pencerede imza ve düğmeler fotoğrafın genişliğine sığar */
+        @media (min-width: 768px) and (max-width: 1300px) {
+            .PhotoDesk.is-panel {
+                .PhotoDesk-bar {
+                    gap: 12px;
+                }
+
+                .PhotoDesk-signName {
+                    min-width: 0;
+                }
+
+                .PhotoDesk-tool {
+                    padding: 0 12px;
+                }
+
+                .PhotoDesk-tool + .PhotoDesk-tool {
+                    margin-left: -4px;
+                }
             }
         }
 
@@ -635,35 +675,55 @@
             opacity: 0;
         }
 
-        /* ── Müzik, Info, ortak paylaşım ── */
+        /* ── Müzik, Info, ortak paylaşım: eşit genişlikte satırlar, künye alanlarının çizgi düzeni ── */
         .PhotoDesk-extras {
-            display: flex;
-            flex-wrap: wrap;
-            align-items: center;
-            gap: 6px 24px;
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            column-gap: 28px;
+            font-size: 15px;
             font-weight: 600;
+
+            &.is-odd {
+                grid-template-columns: repeat(3, auto);
+                justify-content: space-between;
+                column-gap: 12px;
+
+                .PhotoDesk-extra > button:first-child {
+                    gap: 8px;
+                }
+            }
         }
 
         .PhotoDesk-extraWrap {
             position: relative;
+            min-width: 0;
         }
 
         .PhotoDesk-extra {
-            display: inline-flex;
+            display: flex;
             align-items: center;
-            max-width: 210px;
-            height: 32px;
+            min-width: 0;
+            height: 46px;
 
             > button:first-child {
+                flex: 1;
                 display: flex;
                 align-items: center;
-                gap: 8px;
+                gap: 12px;
                 min-width: 0;
+                height: 100%;
+                text-align: left;
 
                 span {
                     overflow: hidden;
                     text-overflow: ellipsis;
                     white-space: nowrap;
+                }
+
+                i {
+                    flex: none;
+                    width: 18px;
+                    text-align: center;
                 }
             }
 
@@ -671,6 +731,7 @@
                 color: var(--st-text-muted);
             }
 
+            > button:first-child:hover,
             &.is-on,
             &.is-on > button:first-child i,
             > button:first-child:hover i {
@@ -834,7 +895,7 @@
             }
 
             .PhotoDesk-extras {
-                margin: 18px 0 16px;
+                margin: 10px 0 18px;
             }
 
             .PhotoDesk-go {
@@ -978,8 +1039,32 @@
                 }
             }
 
-            .PhotoDesk-extras {
+            /* Kartta tek satır: aralarında ince çizgi */
+            .PhotoDesk-extras,
+            .PhotoDesk-extras.is-odd {
                 flex: 1 1 auto;
+                display: flex;
+                flex-wrap: wrap;
+                justify-content: flex-start;
+                column-gap: 0;
+
+                > * {
+                    max-width: 220px;
+                    padding-right: 20px;
+                }
+
+                > * + *:not(.PhotoDesk-check) {
+                    padding-left: 20px;
+                    box-shadow: inset 1px 0 0 var(--st-rule);
+                }
+
+                .PhotoDesk-extra {
+                    height: 32px;
+                }
+
+                .PhotoDesk-extra > button:first-child {
+                    gap: 9px;
+                }
             }
 
             .PhotoDesk-ai {
@@ -1767,6 +1852,54 @@
             }
         }
 
+        .ArchivePick.ArchivePick .ArchivePick-more {
+            position: relative;
+
+            > button {
+                display: grid;
+                place-items: center;
+                width: 36px;
+                height: 30px;
+                background: var(--st-surface);
+
+                i {
+                    font-size: 15px;
+                }
+            }
+        }
+
+        .ArchivePick.ArchivePick .ArchivePick-menu {
+            position: absolute;
+            left: 0;
+            top: ~"calc(100% + 6px)";
+            z-index: 5;
+            display: block;
+            width: max-content;
+            min-width: 200px;
+            max-width: ~"min(340px, calc(100vw - 48px))";
+            max-height: 320px;
+            padding: 7px 0;
+            overflow-y: auto;
+            background: var(--st-canvas);
+            border: 1px solid var(--st-rule);
+            box-shadow: var(--st-float);
+
+            button {
+                display: block;
+                width: 100%;
+                padding: 9px 18px;
+                overflow: hidden;
+                text-align: left;
+                text-overflow: ellipsis;
+                white-space: nowrap;
+                color: var(--st-text-strong);
+
+                &:hover {
+                    background: var(--st-surface-hover);
+                }
+            }
+        }
+
         .ArchivePick.ArchivePick .ArchivePick-path {
             display: flex;
             flex-wrap: wrap;
@@ -2285,6 +2418,10 @@
 
             .PhotoDesk-bar {
                 gap: 14px;
+            }
+
+            .PhotoDesk .PhotoDesk-tool + .PhotoDesk-tool {
+                margin-left: -6px;
             }
 
             .PhotoDesk .PhotoDesk-signName {

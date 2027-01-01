@@ -77,18 +77,21 @@ export default class DraftsListState {
     });
   }
 
-  load(force: boolean = false) {
+  load(force: boolean = false, quiet: boolean = false) {
     if (app.cache.draftsLoaded && !force) {
       return;
     }
 
-    this.loading = true;
+    this.loading = !quiet;
     m.redraw();
 
     app.store
       .find<Draft[]>('drafts')
       .then(
-        () => {
+        (found) => {
+          // Yayımlanan ya da başka sekmede silinen taslak listede kalmasın
+          const ids = new Set((found || []).map((d) => d.id()));
+          app.store.all<Draft>('drafts').forEach((d) => !ids.has(d.id()) && app.store.remove(d));
           app.cache.draftsLoaded = true;
           setDraftCount(app.store.all<Draft>('drafts').length);
         },

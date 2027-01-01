@@ -4,7 +4,7 @@ import app from 'flarum/forum/app';
 import Tooltip from 'flarum/common/components/Tooltip';
 import WatermarkModal from './WatermarkModal';
 import AttributeModal, { prefetchAi } from './AttributeModal';
-import InfoModal from './InfoModal';
+import InfoModal, { triviaBlock } from './InfoModal';
 import EraRedirectModal from './EraRedirectModal';
 import ArchivePickerModal, { hasArchiveSources } from './ArchivePickerModal';
 import { findArchiveExifInfo } from '../utils/exifYear';
@@ -614,7 +614,7 @@ export default class UploadButton extends Component {
               const infos = Array.isArray(infoText) ? infoText : (infoText && infoText.trim() ? [{ scope: 'all', photos: [], formatted: infoText }] : []);
               const photoInfos = infos.filter(x => x.scope === 'photos' && x.photos && x.photos.length);
               const lastPhotoOf = (x) => Math.max(...x.photos);
-              infoText = infos.filter(x => x.scope !== 'photos').map(x => x.formatted).join('\n>\n');
+              const trivia = triviaBlock(infos.filter(x => x.scope !== 'photos'));
 
               if (Array.isArray(attributeText)) {
                   // BİRDEN ÇOK AÇIKLAMA: her görselin hemen altında kendi künyesi;
@@ -639,24 +639,8 @@ export default class UploadButton extends Component {
                   photoInfos.forEach(x => { textToInsert += '\n\n' + x.formatted; });
               }
 
-              // 2. Gönderi geneli Info (eski biçim: Meraklısına Info + T R I V I A)
-              if (infoText && infoText.trim() !== '') {
-                  // Önce Başlık: > **Meraklısına Info**
-                  // Sonra bir boş satır (yine > ile başlayan)
-                  textToInsert += '\n\n> **Meraklısına Info**\n>\n';
-
-                  // İçeriği satırlara böl
-                  const lines = infoText.split('\n');
-                  
-                  // Her satırın başına > işareti ve bir boşluk ekle
-                  const quotedLines = lines.map(line => `> ${line}`);
-                  
-                  // Satırları birleştir ve ana metne ekle
-                  textToInsert += quotedLines.join('\n') + '\n';
-              } else {
-                  // Info yoksa sadece alt satıra geç
-                  textToInsert += '\n';
-              }
+              // 2. Gönderi geneli Info: tek TRIVIA kartı
+              textToInsert += trivia ? '\n\n' + trivia + '\n' : '\n';
 
               // Editöre yapıştır (arşiv başlığına geçildiyse yeni açılan ReplyComposer editörünü kullan)
               if (this._redirectedToArchive && app.composer && app.composer.editor && typeof app.composer.editor.insertAtCursor === 'function') {

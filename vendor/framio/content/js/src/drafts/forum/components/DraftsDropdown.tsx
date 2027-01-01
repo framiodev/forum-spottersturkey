@@ -21,6 +21,12 @@ export default class DraftsDropdown extends HeaderDropdown {
     }
   }
 
+  onclick(...args: any[]) {
+    // Menü her açıldığında liste sunucudaki son hâliyle gelir
+    if (!this.showing && app.cache.draftsLoaded) this.attrs.state.load(true, true);
+    return (super.onclick as any)(...args);
+  }
+
   getContent() {
     return <DraftsList state={this.attrs.state as DraftsListState} />;
   }

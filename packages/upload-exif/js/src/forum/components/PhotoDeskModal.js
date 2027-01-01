@@ -332,7 +332,7 @@ export default class PhotoDeskModal extends AttributeModal {
               this.swapPosted(file);
             }} />
           </button>,
-          <button type="button" className="PhotoDesk-tool" disabled={this.saving} onclick={() => this.removePosted()}><i className="fas fa-trash-alt"></i>Çıkar</button>,
+          <button type="button" className="PhotoDesk-tool is-remove" disabled={this.saving} onclick={() => this.removePosted()}><i className="fas fa-trash-alt"></i>Çıkar</button>,
         ] : null}
       </div>
     );
@@ -743,7 +743,7 @@ export default class PhotoDeskModal extends AttributeModal {
         {this.signView()}
         <span className="PhotoDesk-gap"></span>
         {canEdit ? <button type="button" className="PhotoDesk-tool" onclick={() => this.sign.openPhotoEditor()}><i className="fas fa-sliders-h"></i>Düzenle</button> : null}
-        {this.sigOnly ? null : <button type="button" className="PhotoDesk-tool" onclick={() => this.removePhoto()}><i className="fas fa-trash-alt"></i>Çıkar</button>}
+        {this.sigOnly ? null : <button type="button" className="PhotoDesk-tool is-remove" onclick={() => this.removePhoto()}><i className="fas fa-trash-alt"></i>Çıkar</button>}
       </div>
     );
   }
@@ -856,8 +856,10 @@ export default class PhotoDeskModal extends AttributeModal {
       </span>
     );
     const scoped = this.isMulti() && (music || this.customGps());
+    // Üç seçenekte tek satır, dörtte ikişerli
+    const n = 2 + (this.crosspostNodes ? 1 : 0) + (admin ? 1 : 0) + (this.editMode && typeof this.attrs.onOpenTextEditor === 'function' ? 1 : 0);
     return (
-      <div className="PhotoDesk-extras">
+      <div className={'PhotoDesk-extras' + (n === 3 ? ' is-odd' : '')}>
         {item('music', music ? music.title : 'Müzik', !!music, () => this.openCustomizeModal('music'), () => this.customMusic(null), { title: music ? `${music.title}, ${music.artist}` : null })}
         {item('info-circle', infoCount > 1 ? `${infoCount} Info` : 'Info', infoCount > 0, () => this.openInfo())}
         {this.crosspostNodes ? item('share-alt', 'Ortak paylaş', cross, () => this.openCrosspost(), () => this.clearCrosspost()) : null}

@@ -16,7 +16,7 @@ const LIST = 'ul, .framio-kunye-card';
 const BRAND = /^(mercedes|man\b|temsa|setra|neoplan|volvo|scania|ford|renault|daf\b|iveco|bmc|otokar|[ıi]suzu|karsan|[ıi]rizar|vdl|mitsubishi|güleryüz|tırsan|krone|schmitz|bozankaya|akia|solaris|van hool|bova|magirus|tezeller|anadolu)/i;
 const PLATE = /^(\d{2}\s?[A-ZÇĞİÖŞÜ]{1,4}\s?\d{2,5}|\[[A-Z]{1,3}\]\s*[\w\- ]+)$/;
 const DATED = /[/|]\s*(['’‘`]\s?\d{2}|(19|20)\d{2})$/;
-const TRIVIA = /^\s*(t\s*r\s*[ıiİI]\s*v\s*[ıiİI]\s*a|merakl[ıi]s[ıi]na)/i;
+const TRIVIA = /^\s*(?:(?:📷)?\s*Fotoğraf[\d,\s]*·\s*)?(t\s*r\s*[ıiİI]\s*v\s*[ıiİI]\s*a|merakl[ıi]s[ıi]na)/i;
 
 /** @returns {string[]} satırın alanları: tek ya da ("Firma | Plaka") iki */
 function classify(line, i, total, used) {
@@ -160,12 +160,18 @@ export function decorateQuotes(root) {
       return;
     }
     quote.classList.add('Trivia');
+    // Eski mesajlarda "Meraklısına Info" başlıklı alıntının içinde ikinci bir TRIVIA alıntısı durur: tek kart olur
+    quote.querySelectorAll('blockquote.uncited').forEach((inner) => {
+      if (TRIVIA.test(inner.textContent)) inner.replaceWith(...(inner.querySelector(':scope > div') || inner).childNodes);
+    });
     // Eski mesajlarda başlık yazıyla aynı paragraftadır: "T R I V I A: …"
-    let head = Array.from(quote.querySelectorAll('p, b, strong, h1, h2, h3, h4')).find((el) => TRIVIA.test(el.textContent) && textOf(el).length < 40);
+    const heads = Array.from(quote.querySelectorAll('p, b, strong, h1, h2, h3, h4')).filter((el) => TRIVIA.test(el.textContent) && textOf(el).length < 60);
+    let head = heads[0];
+    heads.slice(1).forEach((el) => !head.contains(el) && el.remove());
     if (!head) head = liftTriviaHead(quote);
     if (head) {
       head.classList.add('Trivia-head');
-      head.dataset.label = /^\s*m/i.test(head.textContent) ? 'Meraklısına' : 'Trivia';
+      head.dataset.label = 'T R I V I A';
     }
     if (quote.textContent.length > 620) {
       quote.classList.add('is-folded');

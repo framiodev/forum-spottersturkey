@@ -399,14 +399,17 @@
         .PhotoDesk .PhotoDesk-head { padding-left: var(--g); padding-right: var(--g); }
         .PhotoDesk .PhotoDesk-pane .PhotoDesk-head { padding: 0; }
         .PhotoDesk .PhotoDesk-foot { flex-wrap: wrap; height: auto; padding: 16px var(--g) 24px; gap: 12px 18px; }
-        .PhotoDesk .PhotoDesk-extras { flex-direction: row; flex-wrap: wrap; gap: 4px 20px; width: 100%; }
+        /* Düzenle/Değiştir ve Çıkar kendi satırında, yarı yarıya */
+        .PhotoDesk .PhotoDesk-bar { .PhotoDesk-gap { flex: 1 0 100%; height: 0; } .PhotoDesk-tool { flex: 1; justify-content: center; height: 44px; margin: 4px 0; } .PhotoDesk-tool + .PhotoDesk-tool { margin-left: -6px; } }
+        .PhotoDesk .PhotoDesk-extras, .PhotoDesk.is-card .PhotoDesk-extras.is-odd, .PhotoDesk.is-card .PhotoDesk-extras { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 20px; width: 100%; margin: 0; > * { max-width: none; padding: 0 !important; box-shadow: none !important; } .PhotoDesk-extra { height: 44px; } }
         .PhotoDesk .PhotoDesk-ai { width: 100%; }
         .PhotoDesk .PhotoDesk-go { width: 100%; }
         .PhotoDesk.is-card .PhotoDesk-fields, .PhotoDesk.is-card .PhotoDesk-fields.is-many { grid-template-columns: 1fr 1fr; padding: 10px var(--g) 0; }
         .PhotoPick-search, .ArchivePick .PhotoPick-search { position: static; width: 100%; }
         .Modal.PhotoPick { .Modal-header { height: 0; min-height: 0; padding: 0; h3 { display: block !important; position: absolute; top: 0; left: 52px; right: 16px; margin: 0; line-height: 52px; font-size: 18px; color: var(--st-text-strong) !important; } } .Modal-body { padding: 0 var(--g) 110px; } .PhotoPick-search { height: 56px; } }
         /* Seçim çubuğu ekranın altına yayılır; düğme hep görünür */
-        .PhotoPick .PhotoPick-bar:not(.ArchivePick-plan) { left: 0; right: 0; bottom: 0; height: auto; min-height: 72px; padding: 10px var(--g); gap: 10px; transform: none; white-space: normal; img { display: none; } span { flex: 1; min-width: 0; margin: 0; } > button:not(.Button) { margin: 0; } .Button--primary { height: 48px; padding: 0 16px; white-space: nowrap; } }
+        .PhotoPick .PhotoPick-bar { left: 0; right: 0; bottom: 0; flex-wrap: wrap; width: auto; height: auto; padding: 12px var(--g); gap: 10px 20px; transform: none; img { display: none; } span { flex: 1 1 auto; margin: 0; } > button:not(.Button) { min-height: 32px; margin: 0; } .Button--primary { flex: 1 0 100%; height: 48px; padding: 0 16px; } }
+        .PhotoPick .ArchivePick-plan { label { flex: 1 1 100%; min-width: 0; margin: 0; } input { width: 100%; } }
         .PhotoPick-grid, .ArchivePick.ArchivePick .ArchivePick-folders { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; }
         .Modal.Insights { width: 100%; }
         .Insights-sum, .Insights-photos { grid-template-columns: repeat(2, minmax(0, 1fr)); }

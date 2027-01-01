@@ -698,7 +698,7 @@ export default class CategoryGallery extends Component {
                 let cutIndex = triviaMatch.index;
                 let matchedText = triviaMatch[0]; 
                 
-                let displayHeader = matchedText.toLowerCase().includes('merak') ? 'MERAKLISINA INFO' : 'T R I V I A';
+                let displayHeader = 'T R I V I A';
                 
                 const lastBlockquote = cleanHtml.lastIndexOf('<blockquote', cutIndex);
                 const lastP = cleanHtml.lastIndexOf('<p', cutIndex);

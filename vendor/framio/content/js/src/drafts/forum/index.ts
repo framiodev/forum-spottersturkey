@@ -22,7 +22,7 @@ function startScheduleWatcher() {
     const now = new Date().getTime();
     const hasDueScheduledDrafts = allDrafts.some((d) => {
       const s = d.scheduledFor();
-      return s && s.getTime() <= now;
+      return s && s.getTime() <= now && !d.scheduledValidationError();
     });
 
     if (hasDueScheduledDrafts) {
@@ -33,21 +33,12 @@ function startScheduleWatcher() {
           errorHandler: () => {}, // Don't show modal red alert
         })
         .then((res: any) => {
+          // Taslağı sunucu kendi yayımlamış olabilir (published 0 döner): liste her durumda tazelenir
+          app.drafts?.load(true, true);
           if (res && res.published > 0) {
-            // Reload drafts
-            if (app.drafts) {
-              app.drafts.load(true);
-            }
-
-            // If user is currently on a discussion page, smoothly reload it
-            if (app.current.data?.discussion) {
-              window.location.reload();
-            } else {
-              m.redraw();
-            }
-
-            // Notification alert
-            app.alerts.show({ type: 'success' }, 'Planlanan içeriğiniz başarıyla yayınlandı.');
+            // Açık konuya yeni gönderi, sayfa yenilenmeden düşer (upload-exif live.js)
+            window.dispatchEvent(new Event('framio:check-live'));
+            app.alerts.show({ type: 'success' }, 'Planlanan içeriğiniz yayımlandı.');
           }
         })
         .catch(() => {});

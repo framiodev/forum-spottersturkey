@@ -4,6 +4,7 @@ import ArchiveBrowser from '../assistant/ArchiveBrowser';
 import ArchivePick from './ArchivePick';
 import drive from '../assistant/drive';
 import folder from '../assistant/folder';
+import { upload } from '../assistant/AssistantPanel';
 import { prefetchAi } from './AttributeModal';
 import { isModernView } from '../utils/modernView';
 
@@ -117,6 +118,8 @@ export default class ArchivePickerModal extends Modal {
         <div className="Modal-body">
           <ArchivePick
             single={this.attrs.single}
+            adding
+            onUpload={this.attrs.canPlan && app.forum.attribute('framioAssistantEnabled') !== false ? (file, wm) => upload(file, wm) : null}
             progress={this.downloading ? { done: this.currentIndex, total: this.totalCount } : null}
             onShareSelected={(arr) => this.handlePick(arr)}
           />

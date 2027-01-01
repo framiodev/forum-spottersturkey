@@ -404,7 +404,7 @@ class MediaTagParser
             return $seen[$key] = true;
         }));
 
-        // Fotoğrafa özel Info ("📷 Fotoğraf 2, 3 · Meraklısına Info") → o görseller
+        // Fotoğrafa özel Info ("📷 Fotoğraf 2, 3 · T R I V I A", eskiden "Meraklısına Info") → o görseller
         $info = self::extractInfo($content);
         foreach ($result as $i => &$r) {
             $r['info'] = $info['photos'][$i + 1] ?? '';
@@ -437,7 +437,7 @@ class MediaTagParser
             }
 
             if (preg_match('/📷\s*Fotoğraf\s*([\d,\s]+)/u', $text, $pm)) {
-                $body = trim(preg_replace('/^.*?Merakl[ıi]s[ıi]na\s*Info\s*/iu', '', $text));
+                $body = trim(preg_replace('/^.*?(?:Merakl[ıi]s[ıi]na\s*Info|T\s*R\s*[İI]\s*V\s*[İI]\s*A)\s*/iu', '', $text));
                 foreach (array_filter(array_map('intval', preg_split('/[,\s]+/', $pm[1]))) as $n) {
                     $out['photos'][$n] = trim(($out['photos'][$n] ?? '') . ' ' . $body);
                 }

@@ -5,14 +5,14 @@ import { drawThumbFull } from '../utils/previewCache';
 import { isModernView } from '../utils/modernView';
 
 /**
- * Info (Meraklısına Info / Trivia) penceresi.
+ * Info (Trivia) penceresi.
  *
  * Birden fazla Info eklenebilir; her biri ya gönderinin tamamına ya da
  * seçilen fotoğraflara aittir. Sonuç dizi olarak döner:
  *   [{ scope: 'all' | 'photos', photos: [0, 2], text: '…', formatted: '…' }]
  * Gönderi geneli Info eski biçimdedir (T R I V I A başlığı); sosyal paylaşım
  * ve ana sayfa lightbox'ı onu bu başlıktan tanır. Fotoğrafa özel Info
- * "📷 Fotoğraf N, M · Meraklısına Info" başlığıyla eklenir; SEO eklentisi bu
+ * "📷 Fotoğraf N, M · T R I V I A" başlığıyla eklenir; SEO eklentisi bu
  * başlıktan Info'yu ilgili görsellere bağlar.
  */
 /** Dolu Info'lar, yerleştirmeye hazır biçimde */
@@ -24,9 +24,18 @@ export function infoResult(entries) {
       const formatted = e.scope === 'all'
         // Eski biçim korunur (sosyal paylaşım ve lightbox bu başlığı tanır)
         ? `> [b][i]T R I V I A[/i][/b]\n> \n${quoted}`
-        : `> **📷 Fotoğraf ${e.photos.map((p) => p + 1).join(', ')} · Meraklısına Info**\n>\n${quoted}`;
+        : `> **📷 Fotoğraf ${e.photos.map((p) => p + 1).join(', ')} · T R I V I A**\n>\n${quoted}`;
       return { scope: e.scope, photos: [...e.photos], text: e.text, formatted };
     });
+}
+
+/** Gönderi geneli Info'lar tek TRIVIA kartında birleşir; asistandan başlıksız düz metin de gelebilir */
+export function triviaBlock(infos) {
+  const bodies = infos
+    .map((x) => (typeof x === 'string' ? x : x.text || x.formatted || ''))
+    .map((t) => t.replace(/^> ?/gm, '').replace(/^\s*(?:\*\*|\[\/?[bi]\])*\s*(?:T R I V I A|Meraklısına Info)\s*(?:\*\*|\[\/?[bi]\])*\s*/i, '').trim())
+    .filter(Boolean);
+  return bodies.length ? '> [b][i]T R I V I A[/i][/b]\n> \n' + bodies.join('\n\n').split('\n').map((l) => '> ' + l).join('\n') : '';
 }
 
 export default class InfoModal extends Modal {

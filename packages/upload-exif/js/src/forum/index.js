@@ -195,6 +195,7 @@ app.initializers.add('framio/upload-exif', () => {
           aria-label="Drive / Klasörümden Fotoğraf Seç"
           onclick={() =>
             app.modal.show(ArchivePickerModal, {
+              canPlan: true,
               onPick: (files) => {
                 if (this._framioUploadBtn) {
                   this._framioUploadBtn.process({ target: { files, value: '' } });

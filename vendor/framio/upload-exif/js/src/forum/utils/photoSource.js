@@ -113,6 +113,8 @@ export function pickFromArchive(onFiles, { single = false, stacked = false } = {
     ArchivePickerModal,
     {
       single,
+      // Açık pencereye fotoğraf eklenirken planlama olmaz: o pencere zaten paylaşılacak gönderidir
+      canPlan: !stacked,
       onPick: (files) => {
         if (stacked) app.modal.close();
         onFiles(files);

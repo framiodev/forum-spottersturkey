@@ -3,7 +3,7 @@ import app from 'flarum/forum/app';
 import AttributeModal from '../components/AttributeModal';
 import PhotoDeskModal from '../components/PhotoDeskModal';
 import { isModernView } from './modernView';
-import InfoModal from '../components/InfoModal';
+import InfoModal, { triviaBlock } from '../components/InfoModal';
 import { photoCodes, photoId, replacePhoto, splitKunye, uploadSwap, dropUpload, inheritDetails, discardPhoto } from './postPhotos';
 
 const KUNYE_BLOCK_RE = /(\[framio-kunye[^\]]*\])([\s\S]*?)(\[\/framio-kunye\])/gi;
@@ -308,10 +308,10 @@ function saveMusicAndPin(imageIds, customData) {
 
 /** Info penceresinin sonucu (dizi) → gönderi metni; UploadButton.finishProcess ile aynı biçim */
 function infoText(infos) {
-  if (!Array.isArray(infos)) return infos || '';
+  if (!Array.isArray(infos)) return triviaBlock([infos || '']);
   const own = infos.filter((x) => x.scope === 'photos').map((x) => x.formatted);
-  const all = infos.filter((x) => x.scope !== 'photos').map((x) => x.formatted).join('\n>\n');
-  if (all) own.push('> **Meraklısına Info**\n>\n' + all.split('\n').map((line) => '> ' + line).join('\n'));
+  const all = triviaBlock(infos.filter((x) => x.scope !== 'photos'));
+  if (all) own.push(all);
   return own.join('\n\n');
 }
 

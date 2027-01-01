@@ -12,8 +12,8 @@ const thumb = (src) => String(src || '').replace(/=s\d+(-[a-z]+)?$/, '=s600');
  * Drive ve klasör seçicinin yeni tasarımı ("Fotoğraflarım" ile aynı dil).
  * Klasör okuma, arama ve "sitede var" denetimi ArchiveBrowser'dan gelir.
  *
- * attrs: single (yalnız bir fotoğraf seçilir), onShareSelected(seçilenler), progress ({ done, total } | null)
- * Asistanda ayrıca: onUpload (ileri tarihe planlama için), onSources (kaynak ayarlarını açar)
+ * attrs: single (yalnız bir fotoğraf seçilir), adding (seçilenler yazılan gönderiye eklenir), onShareSelected(seçilenler), progress ({ done, total } | null)
+ * Ayrıca: onUpload (verilirse ileri tarihe planlanabilir), onSources (kaynak ayarlarını açar)
  */
 export default class ArchivePick extends ArchiveBrowser {
   goHome() {
@@ -32,6 +32,8 @@ export default class ArchivePick extends ArchiveBrowser {
 
   open(node, index = -1) {
     this.stopSearch();
+    // Kaynaktan başlanınca yol baştan kurulur (son klasör o sırada geri yükleniyor olabilir)
+    if (node.root && index < 0) this.crumbs = [];
     this.openNode(node, index);
   }
 
@@ -60,10 +62,23 @@ export default class ArchivePick extends ArchiveBrowser {
     if (this.searching) return <div className="ArchivePick-path"><b>“{this.searchQuery.trim()}” için sonuçlar</b></div>;
     if (!this.crumbs.length) return null;
     const last = this.crumbs.length - 1;
+    // Derine inildikçe yol uzamaz: son iki klasör görünür, üsttekiler noktalı menüdedir
+    const from = this.crumbs.length > 2 ? last - 1 : 0;
+    const close = () => { this.crumbMenuOpen = false; };
     return (
       <nav className="ArchivePick-path" aria-label="Klasör yolu">
-        <button type="button" onclick={() => this.goHome()}>Kaynaklar</button>
-        {this.crumbs.map((c, i) => [
+        {from ? (
+          <span className="ArchivePick-more FramioAssistant-crumbOverflow">
+            <button type="button" title="Üst klasörler" aria-label="Üst klasörler" aria-expanded={String(!!this.crumbMenuOpen)} onclick={() => { this.crumbMenuOpen = !this.crumbMenuOpen; }}><i className="fas fa-ellipsis-h"></i></button>
+            {this.crumbMenuOpen ? (
+              <span className="ArchivePick-menu">
+                <button type="button" onclick={() => { close(); this.goHome(); }}>Kaynaklar</button>
+                {this.crumbs.slice(0, from).map((c, i) => <button type="button" title={c.name} onclick={() => { close(); this.open(c, i); }}>{c.name}</button>)}
+              </span>
+            ) : null}
+          </span>
+        ) : <button type="button" onclick={() => this.goHome()}>Kaynaklar</button>}
+        {this.crumbs.map((c, i) => i < from ? null : [
           <i className="fas fa-chevron-right" aria-hidden="true"></i>,
           i === last ? <b>{c.name}</b> : <button type="button" onclick={() => this.open(c, i)}>{c.name}</button>,
         ])}
@@ -151,7 +166,7 @@ export default class ArchivePick extends ArchiveBrowser {
         </span>
         {progress ? null : <button type="button" onclick={() => this.selected.clear()}>Temizle</button>}
         {this.attrs.onUpload ? <button type="button" onclick={() => { this.showPlan = true; this.planStatus = ''; }}>İleri tarihe planla</button> : null}
-        <Button className="Button Button--primary" disabled={!!progress} onclick={() => this.add()}>{progress ? 'Hazırlanıyor' : this.attrs.onUpload ? 'Şimdi paylaş' : this.attrs.single ? 'Bu fotoğrafı kullan' : n > 1 ? `${n} fotoğrafı ekle` : 'Fotoğrafı ekle'}</Button>
+        <Button className="Button Button--primary" disabled={!!progress} onclick={() => this.add()}>{progress ? 'Hazırlanıyor' : this.attrs.onUpload && !this.attrs.adding ? 'Şimdi paylaş' : this.attrs.single ? 'Bu fotoğrafı kullan' : n > 1 ? `${n} fotoğrafı ekle` : 'Fotoğrafı ekle'}</Button>
         {progress ? <i className="ArchivePick-progress" style={{ width: (progress.done / progress.total) * 100 + '%' }}></i> : null}
       </div>
     );
