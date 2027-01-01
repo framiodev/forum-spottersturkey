@@ -236,11 +236,13 @@ class VehicleCatalog
                 }
             }
         }
+        // Setra'nın model adı sayıdır ("S 516 HD"): okunan sayı öbür uzunlukları eler. "/2" gövdede yazmaz, o yüzden aranmaz
+        if (preg_match('/\bS\s?([2-5]\d{2})\b/u', $text, $m) && $this->withWords('Setra', [$m[1]])) $words['Setra'][$m[1]] = true;
         // Karede başka araç da varsa iki marka okunmuş olabilir: o zaman yazı kanıt sayılmaz
         if (count($brands) > 1 || (!$brands && count($words) > 1)) return ['brand' => '', 'words' => []];
         $brand = (string) (array_key_first($brands) ?? array_key_first($words) ?? '');
 
-        return ['brand' => $brand, 'words' => array_keys($words[$brand] ?? [])];
+        return ['brand' => $brand, 'words' => array_map('strval', array_keys($words[$brand] ?? []))];
     }
 
     /** Okunan kelimelerin hepsini taşıyan panel modelleri, forumda çok geçenden aza */
