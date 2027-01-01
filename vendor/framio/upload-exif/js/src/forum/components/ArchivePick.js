@@ -12,7 +12,7 @@ const thumb = (src) => String(src || '').replace(/=s\d+(-[a-z]+)?$/, '=s600');
  * Drive ve klasör seçicinin yeni tasarımı ("Fotoğraflarım" ile aynı dil).
  * Klasör okuma, arama ve "sitede var" denetimi ArchiveBrowser'dan gelir.
  *
- * attrs: onShareSelected(seçilenler), progress ({ done, total } | null)
+ * attrs: single (yalnız bir fotoğraf seçilir), onShareSelected(seçilenler), progress ({ done, total } | null)
  * Asistanda ayrıca: onUpload (ileri tarihe planlama için), onSources (kaynak ayarlarını açar)
  */
 export default class ArchivePick extends ArchiveBrowser {
@@ -51,6 +51,11 @@ export default class ArchivePick extends ArchiveBrowser {
     this.attrs.onShareSelected(picked);
   }
 
+  toggleSelect(img) {
+    if (this.attrs.single && !this.selected.has(img.key)) this.selected.clear();
+    super.toggleSelect(img);
+  }
+
   path() {
     if (this.searching) return <div className="ArchivePick-path"><b>“{this.searchQuery.trim()}” için sonuçlar</b></div>;
     if (!this.crumbs.length) return null;
@@ -87,9 +92,11 @@ export default class ArchivePick extends ArchiveBrowser {
     return [
       <div className="ArchivePick-count">
         <span>{this.images.length} fotoğraf</span>
-        <button type="button" onclick={() => this.images.forEach((img) => (all ? this.selected.delete(img.key) : this.selected.set(img.key, img)))}>
-          {all ? 'Seçimi kaldır' : 'Tümünü seç'}
-        </button>
+        {this.attrs.single ? null : (
+          <button type="button" onclick={() => this.images.forEach((img) => (all ? this.selected.delete(img.key) : this.selected.set(img.key, img)))}>
+            {all ? 'Seçimi kaldır' : 'Tümünü seç'}
+          </button>
+        )}
       </div>,
       <div className="PhotoPick-grid">
         {this.images.map((img) => {
@@ -98,7 +105,7 @@ export default class ArchivePick extends ArchiveBrowser {
             <div key={img.key} className={'PhotoPick-item' + (at >= 0 ? ' is-on' : '')}>
               <button type="button" className="PhotoPick-photo" aria-pressed={String(at >= 0)} aria-label={img.name} onclick={() => this.toggleSelect(img)}>
                 {img.thumb ? <img src={thumb(img.thumb)} alt="" loading="lazy" referrerpolicy="no-referrer" /> : <i className="far fa-image"></i>}
-                <b>{at >= 0 ? at + 1 : null}</b>
+                <b>{at < 0 ? null : this.attrs.single ? <i className="fas fa-check"></i> : at + 1}</b>
               </button>
               <div className="ArchivePick-name" title={img.name}><span>{img.name}</span>{this.isSeen(img.name) ? <em>Sitede var</em> : null}</div>
             </div>
@@ -144,7 +151,7 @@ export default class ArchivePick extends ArchiveBrowser {
         </span>
         {progress ? null : <button type="button" onclick={() => this.selected.clear()}>Temizle</button>}
         {this.attrs.onUpload ? <button type="button" onclick={() => { this.showPlan = true; this.planStatus = ''; }}>İleri tarihe planla</button> : null}
-        <Button className="Button Button--primary" disabled={!!progress} onclick={() => this.add()}>{progress ? 'Hazırlanıyor' : this.attrs.onUpload ? 'Şimdi paylaş' : n > 1 ? `${n} fotoğrafı ekle` : 'Fotoğrafı ekle'}</Button>
+        <Button className="Button Button--primary" disabled={!!progress} onclick={() => this.add()}>{progress ? 'Hazırlanıyor' : this.attrs.onUpload ? 'Şimdi paylaş' : this.attrs.single ? 'Bu fotoğrafı kullan' : n > 1 ? `${n} fotoğrafı ekle` : 'Fotoğrafı ekle'}</Button>
         {progress ? <i className="ArchivePick-progress" style={{ width: (progress.done / progress.total) * 100 + '%' }}></i> : null}
       </div>
     );

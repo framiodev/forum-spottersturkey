@@ -404,6 +404,9 @@
         .PhotoDesk .PhotoDesk-go { width: 100%; }
         .PhotoDesk.is-card .PhotoDesk-fields, .PhotoDesk.is-card .PhotoDesk-fields.is-many { grid-template-columns: 1fr 1fr; padding: 10px var(--g) 0; }
         .PhotoPick-search, .ArchivePick .PhotoPick-search { position: static; width: 100%; }
+        .Modal.PhotoPick { .Modal-header { height: 0; min-height: 0; padding: 0; h3 { display: block !important; position: absolute; top: 0; left: 52px; right: 16px; margin: 0; line-height: 52px; font-size: 18px; color: var(--st-text-strong) !important; } } .Modal-body { padding: 0 var(--g) 110px; } .PhotoPick-search { height: 56px; } }
+        /* Seçim çubuğu ekranın altına yayılır; düğme hep görünür */
+        .PhotoPick .PhotoPick-bar:not(.ArchivePick-plan) { left: 0; right: 0; bottom: 0; height: auto; min-height: 72px; padding: 10px var(--g); gap: 10px; transform: none; white-space: normal; img { display: none; } span { flex: 1; min-width: 0; margin: 0; } > button:not(.Button) { margin: 0; } .Button--primary { height: 48px; padding: 0 16px; white-space: nowrap; } }
         .PhotoPick-grid, .ArchivePick.ArchivePick .ArchivePick-folders { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; }
         .Modal.Insights { width: 100%; }
         .Insights-sum, .Insights-photos { grid-template-columns: repeat(2, minmax(0, 1fr)); }

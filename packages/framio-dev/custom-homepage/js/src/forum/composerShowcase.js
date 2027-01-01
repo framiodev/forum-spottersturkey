@@ -40,7 +40,12 @@ function store(composer, parts) {
 
 const upload = (parts) => parts.editor && parts.editor._framioUploadBtn;
 
-function pickPhotos(parts) {
+function pickPhotos(parts, anchor) {
+  // Bağlı Drive'ı olan üyeye kaynak bu düğmenin yanında sorulur
+  if (upload(parts) && upload(parts).choose) {
+    upload(parts).choose(anchor);
+    return;
+  }
   const button = upload(parts) && upload(parts).element;
   if (button) (button.matches('button') ? button : button.querySelector('button')).click();
 }
@@ -142,7 +147,7 @@ function photoStrip(composer, parts, kind) {
         ));
       })}
       {[
-        <button key="add" type="button" className="Compose-add" disabled={busy} onclick={() => pickPhotos(parts)}>
+        <button key="add" type="button" className="Compose-add" disabled={busy} onclick={(e) => pickPhotos(parts, e.currentTarget)}>
           <i className={busy ? 'fas fa-spinner fa-spin' : 'fas fa-camera'} aria-hidden="true"></i>
           {label}
         </button>,

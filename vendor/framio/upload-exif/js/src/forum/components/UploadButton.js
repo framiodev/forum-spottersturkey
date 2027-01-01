@@ -10,6 +10,7 @@ import ArchivePickerModal, { hasArchiveSources } from './ArchivePickerModal';
 import { findArchiveExifInfo } from '../utils/exifYear';
 import PhotoDeskModal from './PhotoDeskModal';
 import { isModernView } from '../utils/modernView';
+import { askSource, loadSources, pickFromArchive } from '../utils/photoSource';
 
 export default class UploadButton extends Component {
   oninit(vnode) {
@@ -20,6 +21,7 @@ export default class UploadButton extends Component {
     this.isHoveringCancel = false;
     this.session = null;
     if (this.attrs.editor) this.attrs.editor._framioUploadBtn = this;
+    loadSources();
   }
 
   oncreate(vnode) {
@@ -42,6 +44,19 @@ export default class UploadButton extends Component {
     setTimeout(() => {
       this.continueClassicUpload(pending.fileList, pending.discussionId || activeId);
     }, 80);
+  }
+
+  /** Kaynak sorulur; anchor: menünün yanında açılacağı düğme (yazma penceresindeki "Fotoğraf ekle" de buradan açar) */
+  choose(anchor) {
+    if (this.loading) return;
+    const input = this.element.querySelector('input');
+    askSource(anchor || this.element, {
+      device: () => {
+        this.armPickerWait(input);
+        input.click();
+      },
+      archive: () => pickFromArchive((files) => this.process({ target: { files, value: '' } })),
+    });
   }
 
   renderSubmitProgress() {
@@ -89,11 +104,9 @@ export default class UploadButton extends Component {
     const buttonClasses = ['Button', 'spotter-upload-button', 'hasIcon', 'Button--link', 'Button--icon'].join(' ');
     return (
       <Tooltip text={this.loading ? 'Yükleniyor...' : 'Fotoğraf Yükle'}> 
-        <button className={buttonClasses} type="button" disabled={this.loading} onclick={() => {
-            if (this.loading) return;
-            const input = this.element.querySelector('input');
-            this.armPickerWait(input);
-            input.click();
+        <button className={buttonClasses} type="button" disabled={this.loading} onclick={(e) => {
+            // Gizli dosya seçicinin kendi tıklaması da düğmeye ulaşır
+            if (e.target.tagName !== 'INPUT') this.choose(e.currentTarget);
         }}>
             <Icon name="fas fa-camera" />
             <span className="Button-label">{document.documentElement.classList.contains('St-New') ? 'Fotoğraf ekle' : 'Fotoğraf Yükle'}</span>

@@ -7,6 +7,7 @@ import InfoModal, { infoResult } from './InfoModal';
 import ModelCombobox from './ModelCombobox';
 import { cityPlaces, names, mergePlace, placeCity } from '../utils/names';
 import { drawPreview, drawThumbFull, fileUrl } from '../utils/previewCache';
+import { askSource, loadSources, pickFromArchive } from '../utils/photoSource';
 import { photoCodes, photoId, canRemovePhotos, removePhoto } from '../utils/postPhotos';
 
 /**
@@ -77,6 +78,7 @@ export default class PhotoDeskModal extends AttributeModal {
     }
 
     super.oninit(vnode);
+    loadSources();
     if (this.editMode) {
       this.placesAtStart = [this.location(), ...this.photoData.map((d) => d && d.location)].map((x) => String(x || '').trim()).filter(Boolean);
       this.initPostPhotos();
@@ -186,6 +188,19 @@ export default class PhotoDeskModal extends AttributeModal {
     this.sign.addMoreFiles(e);
   }
 
+  /** Cihaz ya da bağlı Drive/klasör; input: düğmenin içindeki gizli dosya seçici */
+  choosePhotos(e, single, onFiles) {
+    const button = e.currentTarget;
+    const input = button.querySelector('input');
+    // Gizli seçicinin kendi tıklaması da düğmeye ulaşır
+    if (e.target === input) return;
+    e.redraw = false;
+    askSource(button, {
+      device: () => input.click(),
+      archive: () => pickFromArchive(onFiles, { single, stacked: true }),
+    });
+  }
+
   removePhoto() {
     const n = this.files.length;
     if (n < 2) return this.hide();
@@ -277,9 +292,7 @@ export default class PhotoDeskModal extends AttributeModal {
     this.showPhoto(this.photoIndex);
   }
 
-  swapPosted(e) {
-    const file = e.target.files && e.target.files[0];
-    e.target.value = '';
+  swapPosted(file) {
     if (!file) return;
     const author = this.attrs.post && this.attrs.post.user && this.attrs.post.user();
     const me = app.session.user;
@@ -311,7 +324,14 @@ export default class PhotoDeskModal extends AttributeModal {
         {note ? <span className="PhotoDesk-pending">{note}<button type="button" disabled={this.saving} onclick={() => this.undoPhoto()}>Geri al</button></span> : null}
         <span className="PhotoDesk-gap"></span>
         {this.photoIndex < this.editImages.length ? [
-          <label className="PhotoDesk-tool"><i className="fas fa-sync-alt"></i>Değiştir<input type="file" accept="image/*" disabled={this.saving} onchange={(e) => this.swapPosted(e)} /></label>,
+          <button type="button" className="PhotoDesk-tool" disabled={this.saving} onclick={(e) => this.choosePhotos(e, true, (files) => this.swapPosted(files[0]))}>
+            <i className="fas fa-sync-alt"></i>Değiştir
+            <input type="file" accept="image/*" tabindex="-1" aria-hidden="true" onchange={(e) => {
+              const file = e.target.files[0];
+              e.target.value = '';
+              this.swapPosted(file);
+            }} />
+          </button>,
           <button type="button" className="PhotoDesk-tool" disabled={this.saving} onclick={() => this.removePosted()}><i className="fas fa-trash-alt"></i>Çıkar</button>,
         ] : null}
       </div>
@@ -798,10 +818,10 @@ export default class PhotoDeskModal extends AttributeModal {
             </button>
           );
         }).concat(this.editMode || this.sigOnly ? [] : [
-          <label key="add" className="PhotoDesk-add" title="Fotoğraf ekle" aria-label="Fotoğraf ekle">
+          <button type="button" key="add" className="PhotoDesk-add" title="Fotoğraf ekle" aria-label="Fotoğraf ekle" onclick={(e) => this.choosePhotos(e, false, (files) => this.addPhotos({ target: { files, value: '' } }))}>
             <i className="fas fa-plus"></i>
-            <input type="file" multiple accept="image/*" onchange={(e) => this.addPhotos(e)} />
-          </label>,
+            <input type="file" multiple accept="image/*" tabindex="-1" aria-hidden="true" onchange={(e) => this.addPhotos(e)} />
+          </button>,
         ])}
       </div>
     );

@@ -116,6 +116,7 @@ export default class ArchivePickerModal extends Modal {
       return (
         <div className="Modal-body">
           <ArchivePick
+            single={this.attrs.single}
             progress={this.downloading ? { done: this.currentIndex, total: this.totalCount } : null}
             onShareSelected={(arr) => this.handlePick(arr)}
           />

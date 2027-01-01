@@ -274,29 +274,6 @@
             }
         }
 
-        /* Yayımlanmış mesajın fotoğrafı değiştirilirken */
-        .PhotoDesk label.PhotoDesk-tool {
-            position: relative;
-            margin: 0;
-            font: inherit;
-            color: inherit;
-            cursor: pointer;
-
-            input {
-                position: absolute;
-                inset: 0;
-                width: 100%;
-                opacity: 0;
-                cursor: pointer;
-                font-size: 0;
-            }
-
-            &:has(input:focus-visible) {
-                outline: 2px solid #fff;
-                outline-offset: 2px;
-            }
-        }
-
         .PhotoDesk .PhotoDesk-pending {
             font-weight: 400;
 
@@ -320,6 +297,51 @@
 
             &:hover i {
                 color: #fff;
+            }
+        }
+
+        /* Fotoğraf cihazdan mı, Drive'dan mı */
+        .PhotoSource.PhotoSource.PhotoSource {
+            position: fixed;
+            z-index: 1100;
+            width: max-content;
+            min-width: 236px;
+            max-width: ~"calc(100vw - 16px)";
+            padding: 7px 0;
+            font-family: var(--st-font);
+            font-size: 15px;
+            color: var(--st-text-strong);
+            background: var(--st-canvas);
+            border: 1px solid var(--st-rule);
+            box-shadow: var(--st-float);
+
+            button {
+                display: flex;
+                align-items: center;
+                gap: 12px;
+                width: 100%;
+                min-height: 44px;
+                padding: 0 18px;
+                font: inherit;
+                font-weight: 600;
+                color: inherit;
+                text-align: left;
+                background: none;
+                border: 0;
+                cursor: pointer;
+
+                &:hover,
+                &:focus-visible {
+                    color: var(--st-accent);
+                    background: var(--st-surface-hover);
+                    outline: 0;
+                }
+            }
+
+            i {
+                width: 18px;
+                text-align: center;
+                color: var(--st-text-muted);
             }
         }
 
