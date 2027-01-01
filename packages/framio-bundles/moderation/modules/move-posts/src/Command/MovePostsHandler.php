@@ -220,13 +220,10 @@ class MovePostsHandler
      */
     protected function copyPosts(EloquentCollection $posts, Discussion $targetDiscussion, bool $newDiscussion): EloquentCollection
     {
-        $lastNumber = (int) ($targetDiscussion->posts()->max('number') ?? 0);
         $copiedPosts = new EloquentCollection();
         $now = Carbon::now();
 
         foreach ($posts as $index => $sourcePost) {
-            $lastNumber++;
-
             $newPost = new CommentPost();
             $newPost->discussion_id = $targetDiscussion->id;
             $newPost->user_id = $sourcePost->user_id;
@@ -236,8 +233,8 @@ class MovePostsHandler
             ]));
             $newPost->created_at = $now->copy()->addSeconds($index);
             $newPost->ip_address = $sourcePost->ip_address;
-            $newPost->number = $lastNumber;
             $newPost->is_private = (bool) $sourcePost->is_private;
+            // Sıra numarasını Flarum kaydederken kendisi verir
             $newPost->save();
 
             $copiedPosts->push($newPost);
@@ -247,7 +244,6 @@ class MovePostsHandler
             $targetDiscussion->setFirstPost($copiedPosts->first());
         }
 
-        $targetDiscussion->post_number_index = $lastNumber;
         $targetDiscussion->refreshCommentCount();
         $targetDiscussion->refreshParticipantCount();
         $targetDiscussion->refreshLastPost();
