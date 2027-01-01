@@ -28,6 +28,13 @@ class PlaceReader
     ) {
     }
 
+    /** Yanıttaki yer alanları. İlk bakış hep hafif modeldedir; ikincisi kota dolunca hafif modele düşer */
+    public static function fields(array $answer, bool $first = false): array
+    {
+        return array_intersect_key($answer, array_flip(['signs', 'city', 'place', 'evidence', 'location_confidence']))
+            + ['weak' => $first || VisionAnalyzer::isWeak((string) ($answer['_model'] ?? ''))];
+    }
+
     /** İlk bakıştaki kısa yer sorusu: yalnız okunan tabela ve kesin tanınan yapı */
     public function brief(bool $city = false): string
     {
@@ -144,15 +151,25 @@ class PlaceReader
 
         $record = $this->memory->record('place');
         $guess = '';
+        $solid = [];
+        $twice = [];
         foreach ($answers as $a) {
             $conf = strtolower((string) ($a['location_confidence'] ?? $a['confidence'] ?? 'low'));
             $ev = strtolower((string) ($a['evidence'] ?? 'guess'));
-            if ($ev === 'sign' && trim((string) ($a['signs'] ?? '')) === '') $ev = 'landmark';
+            // Okunan yazı yerin adını taşımıyorsa tabela kanıtı değildir
+            $signs = NameList::fold((string) ($a['signs'] ?? ''));
+            $names = array_filter(explode(' ', NameList::fold(($a['city'] ?? '') . ' ' . ($a['place'] ?? ''))), fn ($x) => strlen($x) >= 3 && !in_array($x, ['otogari', 'otogar', 'terminali', 'tesisleri', 'dinlenme'], true));
+            $read = (bool) array_filter($names, fn ($x) => str_contains($signs, $x));
+            if ($ev === 'sign' && ($signs === '' || (!empty($a['weak']) && !$read))) $ev = 'landmark';
             $w = ['sign' => ['high' => 3.2, 'medium' => 2.0, 'low' => 0.8], 'landmark' => ['high' => 2.7, 'medium' => 1.1, 'low' => 0.4]][$ev][$conf]
                 ?? ['high' => 1.0, 'medium' => 0.6, 'low' => 0.2][$conf] ?? 0.2;
             $w *= $a['weight'] ?? 1;
             $name = $this->canonical((string) ($a['city'] ?? ''), (string) ($a['place'] ?? '')) ?: (string) ($a['city'] ?? '');
             $guess = $guess ?: $name;
+            // Hafif modelin "tanıdım" demesi tek başına il yazdırmaz: tabela, başka kanıt ya da iki bakışta aynı bilinen yer gerekir
+            $ck = NameList::fold(trim((string) ($a['city'] ?? '')));
+            if (empty($a['weak']) || $ev === 'sign') $solid[$ck] = true;
+            elseif ($ev === 'landmark' && $conf === 'high' && $name !== '' && NameList::fold($name) !== $ck && ($twice[$name] = ($twice[$name] ?? 0) + 1) > 1) $solid[$ck] = true;
             $past = $record[VehicleCatalog::key($name)] ?? null;
             if ($past && $past['n'] >= 4) $w *= max(0.4, min(1.2, (($past['ok'] + 2) / ($past['n'] + 2.4)) / 0.8));
             $add((string) ($a['city'] ?? ''), (string) ($a['place'] ?? ''), $w, 'ai', $ev === 'sign' && $conf === 'high');
@@ -174,7 +191,7 @@ class PlaceReader
         $lead = fn (array $v, float $min) => $v && $v[0] >= $min && $v[0] >= ($v[1] ?? 0) * self::LEAD;
 
         $topCity = (string) array_key_first($city);
-        $cityOk = $lead(array_values($city), 1.6);
+        $cityOk = $lead(array_values($city), 1.6) && (isset($solid[$topCity]) || array_diff_key($cityWhy[$topCity] ?? [], ['ai' => 1]));
         $pk = (string) array_key_first($place);
         $placeOk = $cityOk && $pk !== '' && $place[$pk][1] === $topCity && $lead(array_map(fn ($p) => $p[0], array_values($place)), self::SURE);
         $from = $placeOk ? $why[$pk] : ($cityOk ? $cityWhy[$topCity] : []);

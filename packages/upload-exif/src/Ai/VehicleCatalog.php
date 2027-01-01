@@ -262,6 +262,42 @@ class VehicleCatalog
         return array_map('strval', $out);
     }
 
+    /** Modelin aks sayısı (2 | 3); kesin bilinmiyorsa null. Setra S 516 HD 3, S 516 HD/2 2 akslıdır */
+    public static function axles(string $brand, string $model): ?int
+    {
+        if ($brand === 'Setra') {
+            if (str_ends_with($model, '/2') || preg_match('/^S [45]1[15] HD$/', $model)) return 2;
+
+            return preg_match('/HDH$|^S (516 HD|517 HD|519 HD|417 GT-HD|419 GT-HD|[45]31 DT)$/', $model) ? 3 : null;
+        }
+        if ($brand === 'Mercedes-Benz' && preg_match('/^(?:Travego|Tourismo) (1[57])\b/', $model, $m)) return $m[1] === '17' ? 3 : 2;
+
+        return null;
+    }
+
+    /** "2", "2 aks" → 2; okunmadıysa ya da anlamsızsa null */
+    public static function axleCount($value): ?int
+    {
+        return preg_match('/^\s*([23])(?!\d)/', (string) $value, $m) ? (int) $m[1] : null;
+    }
+
+    /**
+     * Okunan yazının ve görünen aks sayısının bıraktığı modeller: "S 516 HD" + 2 aks → [S 516 HD/2].
+     * Setra'da sayının yanındaki harfler de okunduysa (HD, HDH, GT-HD) öbürleri elenir.
+     */
+    public function readModels(array $badge, string $text, ?int $axles): array
+    {
+        if ($badge['brand'] === '' || !$badge['words']) return [];
+        $models = $this->withWords($badge['brand'], $badge['words']);
+        if ($badge['brand'] === 'Setra' && preg_match('/\bS\s?[2-5]\d{2}\s*(GT[\s-]?HD|HDH|HD|GT|DT)\b/iu', $text, $m)) {
+            $type = self::key($m[1]);
+            $models = array_values(array_filter($models, fn ($x) => self::key((string) preg_replace('~^S \d+\s*|/2$~', '', $x)) === $type));
+        }
+        if ($axles !== null) $models = array_values(array_filter($models, fn ($x) => (self::axles($badge['brand'], $x) ?? $axles) === $axles));
+
+        return $models;
+    }
+
     /** Forumdaki paylaşım sayısı */
     public function count(string $brand, string $model): int
     {

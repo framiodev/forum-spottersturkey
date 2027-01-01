@@ -3,6 +3,7 @@
 namespace Framio\UploadExif\Api\Controller;
 
 use Flarum\Http\RequestUtil;
+use Framio\UploadExif\Ai\PlaceReader;
 use Framio\UploadExif\Ai\VehicleCatalog;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
@@ -330,7 +331,7 @@ class AnalyzeMediaAiController implements RequestHandlerInterface
                 if (($read['brand'] !== '' && $read['brand'] !== $known['brand']) || array_diff($read['words'], VehicleCatalog::tokens($known['model']))) $known = null;
             }
 
-            $before = $this->places->decide([$this->placeFields($first)], $scenes, $session, $detailed);
+            $before = $this->places->decide([PlaceReader::fields($first, true)], $scenes, $session, $detailed);
             $need = [
                 'vehicle' => !$fromPlate && !$known && $this->looks->needsVehicle($first, (string) ($first['company'] ?? '')),
                 'place' => $exif['lat'] === null && $before['place'] === '' && !in_array(strtolower((string) ($first['subject'] ?? '')), ['person', 'interior', 'detail'], true),
@@ -381,8 +382,8 @@ class AnalyzeMediaAiController implements RequestHandlerInterface
             }
         } elseif (!$quick) {
             $answers = [];
-            if (!empty($second['city']) || !empty($second['signs'])) $answers[] = $this->placeFields($second);
-            $answers[] = $this->placeFields($first) + ($answers ? ['weight' => 0.5] : []);
+            if (!empty($second['city']) || !empty($second['signs'])) $answers[] = PlaceReader::fields($second);
+            $answers[] = PlaceReader::fields($first, true) + ($answers ? ['weight' => 0.5] : []);
             $d = $this->places->decide($answers, $scenes, $session, $detailed);
             $placeOptions = $d['options'];
             $placeGuess = $d['guess'];
@@ -394,7 +395,7 @@ class AnalyzeMediaAiController implements RequestHandlerInterface
             if ($locSource !== 'similar') $similar = null;
         }
         unset($data['city'], $data['place'], $data['location_confidence'], $data['location'], $data['location_guess'],
-            $data['signs'], $data['evidence'], $data['badge'], $data['brand_seen'], $data['confidence'], $data['others'], $data['kind'], $data['box'], $data['face'], $data['seen']);
+            $data['signs'], $data['evidence'], $data['badge'], $data['brand_seen'], $data['axles'], $data['split'], $data['confidence'], $data['others'], $data['kind'], $data['box'], $data['face'], $data['seen']);
 
         // Künyedeki yıl ÇEKİM yılıdır ('26): fotoğrafın EXIF tarihinden alınır. Yapay zekanın tahmin
         // ettiği model yılı (ör. 2012) bu alana yazılmaz; EXIF yoksa yıl boş kalır (tarayıcı dosya tarihini kullanır).
@@ -503,11 +504,6 @@ class AnalyzeMediaAiController implements RequestHandlerInterface
         return $data;
     }
 
-    protected function placeFields(array $data): array
-    {
-        return array_intersect_key($data, array_flip(['signs', 'city', 'place', 'evidence', 'location_confidence']));
-    }
-
     /**
      * Marka ve model kararı. Plaka forumda kayıtlıysa o künye esastır. Kesin değilse model boş kalır, olası modeller
      * künyedeki listede öne çıkar; doğruluk kipinde (asistan) en güçlü aday yine de yazılır.
@@ -516,7 +512,7 @@ class AnalyzeMediaAiController implements RequestHandlerInterface
      */
     protected function decideVehicle(array $data, array $side, bool $fromPlate, bool $deep, bool $needed = false, array $second = []): array
     {
-        $fields = array_flip(['badge', 'brand', 'brand_seen', 'model', 'confidence', 'others']);
+        $fields = array_flip(['badge', 'brand', 'brand_seen', 'axles', 'split', 'model', 'confidence', 'others', '_model']);
         $answers = $this->vehicles->answers(array_intersect_key($data, $fields), array_intersect_key($second, $fields), $needed);
         $near = [];
         foreach ((array) ($side['vehicle_sim'] ?? []) as $n) {
@@ -537,9 +533,9 @@ class AnalyzeMediaAiController implements RequestHandlerInterface
         $raw = trim((string) ($data['model'] ?? ''));
         $data['brand'] = $d['brand'];
         $data['model'] = $d['model'];
-        if (!$d['sure'] && $deep && $d['options']) [$data['brand'], $data['model']] = [$d['options'][0]['brand'], $d['options'][0]['model']];
-        // Konu bulma, model kesinleşmese de en güçlü adayı kullanır
-        if ($data['model'] === '') $data['model_guess'] = $d['options'][0]['model'] ?? $raw;
+        if (!$d['sure'] && $deep && $d['held'] && $d['options']) [$data['brand'], $data['model']] = [$d['options'][0]['brand'], $d['options'][0]['model']];
+        // Konu bulma, model kesinleşmese de markası belli en güçlü adayı kullanır
+        if ($data['model'] === '' && $d['held']) $data['model_guess'] = $d['options'][0]['model'] ?? $raw;
 
         return [array_filter($data, fn ($v) => $v !== ''), $info];
     }

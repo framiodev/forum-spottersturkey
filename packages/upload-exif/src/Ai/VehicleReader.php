@@ -15,6 +15,8 @@ class VehicleReader
     protected const SURE = 2.7;
     protected const BRAND_SURE = 2.0;
     protected const LEAD = 1.4;
+    /** Amblemi uzaktan da karışmayan markalar */
+    public const CLEAR_EMBLEMS = ['Mercedes-Benz', 'MAN', 'Renault', 'Volvo', 'Scania'];
 
     public function __construct(
         protected VehicleCatalog $catalog,
@@ -106,9 +108,9 @@ class VehicleReader
     public function answers(array $first, array $second, bool $needed): array
     {
         $out = [];
-        if (!empty($second['brand']) || !empty($second['model'])) $out[] = $second + ['confidence' => 'medium'];
+        if (!empty($second['brand']) || !empty($second['model'])) $out[] = $second + ['confidence' => 'medium', 'weak' => VisionAnalyzer::isWeak((string) ($second['_model'] ?? ''))];
         if (!empty($first['brand']) || !empty($first['model'])) {
-            $first += ['confidence' => 'medium'];
+            $first += ['confidence' => 'medium', 'weak' => true];
             if ($needed && !$out) $first['confidence'] = 'low';
             elseif ($out && strtolower((string) $first['confidence']) === 'high') $first['confidence'] = 'medium';
             $out[] = $first + ($out ? ['weight' => 0.7] : []);
@@ -120,7 +122,7 @@ class VehicleReader
     /**
      * @param array $answers    [['brand','model','confidence','others','weight'?], …]
      * @param array $neighbors  benzer fotoğraflar: [['brand','model','score','post_id'], …]
-     * @return array{brand:string, model:string, sure:bool, options:array<int,array{brand:string,model:string}>, variants:array, guess:string}
+     * @return array{brand:string, model:string, sure:bool, held:bool, options:array<int,array{brand:string,model:string}>, variants:array, guess:string}
      */
     public function decide(array $answers, array $neighbors, string $company = ''): array
     {
@@ -144,8 +146,18 @@ class VehicleReader
             $x = $this->catalog->badge((string) ($a['badge'] ?? ''), $company);
             if ($x['brand'] !== '' && ($text['brand'] === '' || ($x['words'] && !$text['words'] && $x['brand'] === $text['brand']))) $text = $x;
         }
-        $fits = fn (string $brand, string $model): bool => $text['brand'] === ''
-            || ($brand === $text['brand'] && !array_diff($text['words'], VehicleCatalog::tokens($model)));
+        // Aks sayısı da sınırdır: 3 akslı araç Travego 15, 2 akslı araç Travego 17 olamaz. Bakışlar çelişiyorsa sayılmaz
+        $seenAxles = array_unique(array_filter(array_map(fn ($a) => VehicleCatalog::axleCount($a['axles'] ?? ''), $answers)));
+        $axles = count($seenAxles) === 1 ? (int) reset($seenAxles) : null;
+        $fits = fn (string $brand, string $model): bool => ($axles === null || (VehicleCatalog::axles($brand, $model) ?? $axles) === $axles)
+            && ($text['brand'] === '' || ($brand === $text['brand'] && !array_diff($text['words'], VehicleCatalog::tokens($model))));
+        // Setra'nın adı gövdede yazar: yazı ve aks sayısı tek modele iniyorsa o modeldir
+        $readAs = '';
+        if ($text['brand'] === 'Setra' && $axles !== null) {
+            $left = array_map(fn ($a) => $this->catalog->readModels($text, (string) ($a['badge'] ?? ''), $axles), $answers);
+            $left = array_values(array_unique(array_map(fn ($l) => $l[0], array_filter($left, fn ($l) => count($l) === 1))));
+            if (count($left) === 1) $readAs = $left[0];
+        }
 
         // Beygir ancak rozette okunduysa yazılır; "FH V 500" görünüp 500 okunmadıysa yalnız "FH V" kalır
         $digits = array_filter(VehicleCatalog::tokens(implode(' ', array_map(fn ($a) => 'x ' . ($a['badge'] ?? ''), $answers))), 'ctype_digit');
@@ -159,14 +171,21 @@ class VehicleReader
             if (array_diff($power, $digits)) $answers[$i]['model'] = $series;
         }
 
+        // Hafif modelin okumadığı marka tahmindir; aynı modelin iki tahmini birbirini doğrulamış sayılmaz
+        $single = $text['words'] && count(array_filter($this->catalog->withWords($text['brand'], $text['words']), fn ($m) => $fits($text['brand'], $m))) === 1;
+        $allWeak = $answers && !array_filter($answers, fn ($a) => empty($a['weak']));
+        $held = [];
+        $emblems = [];
         foreach ($answers as $a) {
             $r = $this->catalog->resolve($a['brand'] ?? '', $a['model'] ?? '');
+            if (empty($a['weak'])) $held[$r['brand']] = true;
+            elseif (strtolower((string) ($a['brand_seen'] ?? '')) === 'emblem' && in_array($r['brand'], self::CLEAR_EMBLEMS, true)) $emblems[$r['brand']] = ($emblems[$r['brand']] ?? 0) + 1;
             $label = trim($r['brand'] . ' ' . ($r['model'] ?: ($a['model'] ?? '')));
             $guess = $guess ?: $label;
-            if (!$fits($r['brand'], $r['model'] ?: (string) ($a['model'] ?? ''))) {
+            if ($text['brand'] !== '' && !$fits($r['brand'], $r['model'] ?: (string) ($a['model'] ?? ''))) {
                 // Yanıt kendi okuduğu yazıyla çelişiyor: modeli sayılmaz, yazıyı taşıyan modeller aday olur
                 $rawBrand = $text['brand'];
-                $models = $this->catalog->withWords($text['brand'], $text['words']);
+                $models = array_values(array_filter($this->catalog->withWords($text['brand'], $text['words']), fn ($m) => $fits($text['brand'], $m)));
                 foreach (array_slice($models, 0, 5) as $i => $m) {
                     $add($text['brand'], $m, count($models) === 1 ? 3.0 : 1.2 - $i * 0.1);
                     $named[$text['brand'] . '|' . $m] = true;
@@ -178,7 +197,8 @@ class VehicleReader
             // Marka yalnız biçimden tahmin edildiyse tek yanıtla kesinleşmez: ikinci soru sorulur
             if ($sureness === 'high' && ($a['brand_seen'] ?? '') === 'shape') $sureness = 'medium';
             $w = ['high' => 3.0, 'medium' => 1.6, 'low' => 0.6][$sureness] ?? 1.6;
-            $w *= $a['weight'] ?? 1;
+            if (!empty($a['weak']) && !$single) $w = ($text['brand'] !== '' ? ['high' => 2.4, 'medium' => 1.6] : ['high' => 1.6, 'medium' => 1.0])[$sureness] ?? $w;
+            $w *= isset($a['weight']) && $allWeak && !$single ? 0.3 : ($a['weight'] ?? 1);
 
             // Karne: bu tahmin sitede ne kadar tuttu, tutmayınca ne çıktı
             $past = $record[VehicleCatalog::key($label)] ?? null;
@@ -206,8 +226,13 @@ class VehicleReader
                 $add($r['brand'], trim((string) $a['model']), $w * 0.45);
             } elseif ($r['options']) {
                 // Yalnız seri belli: olasılık forumdaki paylaşım oranına göre bölünür
-                $sum = array_sum(array_map(fn ($m) => $this->catalog->count($r['brand'], $m) + 0.3, $r['options']));
-                foreach ($r['options'] as $m) $add($r['brand'], $m, $w * ($this->catalog->count($r['brand'], $m) + 0.3) / $sum);
+                // Aks sayısına uymayan ve forumda neredeyse hiç geçmeyen modeller seçenek listesini uzatmaz
+                $open = array_values(array_filter($r['options'], fn ($m) => $fits($r['brand'], $m))) ?: $r['options'];
+                $total = array_sum(array_map(fn ($m) => $this->catalog->count($r['brand'], $m), $open));
+                $common = array_values(array_filter($open, fn ($m) => $this->catalog->count($r['brand'], $m) >= $total * 0.03));
+                if ($total >= 20 && $common) $open = $common;
+                $sum = array_sum(array_map(fn ($m) => $this->catalog->count($r['brand'], $m) + 0.3, $open));
+                foreach ($open as $m) $add($r['brand'], $m, $w * ($this->catalog->count($r['brand'], $m) + 0.3) / $sum);
             } elseif (!empty($a['model'])) {
                 // Sitede henüz olmayan model
                 $add($r['brand'], trim((string) $a['model']), $w * 0.95);
@@ -230,6 +255,7 @@ class VehicleReader
             if ($r['model'] === '') continue;
             $w = min(3 - $near, ($n['score'] - 0.85) * 15);
             $near += $w;
+            if ($n['score'] >= 0.93) $held[$r['brand']] = true;
             // Benzer tırın beygiri bu tırın beygiri değildir: yalnız serisi kanıt sayılır
             $m = $this->catalog->series($r['brand'], $r['model']);
             foreach ($names as $v) if ($v['brand'] === $r['brand'] && $this->catalog->series($v['brand'], $v['model']) === $m) $m = $v['model'];
@@ -237,7 +263,14 @@ class VehicleReader
             $named[$r['brand'] . '|' . $m] = true;
         }
 
-        // Yazıyla çelişen her aday (karne, "others", benzer fotoğraf) elenir
+        if ($readAs !== '') {
+            // Okunan ad, yanıtın kendi yazdığı modelden üstündür
+            foreach ($score as $k => $v) if ($k !== 'Setra|' . $readAs) $score[$k] = $v * 0.4;
+            $add('Setra', $readAs, 3.0);
+            $named['Setra|' . $readAs] = true;
+        }
+
+        // Yazıyla ya da aks sayısıyla çelişen her aday (karne, "others", benzer fotoğraf) elenir
         foreach ($names as $k => $v) if (!$fits($v['brand'], $v['model'])) unset($names[$k], $score[$k]);
 
         // Firmanın forumdaki filosu yalnız adaylar arasında ağırlık verir, yeni aday eklemez
@@ -257,15 +290,29 @@ class VehicleReader
         };
         $top = $keys ? $names[$keys[0]] : ['brand' => $rawBrand, 'model' => ''];
         $sure = $lead($score) && isset($named[$keys[0]]);
-        $brandSure = $sure || $lead($brandScore, self::BRAND_SURE) || (!$keys && $rawBrand !== '');
+        // Markanın dayanağı: okunan yazı, güçlü modelin yanıtı, iki bakışta da tanınan amblem ya da çok benzer fotoğraf
+        $b = (string) ($top['brand'] ?? '');
+        $twoGlass = (bool) array_filter($answers, fn ($a) => strtolower((string) ($a['split'] ?? '')) === 'yes');
+        $held = ($b !== '' && ($b === $text['brand'] || isset($held[$b]) || ($emblems[$b] ?? 0) > 1 || ($twoGlass && $b === 'Neoplan')))
+            // İki parçalı ön cam tek katlı otobüste Neoplan'dır: başka marka yazmaktansa sorulur
+            && !($twoGlass && $text['brand'] !== $b && $b !== 'Neoplan' && !str_ends_with($top['model'], ' DT') && !$this->catalog->isTruck($b, $top['model']));
+        $sure = $sure && $held;
+        $brandSure = $held && ($sure || $emblems || $b === $text['brand'] || $twoGlass || $lead($brandScore, self::BRAND_SURE) || (!$keys && $rawBrand !== ''));
+
+        $options = array_map(fn ($k) => $names[$k], array_slice($keys, 0, 5));
+        if ($twoGlass && !$held) {
+            $neoplan = array_filter(['Starliner', 'Cityliner'], fn ($m) => isset($this->catalog->all()['Neoplan'][$m]));
+            $options = array_slice(array_merge(array_map(fn ($m) => ['brand' => 'Neoplan', 'model' => $m], array_values($neoplan)), $options), 0, 5);
+        }
 
         return [
             'brand' => $sure ? $top['brand'] : ($brandSure ? ((string) array_key_first($brandScore) ?: $rawBrand) : ''),
             'model' => $sure ? $top['model'] : '',
             'sure' => $sure,
-            'options' => array_map(fn ($k) => $names[$k], array_slice($keys, 0, 5)),
+            'options' => $options,
             'variants' => $sure ? array_map(fn ($m) => ['brand' => $top['brand'], 'model' => $m], $variants) : [],
             'guess' => $guess,
+            'held' => $held,
         ];
     }
 

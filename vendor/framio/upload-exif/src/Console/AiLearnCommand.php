@@ -310,8 +310,7 @@ class AiLearnCommand extends Command
                     if ($s = $location->entitiesLocation([$x['post_id']], $x['image_url'])) $scenes[] = $s + ['score' => $x['score'], 'post_id' => $x['post_id']];
                 }
                 // Yüklemedeki akışın aynısı: gerekiyorsa ikinci, yakından bakış
-                $where = fn (array $a) => array_intersect_key($a, array_flip(['signs', 'city', 'place', 'evidence', 'location_confidence']));
-                $before = $places->decide([$where($first)], $scenes);
+                $before = $places->decide([PlaceReader::fields($first, true)], $scenes);
                 $need = ['vehicle' => $looks->needsVehicle($first, (string) ($first['company'] ?? '')), 'place' => $before['place'] === '', 'city' => $before['city'], 'topic' => (int) $row->discussion_id];
                 $second = $need['vehicle'] || $need['place'] ? $looks->second($this->client, $candidates, $large, $first, $need, 8) : [];
                 $missed = ($need['vehicle'] || $need['place']) && !$second ? mb_substr($vision->lastError ?: 'boş yanıt', 0, 120) : '';
@@ -333,7 +332,7 @@ class AiLearnCommand extends Command
                 $memory->feedback('model', $d['guess'], $label, 'test', null, (int) $row->post_id);
 
                 if (!empty($k['city'])) {
-                    $w = $places->decide(!empty($second['city']) ? [$where($second), $where($first) + ['weight' => 0.5]] : [$where($first)], $scenes);
+                    $w = $places->decide(!empty($second['city']) ? [PlaceReader::fields($second), PlaceReader::fields($first, true) + ['weight' => 0.5]] : [PlaceReader::fields($first, true)], $scenes);
                     $mark($city, $w['city'], $k['city']);
                     if (!empty($k['place'])) $mark($place, $w['place'], $places->canonical($k['city'], $k['place']) ?: $k['place'] . ' - ' . $k['city']);
                     if ($w['guess'] !== '') $memory->feedback('place', $w['guess'], !empty($k['place']) ? ($places->canonical($k['city'], $k['place']) ?: $k['city']) : $k['city'], 'test', null, (int) $row->post_id);

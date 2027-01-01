@@ -1240,6 +1240,12 @@ class VisionAnalyzer
         return (bool) preg_match('/(^|[-_.])lite([-_.]|$)/i', $model);
     }
 
+    /** Kota dolunca yedeğe geçen hafif modeller: okudukları sayılır, biçimden tahminleri tek başına kesinleşmez */
+    public static function isWeak(string $model): bool
+    {
+        return self::isLight($model) || (bool) preg_match('/qwen|nemotron/i', $model);
+    }
+
     protected function restKey(array $c): string
     {
         return 'framio_ai_rest_' . sha1($c['provider'] . '|' . $c['key'] . '|' . $c['model']);
