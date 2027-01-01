@@ -22,13 +22,13 @@ class VehicleCatalog
     {
     }
 
-    /** "FH4 500" → [fh, 4, 500], "TGX (TG III) 18.430" → [tgx, tg, 3, 18, 430] */
+    /** "FH4 500" → [fh, 4, 500], "TGX (TG III) 18.430" → [tgx, tg, 3, 18, 430], "Tourliner Long" → [tourliner, l] */
     public static function tokens(?string $s): array
     {
         $s = preg_replace('/(?<=[a-z])(?=\d)|(?<=\d)(?=[a-z])/', ' ', ModelAliases::fold($s));
         $words = preg_split('/\s+/', trim($s), -1, PREG_SPLIT_NO_EMPTY);
 
-        return array_map(fn ($w, $i) => $i > 0 ? (self::ROMAN[$w] ?? $w) : $w, $words, array_keys($words));
+        return array_map(fn ($w, $i) => $i > 0 ? ($w === 'long' ? 'l' : (self::ROMAN[$w] ?? $w)) : $w, $words, array_keys($words));
     }
 
     public static function key(?string $s): string
