@@ -324,7 +324,11 @@ class AnalyzeMediaAiController implements RequestHandlerInterface
             // Aynı aracın birkaç fotoğrafı art arda yükleniyorsa model bir kez sorulur
             $same = !empty($data['plate']) && !$fromPlate ? 'framio_look_' . $actor->id . '_' . VehicleCatalog::key($data['plate']) : null;
             $known = $same ? $this->cache->get($same) : null;
-            if ($known && ($b = $this->catalog->badge((string) ($first['badge'] ?? ''))['brand']) !== '' && $b !== $known['brand']) $known = null;
+            if ($known) {
+                // Plaka aynı okunsa da araçtaki yazı başka bir modeli gösteriyorsa hafıza kullanılmaz
+                $read = $this->catalog->badge((string) ($first['badge'] ?? ''), (string) ($first['company'] ?? ''));
+                if (($read['brand'] !== '' && $read['brand'] !== $known['brand']) || array_diff($read['words'], VehicleCatalog::tokens($known['model']))) $known = null;
+            }
 
             $before = $this->places->decide([$this->placeFields($first)], $scenes, $session, $detailed);
             $need = [

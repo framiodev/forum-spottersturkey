@@ -25,7 +25,7 @@ class TwoLook
     public function first(bool $place, bool $detailed = false): string
     {
         return "\nOKUMA (uzun düşünme; gördüğünü yaz):\n"
-            . "- \"badge\": ANA aracın üstündeki marka ve MODEL yazıları, tek metin: ön yüzdeki marka adı, ızgaranın üst çıtasındaki, ön kapının ve yan camın yanındaki, arka camın altındaki küçük model yazısı (FORTUNA, MARATON, TOURISMO, TRAVEGO, S 516 HD, ACTROS gibi), rozetteki sayı. Firma adını ve yandaki aracın yazısını YAZMA. Görmediğini yazma.\n"
+            . "- \"badge\": ANA aracın üstündeki marka ve MODEL yazıları, tek metin: ön yüzdeki marka adı, ızgaranın üst çıtasındaki ve köşelerindeki, ön camın altındaki, ön kapının ve yan camın yanındaki, arka camın altındaki küçük model yazısı (FORTUNA, MARATON, TOURISMO, TRAVEGO, S 516 HD, ACTROS L, FH, R 420, TGX gibi), rozetteki sayı. Firma adını ve yandaki aracın yazısını YAZMA. Görmediğini yazma.\n"
             . "- \"brand_seen\": markayı neyle bildin: \"text\" (adını okudum), \"emblem\" (amblemini tanıdım), \"shape\" (biçiminden tahmin).\n"
             . "- \"kind\": \"bus\" (şehirlerarası ya da turizm otobüsü), \"city\" (şehir içi otobüs), \"truck\" (tır, kamyon), \"other\".\n"
             . "- \"model\": en olası model; \"confidence\": \"high\" yalnız model yazısını okuduysan, yoksa \"medium\" ya da \"low\".\n"

@@ -152,8 +152,10 @@ class VehicleReader
         foreach ($answers as $i => $a) {
             $r = $this->catalog->resolve($a['brand'] ?? '', $a['model'] ?? '');
             $series = $r['model'] !== '' ? $this->catalog->series($r['brand'], $r['model']) : '';
+            // Yeni Scania'da beygir öndedir: "540 S" okunmadıysa yalnız kabin harfi kalır
+            if ($r['brand'] === 'Scania' && preg_match('/^\d{3}\s+([PGRS])\b/', $r['model'], $m)) $series = $m[1];
             if ($series === '' || $series === $r['model']) continue;
-            $power = array_diff(VehicleCatalog::tokens($r['model']), VehicleCatalog::tokens($series));
+            $power = array_filter(array_diff(VehicleCatalog::tokens($r['model']), VehicleCatalog::tokens($series)), 'ctype_digit');
             if (array_diff($power, $digits)) $answers[$i]['model'] = $series;
         }
 

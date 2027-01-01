@@ -22,10 +22,10 @@ class VehicleCatalog
     {
     }
 
-    /** "FH4 500" → [fh, 4, 500], "TGX (TG III) 18.430" → [tgx, tg, 3, 18, 430], "Tourliner Long" → [tourliner, l] */
+    /** "FH4 500" → [fh, 4, 500], "TGX (TG III) 18.430" → [tgx, tg, 3, 18, 430], "Tourliner Long" → [tourliner, l], "XG+" → [xg, plus] */
     public static function tokens(?string $s): array
     {
-        $s = preg_replace('/(?<=[a-z])(?=\d)|(?<=\d)(?=[a-z])/', ' ', ModelAliases::fold($s));
+        $s = preg_replace('/(?<=[a-z])(?=\d)|(?<=\d)(?=[a-z])/', ' ', ModelAliases::fold(preg_replace('/(?<=[a-z])\+/i', ' plus', (string) $s)));
         $words = preg_split('/\s+/', trim($s), -1, PREG_SPLIT_NO_EMPTY);
 
         return array_map(fn ($w, $i) => $i > 0 ? ($w === 'long' ? 'l' : (self::ROMAN[$w] ?? $w)) : $w, $words, array_keys($words));
@@ -149,6 +149,12 @@ class VehicleCatalog
         return $a;
     }
 
+    /** Panelde kısa yazılan adlar: "FH Aero 500" → "Aero 500" ("FH16 Aero" ayrı modeldir) */
+    protected function spelled(string $brand, string $model): string
+    {
+        return $brand === 'Volvo' ? (string) preg_replace('/^FH\s*(?=Aero\b)/iu', '', $model) : $model;
+    }
+
     /**
      * @return array{brand:string, model:string, options:string[], known:bool}
      *   model boşsa kesinleşmemiştir; options forumda en çok geçenden başlar. known: marka tanınıyor
@@ -163,6 +169,7 @@ class VehicleCatalog
         foreach ([$brand, $b] as $x) {
             if ($x !== '' && stripos($model, $x . ' ') === 0) $model = trim(mb_substr($model, mb_strlen($x)));
         }
+        $model = $this->spelled($b, $model);
         $hit = $this->fit($model, array_keys($all[$b]));
         // Panelde olmayan modelde ("Otokar Kent" → "Kent 290LF") ayrıntı eklenmez, okunan ad kalır
         if ($hit['model'] !== '' && $all[$b][$hit['model']]['cat'] === '' && self::key($hit['model']) !== self::key($model)) {
@@ -198,7 +205,7 @@ class VehicleCatalog
     /** Okunan ad yalnız seriyse ("Actros L MP6") listedeki yazımıyla seri; değilse boş */
     public function seriesName(string $brand, string $text): string
     {
-        $k = self::key($text);
+        $k = self::key($this->spelled($brand, $text));
         if ($k === '') return '';
         foreach (array_keys($this->all()[$brand] ?? []) as $m) {
             $s = $this->series($brand, (string) $m);
