@@ -58,6 +58,9 @@ class AnalyzeMediaAiController implements RequestHandlerInterface
         // quick=1: asistanın toplu taraması; deep=1: doğruluk kipi; ikisi de değilse künye penceresi
         $quick = (bool) Arr::get($body, 'quick');
         $deep = (bool) Arr::get($body, 'deep');
+        // Yedek projeler künye içindir; toplu tarama ve otomatik koleksiyon onları kullanmaz
+        $own = $candidates;
+        if (!$quick) $candidates = $this->vision->withBackup($candidates);
         // Plaka dosya adında yazılıysa o esastır (yapay zeka benzer harfleri karıştırabiliyor: ADH ↔ AOH)
         $fileName = (string) Arr::get($body, 'file_name', '');
         if ($fileName === '' && $file) $fileName = (string) $file->getClientFilename();
@@ -344,7 +347,7 @@ class AnalyzeMediaAiController implements RequestHandlerInterface
             if (!$need['vehicle'] && $need['place'] && !str_contains($this->places->cards($need['city'], $detailed), 'Yer kartları')) $need['place'] = false;
             if ($result['data'] && ($need['vehicle'] || $need['place'])) {
                 $left = $deep ? 12.0 : max(3.0, 10.0 - (microtime(true) - $started));
-                $second = $this->looks->second(new Client(['timeout' => $left, 'connect_timeout' => 3]), $candidates, $bytes, $first, $need, $left);
+                $second = $this->looks->second(new Client(['timeout' => $left, 'connect_timeout' => 3]), $own, $bytes, $first, $need, $left);
             }
             [$data, $vehicle] = $this->decideVehicle($data, $side, $fromPlate, $deep, $need['vehicle'], $second);
             if ($known) {

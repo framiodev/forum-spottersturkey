@@ -37,6 +37,9 @@ class AiLearnCommand extends Command
     protected int $budget = 0;
     protected int $failed = 0;
 
+    /** Sorular sınamaya ayrılmış projeye mi gidiyor */
+    protected bool $apart = false;
+
     public function handle(
         ConnectionInterface $db,
         SettingsRepositoryInterface $settings,
@@ -69,6 +72,10 @@ class AiLearnCommand extends Command
 
             return 1;
         }
+        // Sınamaya ayrılmış yedek proje varsa gece öğrenmesi ve sınama yalnız onu kullanır; birinci projenin hakkı üyelere kalır
+        $candidates = $vision->withBackup($candidates, 'test');
+        $this->apart = (bool) array_filter($candidates, fn ($c) => $c['source'] !== 'site');
+        if (!$candidates) $this->warn('Sınamaya ayrılan projenin günlük sınırı dolu; yapay zekâya soru sorulmayacak.');
         $only = array_filter(array_map('trim', explode(',', (string) $this->option('only'))));
         // Sınama kota harcadığı için haftada bir: pazar gecesi
         $on = fn (string $step) => $only ? in_array($step, $only, true) : ($step !== 'test' || Carbon::now()->isSunday());
@@ -118,7 +125,7 @@ class AiLearnCommand extends Command
             return '';
         };
         $fresh = fn (string $kind, string $name, int $days) => $db->table(AiMemory::KNOWLEDGE)->where('kind', $kind)->where('name', $name)->where('updated_at', '>', Carbon::now()->subDays($days))->exists();
-        $go = fn () => $this->budget > 0 && $this->failed < 4 && $usage->spare();
+        $go = fn () => $this->budget > 0 && $this->failed < 4 && $candidates && ($this->apart || $usage->spare());
         $web = [];
 
         if ($on('pairs')) {
@@ -251,7 +258,7 @@ class AiLearnCommand extends Command
     protected function exam($db, array $candidates, AiMemory $memory, VehicleCatalog $catalog, VehicleReader $vehicles, PlaceReader $places, VisionAnalyzer $vision, VisionHistory $history, VisionLocation $location, VisionSimilarity $similarity, TwoLook $looks, AiUsage $usage): array
     {
         $want = max(0, (int) $this->option('test'));
-        if (!$want || $this->failed >= 4) return [];
+        if (!$want || $this->failed >= 4 || !$candidates) return [];
         $done = $db->table(AiMemory::FEEDBACK)->where('source', 'test')->where('created_at', '>', Carbon::now()->subDays(90))->whereNotNull('post_id')->distinct()->pluck('post_id')->all();
         $rows = $db->table('framio_seo_entities')->where('type', 'model')->whereNotNull('image_url')->whereNotIn('post_id', $done ?: [0])->get(['post_id', 'image_url', 'discussion_id'])->unique('post_id')->shuffle();
         if ($posts = array_filter(array_map('intval', explode(',', (string) $this->option('posts'))))) {
@@ -268,7 +275,7 @@ class AiLearnCommand extends Command
         };
 
         foreach ($rows as $row) {
-            if ($n >= $want || $this->failed >= 4 || !$usage->spare()) break;
+            if ($n >= $want || $this->failed >= 4 || (!$this->apart && !$usage->spare())) break;
             $k = $history->kunyeOf(['post_id' => $row->post_id, 'image_url' => $row->image_url]);
             $real = $catalog->resolve($k['brand'] ?? '', $k['model'] ?? '');
             if ($real['model'] === '') continue;
@@ -312,7 +319,7 @@ class AiLearnCommand extends Command
                 // Yüklemedeki akışın aynısı: gerekiyorsa ikinci, yakından bakış
                 $before = $places->decide([PlaceReader::fields($first, true)], $scenes);
                 $need = ['vehicle' => $looks->needsVehicle($first, (string) ($first['company'] ?? '')), 'place' => $before['place'] === '', 'city' => $before['city'], 'topic' => (int) $row->discussion_id];
-                $second = $need['vehicle'] || $need['place'] ? $looks->second($this->client, $candidates, $large, $first, $need, 8) : [];
+                $second = $need['vehicle'] || $need['place'] ? $looks->second($this->client, $candidates, $large, $first, $need, 8, true) : [];
                 $missed = ($need['vehicle'] || $need['place']) && !$second ? mb_substr($vision->lastError ?: 'boş yanıt', 0, 120) : '';
                 $ms[] = (int) ((microtime(true) - $t0) * 1000);
                 $tokens[] = $vision->spent['in'] + $vision->spent['out'] - $spent['in'] - $spent['out'];

@@ -101,6 +101,9 @@ class VisionAnalyzer
         return $candidates;
     }
 
+    /** Panelde yazılmadıysa bir yedek projenin günlük soru sınırı */
+    public const BACKUP_LIMIT = 100;
+
     /** Bu istek için en uzun bekleme (sn); künye penceresinde 6 */
     public ?float $cap = null;
 
@@ -205,6 +208,69 @@ class VisionAnalyzer
 
             return $seen[$k] = true;
         }));
+    }
+
+    /**
+     * Paneldeki yedek projeler, sırasıyla. Anahtarı boş, kapalı, birinci anahtarla ya da önceki bir satırla aynı olanlar atlanır.
+     *
+     * @return array<int,array{i:int, name:string, key:string, use:string, limit:int, source:string}>
+     */
+    public function backups(): array
+    {
+        $taken = array_column(array_filter($this->candidates(null), fn ($c) => $c['provider'] === 'gemini'), 'key');
+        $out = [];
+        foreach ((array) json_decode((string) $this->setting('ai_backups', '[]'), true) as $i => $r) {
+            $key = is_array($r) ? trim((string) ($r['key'] ?? '')) : '';
+            if ($key === '' || !($r['enabled'] ?? true) || in_array($key, $taken, true)) continue;
+            $taken[] = $key;
+            $limit = trim((string) ($r['limit'] ?? ''));
+            $out[] = [
+                'i' => (int) $i,
+                'name' => trim((string) ($r['name'] ?? '')) ?: 'Yedek ' . ($i + 1),
+                'key' => $key,
+                'use' => in_array($r['use'] ?? '', ['vehicle', 'place', 'test'], true) ? $r['use'] : 'all',
+                'limit' => $limit === '' ? self::BACKUP_LIMIT : max(0, (int) $limit),
+                // Kullanım sayacındaki ad; anahtarın kendisi kaydedilmez
+                'source' => 'y' . substr(sha1($key), 0, 8),
+            ];
+        }
+
+        return $out;
+    }
+
+    /**
+     * Listeye yedek projeleri ekler; her biri birinci projedeki Gemini modellerini kullanır. Genel yedekler (all) birinci
+     * projeden sonra, panel sırasıyla gelir. Yalnız bu işe ayrılan proje ise önce gelir, dolunca birinciye geçilir.
+     * Sınamaya ayrılmış proje varsa sınama yalnız onu kullanır. Günlük sınırı dolan proje o gün eklenmez.
+     *
+     * @param string $use all | vehicle | place | test
+     */
+    public function withBackup(array $candidates, string $use = 'all'): array
+    {
+        $rows = array_filter($this->backups(), fn ($r) => $r['use'] === $use || ($r['use'] === 'all' && $use !== 'test'));
+        $models = array_unique(array_column(array_filter($candidates, fn ($c) => $c['source'] === 'site' && $c['provider'] === 'gemini'), 'model'));
+        if (!$rows || !$models) return $candidates;
+        $used = resolve(AiUsage::class)->todayBySource();
+        if ($use === 'test') $candidates = [];
+        $n = 0;
+        foreach ($rows as $r) {
+            $n++;
+            if (($used[$r['source']] ?? 0) >= $r['limit']) continue;
+            // fastOrder() sırası: ayrılan proje birinciden az önce, genel yedek aynı türdeki birincilerden sonra
+            $rank = ($r['use'] === 'all' ? 0.5 : -0.3) + min($n, 40) * 0.004;
+            foreach ($models as $m) $candidates[] = ['provider' => 'gemini', 'key' => $r['key'], 'model' => $m, 'source' => $r['source'], 'rank' => $rank];
+        }
+
+        return $candidates;
+    }
+
+    /** Bu işe ayrılmış ve bugünkü sınırı dolmamış proje var mı */
+    public function hasDedicated(string $use): bool
+    {
+        $rows = array_filter($this->backups(), fn ($r) => $r['use'] === $use);
+        $used = $rows ? resolve(AiUsage::class)->todayBySource() : [];
+
+        return (bool) array_filter($rows, fn ($r) => ($used[$r['source']] ?? 0) < $r['limit']);
     }
 
     /** Görseli en fazla $max px'e küçültüp JPEG yapar (GD yoksa olduğu gibi döner) */
@@ -1227,7 +1293,7 @@ class VisionAnalyzer
         foreach ($groups as &$g) shuffle($g);
         unset($g);
         $flat = array_merge(...(array_values($groups) ?: [[]]));
-        $rank = fn ($c) => ($this->cache->get($this->restKey($c)) ? 100 : 0) + ($c['source'] === 'user' ? 0 : ($c['provider'] === 'gemini' ? 10 : 20)) + (self::isLight($c['model']) === $this->light ? 0 : 1);
+        $rank = fn ($c) => ($this->cache->get($this->restKey($c)) ? 100 : 0) + ($c['source'] === 'user' ? 0 : ($c['provider'] === 'gemini' ? 10 : 20)) + ($c['rank'] ?? 0) + (self::isLight($c['model']) === $this->light ? 0 : 1);
         $ranked = array_map(fn ($c, $i) => [$rank($c), $i, $c], $flat, array_keys($flat));
         usort($ranked, fn ($a, $b) => [$a[0], $a[1]] <=> [$b[0], $b[1]]);
 

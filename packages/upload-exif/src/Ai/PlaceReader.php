@@ -32,7 +32,7 @@ class PlaceReader
     public static function fields(array $answer, bool $first = false): array
     {
         return array_intersect_key($answer, array_flip(['signs', 'city', 'place', 'evidence', 'location_confidence']))
-            + ['weak' => $first || VisionAnalyzer::isWeak((string) ($answer['_model'] ?? ''))];
+            + ['weak' => $first || VisionAnalyzer::isWeak((string) ($answer['_place_model'] ?? $answer['_model'] ?? ''))];
     }
 
     /** İlk bakıştaki kısa yer sorusu: yalnız okunan tabela ve kesin tanınan yapı */

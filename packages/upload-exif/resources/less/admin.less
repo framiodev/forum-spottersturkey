@@ -151,6 +151,16 @@
 /* Panelin kendi kutusu içinde ikinci çerçeve olmasın */
 .Pn-content .NamesManager { padding: 0; border: 0; }
 
+.AiBackups { margin-bottom: 22px; padding-bottom: 22px; border-bottom: 1px solid var(--control-bg);
+  ol { list-style: none; margin: 12px 0; padding: 0; }
+  li { display: grid; grid-template-columns: auto minmax(110px, 1fr) minmax(140px, 1.4fr) minmax(150px, 1.2fr) 90px auto; gap: 8px; align-items: center; padding: 10px 0; border-top: 1px solid var(--control-bg); }
+  li.off > :not(:first-child):not(div) { opacity: .5; }
+  li > div { display: flex; gap: 4px; }
+  li > small { grid-column: ~"2 / -1"; color: var(--muted-color); font-size: 12px; }
+  li > small:empty { display: none; }
+  @media (max-width: 900px) { li { grid-template-columns: auto 1fr 1fr; } li > small { grid-column: ~"1 / -1"; } }
+}
+
 .AiLearning { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--control-bg);
   h4 { margin: 0 0 8px; font-size: 14px; }
   table { width: 100%; max-width: 760px; margin: 10px 0; border-collapse: collapse; font-size: 13px; }

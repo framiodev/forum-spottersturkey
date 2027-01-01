@@ -1,6 +1,7 @@
 import app from 'flarum/admin/app';
 import Component from 'flarum/common/Component';
 import Switch from 'flarum/common/components/Switch';
+import AiBackups from './AiBackups';
 
 const rate = (t) => {
   const all = t.right + t.wrong + t.blank;
@@ -41,7 +42,7 @@ export default class AiLearning extends Component {
             <thead><tr><th>Bugün</th><th>Soru</th><th>Sınıra takılan</th><th>Bildirilen sınır</th></tr></thead>
             <tbody>
               {u.models.map((d) => (
-                <tr key={d.provider + d.model}><th>{d.model}</th><td>{n(d.requests)}</td><td>{n(d.limited)}</td><td>{d.value ? `${d.kind === 'day' ? 'günde' : 'dakikada'} ${n(d.value)} soru` : 'bildirilmedi'}</td></tr>
+                <tr key={d.project + d.provider + d.model}><th>{d.model}{d.project ? ` (${d.project})` : ''}</th><td>{n(d.requests)}</td><td>{n(d.limited)}</td><td>{d.value ? `${d.kind === 'day' ? 'günde' : 'dakikada'} ${n(d.value)} soru` : 'bildirilmedi'}</td></tr>
               ))}
             </tbody>
           </table>
@@ -74,6 +75,7 @@ export default class AiLearning extends Component {
 
     return (
       <section className="AiLearning">
+        <AiBackups setting={this.attrs.backups} used={(this.usage && this.usage.backups) || []} tested={this.attrs.tested} />
         {this.usageView()}
         <h4>Gece öğrenmesi</h4>
         <Switch state={setting() !== '0'} onchange={(on) => setting(on ? '1' : '0')}>

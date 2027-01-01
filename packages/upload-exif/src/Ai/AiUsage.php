@@ -80,7 +80,7 @@ class AiUsage
     {
         try {
             if (!$this->ready()) return;
-            $key = ['day' => self::day(), 'provider' => $provider, 'model' => mb_substr($model, 0, 80), 'source' => $source === 'user' ? 'user' : 'site'];
+            $key = ['day' => self::day(), 'provider' => $provider, 'model' => mb_substr($model, 0, 80), 'source' => $source === 'user' || preg_match('/^y[0-9a-f]{8}$/', $source) ? $source : 'site'];
             $this->db->table(self::TABLE)->insertOrIgnore($key);
             $row = $this->db->table(self::TABLE)->where($key);
             $extra = $quota && $quota['value'] && $this->db->getSchemaBuilder()->hasColumn(self::TABLE, 'quota_kind') ? ['quota_kind' => $quota['kind'], 'quota_value' => $quota['value']] : [];
@@ -103,19 +103,27 @@ class AiUsage
         return $this->ready() ? (int) $this->db->table(self::TABLE)->where('day', self::day())->where('source', 'site')->sum('requests') : 0;
     }
 
+    /** Bugünkü sorular, kaynağa göre: site (birinci proje), user (üyenin anahtarı), y… (yedek proje) */
+    public function todayBySource(): array
+    {
+        if (!$this->ready()) return [];
+
+        return array_map('intval', $this->db->table(self::TABLE)->where('day', self::day())->groupBy('source')->selectRaw('source, SUM(requests) as n')->pluck('n', 'source')->all());
+    }
+
     /** Arka plan işleri (gece öğrenmesi, sınama) günün %70'inden sonra durur: kalan hak üyelerindir */
     public function spare(): bool
     {
         return !$this->limit() || $this->today() < $this->limit() * 0.7;
     }
 
-    /** Bugün model model: kaç soru, kaç kez sınıra takıldı, sağlayıcının bildirdiği sınır */
+    /** Bugün proje proje, model model: kaç soru, kaç kez sınıra takıldı, sağlayıcının bildirdiği sınır */
     public function models(): array
     {
         if (!$this->ready()) return [];
 
-        return $this->db->table(self::TABLE)->where('source', 'site')->where('day', self::day())->orderByDesc('requests')->get()
-            ->map(fn ($r) => ['provider' => $r->provider, 'model' => $r->model, 'requests' => (int) $r->requests, 'limited' => (int) $r->limited, 'kind' => $r->quota_kind ?? null, 'value' => (int) ($r->quota_value ?? 0)])->all();
+        return $this->db->table(self::TABLE)->where('source', '!=', 'user')->where('day', self::day())->orderByRaw("source = 'site' DESC")->orderBy('source')->orderByDesc('requests')->get()
+            ->map(fn ($r) => ['provider' => $r->provider, 'model' => $r->model, 'source' => $r->source, 'requests' => (int) $r->requests, 'limited' => (int) $r->limited, 'kind' => $r->quota_kind ?? null, 'value' => (int) ($r->quota_value ?? 0)])->all();
     }
 
     /** Son günler, yeniden eskiye */
@@ -123,7 +131,7 @@ class AiUsage
     {
         if (!$this->ready()) return [];
 
-        return $this->db->table(self::TABLE)->where('source', 'site')->where('day', '>=', self::day($n - 1))->groupBy('day')->orderByDesc('day')
+        return $this->db->table(self::TABLE)->where('source', '!=', 'user')->where('day', '>=', self::day($n - 1))->groupBy('day')->orderByDesc('day')
             ->selectRaw('day, SUM(requests) as requests, SUM(limited) as limited, SUM(tokens_in) as tokens_in, SUM(tokens_cached) as tokens_cached, SUM(tokens_out) as tokens_out')
             ->get()->map(fn ($r) => array_map(fn ($v) => is_numeric($v) ? (int) $v : (string) $v, (array) $r))->all();
     }

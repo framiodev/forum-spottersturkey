@@ -67,14 +67,32 @@ class TwoLook
      * İkinci bakış.
      *
      * @param array{vehicle:bool, place:bool, detailed?:bool, topic?:int|null, cues?:string, city?:string} $need
+     * @param array $candidates birinci projenin modelleri; yedekler burada eklenir
+     * @param bool  $test sınama: liste olduğu gibi kullanılır
      * @return array yapay zekânın yanıtı; yanıt gelmezse boş
      */
-    public function second(\GuzzleHttp\Client $client, array $candidates, string $bytes, array $first, array $need, float $timeout = 6): array
+    public function second(\GuzzleHttp\Client $client, array $candidates, string $bytes, array $first, array $need, float $timeout = 6, bool $test = false): array
     {
-        $shots = $this->shots($bytes, $first, $need['vehicle'], $need['place']);
-        if (!$shots) return [];
+        $ask = function (array $n, string $use) use ($client, $candidates, $bytes, $first, $timeout, $test) {
+            $shots = $this->shots($bytes, $first, $n['vehicle'], $n['place']);
+
+            return $shots ? $this->vision->askFast($client, $test ? $candidates : $this->vision->withBackup($candidates, $use), '', '', $this->prompt($first, $n), $timeout, 'low', $shots) : null;
+        };
         try {
-            return $this->vision->askFast($client, $candidates, '', '', $this->prompt($first, $need), $timeout, 'low', $shots)->wait() ?: [];
+            // Çekim yerine ayrılmış proje varsa iki soru aynı anda, ayrı projelere gider
+            if (!$test && $need['vehicle'] && $need['place'] && $this->vision->hasDedicated('place')) {
+                $r = array_map(fn ($s) => $s['value'] ?? [], \GuzzleHttp\Promise\Utils::settle(array_filter([
+                    'vehicle' => $ask(['place' => false] + $need, 'vehicle'),
+                    'place' => $ask(['vehicle' => false] + $need, 'place'),
+                ]))->wait());
+                $place = $r['place'] ?? [];
+                $where = array_intersect_key($place, array_flip(['signs', 'city', 'place', 'evidence', 'location_confidence']));
+
+                return ($where ? $where + ['_place_model' => (string) ($place['_model'] ?? '')] : []) + ($r['vehicle'] ?? []);
+            }
+            $one = $ask($need, $need['vehicle'] ? 'vehicle' : 'place');
+
+            return $one ? ($one->wait() ?: []) : [];
         } catch (\Throwable $e) {
             return [];
         }
