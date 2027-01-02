@@ -18,6 +18,20 @@ const SETTLE_MS = 90;
 const name = (key) => MONTHS[Number(key.slice(5)) - 1] + ' ' + key.slice(0, 4);
 
 /**
+ * Yazıyı yalnız değiştiyse ve var olan metin düğümünde değiştirir. textContent düğümü yeniden kurar; stillerdeki :has()
+ * kuralları yüzünden bu, kaydırmanın her karesinde bütün sayfanın stilini yeniden hesaplatıyordu (kare başına ~50 ms).
+ */
+function write(el, text) {
+  const value = String(text);
+  const node = el.firstChild;
+  if (node && node.nodeType === 3 && !node.nextSibling) {
+    if (node.nodeValue !== value) node.nodeValue = value;
+  } else if (el.textContent !== value) {
+    el.textContent = value;
+  }
+}
+
+/**
  * Tartışmanın zaman çizgisi (yeni tasarım; çekirdeğin kaydırma çubuğunun yerine geçer). Video ilerleme çubuğu gibi çalışır:
  * dururken ince çizgi, gelinen yere kadar kırmızı; her ay bir bölüm. Üstüne gelince kalınlaşır, noktası çıkar ve farenin
  * olduğu gönderinin fotoğrafı, künyesi ve ayı görünür. Neresine basılırsa oraya gider, basılı tutunca sürüklenir.
@@ -150,9 +164,9 @@ export default class TopicTimeline extends Component {
     const root = this.element;
     if (!root) return;
     this.shown = at;
-    root.querySelector('.Timeline-now').textContent = at;
+    write(root.querySelector('.Timeline-now'), at);
     const month = this.months.filter((x) => x.from < at).pop();
-    root.querySelector('.Timeline-month').textContent = month ? name(month.month) : this.fallbackMonth(at);
+    write(root.querySelector('.Timeline-month'), month ? name(month.month) : this.fallbackMonth(at));
 
     const list = root.querySelector('.Timeline-list');
     if (!list || !this.rows || !this.rows.length) return;

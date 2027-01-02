@@ -155,7 +155,7 @@
     .PostStream-timeGap { display: none; }
     .DiscussionPage .PostStream-item { border: 0; &::before, &::after { display: none; } > .Post { border: 0; } }
     /* Ekranın ortasındaki kart tam boy, uzaklaştıkça küçülür. Yalnız kaydırma konumuna bağlıdır: hiçbir gönderiye oturmaz, kaydırmayı değiştirmez.
-       Küçülen kart ortadakine yaslanır (transform-origin), arada boşluk açılmaz. */
+       Küçülen kart ortadakine yaslanır, aralık hep aynı kalır. */
     @supports (animation-timeline: view()) {
         @media (min-width: 768px) and (prefers-reduced-motion: no-preference) {
             .DiscussionPage .PostStream-item > .Post.Ua-split, .DiscussionPage .PostStream-item > .Post.Ua-text, .CategoryFeed-Container .PostStream-item {
@@ -247,13 +247,13 @@
         .Post.Ua-text .Post-main > .Post-body { order: 2; padding: 0 16px 12px; }
     }
 }
+/* Yalnız transform ve filter: tarayıcı hareketi ekran kartında yürütür, sayfa yoğunken de takılmaz (transform-origin eklenirse bu bozulur).
+   translateY, küçülen kartın ortadaki karta bakan kenarını yerinde tutar: (1 - 0.8) / 2 = %10 */
 @keyframes ua-orta {
-    entry 0% { transform: scale(0.8); transform-origin: 50% 0; filter: blur(7px); }
-    entry 50% { filter: blur(0); }
-    contain 38% { transform: none; }
-    contain 49.9% { transform-origin: 50% 0; }
-    contain 50.1% { transform-origin: 50% 100%; }
-    contain 62% { transform: none; }
-    exit 50% { filter: blur(0); }
-    exit 100% { transform: scale(0.8); transform-origin: 50% 100%; filter: blur(7px); }
+    entry 0% { transform: translateY(-10%) scale(0.8); filter: blur(6px); animation-timing-function: cubic-bezier(0.4, 0, 0.3, 1); }
+    entry 55% { filter: blur(0); }
+    contain 42% { transform: translateY(0) scale(1); }
+    contain 58% { transform: translateY(0) scale(1); animation-timing-function: cubic-bezier(0.7, 0, 0.6, 1); }
+    exit 45% { filter: blur(0); animation-timing-function: linear; }
+    exit 100% { transform: translateY(10%) scale(0.8); filter: blur(6px); }
 }
