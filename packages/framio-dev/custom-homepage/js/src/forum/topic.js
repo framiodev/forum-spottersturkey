@@ -3,12 +3,38 @@ import { extend, override } from 'flarum/common/extend';
 import DiscussionPage from 'flarum/forum/components/DiscussionPage';
 import HomeWelcome from './components/HomeWelcome';
 import TopicTimeline from './components/TopicTimeline';
-import { isShowcase } from './utils/newDesign';
+import { isShowcase, isSidePost } from './utils/newDesign';
+
+/**
+ * Gönderiler küçük parçalar halinde, ekrana gelmeden çok önce (AHEAD) ve kaydırma durunca yüklenir: 20'sini birden eklemek
+ * kaydırmayı yarım saniye durduruyordu. Hiç durmadan kaydırılırsa son anda (NEAR) beklemeden yüklenir.
+ */
+const PAGE = 6;
+const AHEAD = 3000;
+const NEAR = 1100;
+const IDLE_MS = 140;
+
+function loadPostsIfNeeded(original, top = window.scrollY) {
+  if (!isSidePost()) return original(top);
+  const { stream } = this;
+  const load = (far) => {
+    if (!this.element || !this.element.isConnected || stream.paused || stream.pagesLoading) return;
+    const edge = (index) => this.element.querySelector('.PostStream-item[data-index="' + index + '"]');
+    const first = stream.visibleStart > 0 && edge(stream.visibleStart);
+    const last = stream.visibleEnd < stream.count() && edge(stream.visibleEnd - 1);
+    if (last && last.getBoundingClientRect().bottom < window.innerHeight + far) stream.loadNext();
+    else if (first && first.getBoundingClientRect().top > -far) stream.loadPrevious();
+  };
+  clearTimeout(this.idleLoad);
+  this.idleLoad = setTimeout(() => load(AHEAD), IDLE_MS);
+  load(NEAR);
+}
 
 /**
  * Tartışma sayfası (yeni tasarım): başlık alanı konunun kendi fotoğraflarıyla açılır, sağda işlemler ve zaman çizgisi.
  */
 export default function installTopic() {
+  override('flarum/forum/components/PostStream', 'loadPostsIfNeeded', loadPostsIfNeeded);
   override(DiscussionPage.prototype, 'hero', function (original) {
     const card = original();
     const discussion = this.discussion;
@@ -29,6 +55,7 @@ export function registerTopicSidebar() {
   app.initializers.add('framio-topic-sidebar', () => {
     extend(DiscussionPage.prototype, 'sidebarItems', function (items) {
       if (!isShowcase() || !this.discussion) return;
+      if (isSidePost() && this.stream) this.stream.constructor.loadCount = PAGE;
       if (items.has('scrubber')) items.setContent('scrubber', <TopicTimeline stream={this.stream} discussion={this.discussion} />);
       if (items.has('discussion-voice-room')) items.setContent('discussion-voice-room', voiceRoom(items.get('discussion-voice-room'), this.discussion));
     });

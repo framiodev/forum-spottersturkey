@@ -8,6 +8,12 @@
 use Flarum\Extend;
 use Flarum\Frontend\Document;
 
+// Bütün eklentilerin stilleri tek dosyada derlenir ve 512 MB'a sığmaz: önbellek temizlenince ya da görünüm ayarı kaydedilince
+// derleme yarıda kalıyordu. Yalnız üst sınırdır, kullanılmadıkça yer kaplamaz.
+if (($limit = ini_parse_quantity((string) ini_get('memory_limit'))) > 0 && $limit < 1536 * 1024 * 1024) {
+    @ini_set('memory_limit', '1536M');
+}
+
 $autoDismissAlerts = function (Document $document) {
     $document->head[] = '
         <style>

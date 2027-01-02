@@ -914,7 +914,7 @@ export default class CustomizePostModal extends Modal {
           </div>
 
           {/* Harita Konteyneri (2D/3D + Uydu) */}
-          <div style={{ position: "relative" }}>
+          <div className="Customize-mapBox" style={{ position: "relative" }}>
             <div style={{ position: "absolute", top: "10px", right: "10px", zIndex: 5, display: "flex", gap: "6px" }}>
               <button
                 type="button"

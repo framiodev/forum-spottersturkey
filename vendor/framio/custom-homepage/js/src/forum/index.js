@@ -47,6 +47,7 @@ import registerNavMenu from './navMenu';
 import ExplorePage from './components/ExplorePage';
 import Component from 'flarum/common/Component';
 import layoutPost from './components/arsiv/layoutPost';
+import markPages from './utils/markPages';
 import SiteFooter from './components/SiteFooter';
 import MobileBottomNav from './components/MobileBottomNav';
 import MobileTabs from './components/MobileTabs';
@@ -87,6 +88,7 @@ registerTopicSidebar();
 registerPostBar();
 
 app.initializers.add('framio-custom-homepage', () => {
+    markPages();
   imageFallback();
 
     // Diğer Framio eklentilerinin sayfaları (ör. SEO paketinin /arac sayfaları) aynı karşılama alanını kullanabilsin
@@ -476,6 +478,7 @@ app.initializers.add('framio-custom-homepage', () => {
         const body = isShowcase() && this.element && this.element.querySelector('.Post-body');
         if (!body) return;
         decoratePost(body);
+        this.element.classList.toggle('is-authorOnline', !!this.element.querySelector('.PostUser-name .UserOnline'));
         // Künyenin simgesi: çekici, TIR ve kamyon kategorilerinde kamyon, diğerlerinde otobüs
         if (isSidePost()) layoutPost(this.element, body);
         body.classList.toggle('is-truck', !!(this.attrs.post && this.attrs.post.attribute('isTruck')));

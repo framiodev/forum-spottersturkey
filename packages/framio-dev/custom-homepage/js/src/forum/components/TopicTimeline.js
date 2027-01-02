@@ -69,7 +69,7 @@ export default class TopicTimeline extends Component {
   onupdate(vnode) {
     super.onupdate(vnode);
     // Çubuk, aylar indikten sonra çizilir: genişliği o zaman ölçülür
-    if (this.flat && this.measure()) m.redraw();
+    if (this.flat && !this.room && this.measure()) m.redraw();
     // Yeni gönderi geldi ya da silindi
     if (this.loadedFor !== this.attrs.stream.count()) this.load();
     this.attrs.stream.loadPromise.then(() => this.element && this.place());
