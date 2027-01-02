@@ -1,6 +1,7 @@
 import app from 'flarum/forum/app';
 import Component from 'flarum/common/Component';
 import ScrollListener from 'flarum/common/utils/ScrollListener';
+import { isSidePost } from '../utils/newDesign';
 
 const MONTHS = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'];
 /** Bu sayıya kadar gönderide ay listesi gereksiz: yalnız sayaç ve ilk/son gönderi */
@@ -21,12 +22,14 @@ const name = (key) => MONTHS[Number(key.slice(5)) - 1] + ' ' + key.slice(0, 4);
  * dururken ince çizgi, gelinen yere kadar kırmızı; her ay bir bölüm. Üstüne gelince kalınlaşır, noktası çıkar ve farenin
  * olduğu gönderinin fotoğrafı, künyesi ve ayı görünür. Neresine basılırsa oraya gider, basılı tutunca sürüklenir.
  *
+ * Künye fotoğrafın yanındayken (isSidePost) ekranın altında yatay durur, öbür düzende yan sütunda dikey.
  * Kaydırma sırasında yalnız konum değişir: sayfanın tamamı yeniden çizilmez, sayılar doğrudan yazılır (place).
  * attrs: stream (PostStreamState), discussion
  */
 export default class TopicTimeline extends Component {
   oninit(vnode) {
     super.oninit(vnode);
+    this.flat = isSidePost();
     this.months = [];
     this.photos = [];
     this.images = {};
@@ -67,7 +70,7 @@ export default class TopicTimeline extends Component {
   load() {
     const { stream, discussion } = this.attrs;
     this.loadedFor = stream.count();
-    if (this.loadedFor <= SHORT) return;
+    if (this.loadedFor <= (this.flat ? 1 : SHORT)) return;
     app
       .request({ method: 'GET', url: app.forum.attribute('apiUrl') + '/framio/topic-months/' + discussion.id(), errorHandler: () => {} })
       .then((res) => {
@@ -85,6 +88,11 @@ export default class TopicTimeline extends Component {
     const list = this.element && this.element.querySelector('.Timeline-list');
     const box = this.element && this.element.closest('ul');
     if (!list || !box) return false;
+    if (this.flat) {
+      if (Math.abs(list.clientWidth - this.room) < 2) return false;
+      this.room = list.clientWidth;
+      return true;
+    }
     const header = document.getElementById('header');
     const room = window.innerHeight - (header ? header.offsetHeight : 60) - 40 - (box.offsetHeight - list.offsetHeight) - 20;
     if (Math.abs(room - this.room) < 4) return false;
@@ -95,6 +103,8 @@ export default class TopicTimeline extends Component {
   /** @returns {{ rows: { label, from, n }[], height: number }} */
   layout() {
     const months = this.months;
+    // Yatay çubukta aylar genişliği eşit paylaşır
+    if (this.flat) return { rows: months.map((x) => ({ ...x, label: name(x.month) })), height: (this.room || 1000) / Math.max(1, months.length) };
     if (!this.room || months.length * ROW <= this.room) return { rows: months.map((x) => ({ ...x, label: name(x.month) })), height: ROW };
     const fit = Math.max(4, Math.floor(this.room / MIN_ROW));
     if (months.length <= fit) return { rows: months.map((x) => ({ ...x, label: name(x.month) })), height: Math.floor(this.room / months.length) };
@@ -236,11 +246,16 @@ export default class TopicTimeline extends Component {
 
     // Kutu üst menünün altına ve ekranın dışına taşmasın
     const list = box.parentNode.getBoundingClientRect();
+    if (this.flat) {
+      const side = box.offsetWidth / 2;
+      box.style.left = Math.max(side + 12, Math.min(list.width - side - 12, this.peekY || 0)) + 'px';
+      return;
+    }
     const half = box.offsetHeight / 2;
     box.style.top = Math.max(half + 70 - list.top, Math.min(window.innerHeight - 12 - half - list.top, this.peekY || 0)) + 'px';
   }
 
-  /** Çizgideki yükseklikten gönderi */
+  /** Çizgideki yerden (dikeyde yükseklik, yatayda soldan uzaklık) gönderi */
   atY(y) {
     const i = Math.max(0, Math.min(this.rows.length - 1, Math.floor(y / this.height)));
     const row = this.rows[i];
@@ -252,12 +267,12 @@ export default class TopicTimeline extends Component {
   hover(e) {
     e.redraw = false;
     if (this.dragging || e.pointerType === 'touch') return;
-    this.point(e.currentTarget, e.clientY);
+    this.point(e.currentTarget, e);
   }
 
-  point(list, clientY) {
+  point(list, e) {
     const box = list.getBoundingClientRect();
-    this.peekY = Math.max(0, Math.min(box.height, clientY - box.top));
+    this.peekY = this.flat ? Math.max(0, Math.min(box.width, e.clientX - box.left)) : Math.max(0, Math.min(box.height, e.clientY - box.top));
     list.style.setProperty('--peek', this.peekY + 'px');
     const at = this.atY(this.peekY);
     this.preview(at);
@@ -282,7 +297,7 @@ export default class TopicTimeline extends Component {
     this.element.classList.add('is-dragging');
     list.setPointerCapture(e.pointerId);
     const move = (ev) => {
-      this.dragAt = this.point(list, ev.clientY);
+      this.dragAt = this.point(list, ev);
       this.place(this.dragAt);
     };
     move(e);
@@ -318,7 +333,7 @@ export default class TopicTimeline extends Component {
     const { stream, discussion } = this.attrs;
     const count = stream.count();
     const unread = app.session.user ? Math.min(count, discussion.unreadCount() || 0) : 0;
-    const long = count > SHORT && this.months.length > 0;
+    const long = count > (this.flat ? 1 : SHORT) && this.months.length > 0;
     const { rows, height } = this.layout();
     this.rows = rows;
     this.height = height;
@@ -332,15 +347,15 @@ export default class TopicTimeline extends Component {
       </div>
     );
     const jump = (label, icon, run) => (
-      <button type="button" className="Timeline-jump" onclick={run}>
-        <i className={'icon fas fa-arrow-' + icon} aria-hidden="true"></i> {label}
+      <button type="button" className="Timeline-jump" title={label} onclick={run}>
+        <i className={'icon fas fa-' + icon} aria-hidden="true"></i> <span>{label}</span>
       </button>
     );
 
     return (
-      <section className={'Timeline' + (long ? '' : ' is-short')} aria-label="Konudaki yeriniz">
-        {long ? null : here}
-        {jump('İlk gönderi', 'up', () => stream.goToFirst())}
+      <section className={'Timeline' + (long ? '' : ' is-short') + (this.flat ? ' is-flat' : '')} aria-label="Konudaki yeriniz">
+        {long && !this.flat ? null : here}
+        {jump('İlk gönderi', this.flat ? 'step-backward' : 'arrow-up', () => stream.goToFirst())}
         {long ? (
           <div
             className="Timeline-list"
@@ -375,11 +390,11 @@ export default class TopicTimeline extends Component {
               aria-valuemax={count}
               onkeydown={(e) => this.key(e)}
             ></span>
-            {here}
+            {this.flat ? null : here}
             <div className="Timeline-preview" aria-hidden="true"></div>
           </div>
         ) : null}
-        {jump('Son gönderi', 'down', () => stream.goToLast())}
+        {jump('Son gönderi', this.flat ? 'step-forward' : 'arrow-down', () => stream.goToLast())}
       </section>
     );
   }

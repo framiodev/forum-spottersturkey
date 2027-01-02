@@ -52,14 +52,14 @@
         .Post-header { padding-top: 18px !important; }
 
         /* Kaçıncı fotoğraf: fotoğrafın altında boydan boya ince çizgiler, açık olan vurgu renginde. Üstüne gelince o fotoğrafın küçüğü görünür. */
-        &.Ua-multi .SpotterCarousel-Container { grid-row: ~"1 / 5"; margin-bottom: 15px !important; }
+        &.Ua-multi .SpotterCarousel-Container { grid-row: ~"1 / 5"; margin-bottom: 9px !important; }
         .SpotterCarousel-Bar {
-            position: absolute; z-index: 2; left: 0; top: 0; grid-area: ~"1 / 1 / 5 / 2"; display: flex; gap: 4px; width: 100%; height: 15px; margin: ~"0" !important; padding: 0;
+            position: absolute; z-index: 2; left: 0; top: 0; grid-area: ~"1 / 1 / 5 / 2"; display: flex; gap: 4px; width: 100%; height: 9px; margin: ~"0" !important; padding: 0;
             /* Fotoğraf 3:2: çizgiler tam altına oturur */
             margin-top: ~"calc(100% / 1.5)" !important;
             button {
-                position: relative; flex: 1 1 0 !important; min-width: 0; height: 15px; margin: 0; padding: 0; border: 0; background: none; cursor: pointer;
-                &::before { content: ""; display: block; position: absolute; inset: ~"5px 0 auto"; height: 3px; background: var(--ua-yazi); opacity: 0.16; transition: opacity 0.2s, height 0.2s, background-color 0.2s; }
+                position: relative; flex: 1 1 0 !important; min-width: 0; height: 9px; margin: 0; padding: 0; border: 0; background: none; cursor: pointer;
+                &::before { content: ""; display: block; position: absolute; inset: ~"2px 0 auto"; height: 3px; background: var(--ua-yazi); opacity: 0.16; transition: opacity 0.2s, height 0.2s, background-color 0.2s; }
                 &:hover::before { height: 5px; opacity: 0.4; }
                 &.is-on::before { background: var(--ua-vurgu); opacity: 1; }
                 &::after { content: ""; position: absolute; z-index: 3; left: 50%; bottom: 20px; width: 132px; aspect-ratio: ~"3 / 2"; background: var(--ua-gece) var(--thumb, none) center / contain no-repeat; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45), 0 0 0 2px #fff; transform: translate(-50%, 6px); opacity: 0; visibility: hidden; transition: opacity 0.2s, transform 0.2s; pointer-events: none; }
@@ -142,12 +142,67 @@
     .CategoryFeed-Container, .PostsUserPage { .Post-main { max-width: none; } .Post.Ua-split, .Post.Ua-text { margin-bottom: 30px; } }
     .PostsUserPage .Post.Ua-split .Post-main, .PostsUserPage .Post.Ua-text .Post-main { grid-template-columns: ~"minmax(0, 1.72fr) minmax(270px, 1fr)"; }
 
-    /* Spotters: zaman çizgisi ve işlemler sağda kalır, gönderi sütunu genişler */
     @media (min-width: 1181px) {
-        &:not(.Ua-New).W-any.W-topic .DiscussionPage .Page-container { grid-template-columns: ~"minmax(0, 1fr) 244px"; gap: ~"clamp(40px, 4.4vw, 72px)"; }
         &:not(.Ua-New).W-any.W-page .IndexPage.St-Feed .Page-container { grid-template-columns: ~"minmax(0, 1fr) 256px"; gap: ~"clamp(40px, 4.4vw, 72px)"; }
     }
-    &:not(.Ua-New) .PostStream-item > .Post.Ua-split, &:not(.Ua-New) .PostStream-item > .Post.Ua-text { margin-bottom: 30px; }
+    /* Gönderiler bitişik akar: aradaki süre yazısı yok, tarih zaten üyenin altında */
+    .PostStream-item > .Post.Ua-split, .CategoryFeed-Container .Post.Ua-split, .PostStream-item > .Post.Ua-text, .CategoryFeed-Container .Post.Ua-text { margin-bottom: 6px !important; }
+    .PostStream-timeGap { display: none; }
+
+    /* ── Konunun alt çubuğu: üstünde boydan boya ilerleme çizgisi, altında düğmeler (video oynatıcısı gibi) ── */
+    @media (min-width: 768px) {
+        &.W-any.W-topic {
+            --cubuk: 60px;
+            .DiscussionPage .Page-container { display: block; }
+            .DiscussionPage .Page-content { width: auto; max-width: 1030px; margin: 0 auto; }
+            .DiscussionPage .Page-sidebar { width: 0; height: 0; margin: 0; padding: 0; }
+            body { padding-bottom: var(--cubuk); }
+            .FramioAssistant-fab { bottom: ~"calc(var(--cubuk) + 18px)"; }
+            /* Yanıt penceresi açıkken ekranın altı onundur */
+            &:has(.Composer.visible) .DiscussionPage .DiscussionPage-nav { display: none; }
+        }
+        &.W-any.W-topic .DiscussionPage .DiscussionPage-nav {
+            position: fixed; z-index: 900; inset: ~"auto 0 0"; width: auto; height: var(--cubuk); margin: 0; padding: 0; background: var(--ua-zemin); box-shadow: 0 -8px 30px rgba(0, 0, 0, 0.09);
+            > ul {
+                position: static; display: flex; flex-wrap: nowrap; align-items: center; gap: 2px; width: ~"min(1360px, 94vw)"; height: 100%; margin: 0 auto; padding: 0;
+                > li, > .item-subscription, > .item-bookmark, > .item-share-social { position: relative; flex: none; order: 2; margin: 0; }
+                > .item-scrubber { position: static; flex: 1 1 auto; order: 0; margin: 0; }
+                > .item-controls { order: 9; margin-left: 12px; }
+            }
+            .item-subscription > .ButtonGroup { display: flex; align-items: center; width: auto; }
+            .item-subscription .SubscriptionMenu-button, .item-bookmark > .Button, .item-share-social > .Button, .item-share-social .SplitDropdown-button, .TopicVoice {
+                flex-direction: row; gap: 9px; width: auto; height: 42px; padding: 0 12px; border: 0; font-size: 14px; white-space: nowrap; background: none;
+                &:hover { background: var(--st-surface-hover); }
+            }
+            .TopicVoice small { margin-left: 0; }
+            .item-bookmark > .Button .Button-label { width: min-content; height: 20px; line-height: 20px; overflow: hidden; &::before { white-space: nowrap; } }
+            .item-bookmark .Button-labelText { display: block; width: 0; }
+            .item-subscription .Dropdown-toggle { position: static; width: 24px; height: 42px; margin-left: -8px; }
+            .item-controls .ButtonGroup { width: auto; }
+            .item-controls .Button--primary { height: 42px; padding-left: 18px; padding-right: 18px; }
+            .item-controls .Dropdown-toggle.Button--primary { padding-left: 12px; padding-right: 12px; }
+            .Dropdown-menu { top: auto; bottom: ~"calc(100% + 8px)"; left: auto; right: 0; }
+        }
+        .Timeline.is-flat {
+            display: flex; align-items: center; gap: 4px; padding: 0;
+            .Timeline-jump { order: 1; width: 38px; height: 42px; justify-content: center; padding: 0; color: var(--st-text-strong); .icon { font-size: 15px; } > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); } &:hover { color: var(--st-accent); } }
+            .Timeline-here { order: 2; display: flex; align-items: baseline; gap: 12px; margin: 0 0 0 10px; white-space: nowrap; strong { font-size: 16px; } .Timeline-month { font-size: 14px; } }
+            /* Basılacak alan çizgiden kalın: üstünde 8, altında 6px boşluk */
+            .Timeline-list { position: absolute; left: 0; right: 0; top: -9px; display: flex; height: 18px; margin: 0; }
+            .Timeline-row {
+                flex: 1 1 0; height: 100%;
+                &::before { left: 0; right: 3px; top: 9px; bottom: auto; width: auto; height: 3px; transform: translateY(-50%); transition: height 0.12s ease; background: ~"linear-gradient(90deg, var(--st-accent-fill) var(--dolu), color-mix(in srgb, var(--st-text-strong) 46%, var(--ua-zemin)) var(--dolu) var(--bakis), color-mix(in srgb, var(--st-text-strong) 20%, var(--ua-zemin)) var(--bakis))"; }
+                &:last-of-type::before { right: 0; }
+                > em { display: none; }
+            }
+            .Timeline-list:hover .Timeline-row::before, &.is-dragging .Timeline-row::before { width: auto; height: 5px; }
+            .Timeline-list:hover .Timeline-row:hover::before { width: auto; height: 8px; }
+            .Timeline-handle { top: 2px; left: var(--at, 0); margin: 0 0 0 -7px; }
+            .Timeline-preview { top: auto; right: auto; bottom: 24px; left: 0; transform: translateX(-50%); }
+            /* Dokunmatikte önizleme yalnız sürüklerken */
+            @media (hover: none) { &:not(.is-dragging) .Timeline-list .Timeline-preview { opacity: 0; visibility: hidden; } }
+        }
+    }
 
     @media (min-width: 768px) and (max-width: 1180px) {
         .Post.CommentPost.Ua-split .Post-main, .Post.CommentPost.Ua-text .Post-main { grid-template-columns: ~"minmax(0, 1.5fr) minmax(240px, 1fr)"; }
