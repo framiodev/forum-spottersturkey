@@ -790,7 +790,7 @@
             }
         }
 
-        /* Zaman çizgisi: dururken çizgi, nokta ve bulunulan yer; aylar yalnız kaydırırken ya da üstüne gelince */
+        /* Zaman çizgisi: video ilerleme çubuğu gibi. Her ay bir bölüm; üstüne gelince kalınlaşır, noktası ve önizlemesi çıkar */
         .Timeline {
             padding: 0 0 0 6px;
             color: var(--st-text-strong);
@@ -831,34 +831,32 @@
 
         .Timeline-list {
             position: relative;
-            margin: 4px 0;
+            margin: 8px 0;
+            cursor: pointer;
+            touch-action: none;
+            user-select: none;
+        }
 
-            /* Çizgi: geçilen kısmı kırmızı */
+        /* Bölüm: gelinen yere kadar kırmızı, farenin olduğu yere kadar koyu gri, gerisi soluk */
+        .Timeline-row {
+            --dolu: ~"calc(var(--at, 0px) - var(--i) * var(--row))";
+            --bakis: ~"max(var(--dolu), calc(var(--peek, 0px) - var(--i) * var(--row)))";
+            position: relative;
+            display: flex;
+            align-items: center;
+            justify-content: flex-end;
+            height: var(--row);
+
             &::before {
                 content: '';
                 position: absolute;
                 top: 0;
-                bottom: 0;
-                left: 6px;
-                width: 2px;
-                background: ~"linear-gradient(var(--st-accent-fill) var(--at, 0px), var(--st-rule) var(--at, 0px))";
-            }
-        }
-
-        .Timeline-row {
-            display: flex;
-            align-items: center;
-            justify-content: flex-end;
-            gap: 8px;
-            width: 100%;
-            height: var(--row);
-            padding: 0;
-            font-size: 13px;
-            color: var(--st-text-muted);
-
-            > span {
-                opacity: 0;
-                transition: opacity 0.25s ease;
+                bottom: 3px;
+                left: 7px;
+                width: 3px;
+                transform: translateX(-50%);
+                background: ~"linear-gradient(var(--st-accent-fill) var(--dolu), color-mix(in srgb, var(--st-text-strong) 42%, transparent) var(--dolu) var(--bakis), color-mix(in srgb, var(--st-text-strong) 18%, transparent) var(--bakis))";
+                transition: width 0.12s ease;
             }
 
             > em {
@@ -869,23 +867,16 @@
                 color: #fff;
                 background: var(--st-accent-fill);
             }
-
-            &.is-current {
-                font-weight: 700;
-                color: var(--st-text-strong);
-            }
-
-            &:hover {
-                color: var(--st-accent);
-            }
         }
 
-        .Timeline.is-awake,
-        .Timeline.is-dragging,
-        .Timeline:hover,
-        .Timeline:focus-within {
-            .Timeline-row > span {
-                opacity: 1;
+        .Timeline-list:hover,
+        .Timeline.is-dragging {
+            .Timeline-row::before {
+                width: 5px;
+            }
+
+            .Timeline-row:hover::before {
+                width: 8px;
             }
         }
 
@@ -898,13 +889,17 @@
             margin-top: -7px;
             background: var(--st-accent-fill);
             border-radius: 50%;
-            box-shadow: 0 0 0 4px var(--st-canvas);
-            cursor: grab;
-            touch-action: none;
+            transform: scale(0);
+            transition: transform 0.12s ease;
+        }
+
+        .Timeline-list:hover .Timeline-handle,
+        .Timeline-handle:focus-visible {
+            transform: none;
         }
 
         .Timeline.is-dragging .Timeline-handle {
-            cursor: grabbing;
+            transform: scale(1.3);
         }
 
         .Timeline-here {
@@ -938,7 +933,7 @@
             transform: translateY(-50%);
         }
 
-        /* Sürüklerken noktanın solunda o gönderinin fotoğrafı; kırpılmaz, kendi oranında */
+        /* Farenin olduğu gönderi: fotoğrafı (kırpılmaz), künyesi, sırası ve ayı */
         .Timeline-preview {
             position: absolute;
             top: 0;
@@ -964,6 +959,14 @@
                 max-height: 250px;
             }
 
+            small {
+                display: block;
+                padding: 3px 4px 2px;
+                font-size: 13px;
+                color: var(--st-text-muted);
+                white-space: nowrap;
+            }
+
             span {
                 display: block;
                 width: 0;
@@ -976,7 +979,8 @@
             }
         }
 
-        .Timeline.is-dragging .Timeline-preview:not(.is-empty) {
+        .Timeline-list:hover .Timeline-preview,
+        .Timeline.is-dragging .Timeline-preview {
             opacity: 1;
             visibility: visible;
         }

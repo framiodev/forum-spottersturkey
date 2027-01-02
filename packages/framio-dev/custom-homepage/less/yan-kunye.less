@@ -4,9 +4,9 @@
    Gönderinin iki bölümünü components/arsiv/layoutPost.js işaretler.
    ========================================================================== */
 .Ly-yan.St-New.St-New.St-New {
-    /* Ekranda tek gönderi: --ekran üst çubuğun altında kalan yükseklik, --foto o yüksekliğe sığan 3:2 fotoğraf (en çok 820px) */
-    --ust: 52px; --ekran: ~"calc(100vh - var(--ust))"; --foto: ~"clamp(560px, calc((100vh - var(--ust) - 76px) * 1.5), 820px)";
-    /* ── Gönderi: solda fotoğraf (ekrana sığan en büyük), sağda bilgi ── */
+    /* Fotoğraf: bilgisayarda en çok 696px (alt künyeli düzendeki ölçü) */
+    --foto: 696px;
+    /* ── Gönderi: solda fotoğraf (en çok 696px), sağda bilgi ── */
     .Post.CommentPost.Ua-split, .Post.CommentPost.Ua-text {
         max-width: none; margin: 0; padding: 0; border: 0; background: var(--ua-tint);
 
@@ -144,15 +144,10 @@
 
     /* Spotters: zaman çizgisi ve işlemler sağda kalır, gönderi sütunu genişler */
     @media (min-width: 1181px) {
-        &:not(.Ua-New).W-any.W-topic .DiscussionPage .Page-container { grid-template-columns: ~"minmax(0, 1fr) 244px"; gap: ~"clamp(44px, 4vw, 68px)"; }
-        &:not(.Ua-New).W-any.W-page .IndexPage.St-Feed .Page-container { grid-template-columns: ~"minmax(0, 1fr) 256px"; gap: ~"clamp(44px, 4vw, 68px)"; }
+        &:not(.Ua-New).W-any.W-topic .DiscussionPage .Page-container { grid-template-columns: ~"minmax(0, 1fr) 244px"; gap: ~"clamp(40px, 4.4vw, 72px)"; }
+        &:not(.Ua-New).W-any.W-page .IndexPage.St-Feed .Page-container { grid-template-columns: ~"minmax(0, 1fr) 256px"; gap: ~"clamp(40px, 4.4vw, 72px)"; }
     }
-    /* Her fotoğraflı gönderi bir ekran: kart ortada, öncekiyle sonraki görünmez (kaydırınca oturtan: arsiv/onePost.js) */
-    @media (min-width: 768px) {
-        .PostStream-item > .Post.Ua-split, .CategoryFeed-Container .Post.Ua-split { display: flex !important; flex-direction: column; justify-content: center; min-height: var(--ekran); margin: 0 !important; background: none; > * { flex: none; width: 100%; } .Post-main { background: var(--ua-tint); } }
-        &:not(.Ua-New).W-any.W-topic .DiscussionPage .Page-container, &:not(.Ua-New).W-any.W-page .IndexPage.St-Feed .Page-container { width: auto; max-width: ~"min(calc(100vw - 72px), 1470px)"; }
-    }
-    &:not(.Ua-New) .PostStream-item > .Post.Ua-text { margin-bottom: 26px; }
+    &:not(.Ua-New) .PostStream-item > .Post.Ua-split, &:not(.Ua-New) .PostStream-item > .Post.Ua-text { margin-bottom: 30px; }
 
     @media (min-width: 768px) and (max-width: 1180px) {
         .Post.CommentPost.Ua-split .Post-main, .Post.CommentPost.Ua-text .Post-main { grid-template-columns: ~"minmax(0, 1.5fr) minmax(240px, 1fr)"; }
@@ -167,14 +162,12 @@
         .Post.Ua-split .Post-main > *, .Post.Ua-text .Post-main > * { order: 8; }
         .Post.CommentPost.Ua-split, .Post.CommentPost.Ua-text { .Post-header { order: 0; padding: 14px 16px 12px; } .Post-actions { order: 9; margin: 0 16px; } .Post-footer { order: 10; } }
         .Post.Ua-split {
-            /* Telefonda da gönderi bir ekran: üst çubukla alt sekmelerin arasını doldurur, künye kalan boşluğa ortalanır */
-            .Post-main { min-height: ~"calc(100svh - 108px)"; }
             .Post-body > * { order: 6; padding: 12px 16px 0; }
             .Post-body > .framio-image-container.is-inMosaic { order: 0; }
             .SpotterCard-image-wrapper:not(.is-inMosaic), .SpotterCarousel-Container { order: 1; flex: none; align-self: stretch; }
             &.Ua-multi .SpotterCarousel-Container { margin-bottom: 0 !important; }
             .SpotterCarousel-Bar { position: relative; order: 2; align-self: stretch; margin: 0 !important; }
-.Post-body > .Kunye { order: 3; align-self: stretch; margin: auto 16px; padding: 2px 0 2px 14px; }
+.Post-body > .Kunye { order: 3; align-self: stretch; margin: 16px 16px 14px; padding: 2px 0 2px 14px; }
             .ExifCard { order: 4; align-self: stretch; margin: 0 16px; }
             .SpotterCard-topControls { inset: ~"84px 12px auto"; }
         }
