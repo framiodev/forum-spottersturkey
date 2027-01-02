@@ -8,6 +8,7 @@ import ExifLightboxModal from './ExifLightboxModal';
 import DownloadChoice from './DownloadChoice';
 import PhotoMosaic, { isMosaicArea } from './PhotoMosaic';
 import { isModernView, isSidePost } from '../utils/modernView';
+import linkedPhotos from '../utils/linkedPhotos';
 
 // Global audio & playback state across all images (Instagram style)
 let globalSpotterAudio = null;
@@ -76,6 +77,63 @@ function getGlobalObserver() {
     });
   }
   return globalIntersectionObserver;
+}
+
+/** Sayfadaki bütün fotoğraflar, sırasıyla: büyük pencerede oklarla aralarında gezilir */
+function pagePhotos(card) {
+  const allContainers = Array.from(document.querySelectorAll('.framio-image-container[data-id], .ulasimarsiv-image-container[data-id], .SpotterCard[data-id]'));
+  const seenIds = new Set();
+  const items = [];
+
+  allContainers.forEach(container => {
+    const pId = container.getAttribute('data-id');
+    // Çok eski fotoğrafların kayıt numarası yoktur: kutusuyla tanınır
+    if (pId && seenIds.has(String(pId))) return;
+    if (pId) seenIds.add(String(pId));
+    else if (!container.querySelector('img')) return;
+
+    let pPost = null;
+    const postEl = container.closest('.Post');
+    if (postEl) {
+      // Akış ve profilde mesaj öğesi kimlik taşımaz
+      const body = postEl.querySelector('.Post-body');
+      const postId = postEl.getAttribute('data-id') || (body && body.dataset.postId);
+      if (postId && app.store) {
+        pPost = app.store.getById('posts', postId);
+      }
+    }
+
+    const registeredCard = pId ? cardRegistry.get(String(pId)) : null;
+    const itemData = (registeredCard && registeredCard.data) || (pId && (knownImage(pPost, pId) || (card && String(pId) === String(card.id) ? card.data : null))) || null;
+    const imgEl = container.querySelector('img');
+    const fallbackUrl = imgEl ? imgEl.src : '';
+
+    items.push({
+      photoId: pId || null,
+      imageUrl: itemData ? (itemData.url || itemData.path) : fallbackUrl,
+      data: itemData,
+      post: pPost,
+      containerEl: container
+    });
+  });
+  return items;
+}
+
+/**
+ * Fotoğrafı büyük pencerede açar. Kayıt numarası olmayan eski fotoğraflarda (eski yükleme eklentisi, Flickr bağlantısı)
+ * tek yoldur; ötekilerde kartın kendi tıklaması (mountInfoButton) henüz bağlanmamışsa devreye girer.
+ */
+function openFromBox(e, containers) {
+  if (e.defaultPrevented || !e.target.closest('.SpotterCard-image-wrapper, .SpotterCarousel-Container') || e.target.closest('button, a, .SpotterCarousel-Arrow, .SpotterCarousel-Dot')) return;
+  const slide = e.target.closest('.SpotterCarousel-Slide');
+  const box = slide ? containers[Array.from(slide.parentNode.children).indexOf(slide)] : e.target.closest('.framio-image-container');
+  if (!box) return;
+  const items = pagePhotos(null);
+  const at = items.findIndex((item) => item.containerEl === box || (item.photoId && item.photoId === box.getAttribute('data-id')));
+  if (at < 0) return;
+  e.preventDefault();
+  e.stopPropagation();
+  app.modal.show(ExifLightboxModal, { items, currentIndex: at });
 }
 
 class SpotterImageCard extends Component {
@@ -278,40 +336,7 @@ class SpotterImageCard extends Component {
 
     // Kullanıcı Medyası Lightbox Modu (Tüm tartışmadaki görseller arasında oklarla gezinme)
     if (theme === 'lightbox_modal' || isModernView()) {
-      const allContainers = Array.from(document.querySelectorAll('.framio-image-container[data-id], .ulasimarsiv-image-container[data-id], .SpotterCard[data-id]'));
-      const seenIds = new Set();
-      const items = [];
-
-      allContainers.forEach(container => {
-        const pId = container.getAttribute('data-id');
-        if (!pId || seenIds.has(String(pId))) return;
-        seenIds.add(String(pId));
-
-        let pPost = null;
-        const postEl = container.closest('.Post');
-        if (postEl) {
-          // Akış ve profilde mesaj öğesi kimlik taşımaz
-          const body = postEl.querySelector('.Post-body');
-          const postId = postEl.getAttribute('data-id') || (body && body.dataset.postId);
-          if (postId && app.store) {
-            pPost = app.store.getById('posts', postId);
-          }
-        }
-
-        const registeredCard = cardRegistry.get(String(pId));
-        const itemData = (registeredCard && registeredCard.data) || knownImage(pPost, pId) || (String(pId) === String(this.id) ? this.data : null);
-        const imgEl = container.querySelector('img');
-        const fallbackUrl = imgEl ? imgEl.src : '';
-
-        items.push({
-          photoId: pId,
-          imageUrl: itemData ? (itemData.url || itemData.path) : fallbackUrl,
-          data: itemData,
-          post: pPost,
-          containerEl: container
-        });
-      });
-
+      const items = pagePhotos(this);
       let currentIndex = items.findIndex(item => String(item.photoId) === String(photoId));
       if (currentIndex === -1) {
         currentIndex = 0;
@@ -703,6 +728,7 @@ export default {
       try {
         const postBody = this.element.querySelector('.Post-body');
         if (!postBody) return;
+        if (isModernView()) linkedPhotos(postBody);
 
         const containers = postBody.querySelectorAll('.framio-image-container');
         if (containers.length === 0) return;
@@ -790,6 +816,13 @@ export default {
             if (exifPlaceholder && !exifPlaceholder.hasChildNodes()) {
               m.mount(exifPlaceholder, { view: () => m(SpotterImageCard, { photoId: id, post: post }) });
             }
+          });
+        }
+
+        if (isModernView()) {
+          containers.forEach((el) => {
+            if (!el.getAttribute('data-id')) el.classList.add('is-old');
+            el.onclick = (e) => openFromBox(e, containers);
           });
         }
 
