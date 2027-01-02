@@ -4,8 +4,8 @@
    Gönderinin iki bölümünü components/arsiv/layoutPost.js işaretler.
    ========================================================================== */
 .Ly-yan.St-New.St-New.St-New {
-    /* Fotoğraf: ortadaki kartta en çok 740px; uzaklaşan kart küçülür (ua-orta) */
-    --foto: 740px;
+    /* Fotoğraf: ortadaki kartta ekrana sığan, en çok 880px; uzaklaşan kart küçülür ve bulanıklaşır (ua-orta) */
+    --foto: ~"clamp(560px, calc((100vh - 192px) * 1.5), 880px)";
     /* ── Gönderi: solda fotoğraf (en çok 696px), sağda bilgi ── */
     .Post.CommentPost.Ua-split, .Post.CommentPost.Ua-text {
         max-width: none; margin: 0; padding: 0; border: 0; background: var(--ua-tint);
@@ -19,10 +19,13 @@
         .Post-header { grid-area: ~"1 / 2"; margin: 0; padding: 22px 24px 0; }
         .Post-actions { grid-area: ~"4 / 2"; float: none; margin: 0 24px; padding: 8px 0 10px; border-top: 1px solid var(--ua-cizgi); opacity: 1; }
         .Post-footer { margin: 0; padding: 0 24px; &:empty { display: none; } }
+        /* Yöneticide uyarısı olmayan gönderinin altında boş satır kalmasın */
+        .Post-footer .item-warnings:has(> .Post-warning-list:empty) { display: none; }
     }
     .Post.Ua-split {
         .Post-body { display: contents; }
-        .Post-body > * { grid-column: 1; margin: 0; padding: 14px 24px 0; }
+        /* Gönderinin yazısı ve Trivia: fotoğrafın ve bilgilerin altında kartın tüm genişliğinde */
+        .Post-body > * { grid-column: ~"1 / -1"; margin: 0; padding: 14px 24px 0; }
         .Post-body > :last-child { padding-bottom: 18px; }
         /* Kaydırıcıya giren öbür fotoğrafların asılları yer kaplamasın */
         .Post-body > .framio-image-container:not(:has(.spotter-exif-placeholder:not(:empty))) { position: absolute !important; margin: 0 !important; padding: 0 !important; }
@@ -33,6 +36,8 @@
         .spotter-exif-placeholder:not(:empty), .SpotterCarousel-Wrapper, .SpotterCarousel-ExifCard, .SpotterCard-container { display: contents !important; }
         .SpotterCard-image-wrapper:not(.is-inMosaic), .SpotterCarousel-Container { grid-area: ~"1 / 1 / 5 / 2"; align-self: start; width: 100%; height: auto !important; margin: 0 !important; aspect-ratio: ~"3 / 2"; overflow: hidden; background: none; }
         .SpotterCard-image-wrapper img, .SpotterCarousel-Slide img { width: 100% !important; height: 100% !important; max-height: none !important; object-fit: contain !important; }
+        /* Tek fotoğraf kendi oranında durur (16:9'da şerit kalmaz); dikey olan 3:2 çerçevenin boyunu aşmaz */
+        .SpotterCard-image-wrapper:not(.is-inMosaic):not(.SpotterCarousel-Container *) { aspect-ratio: auto; img { height: auto !important; max-height: ~"calc(var(--foto) / 1.5)" !important; } }
         .SpotterCarousel-Track, .SpotterCarousel-Slide { height: 100%; }
         .SpotterCard-topControls { position: absolute !important; z-index: 3; inset: ~"12px 12px auto 12px"; grid-area: ~"1 / 1 / 2 / 2"; display: flex; width: auto; pointer-events: none; > * { pointer-events: auto; } }
 
@@ -145,8 +150,8 @@
     @media (min-width: 1181px) {
         &:not(.Ua-New).W-any.W-page .IndexPage.St-Feed .Page-container { grid-template-columns: ~"minmax(0, 1fr) 256px"; gap: ~"clamp(40px, 4.4vw, 72px)"; }
     }
-    /* Gönderiler bitişik akar: aradaki süre yazısı yok, tarih zaten üyenin altında */
-    .PostStream-item > .Post.Ua-split, .CategoryFeed-Container .Post.Ua-split, .PostStream-item > .Post.Ua-text, .CategoryFeed-Container .Post.Ua-text { margin-bottom: 6px !important; }
+    /* Gönderiler arasında nefes alanı; aradaki süre yazısı yok, tarih zaten üyenin altında */
+    .PostStream-item > .Post.Ua-split, .CategoryFeed-Container .Post.Ua-split, .PostStream-item > .Post.Ua-text, .CategoryFeed-Container .Post.Ua-text { margin-bottom: 72px !important; }
     .PostStream-timeGap { display: none; }
     .DiscussionPage .PostStream-item { border: 0; &::before, &::after { display: none; } > .Post { border: 0; } }
     /* Ekranın ortasındaki kart tam boy, uzaklaştıkça küçülür. Yalnız kaydırma konumuna bağlıdır: hiçbir gönderiye oturmaz, kaydırmayı değiştirmez.
@@ -167,7 +172,7 @@
         &.W-any.W-topic {
             --cubuk: 60px;
             .DiscussionPage .Page-container { display: block; }
-            .DiscussionPage .Page-content { width: auto; max-width: 1070px; margin: 0 auto; }
+            .DiscussionPage .Page-content { width: auto; max-width: ~"calc(var(--foto) + 340px)"; margin: 0 auto; }
             .DiscussionPage .Page-sidebar { width: 0; height: 0; margin: 0; padding: 0; }
             body { padding-bottom: var(--cubuk); }
             .FramioAssistant-fab { bottom: ~"calc(var(--cubuk) + 18px)"; }
@@ -243,10 +248,12 @@
     }
 }
 @keyframes ua-orta {
-    entry 0% { transform: scale(0.78); transform-origin: 50% 0; }
+    entry 0% { transform: scale(0.8); transform-origin: 50% 0; filter: blur(7px); }
+    entry 50% { filter: blur(0); }
     contain 38% { transform: none; }
     contain 49.9% { transform-origin: 50% 0; }
     contain 50.1% { transform-origin: 50% 100%; }
     contain 62% { transform: none; }
-    exit 100% { transform: scale(0.78); transform-origin: 50% 100%; }
+    exit 50% { filter: blur(0); }
+    exit 100% { transform: scale(0.8); transform-origin: 50% 100%; filter: blur(7px); }
 }
