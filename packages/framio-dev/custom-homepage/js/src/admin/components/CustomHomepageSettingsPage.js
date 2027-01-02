@@ -447,6 +447,11 @@ export default class CustomHomepageSettingsPage extends ExtensionPage {
         const title = app.forum.attribute('title');
         return [this.renderInstagramSettings(), this.renderFooterSettings(), this.card('fas fa-sliders-h', 'Genel ve metinler', 'Boş bıraktığınız alanda soluk yazılan metin kullanılır.', [
             this.row('Yeni tasarım', 'Fotoğraf vitrini ana sayfa ve sade görünüm. Kapatınca site eski görünümüne döner.', this.toggle('new_design', '0')),
+            this.row('Gönderi düzeni', 'Fotoğraflı gönderide künye ve çekim bilgileri nerede dursun.', this.select('post_layout', { '': 'Kendiliğinden (yanında)', yan: 'Fotoğrafın yanında', alt: 'Fotoğrafın altında' }, '')),
+            this.row('Ana sayfa kategorileri', 'Pano: üstüne gelinen kategori genişler ve markalarını gösterir.', this.select('home_cards', { '': 'Kendiliğinden (pano)', pano: 'Genişleyen pano', kart: 'Kartlar' }, '')),
+            this.row('Kategori panosu', 'Genişleyen panoda yan yana duran kategoriler. Her satıra bir kategori kısa adresi, soldan sağa. Boş bırakırsanız fotoğraf kategorileri kendi sırasıyla gelir. Fotoğrafları Kategori Kartları sekmesinden seçilir.', (
+                <textarea className="FormControl" rows="4" value={this.setting('framio-custom-homepage.panorama_tags')() || ''} oninput={(e) => this.setting('framio-custom-homepage.panorama_tags')(e.target.value)} />
+            )),
             this.row('Site adı', 'Galeri, paylaşım ve yükleniyor metinlerinde kullanılır.', this.input('site_label', title)),
             this.row('Yükleniyor metni', 'Galeri verisi gelirken gösterilir.', this.input('loading_text', title + ' ekibinden en güncel içerikler yükleniyor...')),
             this.row('Boş galeri metni', 'Kategoride fotoğraf yokken gösterilir.', this.input('empty_text', 'Bu kategoride henüz yüklenmiş bir fotoğraf bulunmuyor.')),

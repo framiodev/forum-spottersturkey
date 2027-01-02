@@ -3,6 +3,13 @@ import app from 'flarum/forum/app';
 /** Yeni tasarım açık mı? (Yönetim → Genel & Metinler → Yeni tasarım). Kapalıyken eski görünüm aynen çalışır. */
 export const isNewDesign = () => app.forum.attribute('framioNewDesign') === '1';
 
+/** Görünüm: Ulaşım Arşiv mi? (Yönetim → Genel → Görünüm). Bileşenleri components/arsiv, stilleri less/arsiv altında. */
+export const isArchive = () => isNewDesign() && app.forum.attribute('framioSkin') === 'arsiv';
+
+/** Künye fotoğrafın yanında mı, altında mı; ana sayfada genişleyen pano mu, kartlar mı (Support/Layout.php) */
+export const isSidePost = () => isNewDesign() && app.forum.attribute('framioPostLayout') === 'yan';
+export const isPanorama = () => isNewDesign() && app.forum.attribute('framioHomeCards') === 'pano';
+
 const phoneQuery = window.matchMedia('(max-width: 767px)');
 export const isPhone = () => phoneQuery.matches;
 

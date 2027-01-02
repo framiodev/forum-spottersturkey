@@ -3,3 +3,6 @@ export const isModernView = () => !!(window.FramioShowcase && window.FramioShowc
 
 /** Sitenin ortak büyük fotoğraf görünümü */
 export const sharedViewer = () => (isModernView() ? window.FramioShowcase.Viewer : null);
+
+/** Yan künye düzeni: Akış ve profilde de tartışmadaki kaydırmalı gönderi kullanılır, mozaik kurulmaz */
+export const isSidePost = () => isModernView() && !!(window.FramioShowcase.isSidePost && window.FramioShowcase.isSidePost());

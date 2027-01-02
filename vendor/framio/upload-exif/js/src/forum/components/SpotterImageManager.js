@@ -7,7 +7,7 @@ import CustomizePostModal from './CustomizePostModal';
 import ExifLightboxModal from './ExifLightboxModal';
 import DownloadChoice from './DownloadChoice';
 import PhotoMosaic, { isMosaicArea } from './PhotoMosaic';
-import { isModernView } from '../utils/modernView';
+import { isModernView, isSidePost } from '../utils/modernView';
 
 // Global audio & playback state across all images (Instagram style)
 let globalSpotterAudio = null;
@@ -721,7 +721,7 @@ export default {
         if (post && post.id) postBody.dataset.postId = post.id();
 
         // Yeni tasarım, Akış ve profil: paylaşımın bütün fotoğrafları bir arada, künye yanında
-        if (isModernView() && isMosaicArea(postBody)) {
+        if (isModernView() && !isSidePost() && isMosaicArea(postBody)) {
           markFeedPost(postBody);
           if (containers.length > 1) {
             mountMosaic(containers, post);

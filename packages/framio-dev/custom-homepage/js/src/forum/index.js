@@ -40,12 +40,13 @@ import installComposer from './composerShowcase';
 import CategoryHead, { categorySort } from './components/CategoryHead';
 import PhotoWall from './components/PhotoWall';
 import GalleryHead from './components/GalleryHead';
-import { isNewDesign, isShowcase, isWidePage, shortTagName } from './utils/newDesign';
+import { isNewDesign, isSidePost, isShowcase, isWidePage, shortTagName } from './utils/newDesign';
 import { pageHero, galleryView, galleryFilter, gallerySource, VIEWED } from './utils/photoFeed';
 import watchTopicPhotos from './utils/topicPhotos';
 import registerNavMenu from './navMenu';
 import ExplorePage from './components/ExplorePage';
 import Component from 'flarum/common/Component';
+import layoutPost from './components/arsiv/layoutPost';
 import SiteFooter from './components/SiteFooter';
 import MobileBottomNav from './components/MobileBottomNav';
 import MobileTabs from './components/MobileTabs';
@@ -89,7 +90,7 @@ app.initializers.add('framio-custom-homepage', () => {
   imageFallback();
 
     // Diğer Framio eklentilerinin sayfaları (ör. SEO paketinin /arac sayfaları) aynı karşılama alanını kullanabilsin
-    window.FramioShowcase = { Welcome: HomeWelcome, Viewer: PhotoViewer, ExifCard, isShowcase, splitPost, AboutSide, latestPhotos, people, editProfile, GearList, canEditAbout, Band, Thumb };
+    window.FramioShowcase = { Welcome: HomeWelcome, Viewer: PhotoViewer, ExifCard, isShowcase, isSidePost, splitPost, AboutSide, latestPhotos, people, editProfile, GearList, canEditAbout, Band, Thumb };
 
     // Keşfet sayfası (/kesfet). Ana sayfa yapmak için Yönetim → Temel → Varsayılan Rota = /kesfet
     app.routes['framio.explore'] = { path: '/kesfet', component: ExplorePage };
@@ -476,6 +477,7 @@ app.initializers.add('framio-custom-homepage', () => {
         if (!body) return;
         decoratePost(body);
         // Künyenin simgesi: çekici, TIR ve kamyon kategorilerinde kamyon, diğerlerinde otobüs
+        if (isSidePost()) layoutPost(this.element, body);
         body.classList.toggle('is-truck', !!(this.attrs.post && this.attrs.post.attribute('isTruck')));
     };
     extend('flarum/forum/components/CommentPost', 'oncreate', dressPost);
