@@ -4,6 +4,7 @@ import ExifCard from './ExifCard';
 import coverUrl from '../../common/coverUrl';
 import { hasTrivia, splitPost } from '../utils/kunye';
 import { shareText } from '../texts';
+import { isArchive, isFullViewer } from '../utils/newDesign';
 
 const icon = (name) => <i className={'icon ' + name} aria-hidden="true"></i>;
 const MAX_ZOOM = 6;
@@ -286,7 +287,7 @@ export default class PhotoViewer extends Component {
     const list = usable.slice(0, usable.length >= 6 ? 6 : 3);
     return (
       <section className="Viewer-similar">
-        <h3>BENZER FOTOĞRAFLAR</h3>
+        <h3>{isArchive() || isFullViewer() ? 'Benzer fotoğraflar' : 'BENZER FOTOĞRAFLAR'}</h3>
         <div>
           {list.map((p) => {
             const url = coverUrl(p.image, 320);
@@ -387,12 +388,12 @@ export default class PhotoViewer extends Component {
               <div className="Viewer-scroll">
                 {fields.length ? (
                   <section>
-                    <h3>MESAJ KÜNYESİ</h3>
+                    {isFullViewer() ? null : <h3>{isArchive() ? 'Mesaj künyesi' : 'MESAJ KÜNYESİ'}</h3>}
                     {this.kunye(fields)}
                   </section>
                 ) : <section><h2>{title}</h2></section>}
                 <section className="Viewer-exif">
-                  <h3>FOTOĞRAF BİLGİLERİ (EXIF)</h3>
+                  {isFullViewer() ? null : <h3>{isArchive() ? 'Çekim bilgileri' : 'FOTOĞRAF BİLGİLERİ (EXIF)'}</h3>}
                   <ExifCard exif={exif} />
                 </section>
                 {this.similar()}

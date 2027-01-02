@@ -47,6 +47,7 @@ import registerNavMenu from './navMenu';
 import ExplorePage from './components/ExplorePage';
 import Component from 'flarum/common/Component';
 import layoutPost from './components/arsiv/layoutPost';
+import onePost from './components/arsiv/onePost';
 import SiteFooter from './components/SiteFooter';
 import MobileBottomNav from './components/MobileBottomNav';
 import MobileTabs from './components/MobileTabs';
@@ -87,6 +88,7 @@ registerTopicSidebar();
 registerPostBar();
 
 app.initializers.add('framio-custom-homepage', () => {
+    if (document.documentElement.classList.contains('Ly-yan')) onePost();
   imageFallback();
 
     // Diğer Framio eklentilerinin sayfaları (ör. SEO paketinin /arac sayfaları) aynı karşılama alanını kullanabilsin

@@ -1,0 +1,80 @@
+/* ==========================================================================
+   TAM EKRAN FOTOĞRAF PENCERESİ: <html class="Ly-tam"> iken (framio-custom-homepage.viewer_style = tam; Spotters'ta varsayılan).
+   Kapalıyken less/viewer.less'teki yan panelli pencere geçerlidir (Arşiv'de varsayılan). Bileşen: PhotoViewer
+   ========================================================================== */
+.Ly-tam.St-New.St-New.St-New {
+    /* Tam ekran: zeminde fotoğrafın flu hali, solda fotoğraf, sağda 380px bilgi. Açık görünümde de koyudur. */
+    .Viewer {
+        --v-zemin: #08090b; --v-dugme: rgba(10, 12, 15, 0.6); --v-soluk: #bfc4cc; --v-vurgu: #ff7a72; --v-serit: #e0201b; --v-yazi: #0e1116; --v-ustu: #e6e8ec;
+        --side: 380px; --photo: 100vh;
+        --ua-zemin: var(--v-zemin); --ua-tint: rgba(255, 255, 255, 0.07); --ua-yazi: #fff; --ua-soluk: var(--v-soluk); --ua-cizgi: rgba(255, 255, 255, 0.18); --ua-vurgu: var(--v-vurgu);
+        --st-canvas: transparent; --st-surface: transparent; --st-rule: var(--ua-cizgi); --st-text-strong: #fff; --st-text-muted: var(--v-soluk); --st-accent: var(--v-vurgu); --st-surface-hover: rgba(255, 255, 255, 0.12);
+        background: var(--v-zemin); color: #fff; overflow: hidden;
+    }
+    .Viewer-box { position: relative; grid-template-columns: ~"minmax(0, 1fr) var(--side)"; width: 100vw; height: 100vh; background: none; &.is-alone { grid-template-columns: ~"minmax(0, 1fr)"; } }
+    .Viewer-stage { position: relative; height: 100vh; background: none; overflow: visible; }
+    .Viewer-blur { position: absolute; inset: ~"-90px calc(-90px - var(--side)) -90px -90px"; z-index: 0; width: auto; height: auto; background-size: cover; background-position: center; filter: blur(70px) brightness(0.3) saturate(1.3); opacity: 1; transform: none; }
+    /* Fotoğraf çerçevesine dayanmaz; küçük fotoğraflar üstüne binmez, altında kendi satırında durur */
+    .Viewer-photo { z-index: 1; inset: 34px 30px 34px 34px; img { object-fit: contain; } }
+    .Viewer-stage:has(.Viewer-thumbs) .Viewer-photo { bottom: 96px; }
+    .Viewer-info { top: 26px; right: 30px; background: var(--v-dugme); &.is-active { opacity: 0; } &:hover, &:focus-visible { opacity: 1; background: #fff; color: var(--v-zemin); } }
+    .Viewer-stage:hover .Viewer-info { opacity: 1; }
+    .Viewer-thumbs {
+        z-index: 2; left: 50%; bottom: 22px; gap: 6px; max-width: 80%; padding: 0; transform: translateX(-50%); background: none; backdrop-filter: none;
+        button { position: relative; height: 54px; opacity: 0.45; transition: opacity 0.2s; &.is-active { box-shadow: none; } &.is-active::after { content: ""; position: absolute; inset: ~"auto 0 0"; height: 3px; background: var(--v-serit); } }
+    }
+    .Viewer-side { position: relative; z-index: 1; padding: 28px 34px 28px 12px; background: none; border: 0; }
+    .Viewer-close { top: 26px; right: 26px; z-index: 5; border-radius: 50%; font-size: 20px; &:hover { background: rgba(255, 255, 255, 0.16); color: #fff; } }
+    .Viewer-head { padding: 0 52px 22px 0; border: 0; .Avatar { width: 42px; height: 42px; line-height: 42px; } }
+    .Viewer-arrow { width: 48px; height: 48px; border-radius: 50%; background: var(--v-dugme); color: #fff; z-index: 3; opacity: 1; &:hover { background: #fff; color: var(--v-zemin); } &.is-prev { left: 42px; } &.is-next { right: ~"calc(var(--side) + 38px)"; } }
+    .Viewer:has(.is-alone) .Viewer-arrow.is-next { right: 42px; }
+    .Viewer-icon { display: none; }
+    /* Açılış: fotoğraf hafifçe yaklaşır, bilgiler ardından gelir */
+    .Viewer-photo { animation: viewer-zoom 0.42s var(--ua-ease) backwards; }
+    .Viewer-side > * { animation: viewer-rise 0.5s var(--ua-ease) 0.08s backwards; }
+    .Viewer-kunye {
+        display: block; margin: 12px 0 0; padding: 0 0 18px; border: 0; background: none;
+        p { margin: 0; color: var(--v-soluk); }
+        .Viewer-line { display: block; > * { margin-left: 0; margin-right: 0; padding-left: 0; } a { margin: 0; padding: 0; } }
+        .Viewer-line strong { display: block; font-size: 27px; font-weight: 700; line-height: 1.15; color: #fff; }
+        .Viewer-line .is-second, .Viewer-line .is-only { display: block; margin: 4px 0 8px; font-size: 19px; font-weight: 500; color: #fff; }
+        .Viewer-place { display: flex; gap: 6px; margin: 2px 0 0; padding: 0; text-align: left; border: 0; p { color: var(--v-soluk); font-weight: 400; } p + p::before { content: "/ "; } }
+    }
+    .Viewer .ExifCard {
+        border: 0; border-top: 1px solid var(--ua-cizgi); background: none;
+        .ExifCard-head { padding: 12px 0; }
+        .ExifCard-icon { width: auto; height: auto; border: 0; background: none; font-size: 20px; }
+        dl { grid-auto-flow: row; grid-template-columns: ~"1fr 1fr"; margin: 0; padding: 0; border-top: 1px solid var(--ua-cizgi); }
+        dl > div { padding: 11px 0; text-align: left; border: 0; }
+        dl > div:nth-child(even) { padding-left: 18px; border-left: 1px solid var(--ua-cizgi); }
+        dl > div:nth-child(n+3) { border-top: 1px solid var(--ua-cizgi); }
+        dd { font-weight: 700; }
+        .ExifCard-when { margin: 0; padding: 11px 0; border-top: 1px solid var(--ua-cizgi); }
+    }
+    .Viewer .ExifCard-same { display: block; padding: 0 0 12px; color: var(--v-vurgu); font-size: 14px; font-weight: 600; }
+    /* Üye üstte, künye ve çekim bilgileri altta toplanır: gözün baktığı yer fotoğrafın altı */
+    .Viewer-scroll { display: flex; flex-direction: column; > section { flex: none; } > :first-child { margin-top: auto; } }
+    .Viewer .ExifCard dl > div { flex-direction: column; }
+    .Viewer-side h3 { padding: 24px 0 10px; font-size: 15px; font-weight: 600; letter-spacing: 0; color: #fff; }
+    .Viewer-similar img { object-fit: contain; background: rgba(255, 255, 255, 0.07); }
+    .Viewer-go { height: 46px; border-radius: 3px; background: #fff !important; color: var(--v-yazi) !important; font-weight: 600; &:hover { background: var(--v-ustu) !important; } }
+    @media (min-width: 768px) and (max-width: 1099px) { .Viewer { --side: 320px; } .Viewer-box { grid-template-rows: none; max-height: none; } .Viewer-side { container-type: size; } .Viewer-scroll { overflow: auto; } }
+    /* Telefon: fotoğraf üstte ekran genişliğinde, küçükler altında, bilgiler onun altında kayar */
+    @media (max-width: 767px) {
+        .Viewer { overflow-y: auto; background: var(--v-zemin); }
+        .Viewer-box, .Viewer-box.is-alone { display: block; width: 100%; height: auto; min-height: 100%; }
+        .Viewer-blur { display: none; }
+        .Viewer-stage { width: 100%; height: auto; padding-top: 56px; }
+        .Viewer-photo, .Viewer-stage:has(.Viewer-thumbs) .Viewer-photo { position: relative; inset: 0; width: 100%; height: ~"calc(100vw / 1.5)"; }
+        .Viewer-thumbs { position: static; justify-content: center; max-width: 100%; padding: 10px 16px 0; transform: none; button { height: 40px; } }
+        .Viewer-close { top: 8px; right: 8px; }
+        .Viewer-arrow { top: ~"calc(56px + 100vw / 3 - 20px)"; width: 40px; height: 40px; &.is-prev { left: 8px; } &.is-next { right: 8px; } }
+        .Viewer-side { padding: 22px 16px 32px; }
+        .Viewer-head { padding: 0 0 18px; }
+        .Viewer-scroll { display: block; }
+    }
+}
+/* Arşiv görünümünde seçilirse onun tonları */
+.Ly-tam.Ua-New.St-New.St-New.St-New .Viewer { --v-zemin: #0b0405; --v-dugme: rgba(18, 7, 10, 0.55); --v-soluk: #d0c1c4; --v-vurgu: #ff9f97; --v-serit: #ff5a4f; --v-yazi: #4b0006; --v-ustu: #f1dcdd; }
+@keyframes viewer-zoom { from { opacity: 0; transform: scale(0.94); } }
+@keyframes viewer-rise { from { opacity: 0; transform: translateY(22px); } }

@@ -17,6 +17,12 @@ class Layout
         return self::pick($settings, 'home_cards', 'pano', 'kart');
     }
 
+    /** Fotoğraf penceresi: tam ekran ya da yan panelli */
+    public static function viewer(SettingsRepositoryInterface $settings): string
+    {
+        return self::pick($settings, 'viewer_style', 'tam', 'panel');
+    }
+
     private static function pick(SettingsRepositoryInterface $settings, string $key, string $spotters, string $archive): string
     {
         $value = (string) $settings->get('framio-custom-homepage.' . $key);

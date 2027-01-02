@@ -43,7 +43,12 @@ return [
             $new = $settings->get('framio-custom-homepage.new_design') === '1';
 
             // Ly-yan: künye fotoğrafın yanında (less/yan-kunye.less)
-            return ['St-New' => $new, 'Ly-yan' => $new && \Framio\CustomHomepage\Support\Layout::post($settings) === 'yan'];
+            return [
+                'St-New' => $new,
+                'Ly-yan' => $new && \Framio\CustomHomepage\Support\Layout::post($settings) === 'yan',
+                // Tam ekran fotoğraf penceresi (less/pencere-tam.less)
+                'Ly-tam' => $new && \Framio\CustomHomepage\Support\Layout::viewer($settings) === 'tam',
+            ];
         })
         ->route('/gallery', 'spotters.gallery')
         // Keşfet (Jetphotos tarzı fotoğraf vitrini). Ana sayfa yapmak için:
@@ -90,6 +95,7 @@ return [
         ->serializeToForum('framioNewDesign', 'framio-custom-homepage.new_design', 'strval', '0')
         // Gönderi düzeni (yan | alt) ve ana sayfa kategorileri (pano | kart); boşsa yan ve pano (Support/Layout.php)
         ->serializeToForum('framioPostLayout', 'framio-custom-homepage.post_layout', fn () => \Framio\CustomHomepage\Support\Layout::post(resolve(\Flarum\Settings\SettingsRepositoryInterface::class)))
+        ->serializeToForum('framioViewer', 'framio-custom-homepage.viewer_style', fn () => \Framio\CustomHomepage\Support\Layout::viewer(resolve(\Flarum\Settings\SettingsRepositoryInterface::class)))
         ->serializeToForum('framioHomeCards', 'framio-custom-homepage.home_cards', fn () => \Framio\CustomHomepage\Support\Layout::cards(resolve(\Flarum\Settings\SettingsRepositoryInterface::class)))
         // Genişleyen panodaki kategoriler: satır başına bir kısa ad (boşsa fotoğraf kategorileri)
         ->serializeToForum('framioPanorama', 'framio-custom-homepage.panorama_tags', 'strval', '')

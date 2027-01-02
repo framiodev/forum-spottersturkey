@@ -10,6 +10,9 @@ export const isArchive = () => isNewDesign() && app.forum.attribute('framioSkin'
 export const isSidePost = () => isNewDesign() && app.forum.attribute('framioPostLayout') === 'yan';
 export const isPanorama = () => isNewDesign() && app.forum.attribute('framioHomeCards') === 'pano';
 
+/** Fotoğraf penceresi tam ekran mı (less/pencere-tam.less), yan panelli mi */
+export const isFullViewer = () => isNewDesign() && app.forum.attribute('framioViewer') === 'tam';
+
 const phoneQuery = window.matchMedia('(max-width: 767px)');
 export const isPhone = () => phoneQuery.matches;
 
