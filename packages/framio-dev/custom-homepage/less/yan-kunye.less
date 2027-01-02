@@ -4,8 +4,8 @@
    Gönderinin iki bölümünü components/arsiv/layoutPost.js işaretler.
    ========================================================================== */
 .Ly-yan.St-New.St-New.St-New {
-    /* Fotoğraf: bilgisayarda en çok 696px (alt künyeli düzendeki ölçü) */
-    --foto: 696px;
+    /* Fotoğraf: ortadaki kartta en çok 740px; uzaklaşan kart küçülür (ua-orta) */
+    --foto: 740px;
     /* ── Gönderi: solda fotoğraf (en çok 696px), sağda bilgi ── */
     .Post.CommentPost.Ua-split, .Post.CommentPost.Ua-text {
         max-width: none; margin: 0; padding: 0; border: 0; background: var(--ua-tint);
@@ -148,13 +148,26 @@
     /* Gönderiler bitişik akar: aradaki süre yazısı yok, tarih zaten üyenin altında */
     .PostStream-item > .Post.Ua-split, .CategoryFeed-Container .Post.Ua-split, .PostStream-item > .Post.Ua-text, .CategoryFeed-Container .Post.Ua-text { margin-bottom: 6px !important; }
     .PostStream-timeGap { display: none; }
+    .DiscussionPage .PostStream-item { border: 0; &::before, &::after { display: none; } > .Post { border: 0; } }
+    /* Ekranın ortasındaki kart tam boy, uzaklaştıkça küçülür. Yalnız kaydırma konumuna bağlıdır: hiçbir gönderiye oturmaz, kaydırmayı değiştirmez.
+       Küçülen kart ortadakine yaslanır (transform-origin), arada boşluk açılmaz. */
+    @supports (animation-timeline: view()) {
+        @media (min-width: 768px) and (prefers-reduced-motion: no-preference) {
+            .DiscussionPage .PostStream-item > .Post.Ua-split, .DiscussionPage .PostStream-item > .Post.Ua-text, .CategoryFeed-Container .PostStream-item {
+                position: relative; animation: ua-orta linear both; animation-timeline: ~"view(block 52px 60px)";
+                /* Açılan menüler sonraki kartın altında kalmasın */
+                &:hover, &:focus-within { z-index: 2; }
+                &:has(.open) { z-index: 3; }
+            }
+        }
+    }
 
     /* ── Konunun alt çubuğu: üstünde boydan boya ilerleme çizgisi, altında düğmeler (video oynatıcısı gibi) ── */
     @media (min-width: 768px) {
         &.W-any.W-topic {
             --cubuk: 60px;
             .DiscussionPage .Page-container { display: block; }
-            .DiscussionPage .Page-content { width: auto; max-width: 1030px; margin: 0 auto; }
+            .DiscussionPage .Page-content { width: auto; max-width: 1070px; margin: 0 auto; }
             .DiscussionPage .Page-sidebar { width: 0; height: 0; margin: 0; padding: 0; }
             body { padding-bottom: var(--cubuk); }
             .FramioAssistant-fab { bottom: ~"calc(var(--cubuk) + 18px)"; }
@@ -189,14 +202,14 @@
             .Timeline-here { order: 2; display: flex; align-items: baseline; gap: 12px; margin: 0 0 0 10px; white-space: nowrap; strong { font-size: 16px; } .Timeline-month { font-size: 14px; } }
             /* Basılacak alan çizgiden kalın: üstünde 8, altında 6px boşluk */
             .Timeline-list { position: absolute; left: 0; right: 0; top: -9px; display: flex; height: 18px; margin: 0; }
-            .Timeline-row {
-                flex: 1 1 0; height: 100%;
-                &::before { left: 0; right: 3px; top: 9px; bottom: auto; width: auto; height: 3px; transform: translateY(-50%); transition: height 0.12s ease; background: ~"linear-gradient(90deg, var(--st-accent-fill) var(--dolu), color-mix(in srgb, var(--st-text-strong) 46%, var(--ua-zemin)) var(--dolu) var(--bakis), color-mix(in srgb, var(--st-text-strong) 20%, var(--ua-zemin)) var(--bakis))"; }
-                &:last-of-type::before { right: 0; }
-                > em { display: none; }
+            .Timeline-row { display: none; }
+            /* Tek parça çizgi: gelinen yere kadar kırmızı, farenin olduğu yere kadar koyu gri */
+            .Timeline-list::before {
+                content: ""; position: absolute; left: 0; right: 0; top: 9px; height: 3px; transform: translateY(-50%); transition: height 0.12s ease;
+                --bakis: ~"max(var(--at, 0px), var(--peek, 0px))";
+                background: ~"linear-gradient(90deg, var(--st-accent-fill) var(--at, 0px), color-mix(in srgb, var(--st-text-strong) 46%, var(--ua-zemin)) var(--at, 0px) var(--bakis), color-mix(in srgb, var(--st-text-strong) 20%, var(--ua-zemin)) var(--bakis))";
             }
-            .Timeline-list:hover .Timeline-row::before, &.is-dragging .Timeline-row::before { width: auto; height: 5px; }
-            .Timeline-list:hover .Timeline-row:hover::before { width: auto; height: 8px; }
+            .Timeline-list:hover::before, &.is-dragging .Timeline-list::before { height: 5px; }
             .Timeline-handle { top: 2px; left: var(--at, 0); margin: 0 0 0 -7px; }
             .Timeline-preview { top: auto; right: auto; bottom: 24px; left: 0; transform: translateX(-50%); }
             /* Dokunmatikte önizleme yalnız sürüklerken */
@@ -228,4 +241,12 @@
         }
         .Post.Ua-text .Post-main > .Post-body { order: 2; padding: 0 16px 12px; }
     }
+}
+@keyframes ua-orta {
+    entry 0% { transform: scale(0.78); transform-origin: 50% 0; }
+    contain 38% { transform: none; }
+    contain 49.9% { transform-origin: 50% 0; }
+    contain 50.1% { transform-origin: 50% 100%; }
+    contain 62% { transform: none; }
+    exit 100% { transform: scale(0.78); transform-origin: 50% 100%; }
 }

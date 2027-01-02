@@ -54,6 +54,8 @@ export default class TopicTimeline extends Component {
 
   onupdate(vnode) {
     super.onupdate(vnode);
+    // Çubuk, aylar indikten sonra çizilir: genişliği o zaman ölçülür
+    if (this.flat && this.measure()) m.redraw();
     // Yeni gönderi geldi ya da silindi
     if (this.loadedFor !== this.attrs.stream.count()) this.load();
     this.attrs.stream.loadPromise.then(() => this.element && this.place());
@@ -103,8 +105,8 @@ export default class TopicTimeline extends Component {
   /** @returns {{ rows: { label, from, n }[], height: number }} */
   layout() {
     const months = this.months;
-    // Yatay çubukta aylar genişliği eşit paylaşır
-    if (this.flat) return { rows: months.map((x) => ({ ...x, label: name(x.month) })), height: (this.room || 1000) / Math.max(1, months.length) };
+    // Yatay çubuk tek parçadır: ilerleme doğrudan gönderi sayısına göre
+    if (this.flat) return { rows: [{ label: '', from: 0, n: Math.max(1, this.attrs.stream.count()) }], height: this.room || 1000 };
     if (!this.room || months.length * ROW <= this.room) return { rows: months.map((x) => ({ ...x, label: name(x.month) })), height: ROW };
     const fit = Math.max(4, Math.floor(this.room / MIN_ROW));
     if (months.length <= fit) return { rows: months.map((x) => ({ ...x, label: name(x.month) })), height: Math.floor(this.room / months.length) };
