@@ -34,8 +34,6 @@ export default class ExifCard extends Component {
     const map = e.lat && e.lon ? 'https://www.google.com/maps?q=' + e.lat + ',' + e.lon : null;
     if (!has(e.camera) && !settings.length) return <div className="ExifCard-none"></div>;
 
-    // Yan künyede dört değer hep görünür, açılan bölümde tarih, harita ve aynı makine kalır
-    const always = folds && isSidePost();
     const values = (
       <dl>
         {settings.map(([label, value]) => (
@@ -66,10 +64,9 @@ export default class ExifCard extends Component {
         ) : (
           <div className="ExifCard-head">{gear}</div>
         )}
-        {always && settings.length ? values : null}
         <div className="ExifCard-fold" inert={!open}>
           <div className="ExifCard-body">
-            {always ? null : values}
+            {values}
             {date || map ? (
               <div className="ExifCard-when">
                 {date ? <span><strong>{date[0]}</strong>{date[1] ? <span>{date[1]}</span> : null}</span> : null}

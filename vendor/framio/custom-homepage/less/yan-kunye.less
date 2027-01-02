@@ -32,9 +32,9 @@
         .SpotterCarousel-Track, .SpotterCarousel-Slide { height: 100%; }
         .SpotterCard-topControls { position: absolute !important; z-index: 3; inset: ~"12px 12px auto 12px"; grid-area: ~"1 / 1 / 2 / 2"; display: flex; width: auto; pointer-events: none; > * { pointer-events: auto; } }
 
-        .SpotterCarousel-Arrow { width: 42px !important; height: 42px !important; background: rgba(18, 7, 10, 0.55) !important; opacity: 0; transition: opacity 0.2s, background 0.2s; }
-        .SpotterCarousel-Container:hover .SpotterCarousel-Arrow { opacity: 1; }
-        .SpotterCarousel-Arrow:hover { background: #fff !important; color: #12070a !important; }
+        .SpotterCarousel-Arrow { width: 56px !important; height: 100% !important; top: 0 !important; transform: none !important; border-radius: 0 !important; background: none !important; font-size: 20px; text-shadow: 0 1px 8px rgba(0, 0, 0, 0.75); opacity: 0; transition: opacity 0.2s; &.SpotterCarousel-Prev { left: 0 !important; } &.SpotterCarousel-Next { right: 0 !important; } }
+        .SpotterCarousel-Container:hover .SpotterCarousel-Arrow { opacity: 0.55; }
+        .SpotterCarousel-Container .SpotterCarousel-Arrow:hover { opacity: 1; }
         /* Kaçıncı fotoğraf: fotoğrafın altında boydan boya ince çizgiler, açık olan vurgu renginde. Üstüne gelince o fotoğrafın küçüğü görünür. */
         &.Ua-multi .SpotterCarousel-Container { grid-row: ~"1 / 5"; margin-bottom: 15px !important; }
         .SpotterCarousel-Bar {
@@ -53,39 +53,39 @@
             }
             @media (hover: hover) { button:hover::after { opacity: 1; visibility: visible; } }
         }
-        .SpotterCard-slideCounter { display: block; margin-left: auto; padding: 4px 10px; border-radius: 0; background: rgba(0, 0, 0, 0.6); color: #fff; font-size: 13px; font-weight: 600; }
-
-        /* Künye: firma büyük, plaka, model, hat, yer ve yıl */
-        .Post-body > .Kunye {
-            grid-area: ~"2 / 2"; align-self: center; display: block; width: auto; margin: 0; padding: 20px 24px; border: 0; background: none; list-style: none;
-            > li { display: block; margin: 0; padding: 0; border: 0; &::before { display: none; } }
-            .Kunye-cell { position: static; display: block; width: auto; min-height: 0; margin: 0; padding: 0; border: 0; background: none; text-align: left; font-size: 15px; line-height: 1.4; &::before, &::after, > .icon { display: none !important; } }
-            .Kunye-cell.is-repeat, .Kunye-bar { display: none; }
-            .Kunye-value, .Kunye-value a { color: inherit; font: inherit; text-decoration: none; }
-            .Kunye-value a:hover { color: var(--ua-vurgu); }
-            .Kunye-value strong { font-weight: inherit; }
-            .is-company { font-size: ~"clamp(23px, 1.9vw, 29px)"; font-weight: 700; line-height: 1.12; letter-spacing: -0.012em; overflow-wrap: break-word; }
-            .is-plate { margin-top: 5px; font-size: 19px; font-weight: 500; }
-            .is-model { margin-top: 10px; font-weight: 600; color: var(--ua-yazi); }
-            li:has(> .is-place) { display: flex; align-items: baseline; gap: 7px; margin-top: 4px; color: var(--ua-soluk); }
-            .is-place { display: flex; gap: 7px; align-items: baseline; > .icon { display: inline !important; position: static; width: auto; margin: 0; font-size: 13px; color: inherit; } }
-            .is-year { white-space: nowrap; &::before { content: "/ "; display: inline !important; position: static; } }
-            .Ua-route {
-                display: flex; gap: 12px; align-items: center; margin-top: 12px; font-weight: 550;
-                > b { padding: 3px 10px; background: var(--ua-bordo); color: #fff; font-size: 17px; font-weight: 700; }
-                i { display: inline-block; width: 18px; height: 2px; margin: 0 8px; background: var(--ua-vurgu); vertical-align: 4px; }
-            }
+/* Fotoğrafın üstü boş: sayaç yok (şeritler gösterir), müzik yalnız simge, oklar fare gelince ince */
+        .SpotterCard-slideCounter { display: none; }
+        @media (hover: hover) {
+            .SpotterCard-musicBadge { width: 36px; height: 36px; min-width: 0; padding: 0; overflow: hidden; opacity: 0.75; transition: width 0.3s var(--ua-ease), opacity 0.2s; .music-icon-wrapper { flex: none; width: 36px; height: 36px; margin: 0; background: none; } .music-info, .music-status-icon { opacity: 0; transition: opacity 0.2s; } &:hover, &.is-playing { width: 230px; opacity: 1; .music-info, .music-status-icon { opacity: 1; } } }
         }
 
+        /* Künye: firma büyük yazıyla, altında her bilgi kendi satırında; adı solda soluk, değeri sağda */
         .Post-body > .Kunye::before, .Post-body > .Kunye::after { display: none !important; }
-
-        /* Çekim bilgisi olmayan fotoğraf: künye büyür, sütun boş durmaz */
-        &:has(.ExifCard-none) .Post-body > .Kunye, &:not(:has(.ExifCard)) .Post-body > .Kunye { .is-company { font-size: ~"clamp(27px, 2.5vw, 38px)"; } .is-plate { margin-top: 8px; font-size: 23px; } .is-model { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--ua-cizgi); font-size: 17px; } li:has(> .is-place) { margin-top: 8px; .Kunye-cell { font-size: 16px; } } }
+        .Post-body > .Kunye {
+            grid-area: ~"2 / 2"; align-self: center; display: block; width: auto; margin: 0; padding: 20px 24px; border: 0; background: none; list-style: none;
+            > li { display: contents; &::before { display: none; } }
+            .Kunye-cell {
+                position: static; display: flex; align-items: baseline; justify-content: space-between; gap: 18px; width: auto; min-height: 0; margin: 0; padding: 12px 0; border: 0; border-top: 1px solid var(--ua-cizgi); background: none; color: var(--ua-yazi); font-size: 15.5px; font-weight: 600; line-height: 1.35; text-align: left;
+                &::before { content: attr(data-label) !important; display: block !important; position: static; flex: none; width: auto; height: auto; margin: 0; background: none; opacity: 1; color: var(--ua-soluk); font-size: 14px; font-weight: 400; letter-spacing: 0; text-transform: none; }
+                &::after, > .icon { display: none !important; }
+            }
+            .Kunye-cell.is-repeat, .Kunye-bar { display: none; }
+            .Kunye-value { min-width: 0; text-align: right; overflow-wrap: anywhere; }
+            .Kunye-value, .Kunye-value a { color: inherit; font: inherit; text-decoration: none; }
+            .Kunye-value strong { font-weight: inherit; }
+            .Kunye-value a:hover { color: var(--ua-vurgu); }
+            .Kunye-cell.is-company {
+                display: block; padding: 0 0 18px; border: 0; font-size: ~"clamp(26px, 2.2vw, 36px)"; font-weight: 700; line-height: 1.1; letter-spacing: -0.018em;
+                &::before { display: none !important; }
+                .Kunye-value { text-align: left; }
+            }
+            .Kunye-cell.is-plate { font-variant-numeric: tabular-nums; letter-spacing: 0.01em; }
+            .Ua-route { display: flex; gap: 10px; align-items: center; justify-content: flex-end; > b { padding: 2px 9px; background: var(--ua-bordo); color: #fff; font-weight: 700; } i { display: inline-block; width: 14px; height: 2px; margin: 0 7px; background: var(--ua-vurgu); vertical-align: 4px; } }
+        }
 
         /* Çekim bilgileri: kapalıyken makine ve objektif */
         .ExifCard { grid-area: ~"3 / 2"; align-self: end; margin: 0 24px; padding: 0; border: 0; border-top: 1px solid var(--ua-cizgi); border-radius: 0; background: none; box-shadow: none; }
-        /* Dört değer kapalıyken de görünür (ExifCard always): sütun boş kalmaz, açılınca tarih, harita ve aynı makine gelir */
-        .ExifCard.is-loading { min-height: 190px; }
+        .ExifCard.is-loading { min-height: 62px; }
         .ExifCard-none { display: none; }
         .ExifCard-head { display: flex; align-items: center; gap: 14px; width: 100%; padding: 12px 0; border: 0; background: none; color: inherit; text-align: left; }
         .ExifCard-icon { width: auto; height: auto; background: none; color: var(--ua-vurgu); font-size: 19px; }
@@ -157,7 +157,7 @@
             .SpotterCard-image-wrapper:not(.is-inMosaic), .SpotterCarousel-Container { order: 1; flex: none; align-self: stretch; }
             &.Ua-multi .SpotterCarousel-Container { margin-bottom: 0 !important; }
             .SpotterCarousel-Bar { order: 2; align-self: stretch; margin: 0 !important; }
-            .Post-body > .Kunye { order: 3; align-self: stretch; padding: 16px 16px 12px; .is-company { font-size: 25px; } }
+.Post-body > .Kunye { order: 3; align-self: stretch; padding: 16px 16px 6px; .Kunye-cell { padding: 10px 0; } .Kunye-cell.is-company { padding-bottom: 12px; font-size: 25px; } }
             .ExifCard { order: 4; align-self: stretch; margin: 0 16px; }
             .SpotterCard-topControls { inset: ~"84px 12px auto"; }
         }
