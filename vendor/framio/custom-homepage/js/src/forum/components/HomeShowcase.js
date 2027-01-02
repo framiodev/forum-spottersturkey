@@ -4,6 +4,8 @@ import ShowcaseGallery, { BLOCK } from './ShowcaseGallery';
 import TagCarousel from './TagCarousel';
 import HomeMessages from './HomeMessages';
 import HomeAside from './HomeAside';
+import CategoryPanorama from './arsiv/CategoryPanorama';
+import { isPanorama } from '../utils/newDesign';
 import InstagramFeed, { hasInstagram } from './InstagramFeed';
 
 const PAGE = 24; // sunucunun bir seferde verdiği "son eklenenler" sayısı
@@ -144,7 +146,7 @@ export default class HomeShowcase extends ShowcaseGallery {
         <header className="Home-head">
           <h2>Kategoriler</h2>
         </header>
-        <TagCarousel fit />
+        {isPanorama() ? <CategoryPanorama /> : <TagCarousel fit />}
         <div className={'Home-forum' + (panels.length ? '' : ' is-single')}>
           <HomeMessages thumb={(id) => image(id, 320)} />
           {panels.length ? <HomeAside panels={panels} /> : null}

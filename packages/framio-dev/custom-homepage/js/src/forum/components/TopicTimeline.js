@@ -1,6 +1,7 @@
 import app from 'flarum/forum/app';
 import Component from 'flarum/common/Component';
 import ScrollListener from 'flarum/common/utils/ScrollListener';
+import { isSidePost } from '../utils/newDesign';
 
 const MONTHS = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'];
 /** Bu sayıya kadar gönderide ay listesi gereksiz: yalnız sayaç ve ilk/son gönderi */
@@ -13,31 +14,43 @@ const SPREAD = 24;
 const NEAR = 8;
 /** Nokta bu kadar durursa tam o gönderinin fotoğrafı sıra beklemeden istenir */
 const SETTLE_MS = 90;
-/** Kaydırma durunca ayların ekranda kaldığı süre */
-const AWAKE_MS = 1300;
 
 const name = (key) => MONTHS[Number(key.slice(5)) - 1] + ' ' + key.slice(0, 4);
 
 /**
- * Tartışmanın zaman çizgisi (yeni tasarım; çekirdeğin kaydırma çubuğunun yerine geçer). Dururken yalnız çizgi, nokta ve
- * bulunulan yer görünür; aylar sayfa kayarken, üstüne gelince ya da nokta sürüklenirken belirir. Aya tıklayınca oraya gidilir.
- * Nokta sürüklenirken yanında o gönderinin fotoğrafı görünür (telefon rehberindeki harf gibi).
+ * Yazıyı yalnız değiştiyse ve var olan metin düğümünde değiştirir. textContent düğümü yeniden kurar; stillerdeki :has()
+ * kuralları yüzünden bu, kaydırmanın her karesinde bütün sayfanın stilini yeniden hesaplatıyordu (kare başına ~50 ms).
+ */
+function write(el, text) {
+  const value = String(text);
+  const node = el.firstChild;
+  if (node && node.nodeType === 3 && !node.nextSibling) {
+    if (node.nodeValue !== value) node.nodeValue = value;
+  } else if (el.textContent !== value) {
+    el.textContent = value;
+  }
+}
+
+/**
+ * Tartışmanın zaman çizgisi (yeni tasarım; çekirdeğin kaydırma çubuğunun yerine geçer). Video ilerleme çubuğu gibi çalışır:
+ * dururken ince çizgi, gelinen yere kadar kırmızı; her ay bir bölüm. Üstüne gelince kalınlaşır, noktası çıkar ve farenin
+ * olduğu gönderinin fotoğrafı, künyesi ve ayı görünür. Neresine basılırsa oraya gider, basılı tutunca sürüklenir.
  *
+ * Künye fotoğrafın yanındayken (isSidePost) ekranın altında yatay durur, öbür düzende yan sütunda dikey.
  * Kaydırma sırasında yalnız konum değişir: sayfanın tamamı yeniden çizilmez, sayılar doğrudan yazılır (place).
  * attrs: stream (PostStreamState), discussion
  */
 export default class TopicTimeline extends Component {
   oninit(vnode) {
     super.oninit(vnode);
+    this.flat = isSidePost();
     this.months = [];
     this.photos = [];
     this.images = {};
     this.loading = 0;
     this.room = 0;
     this.scroll = new ScrollListener(() => {
-      if (this.dragging) return;
-      this.place();
-      this.wake();
+      if (!this.dragging) this.place();
     });
     this.load();
   }
@@ -55,6 +68,8 @@ export default class TopicTimeline extends Component {
 
   onupdate(vnode) {
     super.onupdate(vnode);
+    // Çubuk, aylar indikten sonra çizilir: genişliği o zaman ölçülür
+    if (this.flat && !this.room && this.measure()) m.redraw();
     // Yeni gönderi geldi ya da silindi
     if (this.loadedFor !== this.attrs.stream.count()) this.load();
     this.attrs.stream.loadPromise.then(() => this.element && this.place());
@@ -64,22 +79,14 @@ export default class TopicTimeline extends Component {
     super.onremove(vnode);
     this.scroll.stop();
     window.removeEventListener('resize', this.resize);
-    clearTimeout(this.sleeping);
+    clearTimeout(this.settling);
     this.warming = false;
-  }
-
-  /** Aylar kısa süreliğine görünür */
-  wake() {
-    if (!this.element) return;
-    this.element.classList.add('is-awake');
-    clearTimeout(this.sleeping);
-    this.sleeping = setTimeout(() => this.element && this.element.classList.remove('is-awake'), AWAKE_MS);
   }
 
   load() {
     const { stream, discussion } = this.attrs;
     this.loadedFor = stream.count();
-    if (this.loadedFor <= SHORT) return;
+    if (this.loadedFor <= (this.flat ? 1 : SHORT)) return;
     app
       .request({ method: 'GET', url: app.forum.attribute('apiUrl') + '/framio/topic-months/' + discussion.id(), errorHandler: () => {} })
       .then((res) => {
@@ -97,6 +104,11 @@ export default class TopicTimeline extends Component {
     const list = this.element && this.element.querySelector('.Timeline-list');
     const box = this.element && this.element.closest('ul');
     if (!list || !box) return false;
+    if (this.flat) {
+      if (Math.abs(list.clientWidth - this.room) < 2) return false;
+      this.room = list.clientWidth;
+      return true;
+    }
     const header = document.getElementById('header');
     const room = window.innerHeight - (header ? header.offsetHeight : 60) - 40 - (box.offsetHeight - list.offsetHeight) - 20;
     if (Math.abs(room - this.room) < 4) return false;
@@ -107,6 +119,8 @@ export default class TopicTimeline extends Component {
   /** @returns {{ rows: { label, from, n }[], height: number }} */
   layout() {
     const months = this.months;
+    // Yatay çubuk tek parçadır: ilerleme doğrudan gönderi sayısına göre
+    if (this.flat) return { rows: [{ label: '', from: 0, n: Math.max(1, this.attrs.stream.count()) }], height: this.room || 1000 };
     if (!this.room || months.length * ROW <= this.room) return { rows: months.map((x) => ({ ...x, label: name(x.month) })), height: ROW };
     const fit = Math.max(4, Math.floor(this.room / MIN_ROW));
     if (months.length <= fit) return { rows: months.map((x) => ({ ...x, label: name(x.month) })), height: Math.floor(this.room / months.length) };
@@ -150,20 +164,16 @@ export default class TopicTimeline extends Component {
     const root = this.element;
     if (!root) return;
     this.shown = at;
-    root.querySelector('.Timeline-now').textContent = at;
+    write(root.querySelector('.Timeline-now'), at);
     const month = this.months.filter((x) => x.from < at).pop();
-    root.querySelector('.Timeline-month').textContent = month ? name(month.month) : this.fallbackMonth(at);
+    write(root.querySelector('.Timeline-month'), month ? name(month.month) : this.fallbackMonth(at));
 
     const list = root.querySelector('.Timeline-list');
     if (!list || !this.rows || !this.rows.length) return;
     const i = Math.max(0, this.rows.findIndex((r) => at <= r.from + r.n));
     const row = this.rows[i];
-    const y = (i + 0.5 + (i < this.rows.length - 1 ? (at - 1 - row.from) / row.n : 0)) * this.height;
+    const y = (i + Math.min(1, (at - row.from) / row.n)) * this.height;
     list.style.setProperty('--at', y + 'px');
-    list.querySelectorAll('.Timeline-row').forEach((el, k) => {
-      el.classList.toggle('is-past', k < i);
-      el.classList.toggle('is-current', k === i);
-    });
     const handle = list.querySelector('.Timeline-handle');
     handle.setAttribute('aria-valuenow', at);
     handle.setAttribute('aria-valuetext', at + '. gönderi, ' + (month ? name(month.month) : ''));
@@ -194,7 +204,7 @@ export default class TopicTimeline extends Component {
       if (this.images[at] !== img) return;
       this.loading--;
       img.ready = ok;
-      if (ok && this.dragging) this.preview(this.dragAt, true);
+      if (ok && this.peek) this.preview(this.peek, true);
       this.warm();
     };
     img.onload = () => done(true);
@@ -221,89 +231,106 @@ export default class TopicTimeline extends Component {
         const at = this.nearest(Math.min(total, Math.floor(i * step + step / 2) + 1), Math.floor(step / 2), (n) => this.photos[n - 1]);
         if (at && !this.images[at]) next = at;
       }
-      if (!next && this.dragging) next = this.nearest(this.dragAt, NEAR * 2, (n) => this.photos[n - 1] && !this.images[n]);
+      if (!next && this.peek) next = this.nearest(this.peek, NEAR * 2, (n) => this.photos[n - 1] && !this.images[n]);
       if (!next) return;
       this.fetch(next);
     }
   }
 
   /**
-   * Sürüklenen noktanın yanındaki fotoğraf. Hızlı geçerken henüz inmemişse en yakın hazır fotoğraf kendi künyesiyle görünür;
-   * nokta durunca tam o gönderinin fotoğrafı gelir.
+   * Farenin (ya da sürüklenen noktanın) yanındaki kutu: fotoğraf, künye, kaçıncı gönderi ve ay. Hızlı geçerken fotoğraf
+   * henüz inmemişse en yakın hazır fotoğraf kendi künyesiyle görünür; durunca tam o gönderininki gelir.
    */
   preview(at, refresh = false) {
     const box = this.element && this.element.querySelector('.Timeline-preview');
     if (!box) return;
+    this.peek = at;
     if (!refresh) {
       clearTimeout(this.settling);
       this.settling = setTimeout(() => this.fetch(at), SETTLE_MS);
     }
     const shown = this.photos[at - 1] ? this.nearest(at, NEAR, (n) => this.images[n] && this.images[n].ready) : 0;
-    box.classList.toggle('is-empty', !shown);
-    if (!shown) return;
-
-    const img = this.images[shown];
-    if (box.firstChild !== img) {
-      box.replaceChildren(img);
+    const parts = [];
+    if (shown) {
+      parts.push(this.images[shown]);
       const text = this.photos[shown - 1][1];
-      if (text) {
-        const line = document.createElement('span');
-        line.textContent = text;
-        box.append(line);
-      }
+      if (text) parts.push(Object.assign(document.createElement('span'), { textContent: text }));
     }
+    const month = this.months.filter((x) => x.from < at).pop();
+    parts.push(Object.assign(document.createElement('small'), { textContent: at + '. gönderi' + (month ? ' · ' + name(month.month) : '') }));
+    box.replaceChildren(...parts);
+
     // Kutu üst menünün altına ve ekranın dışına taşmasın
     const list = box.parentNode.getBoundingClientRect();
-    const y = parseFloat(box.parentNode.style.getPropertyValue('--at')) || 0;
+    if (this.flat) {
+      const side = box.offsetWidth / 2;
+      box.style.left = Math.max(side + 12, Math.min(list.width - side - 12, this.peekY || 0)) + 'px';
+      return;
+    }
     const half = box.offsetHeight / 2;
-    box.style.top = Math.max(half + 70 - list.top, Math.min(window.innerHeight - 12 - half - list.top, y)) + 'px';
+    box.style.top = Math.max(half + 70 - list.top, Math.min(window.innerHeight - 12 - half - list.top, this.peekY || 0)) + 'px';
   }
 
-  /** Çizgideki yükseklikten gönderi */
+  /** Çizgideki yerden (dikeyde yükseklik, yatayda soldan uzaklık) gönderi */
   atY(y) {
-    const i = Math.max(0, Math.min(this.rows.length - 1, Math.floor(y / this.height - 0.5)));
+    const i = Math.max(0, Math.min(this.rows.length - 1, Math.floor(y / this.height)));
     const row = this.rows[i];
-    const part = Math.max(0, Math.min(0.999, y / this.height - 0.5 - i));
-    if (i === this.rows.length - 1) return this.attrs.stream.count();
-    return Math.min(this.attrs.stream.count(), row.from + 1 + Math.floor(part * row.n));
+    const part = Math.max(0, Math.min(1, y / this.height - i));
+    return Math.max(1, Math.min(this.attrs.stream.count(), row.from + Math.max(1, Math.ceil(part * row.n))));
   }
 
+  /** Çizginin üstünde gezinirken: gidilecek yere kadar soluk dolgu ve önizleme */
+  hover(e) {
+    e.redraw = false;
+    if (this.dragging || e.pointerType === 'touch') return;
+    this.point(e.currentTarget, e);
+  }
+
+  point(list, e) {
+    const box = list.getBoundingClientRect();
+    this.peekY = this.flat ? Math.max(0, Math.min(box.width, e.clientX - box.left)) : Math.max(0, Math.min(box.height, e.clientY - box.top));
+    list.style.setProperty('--peek', this.peekY + 'px');
+    const at = this.atY(this.peekY);
+    this.preview(at);
+    return at;
+  }
+
+  leave(list) {
+    this.warming = false;
+    this.peek = 0;
+    clearTimeout(this.settling);
+    list.style.setProperty('--peek', '0px');
+  }
+
+  /** Çizginin neresine basılırsa oradan başlar; bırakılınca o gönderiye gidilir */
   drag(e) {
     e.redraw = false;
     if (e.button) return;
     e.preventDefault();
-    const handle = e.currentTarget;
-    const list = handle.parentNode;
-    let at = this.current();
-    this.dragAt = at;
+    const list = e.currentTarget;
     this.dragging = true;
     this.warming = true;
     this.element.classList.add('is-dragging');
-    this.preview(at);
-    this.warm();
-    handle.setPointerCapture(e.pointerId);
+    list.setPointerCapture(e.pointerId);
     const move = (ev) => {
-      const to = this.atY(ev.clientY - list.getBoundingClientRect().top);
-      if (to === at) return;
-      at = to;
-      this.dragAt = at;
-      this.place(at);
-      this.preview(at);
+      this.dragAt = this.point(list, ev);
+      this.place(this.dragAt);
     };
+    move(e);
+    this.warm();
     const end = (ev) => {
-      handle.removeEventListener('pointermove', move);
-      handle.removeEventListener('pointerup', end);
-      handle.removeEventListener('pointercancel', end);
+      list.removeEventListener('pointermove', move);
+      list.removeEventListener('pointerup', end);
+      list.removeEventListener('pointercancel', end);
       this.dragging = false;
-      clearTimeout(this.settling);
-      this.warming = false;
       this.element.classList.remove('is-dragging');
-      if (ev.type === 'pointerup') this.go(at);
+      if (!list.matches(':hover')) this.leave(list);
+      if (ev.type === 'pointerup') this.go(this.dragAt);
       else this.place();
     };
-    handle.addEventListener('pointermove', move);
-    handle.addEventListener('pointerup', end);
-    handle.addEventListener('pointercancel', end);
+    list.addEventListener('pointermove', move);
+    list.addEventListener('pointerup', end);
+    list.addEventListener('pointercancel', end);
   }
 
   key(e) {
@@ -322,7 +349,7 @@ export default class TopicTimeline extends Component {
     const { stream, discussion } = this.attrs;
     const count = stream.count();
     const unread = app.session.user ? Math.min(count, discussion.unreadCount() || 0) : 0;
-    const long = count > SHORT && this.months.length > 0;
+    const long = count > (this.flat ? 1 : SHORT) && this.months.length > 0;
     const { rows, height } = this.layout();
     this.rows = rows;
     this.height = height;
@@ -336,15 +363,15 @@ export default class TopicTimeline extends Component {
       </div>
     );
     const jump = (label, icon, run) => (
-      <button type="button" className="Timeline-jump" onclick={run}>
-        <i className={'icon fas fa-arrow-' + icon} aria-hidden="true"></i> {label}
+      <button type="button" className="Timeline-jump" title={label} onclick={run}>
+        <i className={'icon fas fa-' + icon} aria-hidden="true"></i> <span>{label}</span>
       </button>
     );
 
     return (
-      <section className={'Timeline' + (long ? '' : ' is-short')} aria-label="Konudaki yeriniz">
-        {long ? null : here}
-        {jump('İlk gönderi', 'up', () => stream.goToFirst())}
+      <section className={'Timeline' + (long ? '' : ' is-short') + (this.flat ? ' is-flat' : '')} aria-label="Konudaki yeriniz">
+        {long && !this.flat ? null : here}
+        {jump('İlk gönderi', this.flat ? 'step-backward' : 'arrow-up', () => stream.goToFirst())}
         {long ? (
           <div
             className="Timeline-list"
@@ -356,17 +383,18 @@ export default class TopicTimeline extends Component {
             }}
             onpointerleave={(e) => {
               e.redraw = false;
-              if (!this.dragging) this.warming = false;
+              if (!this.dragging) this.leave(e.currentTarget);
             }}
+            onpointermove={(e) => this.hover(e)}
+            onpointerdown={(e) => this.drag(e)}
           >
-            {rows.map((r) => {
-              // Okunmamışlar konunun sonundadır; bu satıra düşen kadarı
+            {rows.map((r, i) => {
+              // Okunmamışlar konunun sonundadır; bu bölüme düşen kadarı
               const fresh = Math.max(0, Math.min(r.n, r.from + r.n - (count - unread)));
               return (
-                <button type="button" className={'Timeline-row' + (fresh ? ' has-unread' : '')} title={r.n + ' gönderi'} onclick={() => this.go((fresh ? r.from + r.n - fresh : r.from) + 1)}>
-                  <span>{r.label}</span>
+                <div className="Timeline-row" style={{ '--i': i }}>
                   {fresh ? <em>{fresh} okunmamış</em> : null}
-                </button>
+                </div>
               );
             })}
             <span
@@ -376,14 +404,13 @@ export default class TopicTimeline extends Component {
               aria-label="Gönderiler arasında gez"
               aria-valuemin="1"
               aria-valuemax={count}
-              onpointerdown={(e) => this.drag(e)}
               onkeydown={(e) => this.key(e)}
             ></span>
-            {here}
-            <div className="Timeline-preview is-empty" aria-hidden="true"></div>
+            {this.flat ? null : here}
+            <div className="Timeline-preview" aria-hidden="true"></div>
           </div>
         ) : null}
-        {jump('Son gönderi', 'down', () => stream.goToLast())}
+        {jump('Son gönderi', this.flat ? 'step-forward' : 'arrow-down', () => stream.goToLast())}
       </section>
     );
   }

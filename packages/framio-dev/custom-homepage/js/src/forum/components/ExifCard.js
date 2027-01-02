@@ -1,4 +1,8 @@
+import app from 'flarum/forum/app';
 import Component from 'flarum/common/Component';
+import Link from 'flarum/common/components/Link';
+import { isArchive, isSidePost } from '../utils/newDesign';
+import { FILTERS } from '../utils/photoFeed';
 
 const EMPTY = ['', '-', 'Bilinmiyor', 'Belirtilmemiş', undefined, null];
 export const has = (v) => !EMPTY.includes(v);
@@ -30,6 +34,17 @@ export default class ExifCard extends Component {
     const map = e.lat && e.lon ? 'https://www.google.com/maps?q=' + e.lat + ',' + e.lon : null;
     if (!has(e.camera) && !settings.length) return <div className="ExifCard-none"></div>;
 
+    const values = (
+      <dl>
+        {settings.map(([label, value]) => (
+          <div>
+            <dt>{label}</dt>
+            <dd>{value}</dd>
+          </div>
+        ))}
+      </dl>
+    );
+
     const gear = [
       <span className="ExifCard-icon"><i className="icon fas fa-camera" aria-hidden="true"></i></span>,
       <span className="ExifCard-gear">
@@ -51,19 +66,15 @@ export default class ExifCard extends Component {
         )}
         <div className="ExifCard-fold" inert={!open}>
           <div className="ExifCard-body">
-            <dl>
-              {settings.map(([label, value]) => (
-                <div>
-                  <dt>{label}</dt>
-                  <dd>{value}</dd>
-                </div>
-              ))}
-            </dl>
+            {values}
             {date || map ? (
               <div className="ExifCard-when">
                 {date ? <span><strong>{date[0]}</strong>{date[1] ? <span>{date[1]}</span> : null}</span> : null}
                 {map ? <a href={map} target="_blank" rel="noopener noreferrer">Haritada gör</a> : null}
               </div>
+            ) : null}
+            {(isArchive() || isSidePost()) && has(e.camera) ? (
+              <Link className="ExifCard-same" href={app.route('index', { sort: 'gallery', [FILTERS.camera]: e.camera })}>Bu makineyle çekilenler</Link>
             ) : null}
           </div>
         </div>

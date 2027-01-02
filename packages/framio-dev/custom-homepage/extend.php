@@ -38,7 +38,18 @@ return [
         ->css(__DIR__.'/less/mobile-composer.less')
         ->css(__DIR__.'/less/composer.less')
         // Yeni tasarım açıkken <html class="St-New">: spotters-theme.less yalnızca o zaman uygulanır
-        ->extraDocumentClasses(fn () => ['St-New' => resolve(\Flarum\Settings\SettingsRepositoryInterface::class)->get('framio-custom-homepage.new_design') === '1'])
+        ->extraDocumentClasses(function () {
+            $settings = resolve(\Flarum\Settings\SettingsRepositoryInterface::class);
+            $new = $settings->get('framio-custom-homepage.new_design') === '1';
+
+            // Ly-yan: künye fotoğrafın yanında (less/yan-kunye.less)
+            return [
+                'St-New' => $new,
+                'Ly-yan' => $new && \Framio\CustomHomepage\Support\Layout::post($settings) === 'yan',
+                // Tam ekran fotoğraf penceresi (less/pencere-tam.less)
+                'Ly-tam' => $new && \Framio\CustomHomepage\Support\Layout::viewer($settings) === 'tam',
+            ];
+        })
         ->route('/gallery', 'spotters.gallery')
         // Keşfet (Jetphotos tarzı fotoğraf vitrini). Ana sayfa yapmak için:
         // Yönetim → Temel → Varsayılan Rota = /kesfet
@@ -82,6 +93,12 @@ return [
         // Eski mobil stil yalnız kapalıyken derlenir (less/mobile*.less)
         ->registerLessConfigVar('framio-new-design', 'framio-custom-homepage.new_design', fn ($value) => $value === '1' ? 1 : 0)
         ->serializeToForum('framioNewDesign', 'framio-custom-homepage.new_design', 'strval', '0')
+        // Gönderi düzeni (yan | alt) ve ana sayfa kategorileri (pano | kart); boşsa yan ve pano (Support/Layout.php)
+        ->serializeToForum('framioPostLayout', 'framio-custom-homepage.post_layout', fn () => \Framio\CustomHomepage\Support\Layout::post(resolve(\Flarum\Settings\SettingsRepositoryInterface::class)))
+        ->serializeToForum('framioViewer', 'framio-custom-homepage.viewer_style', fn () => \Framio\CustomHomepage\Support\Layout::viewer(resolve(\Flarum\Settings\SettingsRepositoryInterface::class)))
+        ->serializeToForum('framioHomeCards', 'framio-custom-homepage.home_cards', fn () => \Framio\CustomHomepage\Support\Layout::cards(resolve(\Flarum\Settings\SettingsRepositoryInterface::class)))
+        // Genişleyen panodaki kategoriler: satır başına bir kısa ad (boşsa fotoğraf kategorileri)
+        ->serializeToForum('framioPanorama', 'framio-custom-homepage.panorama_tags', 'strval', '')
         // Ana sayfadaki Instagram paneli: gösterilecek bağlı hesap var mı (hesaplar Sosyal Paylaşım eklentisinden)
         ->serializeToForum('framioInstagram', InstagramFeed::ACCOUNTS, fn () => resolve(InstagramFeed::class)->available())
         // Genel & Metinler (boşsa forum başlığı / varsayılan metin kullanılır)

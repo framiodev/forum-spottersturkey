@@ -1,7 +1,7 @@
 import Component from 'flarum/common/Component';
 import app from 'flarum/forum/app';
 import { track } from '../insights/tracker';
-import { isModernView } from '../utils/modernView';
+import { isModernView, isSidePost } from '../utils/modernView';
 
 // SpotterCarousel component wraps the actual images into a slider.
 // It will render the EXIF card (SpotterImageCard) for the currently visible image.
@@ -184,6 +184,8 @@ export default class SpotterCarousel extends Component {
   }
 
   updateContainerHeight() {
+    // Künye yandayken fotoğraf alanının oranını stil belirler: ölçmek kaydırmayı duraksatır
+    if (isSidePost()) return;
     if (!this.containerEl) return;
     const slides = this.containerEl.querySelectorAll('.SpotterCarousel-Slide');
     if (slides.length > this.currentIndex) {

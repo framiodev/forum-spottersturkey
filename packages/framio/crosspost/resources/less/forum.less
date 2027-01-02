@@ -1,13 +1,7 @@
-.Post-footer:has(.CrosspostAttributionBadge) {
-  display: block;
-  height: auto;
+// :has() kullanılmaz: sayfadaki her küçük değişiklikte bütün stili yeniden hesaplatır
+.Post-footer > ul > li.item-crosspost-attribution {
+  clear: both;
   margin-bottom: 12px;
-
-  > ul > li.item-crosspost-attribution,
-  > ul > li:has(.CrosspostAttributionBadge) {
-    clear: both;
-    margin-bottom: 0;
-  }
 }
 
 .CrosspostAttributionBadge {
