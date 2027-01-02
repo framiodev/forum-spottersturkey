@@ -22,6 +22,8 @@
         .Post-body { display: contents; }
         .Post-body > * { grid-column: 1; margin: 0; padding: 14px 24px 0; }
         .Post-body > :last-child { padding-bottom: 18px; }
+        /* Kaydırıcıya giren öbür fotoğrafların asılları yer kaplamasın */
+        .Post-body > .framio-image-container:not(:has(.spotter-exif-placeholder:not(:empty))) { position: absolute !important; margin: 0 !important; padding: 0 !important; }
         .Post-body > br, .Post-body > p:empty, .Post-body > .SpotterCarousel-Dots-Container { display: none; }
 
         /* Fotoğraf kartının katmanları erir, parçaları gönderinin ızgarasına yerleşir */
@@ -35,10 +37,22 @@
         .SpotterCarousel-Arrow { width: 56px !important; height: 100% !important; top: 0 !important; transform: none !important; border-radius: 0 !important; background: none !important; font-size: 20px; text-shadow: 0 1px 8px rgba(0, 0, 0, 0.75); opacity: 0; transition: opacity 0.2s; &.SpotterCarousel-Prev { left: 0 !important; } &.SpotterCarousel-Next { right: 0 !important; } }
         .SpotterCarousel-Container:hover .SpotterCarousel-Arrow { opacity: 0.55; }
         .SpotterCarousel-Container .SpotterCarousel-Arrow:hover { opacity: 1; }
+        /* Açılınca gönderi uzamasın: dört değer tek sırada, tarih ve bağlantılar altında tek satır */
+        .ExifCard .ExifCard-head { padding: 9px 0; }
+        .ExifCard .ExifCard-body dl {
+            grid-template-columns: ~"repeat(4, auto)" !important; justify-content: space-between; border-top: 1px solid var(--ua-cizgi);
+            > div, > div:nth-child(even), > div:nth-child(n+3) { padding: 7px 0 !important; border: 0; }
+            dt { font-size: 12.5px; } dd { font-size: 15px; white-space: nowrap; }
+        }
+        .ExifCard .ExifCard-body { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 12px; > dl { flex: 0 0 100%; } }
+        .ExifCard .ExifCard-when { flex: 0 1 auto; gap: 10px; padding: 6px 0 9px; border: 0; font-size: 12.5px; white-space: nowrap; }
+        .ExifCard .ExifCard-same { flex: none; padding: 6px 0 9px; font-size: 12.5px; white-space: nowrap; }
+        .Post-header { padding-top: 18px !important; }
+
         /* Kaçıncı fotoğraf: fotoğrafın altında boydan boya ince çizgiler, açık olan vurgu renginde. Üstüne gelince o fotoğrafın küçüğü görünür. */
         &.Ua-multi .SpotterCarousel-Container { grid-row: ~"1 / 5"; margin-bottom: 15px !important; }
         .SpotterCarousel-Bar {
-            position: relative; z-index: 2; grid-area: ~"1 / 1 / 5 / 2"; align-self: start; display: flex; gap: 4px; width: 100%; height: 15px; margin: ~"0" !important; padding: 0;
+            position: absolute; z-index: 2; left: 0; top: 0; grid-area: ~"1 / 1 / 5 / 2"; display: flex; gap: 4px; width: 100%; height: 15px; margin: ~"0" !important; padding: 0;
             /* Fotoğraf 3:2: çizgiler tam altına oturur */
             margin-top: ~"calc(min(740px, 100%) / 1.5)" !important;
             button {
@@ -59,28 +73,23 @@
             .SpotterCard-musicBadge { width: 36px; height: 36px; min-width: 0; padding: 0; overflow: hidden; opacity: 0.75; transition: width 0.3s var(--ua-ease), opacity 0.2s; .music-icon-wrapper { flex: none; width: 36px; height: 36px; margin: 0; background: none; } .music-info, .music-status-icon { opacity: 0; transition: opacity 0.2s; } &:hover, &.is-playing { width: 230px; opacity: 1; .music-info, .music-status-icon { opacity: 1; } } }
         }
 
-        /* Künye: firma büyük yazıyla, altında her bilgi kendi satırında; adı solda soluk, değeri sağda */
+        /* Künye: etiketsiz, solunda ince vurgu çizgisi olan tek blok. Firma büyük, plaka düz yazı (çerçeve YOK), altında model, yer ve yıl */
         .Post-body > .Kunye::before, .Post-body > .Kunye::after { display: none !important; }
         .Post-body > .Kunye {
-            grid-area: ~"2 / 2"; align-self: center; display: block; width: auto; margin: 0; padding: 20px 24px; border: 0; background: none; list-style: none;
+            grid-area: ~"2 / 2"; align-self: center; display: flex; flex-direction: column; align-items: flex-start; width: auto; margin: 12px 24px; padding: 3px 0 3px 17px; border: 0; border-left: 3px solid var(--ua-vurgu); background: none; list-style: none;
             > li { display: contents; &::before { display: none; } }
-            .Kunye-cell {
-                position: static; display: flex; align-items: baseline; justify-content: space-between; gap: 18px; width: auto; min-height: 0; margin: 0; padding: 12px 0; border: 0; border-top: 1px solid var(--ua-cizgi); background: none; color: var(--ua-yazi); font-size: 15.5px; font-weight: 600; line-height: 1.35; text-align: left;
-                &::before { content: attr(data-label) !important; display: block !important; position: static; flex: none; width: auto; height: auto; margin: 0; background: none; opacity: 1; color: var(--ua-soluk); font-size: 14px; font-weight: 400; letter-spacing: 0; text-transform: none; }
-                &::after, > .icon { display: none !important; }
-            }
+            .Kunye-cell { position: static; display: block; width: auto; min-height: 0; margin: 0; padding: 0; border: 0; background: none; color: var(--ua-yazi); text-align: left; line-height: 1.35; &::before, &::after, > .icon { display: none !important; } }
             .Kunye-cell.is-repeat, .Kunye-bar { display: none; }
-            .Kunye-value { min-width: 0; text-align: right; overflow-wrap: anywhere; }
-            .Kunye-value, .Kunye-value a { color: inherit; font: inherit; text-decoration: none; }
+            .Kunye-value, .Kunye-value a { color: inherit; font: inherit; text-decoration: none; overflow-wrap: anywhere; }
             .Kunye-value strong { font-weight: inherit; }
             .Kunye-value a:hover { color: var(--ua-vurgu); }
-            .Kunye-cell.is-company {
-                display: block; padding: 0 0 18px; border: 0; font-size: ~"clamp(26px, 2.2vw, 36px)"; font-weight: 700; line-height: 1.1; letter-spacing: -0.018em;
-                &::before { display: none !important; }
-                .Kunye-value { text-align: left; }
-            }
-            .Kunye-cell.is-plate { font-variant-numeric: tabular-nums; letter-spacing: 0.01em; }
-            .Ua-route { display: flex; gap: 10px; align-items: center; justify-content: flex-end; > b { padding: 2px 9px; background: var(--ua-bordo); color: #fff; font-weight: 700; } i { display: inline-block; width: 14px; height: 2px; margin: 0 7px; background: var(--ua-vurgu); vertical-align: 4px; } }
+            .Kunye-cell.is-company { font-size: 25px; font-weight: 700; line-height: 1.15; letter-spacing: -0.014em; }
+            .Kunye-cell.is-plate { margin-top: 8px; font-size: 17px; font-weight: 600; font-variant-numeric: tabular-nums; }
+            .Kunye-cell.is-model { margin-top: 3px; font-size: 15.5px; font-weight: 400; }
+            .Kunye-cell.is-info, .Kunye-cell.is-route { margin-top: 7px; font-size: 14.5px; }
+            .is-company { order: 1 !important; } .is-plate { order: 2 !important; } .is-model { order: 3 !important; } .is-info, .is-route { order: 4 !important; }
+            > li:has(> .is-place) { order: 5 !important; display: flex; align-items: baseline; margin-top: 3px; .Kunye-cell { color: var(--ua-soluk); font-size: 14.5px; font-weight: 400; } .is-year::before { content: "/" !important; display: inline !important; position: static; margin: 0 5px; background: none; color: inherit; opacity: 1; } }
+            .Ua-route { display: flex; gap: 10px; align-items: center; font-weight: 600; > b { padding: 2px 9px; background: var(--ua-bordo); color: #fff; font-weight: 700; } i { display: inline-block; width: 14px; height: 2px; margin: 0 7px; background: var(--ua-vurgu); vertical-align: 4px; } }
         }
 
         /* Çekim bilgileri: kapalıyken makine ve objektif */
@@ -134,7 +143,7 @@
 
     /* Spotters: zaman çizgisi ve işlemler sağda kalır, gönderi sütunu genişler */
     @media (min-width: 1181px) {
-        &:not(.Ua-New).W-any.W-topic .DiscussionPage .Page-container { grid-template-columns: ~"minmax(0, 1fr) 220px"; gap: 44px; }
+        &:not(.Ua-New).W-any.W-topic .DiscussionPage .Page-container { grid-template-columns: ~"minmax(0, 1fr) 256px"; gap: 36px; }
         &:not(.Ua-New).W-any.W-page .IndexPage.St-Feed .Page-container { grid-template-columns: ~"minmax(0, 1fr) 270px"; gap: 50px; }
     }
     &:not(.Ua-New) .PostStream-item > .Post.Ua-split, &:not(.Ua-New) .PostStream-item > .Post.Ua-text { margin-bottom: 26px; }
@@ -156,8 +165,8 @@
             .Post-body > .framio-image-container.is-inMosaic { order: 0; }
             .SpotterCard-image-wrapper:not(.is-inMosaic), .SpotterCarousel-Container { order: 1; flex: none; align-self: stretch; }
             &.Ua-multi .SpotterCarousel-Container { margin-bottom: 0 !important; }
-            .SpotterCarousel-Bar { order: 2; align-self: stretch; margin: 0 !important; }
-.Post-body > .Kunye { order: 3; align-self: stretch; padding: 16px 16px 6px; .Kunye-cell { padding: 10px 0; } .Kunye-cell.is-company { padding-bottom: 12px; font-size: 25px; } }
+            .SpotterCarousel-Bar { position: relative; order: 2; align-self: stretch; margin: 0 !important; }
+.Post-body > .Kunye { order: 3; align-self: stretch; margin: 16px 16px 14px; padding: 2px 0 2px 14px; }
             .ExifCard { order: 4; align-self: stretch; margin: 0 16px; }
             .SpotterCard-topControls { inset: ~"84px 12px auto"; }
         }
